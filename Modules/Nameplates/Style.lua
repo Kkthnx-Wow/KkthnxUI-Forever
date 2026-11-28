@@ -412,6 +412,29 @@ local TYPE_ART = {}
 for _, atlas in next, TYPE_ATLAS do
 	TYPE_ART[atlas] = true
 end
+-- These cursors fill their square with no padding and sit centred in it, unlike
+-- the quest mark. At the marker's size they towered over the bar, and the lift
+-- meant for the quest mark pushed them above its middle. They get the bar's
+-- height plus a little, centred.
+local TYPE_ART_PAD = 2
+local TYPE_ART_GAP = 3
+
+-- The marker follows the bar's end, or the name on a name-only plate, lifted
+-- by whatever its current art needs.
+local function AnchorQuest(self)
+	local quest = self.QuestIcon
+	if not quest then
+		return
+	end
+	local raise = quest.__raise or QUEST_RAISE
+	local gap = quest.__gap or 0
+	quest:ClearAllPoints()
+	if self.__nameAnchored then
+		quest:SetPoint("LEFT", self.Name, "RIGHT", 2 + gap, raise)
+	else
+		quest:SetPoint("LEFT", self.Health, "RIGHT", 1 + gap, raise)
+	end
+end
 
 local function ObjectiveKey(text)
 	text = strlower(text)
@@ -575,7 +598,9 @@ local function SetQuestArt(self, icon, texture)
 		return
 	end
 	icon.__texture = texture
-	if texture and TYPE_ART[texture] then
+	local db = C.Nameplate
+	local typeArt = texture and TYPE_ART[texture]
+	if typeArt then
 		-- One of our objective type icons, which are atlases.
 		icon:SetAtlas(texture)
 	elseif texture then
@@ -584,10 +609,18 @@ local function SetQuestArt(self, icon, texture)
 	else
 		icon:SetAtlas("QuestNormal")
 	end
+	local size = typeArt and (db.Height + TYPE_ART_PAD) or (db.NameSize + 8)
+	icon:SetSize(size, size)
+	icon.__raise = typeArt and 0 or QUEST_RAISE
+	-- No padding in the cursor art either, so its handle touched the bar's border.
+	icon.__gap = typeArt and TYPE_ART_GAP or 0
+	AnchorQuest(self)
 	local count = self.QuestCount
 	if count then
 		count:ClearAllPoints()
-		count:SetPoint("LEFT", icon, "RIGHT", texture and 1 or -4, QUEST_COUNT_Y)
+		-- The count stays at the same height whatever the icon's lift, so it does not
+		-- jump when the art changes.
+		count:SetPoint("LEFT", icon, "RIGHT", texture and 1 or -4, QUEST_RAISE + QUEST_COUNT_Y - icon.__raise)
 	end
 end
 
@@ -736,15 +769,7 @@ local function UpdateNameOnly(self)
 		end
 		-- The hidden bar keeps its full width, so a marker left on its end floated
 		-- far from a short name. Without the bar it follows the name text instead.
-		local quest = self.QuestIcon
-		if quest then
-			quest:ClearAllPoints()
-			if friendly then
-				quest:SetPoint("LEFT", self.Name, "RIGHT", 2, QUEST_RAISE)
-			else
-				quest:SetPoint("LEFT", self.Health, "RIGHT", 1, QUEST_RAISE)
-			end
-		end
+		AnchorQuest(self)
 	end
 end
 
