@@ -340,6 +340,28 @@ function GUI.RegisterDependent(widget, control)
 	end
 end
 
+-- A padlock just after the label of a setting that cannot be changed right
+-- now. The tooltip says which setting has to change first. Made on first need,
+-- and kept at full strength while the row itself is faded.
+local LOCK_ATLAS = "UI-Journeys-GreatVault-Lock"
+function GUI.SetLocked(widget, locked)
+	local lock = widget.KKUI_LockIcon
+	if not lock then
+		if not locked then
+			return
+		end
+		lock = widget:CreateTexture(nil, "OVERLAY")
+		lock:SetAtlas(LOCK_ATLAS)
+		-- The art is 32 by 38 and the padlock fills only the middle of it, so it is
+		-- drawn about twice the text height to read at the size of the label.
+		lock:SetSize(24, 28)
+		lock:SetIgnoreParentAlpha(true)
+		lock:SetPoint("LEFT", widget.KKUI_LockAnchor or widget, "RIGHT", 0, 0)
+		widget.KKUI_LockIcon = lock
+	end
+	lock:SetShown(locked)
+end
+
 function GUI.RefreshDependencies()
 	for _, entry in ipairs(GUI.dependents) do
 		if entry.widget.KKUI_SetEnabled then
@@ -355,6 +377,7 @@ function GUI.RefreshDependencies()
 			end
 			entry.widget.KKUI_Disabled = not enabled
 			entry.widget.KKUI_SetEnabled(enabled)
+			GUI.SetLocked(entry.widget, not enabled)
 		end
 	end
 end
@@ -451,6 +474,7 @@ function GUI.CreateCheck(parent, control)
 		check:SetChecked(value and true or false)
 	end)
 
+	check.KKUI_LockAnchor = check.Text
 	check.KKUI_SetEnabled = function(enabled)
 		check:SetEnabled(enabled)
 		local c = enabled and K.Colors.text or K.Colors.disabled
@@ -585,6 +609,7 @@ function GUI.CreateSlider(parent, control)
 		end)
 	end)
 
+	holder.KKUI_LockAnchor = label
 	holder.KKUI_SetEnabled = function(enabled)
 		slider:SetEnabled(enabled)
 		valueBox:SetEnabled(enabled)
@@ -938,6 +963,7 @@ function GUI.CreateDropdown(parent, control)
 		text:SetText(CurrentText())
 	end)
 
+	holder.KKUI_LockAnchor = label
 	holder.KKUI_SetEnabled = function(enabled)
 		button:SetEnabled(enabled)
 		holder:SetAlpha(enabled and 1 or 0.4)
@@ -1026,6 +1052,7 @@ function GUI.CreateColor(parent, control)
 	GUI.AttachTooltip(swatch, control, Refresh)
 	GUI.AttachTooltip(holder, control, Refresh)
 
+	holder.KKUI_LockAnchor = label
 	holder.KKUI_SetEnabled = function(enabled)
 		swatch:SetEnabled(enabled)
 		holder:SetAlpha(enabled and 1 or 0.4)
@@ -1066,6 +1093,9 @@ function GUI.CreateButton(parent, control)
 	-- A button greys out with the setting it needs, and still shows its tooltip
 	-- while disabled so the player can read which setting that is.
 	button:SetMotionScriptsWhileDisabled(true)
+	-- Inside the button after its text, since buttons share rows and a lock
+	-- outside would land on the neighbour.
+	button.KKUI_LockAnchor = button:GetFontString()
 	button.KKUI_SetEnabled = function(enabled)
 		button:SetEnabled(enabled)
 	end
@@ -1112,6 +1142,7 @@ function GUI.CreateEditBox(parent, control)
 		edit:ClearFocus()
 	end)
 
+	holder.KKUI_LockAnchor = label
 	holder.KKUI_SetEnabled = function(enabled)
 		edit:EnableMouse(enabled)
 		edit:SetAlpha(enabled and 1 or 0.4)
