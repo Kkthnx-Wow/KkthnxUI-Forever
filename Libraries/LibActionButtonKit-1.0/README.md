@@ -287,6 +287,7 @@ Options
 | `colors.unusable` | `{0.4, 0.4, 0.4}` | Unusable tint |
 | `showCount` | `true` | Count and charges text |
 | `showMacroName` | `true` | Macro name text |
+| `macroNameLength` | `nil` | Characters of the macro name to show, `nil` for all |
 | `showHotKey` | `true` | Hotkey text |
 | `bindingName` | `nil` | Binding command whose key is shown as the hotkey |
 

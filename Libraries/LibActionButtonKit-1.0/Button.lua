@@ -23,7 +23,10 @@ local pairs, next, type, assert = pairs, next, type, assert
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local GameTooltip = GameTooltip
-local GameTooltip_SetDefaultAnchor = GameTooltip_SetDefaultAnchor
+-- GameTooltip_SetDefaultAnchor is not cached. Hosts hook it to move the
+-- tooltip, and a hook replaces the global after this file has loaded, so a
+-- local copy would skip the host's anchor and leave button tooltips in
+-- Blizzard's corner.
 local C_Texture = C_Texture
 
 local Button = {}
@@ -38,6 +41,7 @@ Kit.defaults = {
 	rangeTint = "icon",
 	showCount = true,
 	showMacroName = true,
+	macroNameLength = nil, -- characters of the macro name to show, nil for all
 	showHotKey = true,
 	bindingName = nil,
 	colors = {
@@ -166,7 +170,7 @@ local function OnEnter(self)
 	if not slot or GameTooltip:IsForbidden() then
 		return
 	end
-	GameTooltip_SetDefaultAnchor(GameTooltip, self)
+	_G.GameTooltip_SetDefaultAnchor(GameTooltip, self)
 	GameTooltip:SetAction(slot)
 	GameTooltip:Show()
 end

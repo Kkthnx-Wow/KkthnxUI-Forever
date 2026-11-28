@@ -136,6 +136,9 @@ function Module:GetButtonOptions(key, bindName)
 			mana = db.ManaColor or { 0.5, 0.5, 1.0 },
 		},
 		showMacroName = bar.MacroName and true or false,
+		-- Four letters fit inside a button at the default sizes. A longer name was
+		-- cut by the font string to one letter and an ellipsis.
+		macroNameLength = 4,
 		showHotKey = bar.HotKey and true or false,
 		showCount = bar.Count ~= false,
 		bindingName = bindName,

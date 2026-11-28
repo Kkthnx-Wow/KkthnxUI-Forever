@@ -222,15 +222,54 @@ function Update.Count(button)
 	count:SetText((maxCharges and maxCharges > 1) and charges or "")
 end
 
+-- The first count characters of text. Counted in UTF-8 characters, so a name in
+-- another alphabet is never cut through the middle of a letter.
+local function FirstChars(text, count)
+	local stop = 0
+	for _ = 1, count do
+		local _, finish = text:find("[%z\1-\127\194-\244][\128-\191]*", stop + 1)
+		if not finish then
+			return text
+		end
+		stop = finish
+	end
+	return text:sub(1, stop)
+end
+
 function Update.Text(button)
 	local slot, buttonData = SlotOf(button)
+	local options = buttonData.options
 	local text = ""
-	if buttonData.options.showMacroName and HasActionAt(slot) then
+	if options.showMacroName and HasActionAt(slot) then
 		if not IsStackAction(slot) then
 			text = api.GetActionText(slot) or ""
 		end
 	end
-	button.Name:SetText(text)
+	-- A long name cut by the font string shows one letter and an ellipsis on a
+	-- small button. Cut to a fixed length instead, and leave a secret value whole.
+	local name = button.Name
+	local length = options.macroNameLength
+	if not length or text == "" or issecretvalue(text) then
+		name:SetText(text)
+		return
+	end
+	text = FirstChars(text, length)
+	name:SetText(text)
+
+	-- The length is a most, not a promise. The text can render larger than the
+	-- size the host set (the client scales some fonts with its text size
+	-- setting), so letters are dropped until it fits rather than letting the
+	-- font string end it in an ellipsis. Skipped until the button has a width.
+	local width = name:GetWidth()
+	local measure = name.GetUnboundedStringWidth
+	if not measure or not width or width <= 0 then
+		return
+	end
+	while length > 1 and measure(name) > width do
+		length = length - 1
+		text = FirstChars(text, length)
+		name:SetText(text)
+	end
 end
 
 function Update.HotKey(button)
