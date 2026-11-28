@@ -198,6 +198,17 @@ K.ConfigDefaults = {
 		},
 	},
 
+
+		-- Distance to the target as a band of yards, tinted by what of yours reaches
+		RangeDisplay = {
+			Enable = false,
+			Mode = "auto", -- auto, melee or ranged: which attack counts as your main one
+			Friendly = true, -- also show it for friendly targets
+			CombatOnly = false,
+			Width = 120,
+			Height = 22,
+			FontSize = 12,
+		},
 	Minimap = {
 		Enable = true,
 		Size = 200,

@@ -16,7 +16,7 @@ stds.wow = {
 		"UnitGUID", "UnitHealth", "UnitHealthMax", "UnitPower", "UnitPowerMax",
 		"UnitHealthPercent", "UnitPowerPercent", "UnitClassification",
 		"UnitIsPlayer", "UnitInPartyIsAI", "UnitReaction", "UnitIsConnected",
-		"UnitCanAttack", "UnitCanAssist",
+		"UnitCanAttack", "UnitCanAssist", "UnitDistanceSquared", "UnitInParty", "UnitInRaid", "UnitPosition", "GetShapeshiftFormID", "GetGuildBankMoney", "date",
 		"UnitIsDeadOrGhost", "UnitIsAFK", "UnitIsDND", "UnitStagger",
 		"GetRealmName", "GetLocale", "GetBuildInfo", "GetPhysicalScreenSize",
 		"GetGameTime", "ReloadUI", "SetCVar", "RegisterStateDriver",

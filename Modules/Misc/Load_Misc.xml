@@ -13,6 +13,7 @@
 	<Script file="CursorTrail.lua" />
 	<Script file="GCDBar.lua" />
 	<Script file="SwingTimer.lua" />
+	<Script file="RangeDisplay.lua" />
 	<Script file="Focus.lua" />
 	<Script file="Mail.lua" />
 	<Script file="MoveFrames.lua" />

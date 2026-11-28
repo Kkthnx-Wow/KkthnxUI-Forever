@@ -107,6 +107,12 @@ SlashCmdList.KKTHNXUI = function(msg)
 			swing:ToggleTest()
 		end
 		return
+	elseif msg == "rangecal" then
+		local range = K:GetModule("RangeDisplay", true)
+		if range and range.ToggleCalibration then
+			range:ToggleCalibration()
+		end
+		return
 	elseif msg == "proctest" then
 		local bars = K:GetModule("ActionBars", true)
 		if bars and bars.ToggleProcTest then

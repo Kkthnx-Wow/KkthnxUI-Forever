@@ -321,6 +321,32 @@ local function SwingControls()
 	return list
 end
 
+-- Range display. Everything but the master switch applies live.
+local function ApplyRange()
+	local range = K:GetModule("RangeDisplay", true)
+	if range and range.ApplySettings then
+		range:ApplySettings()
+	end
+end
+
+local RANGE_DEP = { "Unitframe", "RangeDisplay", "Enable" }
+
+local function RangeControls()
+	return {
+		{ kind = "check", label = L["Enable Range Display"], path = { "Unitframe", "RangeDisplay", "Enable" }, since = "1.1.3", reload = true, tooltip = L["A bar with the distance to your target in yards. Green when your main attack reaches, yellow when something else of yours does or you are too close for your ranged attack, red when nothing does, grey when the game cannot tell. It has its own mover in Move UI."] },
+		{ kind = "dropdown", label = L["Main Attack"], path = { "Unitframe", "RangeDisplay", "Mode" }, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP, options = {
+			{ text = L["Auto"], value = "auto" },
+			{ text = L["Melee"], value = "melee" },
+			{ text = L["Ranged"], value = "ranged" },
+		}, tooltip = L["Which attack turns the bar green. Auto picks melee for warriors, rogues, paladins and druids in cat or bear form, and your ranged attack for everyone else."] },
+		{ kind = "check", label = L["Friendly Targets"], path = { "Unitframe", "RangeDisplay", "Friendly" }, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP, tooltip = L["Also show the bar for friendly targets, measured with your helpful spells. In combat the game only answers for spells, so the bands are wider."] },
+		{ kind = "check", label = L["Only In Combat"], path = { "Unitframe", "RangeDisplay", "CombatOnly" }, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
+		{ kind = "slider", label = L["Width"], path = { "Unitframe", "RangeDisplay", "Width" }, min = 60, max = 400, step = 2, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
+		{ kind = "slider", label = L["Height"], path = { "Unitframe", "RangeDisplay", "Height" }, min = 12, max = 40, step = 1, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
+		{ kind = "slider", label = L["Font Size"], path = { "Unitframe", "RangeDisplay", "FontSize" }, min = 8, max = 24, step = 1, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
+	}
+end
+
 -- Re-apply the custom colour tables and recolour every live frame so a picker
 -- change shows immediately without a reload.
 local function ApplyUnitColors()
@@ -715,6 +741,7 @@ GUI.schema = {
 			ExtraButton(L["Swing Timer"], "UF_Swing", SwingControls(), L["Main hand, off hand and ranged swing bars, each on its own mover."]),
 
 			{ kind = "header", label = L["Click to Focus"] },
+			ExtraButton(L["Range Display"], "UF_Range", RangeControls(), L["How far your target is, tinted by what of yours reaches it."]),
 			{ kind = "dropdown", label = L["Set Focus On"], path = { "Misc", "FocusModifier" }, reload = true, options = {
 				{ text = L["Off"], value = "None" },
 				{ text = L["Shift Click"], value = "Shift" },
