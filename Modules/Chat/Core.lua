@@ -466,15 +466,22 @@ local function ShortenLine(text)
 	return (gsub(text, "|Hchannel:(%u[%u_]+)|h%[([^%]]+)%]|h", ShortTag))
 end
 
+-- Any of the name extras (Extras.lua) is on: the level, the class icon or the
+-- race icon.
+function Module.DecoratesNames()
+	local db = C.Chat
+	return db.NameLevels or db.NameClassIcon or db.NameRaceIcon
+end
+
 -- One rewrite per stored line, for both the short channel tags and the levels
--- beside names (Extras.lua). Two hooks would each compare against the line the
+-- and icons on names (Extras.lua). Two hooks would each compare against the line the
 -- other had already changed, so they share this one.
 local function RewriteLine(text)
 	if C.Chat.ShortenChannels and text:find("|Hchannel:", 1, true) then
 		text = ShortenLine(text)
 	end
-	if C.Chat.NameLevels and Module.AddNameLevels and not Module.historyRestoring then
-		text = Module.AddNameLevels(text)
+	if Module.DecoratesNames() and Module.DecorateNames and not Module.historyRestoring then
+		text = Module.DecorateNames(text)
 	end
 	return text
 end
@@ -1076,7 +1083,7 @@ function Module:StyleFrame(index, target)
 	-- The Combat Log (window 2) prints a line per event and its text is not player
 	-- chat, so the rewrite and the history capture stay off it.
 	if name ~= "ChatFrame2" then
-		if db.ShortenChannels or db.NameLevels then
+		if db.ShortenChannels or Module.DecoratesNames() then
 			HookShortening(frame)
 		end
 

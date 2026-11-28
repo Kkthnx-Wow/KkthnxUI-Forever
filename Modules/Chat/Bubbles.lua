@@ -111,6 +111,15 @@ local function SpeakerPrefix(text)
 			color = K.ClassColors[class]
 		end
 	end
+	-- An NPC takes the reaction colour its nameplate and health bar use, so a
+	-- hostile speaker reads red. That needs a unit for the GUID, which a speaker
+	-- with a nameplate, or your target, has. One without keeps the accent.
+	if not color and guid then
+		local unit = UnitTokenFromGUID and UnitTokenFromGUID(guid)
+		local index = unit and not IsSecret(unit) and K.UnitReactionIndex and K.UnitReactionIndex(unit)
+		local palette = C.Unitframe and C.Unitframe.ReactionColors
+		color = index and palette and palette[index]
+	end
 	color = color or K.Colors.accent
 	local r, g, b = color.r or color[1], color.g or color[2], color.b or color[3]
 	return SpeakerLevel(guid) .. K.RGBToHex(r, g, b) .. sender .. ":|r "

@@ -37,6 +37,7 @@ local match = string.match
 local strupper = string.upper
 local tremove = table.remove
 local tonumber = tonumber
+local floor = math.floor
 local CreateFrame = CreateFrame
 local C_Timer = C_Timer
 local hooksecurefunc = hooksecurefunc
@@ -56,6 +57,8 @@ local pcall = pcall
 local tostring = tostring
 local wipe = wipe
 local GetRealmName = GetRealmName
+local GetPlayerInfoByGUID = GetPlayerInfoByGUID
+local C_Texture = C_Texture
 local IsSecret = K.IsSecret
 
 local NUM_FRAMES = Constants.ChatFrameConstants.MaxChatWindows
@@ -371,13 +374,16 @@ local function SetupChannelColors()
 end
 
 -- ---------------------------------------------------------------------------
--- Levels beside names
+-- Levels and icons on names
 -- ---------------------------------------------------------------------------
 
--- A player's level in the brackets of their name, [Bob:42], coloured by how it
--- compares to yours. The game does not say a sender's level, so it is only
--- known for players it tells us about: your group, your guild, your friends,
--- and anyone you target or point at. Others are left as they are.
+-- A player's level in front of their name, [42:Bob], coloured by how it
+-- compares to yours, and optionally their race and class icons in front of the
+-- brackets. The icons come from the sender's GUID, which the game can describe
+-- for anyone who speaks. The level comes from the same call when the game fills
+-- it in, and otherwise from the players it tells us about: your group, your
+-- guild, your friends, and anyone you target or point at. A name with nothing
+-- to add is left as it is.
 --
 -- Everything is keyed by GUID, read from the chat line itself, so two players
 -- with the same first name never swap levels.
@@ -430,7 +436,10 @@ local function ReadFriends()
 end
 
 local function OnLevelEvent(_, event, unit)
-	if event == "GUILD_ROSTER_UPDATE" then
+	if event == "PLAYER_LEVEL_UP" then
+		-- The new level is in the event. UnitLevel can still give the old one here.
+		Remember(UnitGUID("player"), unit)
+	elseif event == "GUILD_ROSTER_UPDATE" then
 		ReadGuild()
 	elseif event == "FRIENDLIST_UPDATE" then
 		ReadFriends()
@@ -453,7 +462,83 @@ local function LevelText(level)
 	return tostring(level)
 end
 
-local function WithLevel(data, display)
+-- Atlas markup for an icon the client has, or nil. "0:0" sizes it to the line's
+-- text. Looked up once per atlas name.
+local iconMarkup = {}
+local function AtlasIcon(atlas)
+	local markup = iconMarkup[atlas]
+	if markup == nil then
+		markup = (C_Texture and C_Texture.GetAtlasInfo(atlas)) and ("|A:" .. atlas .. ":0:0|a") or false
+		iconMarkup[atlas] = markup
+	end
+	return markup or nil
+end
+
+-- The class picture from the game's class icon sheet, cut out with Blizzard's
+-- own CLASS_ICON_TCOORDS. "0:0" sizes it to the line's text. A class with no
+-- entry there falls back to the round group finder icon.
+local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
+local classMarkup = {}
+
+-- A sheet coordinate as a whole pixel of the 256 wide sheet.
+local function px(v)
+	return floor(v * 256 + 0.5)
+end
+
+local function ClassIcon(class)
+	local markup = classMarkup[class]
+	if markup == nil then
+		local coords = _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[class]
+		if coords then
+			markup = format("|T%s:0:0:0:0:256:256:%d:%d:%d:%d|t", CLASS_SHEET, px(coords[1]), px(coords[2]), px(coords[3]), px(coords[4]))
+		else
+			markup = AtlasIcon("groupfinder-icon-class-" .. class:lower()) or false
+		end
+		classMarkup[class] = markup
+	end
+	return markup or nil
+end
+
+-- Sex 3 is female, everything else uses the male art. GetRaceAtlas maps the
+-- few race tokens whose art has a shorter name, such as Scourge to undead.
+local function RaceIcon(race, sex)
+	if not _G.GetRaceAtlas then
+		return nil
+	end
+	return AtlasIcon(_G.GetRaceAtlas(race:lower(), sex == 3 and "female" or "male"))
+end
+
+-- Everything the game says about a sender. The level is the last value and
+-- may be missing, so it only counts when the last value is a number. Read from
+-- the values themselves rather than a table: a nil in the middle (no realm)
+-- makes a table's length unreliable, and this runs for every name in chat.
+local function PickInfo(...)
+	local count = select("#", ...)
+	if count == 0 then
+		return nil
+	end
+	local _, class, _, race, sex = ...
+	return class, race, sex, (select(count, ...))
+end
+
+local function SenderInfo(guid)
+	local class, race, sex, level = PickInfo(GetPlayerInfoByGUID(guid))
+	if type(level) ~= "number" or IsSecret(level) or level <= 0 then
+		level = nil
+	end
+	if IsSecret(class) or type(class) ~= "string" then
+		class = nil
+	end
+	if IsSecret(race) or type(race) ~= "string" then
+		race = nil
+	end
+	if IsSecret(sex) then
+		sex = nil
+	end
+	return class, race, sex, level
+end
+
+local function Decorate(data, display)
 	local lineID = tonumber(match(data, "^[^:]*:(%d+)"))
 	if not lineID then
 		return nil
@@ -462,26 +547,45 @@ local function WithLevel(data, display)
 	if not ok or not guid or IsSecret(guid) then
 		return nil
 	end
-	local level = levels[guid]
-	if not level then
-		return nil
-	end
 	local inner = match(display, "^%[(.*)%]$")
 	if not inner then
 		return nil
 	end
-	return "|Hplayer:" .. data .. "|h[" .. inner .. ":" .. LevelText(level) .. "]|h"
+
+	local db = C.Chat
+	local class, race, sex, known = SenderInfo(guid)
+	local level = db.NameLevels and (levels[guid] or known) or nil
+	-- Each icon is followed by a space, the same gap the last one leaves before
+	-- the name, so the two icons do not touch.
+	local icons = ""
+	local raceIcon = db.NameRaceIcon and race and RaceIcon(race, sex)
+	if raceIcon then
+		icons = raceIcon .. " "
+	end
+	local classIcon = db.NameClassIcon and class and ClassIcon(class)
+	if classIcon then
+		icons = icons .. classIcon .. " "
+	end
+	if not level and icons == "" then
+		return nil
+	end
+
+	local name = level and (LevelText(level) .. ":" .. inner) or inner
+	-- The icons go in front of the link, not inside it. Inside, the client drew
+	-- only one of the two when race and class were both on. In plain text both
+	-- draw side by side.
+	return icons .. "|Hplayer:" .. data .. "|h[" .. name .. "]|h"
 end
 
 -- Rewrites the player names in one stored chat line. Used by the chat window's
 -- line rewrite in Core.lua, after the line is stored, so nothing runs inside
 -- Blizzard's own chat handling.
-function Module.AddNameLevels(text)
+function Module.DecorateNames(text)
 	if not text:find("|Hplayer:", 1, true) then
 		return text
 	end
-	-- A nil from WithLevel keeps the original match.
-	return (gsub(text, "|Hplayer:([^|]+)|h(.-)|h", WithLevel))
+	-- A nil from Decorate keeps the original match.
+	return (gsub(text, "|Hplayer:([^|]+)|h(.-)|h", Decorate))
 end
 
 local function SetupNameLevels()
