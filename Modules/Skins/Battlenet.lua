@@ -2,8 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/Battlenet.lua
 	Purpose:
-		Give the Battle.net friend/broadcast toast our border and gradient, and move
-		it to a clean spot at the top of the screen instead of floating over the chat.
+		Give the Battle.net friend/broadcast toast our border and gradient. It stays
+		in the game's chat alert stack, right above the social button.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -11,8 +11,6 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local Module = K:NewModule("Battlenet")
 
 local _G = _G
-local ipairs = ipairs
-local hooksecurefunc = hooksecurefunc
 
 -- Border and gradient on a toast frame, with its stock plate art blanked. The
 -- social toasts inherit BackdropTemplate (BACKDROP_TOAST_12_12) rather than a
@@ -45,22 +43,30 @@ function Module:OnEnable()
 		return
 	end
 
+	-- The toast keeps the game's own place in the chat alert stack, right above
+	-- the social button. The chat module moves that stack's base, so the toast
+	-- follows the chat without being anchored here.
 	local toast = _G.BNToastFrame
-	if toast then
-		SkinToast(toast)
-		-- Pin it to the top of the screen and hold it there, since the client
-		-- re-anchors the toast as it grows and shrinks.
-		local function reanchor()
-			if toast.__kkuiAnchoring then
+	SkinToast(toast)
+	-- The stack butts each alert against the one below with no space, which put
+	-- the toast's border right on the social button's. So once the stack has been
+	-- laid out, the toast is lifted one UI gap, and anything stacked above it
+	-- follows. This is a hook after the layout, not an OnAlertAnchorUpdated
+	-- function on the toast, because the game would call that from inside its own
+	-- layout pass and run the rest of the pass as addon code. Its icon (BORDER
+	-- layer) is left alone, the toast needs it.
+	local alerts = _G.ChatAlertFrame
+	if toast and alerts and alerts.UpdateAnchors then
+		hooksecurefunc(alerts, "UpdateAnchors", function()
+			if not toast:IsShown() then
 				return
 			end
-			toast.__kkuiAnchoring = true
-			toast:ClearAllPoints()
-			toast:SetPoint("TOP", UIParent, "TOP", 0, -160)
-			toast.__kkuiAnchoring = false
-		end
-		reanchor()
-		hooksecurefunc(toast, "SetPoint", reanchor)
+			local point, relativeTo, relativePoint = toast:GetPoint(1)
+			if point then
+				toast:ClearAllPoints()
+				toast:SetPoint(point, relativeTo, relativePoint, 0, 6)
+			end
+		end)
 	end
 
 	-- The GM ticket and time-alert toasts share the same plate, and so do the
@@ -97,14 +103,5 @@ function Module:OnEnable()
 		shard:SetPoint("BOTTOMLEFT", chat, "TOPLEFT", shardButton:GetWidth() + gap, 26 + 22 + gap)
 		shardButton:ClearAllPoints()
 		shardButton:SetPoint("TOPRIGHT", shard, "TOPLEFT", -gap, 0)
-	end
-
-	-- Trim any leftover inner textures the toast leaves behind.
-	if toast then
-		for _, region in ipairs({ toast:GetRegions() }) do
-			if region.GetObjectType and region:GetObjectType() == "Texture" and region:GetDrawLayer() == "BORDER" then
-				region:SetAlpha(0)
-			end
-		end
 	end
 end

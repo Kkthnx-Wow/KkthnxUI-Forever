@@ -16,6 +16,7 @@ local ipairs = ipairs
 local pairs = pairs
 local type = type
 local hooksecurefunc = hooksecurefunc
+local math_ceil = math.ceil
 local gsub = string.gsub
 local strfind = string.find
 local strlower = string.lower
@@ -866,8 +867,34 @@ end
 -- Social (quick-join) button
 -- ---------------------------------------------------------------------------
 
--- Reskin and reposition the quick-join toast button above the chat. It is kept
+-- Reskin the quick-join toast button and move it above the chat. It is kept
 -- rather than hidden because hiding it also hides the toasts other features fire.
+--
+-- The button, the Battle.net toast and the other chat alerts are one stack the
+-- game owns (ChatAlertFrame), re-anchored from its base every time an alert
+-- shows. So the base is moved, never the button: a button moved by hand was
+-- pulled back to the stock base on the next friend toast, and that base sits
+-- on the chat's button strip, which we hide left of the window, off screen.
+-- Spacing inside the social button. The icon art carries a little clear space
+-- of its own, so the gap to the count is pulled in by a pixel and the right
+-- side gets a little more, which leaves the two outer edges looking even.
+local SOCIAL_ICON = 24
+local SOCIAL_ICON_X = 0
+-- The art sits a pixel low in its box.
+local SOCIAL_ICON_Y = 1
+local SOCIAL_TEXT_GAP = 0
+-- The icon is raised a pixel, so the count is lowered to meet its middle.
+local SOCIAL_TEXT_Y = -1
+local SOCIAL_RIGHT = 5
+
+-- Width from the count's own text, so one, two or three digits all sit with
+-- the same space on both sides.
+local function FitSocialButton(button)
+	local count = button.FriendCount
+	local textWidth = count and count:IsShown() and count:GetUnboundedStringWidth() or 0
+	button:SetWidth(math_ceil(SOCIAL_ICON_X + SOCIAL_ICON + SOCIAL_TEXT_GAP + textWidth + SOCIAL_RIGHT))
+end
+
 function Module:SkinSocialButton()
 	local button = _G.QuickJoinToastButton
 	if not button or button.KKUI_Skinned then
@@ -875,15 +902,34 @@ function Module:SkinSocialButton()
 	end
 	button.KKUI_Skinned = true
 
-	button:ClearAllPoints()
-	button:SetPoint("BOTTOMLEFT", _G.ChatFrame1, "TOPLEFT", 0, 60)
-	button:SetSize(24, 24)
+	-- Icon and online count side by side. In a 24px square a two digit count
+	-- covered most of the icon. The width follows the count (FitSocialButton).
+	button:SetHeight(24)
+	local alerts = _G.ChatAlertFrame
+	if alerts then
+		alerts:ClearAllPoints()
+		alerts:SetPoint("BOTTOMLEFT", _G.ChatFrame1, "TOPLEFT", 0, 60)
+		if alerts.UpdateAnchors then
+			alerts:UpdateAnchors()
+		end
+	end
 
-	-- The stock friends and queue art fill the whole button, and a friend-online
-	-- toast animates the queue art and a fly-out panel to full alpha over it. Rather
-	-- than fight those animations, our skin lives on an overlay frame a few levels
-	-- above everything on the button, so it always sits on top. The button keeps its
-	-- mouse and click behaviour underneath (the overlay takes no mouse input).
+	-- The stock art: the friends icon (stretched over the whole button), the
+	-- queue icon and its flash, and the queue count. Blizzard's code only swaps
+	-- their atlas and its animations only fade their alpha, nothing ever shows
+	-- or hides them, so hiding them once keeps them gone for good. Fading them
+	-- out left them showing through our skin. The group toast (Toast, Toast2)
+	-- stays, it is how a joinable group is announced.
+	for _, key in next, { "FriendsButton", "QueueButton", "FlashingLayer", "QueueCount" } do
+		local region = button[key]
+		if region then
+			region:Hide()
+		end
+	end
+
+	-- Our skin lives on an overlay frame a few levels above the button, so it is
+	-- always on top. The button keeps its mouse and click behaviour underneath
+	-- (the overlay takes no mouse input).
 	if not button.KKUI_Skin then
 		local skin = CreateFrame("Frame", nil, button)
 		skin:SetAllPoints(button)
@@ -891,14 +937,44 @@ function Module:SkinSocialButton()
 		K.CreateGradientBackground(skin, 0.85)
 		K.CreateBorder(skin)
 
+		-- The friends list tab icon, on the left.
 		local icon = skin:CreateTexture(nil, "ARTWORK")
-		icon:SetPoint("CENTER", skin, "CENTER", 0, 0)
-		icon:SetSize(20, 20)
-		local preferred = "housefinder_neighborhood-list-friend-icon"
-		if C_Texture and C_Texture.GetAtlasInfo and not C_Texture.GetAtlasInfo(preferred) then
-			preferred = "friends-icon-friendsAvailable"
+		icon:SetPoint("LEFT", skin, "LEFT", SOCIAL_ICON_X, SOCIAL_ICON_Y)
+		icon:SetAtlas("friends-icon-tab-friends", false)
+		icon:SetSize(SOCIAL_ICON, SOCIAL_ICON)
+
+		-- Hover and press, the same as the UI's other buttons. Blizzard's own
+		-- highlight is on the button, under our overlay, so these live on the
+		-- overlay and follow the button's mouse. A disabled button (while a
+		-- full screen panel is open) does not light.
+		K.AddBorderHover(skin, 1, 1, 1, 0.5, button)
+		local function State(media, blend, layer, sublevel, alpha)
+			local texture = skin:CreateTexture(nil, layer, nil, sublevel)
+			texture:SetTexture(K.GetBorderMedia(media))
+			texture:SetBlendMode(blend)
+			texture:SetVertexColor(1, 1, 1, alpha)
+			texture:SetPoint("TOPLEFT", skin, "TOPLEFT", 1, -1)
+			texture:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", -1, 1)
+			texture:Hide()
+			return texture
 		end
-		icon:SetAtlas(preferred)
+		-- OVERLAY, not HIGHLIGHT: that layer only draws on a frame that takes
+		-- the mouse, and the overlay does not. Under the count (OVERLAY 7).
+		local hover = State("ButtonHighlight", "ADD", "OVERLAY", -1, 0.5)
+		local pushed = State("ButtonPushed", "BLEND", "ARTWORK", 7, 1)
+		button:HookScript("OnEnter", function(self)
+			hover:SetShown(self:IsEnabled())
+		end)
+		button:HookScript("OnLeave", function()
+			hover:Hide()
+			pushed:Hide()
+		end)
+		button:HookScript("OnMouseDown", function(self)
+			pushed:SetShown(self:IsEnabled())
+		end)
+		button:HookScript("OnMouseUp", function()
+			pushed:Hide()
+		end)
 
 		button.KKUI_Skin = skin
 		button.KKUI_Icon = icon
@@ -907,14 +983,21 @@ function Module:SkinSocialButton()
 		if button.FriendCount then
 			button.FriendCount:SetParent(skin)
 			button.FriendCount:ClearAllPoints()
-			button.FriendCount:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", 2, -2)
-			-- Stock font is small and unoutlined, which is unreadable sitting on the
-			-- icon art. Give it our outlined font in gold so the number reads at a
-			-- glance, and drop it on the overlay layer so nothing draws over it.
+			-- One anchor, so the text sizes itself. Pinned on both sides it was
+			-- squeezed to 19px and cut to "...".
+			button.FriendCount:SetPoint("LEFT", icon, "RIGHT", SOCIAL_TEXT_GAP, SOCIAL_TEXT_Y)
+			button.FriendCount:SetWordWrap(false)
+			-- Our outlined font in the UI's text colour, on the overlay layer so
+			-- nothing draws over it. White, not gold: the icon is already yellow.
 			K.SetFont(button.FriendCount, 12, K.FontOutlineStyle())
-			button.FriendCount:SetTextColor(K.Colors.gold[1], K.Colors.gold[2], K.Colors.gold[3])
+			button.FriendCount:SetTextColor(K.Colors.text[1], K.Colors.text[2], K.Colors.text[3])
 			button.FriendCount:SetDrawLayer("OVERLAY", 7)
+			-- The game sets the count whenever friends log on or off.
+			hooksecurefunc(button.FriendCount, "SetText", function()
+				FitSocialButton(button)
+			end)
 		end
+		FitSocialButton(button)
 	end
 end
 
