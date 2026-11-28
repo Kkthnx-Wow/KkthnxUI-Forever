@@ -8,8 +8,11 @@
 		and another bag addon is in use (GitHub #136). The toggles are re-checked
 		on every merchant visit.
 
-		Greys go through Blizzard's own bulk sell when nothing needs protecting.
-		Everything else is sold one item at a time on a short timer. Safe selling
+		Greys go through Blizzard's own bulk sell when the player presses the Sell
+		button or key and nothing needs protecting. The automatic sell on opening a
+		merchant sells them one at a time instead: the bulk sell does nothing on
+		Forever unless a click or key press started it. Everything else is always
+		sold one item at a time on a short timer. Safe selling
 		stops at the size of the buyback list, so every sale can be bought back.
 		One line in chat sums up each run.
 -----------------------------------------------------------------------------]]
@@ -54,6 +57,9 @@ local BUYBACK_SIZE = _G.BUYBACK_ITEMS_PER_PAGE or 12
 local SLOTS_FOR = K.GearSlotsFor
 
 local sellQueue, selling = {}, false
+-- Set from the merchant events. MerchantFrame:IsShown() can still be false
+-- while MERCHANT_SHOW is being handled, which stopped the automatic sell.
+local merchantOpen = false
 local soldThisVisit = 0
 -- What the current run has sold, for the line in chat at the end.
 local report = { items = 0, held = 0, money = 0, byQuality = {} }
@@ -102,7 +108,7 @@ end
 local function SellNext(done)
 	local entry = tremove(sellQueue, 1)
 	-- Stop if the merchant closes or combat starts, the rest stay in the bags.
-	if not entry or not (_G.MerchantFrame and _G.MerchantFrame:IsShown()) or InCombatLockdown() then
+	if not entry or not merchantOpen or InCombatLockdown() then
 		wipe(sellQueue)
 		Finish(done)
 		return
@@ -184,8 +190,9 @@ end
 -- junk is sold either way, that is their call. With includeFlagged, flagged
 -- items of any quality are sold too. Everything sold one by one shares a single
 -- queue and timer, so two callers can never double the sell rate. done runs
--- once the selling has settled.
-function K.SellJunkItems(includeFlagged, done)
+-- once the selling has settled. oneByOne skips the bulk sell, for a call no
+-- click or key press started.
+function K.SellJunkItems(includeFlagged, done, oneByOne)
 	local safe = C.Automation.SellSafe
 	local greys, others, keptSome = {}, {}, false
 	local greyCount = 0
@@ -217,7 +224,7 @@ function K.SellJunkItems(includeFlagged, done)
 
 	-- Greys first, they are the clearest junk when safe selling has to stop.
 	local queue = {}
-	if keptSome or safe then
+	if keptSome or safe or oneByOne then
 		for _, entry in ipairs(greys) do
 			queue[#queue + 1] = entry
 		end
@@ -240,7 +247,7 @@ function K.SellJunkItems(includeFlagged, done)
 		end
 		return
 	end
-	if #queue == 0 or not (_G.MerchantFrame and _G.MerchantFrame:IsShown()) or InCombatLockdown() then
+	if #queue == 0 or not merchantOpen or InCombatLockdown() then
 		Finish(done)
 		return
 	end
@@ -250,8 +257,9 @@ function K.SellJunkItems(includeFlagged, done)
 end
 
 -- Greys only, plus flagged items and outgrown gear when those are switched on.
+-- Runs on its own when a merchant opens, so it never uses the bulk sell.
 function K.SellGreyItems(done)
-	K.SellJunkItems(C.Automation.SellFlagged, done)
+	K.SellJunkItems(C.Automation.SellFlagged, done, true)
 end
 
 -- The key binding. Sells everything the Sell button would, at an open merchant.
@@ -265,18 +273,24 @@ _G.BINDING_NAME_KKUI_SELLJUNK = L["Sell Junk"]
 
 -- The safe selling count starts over at each merchant visit. Its own listener,
 -- since the bags' Sell button uses the cap even with Automation switched off.
+-- It also keeps merchantOpen, so the queue stops the moment the merchant closes.
 local visitWatcher = CreateFrame("Frame")
 visitWatcher:RegisterEvent("MERCHANT_SHOW")
-visitWatcher:SetScript("OnEvent", function()
-	soldThisVisit = 0
+visitWatcher:RegisterEvent("MERCHANT_CLOSED")
+visitWatcher:SetScript("OnEvent", function(_, event)
+	merchantOpen = event == "MERCHANT_SHOW"
+	if merchantOpen then
+		soldThisVisit = 0
+	end
 end)
 
 function Module:MERCHANT_SHOW_SELLJUNK()
-	if not C.Automation.SellJunk or not (C_MerchantFrame and C_MerchantFrame.SellAllJunkItems) then
+	if not C.Automation.SellJunk then
 		return
 	end
-	-- Reset here too, since the order the two MERCHANT_SHOW listeners run in is
+	-- Set here too, since the order the two MERCHANT_SHOW listeners run in is
 	-- not fixed and the first sale happens right away.
+	merchantOpen = true
 	soldThisVisit = 0
 	K.SellGreyItems()
 end
