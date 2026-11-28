@@ -198,8 +198,6 @@ K.ConfigDefaults = {
 			FocusWidth = 208,
 			FocusHeight = 24,
 		},
-	},
-
 
 		-- Distance to the target as a band of yards, tinted by what of yours reaches
 		RangeDisplay = {
@@ -211,6 +209,8 @@ K.ConfigDefaults = {
 			Height = 22,
 			FontSize = 12,
 		},
+	},
+
 	Minimap = {
 		Enable = true,
 		Size = 200,
