@@ -741,9 +741,9 @@ GUI.schema = {
 				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "FocusHeight" }, min = 12, max = 50, step = 1, reload = true, dependsOn = CASTBAR_DEP },
 			}),
 			ExtraButton(L["Swing Timer"], "UF_Swing", SwingControls(), L["Main hand, off hand and ranged swing bars, each on its own mover."]),
+			ExtraButton(L["Range Display"], "UF_Range", RangeControls(), L["How far your target is, tinted by what of yours reaches it."]),
 
 			{ kind = "header", label = L["Click to Focus"] },
-			ExtraButton(L["Range Display"], "UF_Range", RangeControls(), L["How far your target is, tinted by what of yours reaches it."]),
 			{ kind = "dropdown", label = L["Set Focus On"], path = { "Misc", "FocusModifier" }, reload = true, options = {
 				{ text = L["Off"], value = "None" },
 				{ text = L["Shift Click"], value = "Shift" },
