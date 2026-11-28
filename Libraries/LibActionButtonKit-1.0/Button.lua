@@ -34,6 +34,7 @@ Kit.Button = Button
 
 local DEFAULT_SIZE = 36
 local FLYOUT_ARROW_ATLAS = "UI-Journeys-Delve-Arrow-Big-Left"
+local LEVEL_LINK_LOCK_ATLAS = "QuestSharing-Padlock"
 
 -- Option defaults. A host passes only what it changes.
 Kit.defaults = {
@@ -44,6 +45,9 @@ Kit.defaults = {
 	macroNameLength = nil, -- characters of the macro name to show, nil for all
 	showHotKey = true,
 	bindingName = nil,
+	-- Countdown numbers on the cooldown. nil follows the game's
+	-- countdownForCooldowns setting, true or false forces them on or off.
+	countdownNumbers = nil,
 	colors = {
 		range = { 0.8, 0.1, 0.1 },
 		mana = { 0.5, 0.5, 1.0 },
@@ -109,6 +113,11 @@ local function BuildRegions(button)
 	button.chargeCooldown = NewCooldown(button, true)
 	button.chargeCooldown:SetDrawSwipe(false)
 	button.lossOfControlCooldown = NewCooldown(button, false)
+	-- Only the main cooldown shows countdown numbers (Update.CountdownNumbers). The
+	-- game's ActionButtonTemplate hides them on these two, so a recharge or a stun
+	-- never stacks a second number over the first.
+	button.chargeCooldown:SetHideCountdownNumbers(true)
+	button.lossOfControlCooldown:SetHideCountdownNumbers(true)
 
 	-- Text sits on its own frame above the cooldowns so a swipe never covers it.
 	local text = CreateFrame("Frame", nil, button)
@@ -153,6 +162,16 @@ local function BuildRegions(button)
 	arrow:Hide()
 	button.FlyoutArrow = arrow
 
+	-- A padlock over an action that level link has locked, the game's own art.
+	-- Left empty on a client without that atlas, the grey icon still shows it.
+	local lock = text:CreateTexture(nil, "OVERLAY")
+	lock:SetPoint("CENTER")
+	if hasAtlas and C_Texture.GetAtlasInfo(LEVEL_LINK_LOCK_ATLAS) then
+		lock:SetAtlas(LEVEL_LINK_LOCK_ATLAS, true)
+	end
+	lock:Hide()
+	button.LevelLinkLock = lock
+
 	button:SetNormalTexture(0)
 	button:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
 	button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -164,18 +183,63 @@ end
 -- Scripts
 -- ---------------------------------------------------------------------------
 
-local function OnEnter(self)
+local function SetTooltip(self)
 	local data = Kit.data[self]
 	local slot = data and data.slot
 	if not slot or GameTooltip:IsForbidden() then
-		return
+		return false
 	end
 	_G.GameTooltip_SetDefaultAnchor(GameTooltip, self)
 	GameTooltip:SetAction(slot)
 	GameTooltip:Show()
+	return true
+end
+
+-- The tooltip is set again on a short timer while it stays on a button, as the
+-- game's own buttons do, so a cooldown counting down, a page change or a stun
+-- shows without moving the pointer. The game's buttons do this through an
+-- UpdateTooltip field that the tooltip calls. That field would be a library
+-- value called from Blizzard code, so this library runs its own timer instead.
+local TOOLTIP_UPDATE_TIME = _G.TOOLTIP_UPDATE_TIME or 0.2
+local tooltipTimer = CreateFrame("Frame")
+tooltipTimer:Hide()
+local tooltipOwner
+local tooltipElapsed = 0
+
+local function StopTooltipTimer()
+	tooltipOwner = nil
+	tooltipTimer:Hide()
+end
+
+tooltipTimer:SetScript("OnUpdate", function(_, elapsed)
+	tooltipElapsed = tooltipElapsed + elapsed
+	if tooltipElapsed < TOOLTIP_UPDATE_TIME then
+		return
+	end
+	tooltipElapsed = 0
+	-- Stop once the tooltip is gone or belongs to something else, so a host that
+	-- hides or takes over the tooltip is never overruled.
+	if GameTooltip:IsForbidden() or not GameTooltip:IsShown() or GameTooltip:GetOwner() ~= tooltipOwner then
+		StopTooltipTimer()
+		return
+	end
+	if not SetTooltip(tooltipOwner) then
+		StopTooltipTimer()
+	end
+end)
+
+local function OnEnter(self)
+	if SetTooltip(self) then
+		tooltipOwner = self
+		tooltipElapsed = 0
+		tooltipTimer:Show()
+	end
 end
 
 local function OnLeave(self)
+	if tooltipOwner == self then
+		StopTooltipTimer()
+	end
 	if not GameTooltip:IsForbidden() and GameTooltip:GetOwner() == self then
 		GameTooltip:Hide()
 	end

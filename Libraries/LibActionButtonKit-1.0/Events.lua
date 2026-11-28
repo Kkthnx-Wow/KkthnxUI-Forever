@@ -263,6 +263,13 @@ function handlers.ACTIONBAR_HIDEGRID()
 	Update.SetDragging(false)
 end
 
+-- The game's "show numbers for cooldowns" setting.
+function handlers.CVAR_UPDATE(name)
+	if name == "countdownForCooldowns" then
+		ForAll(Update.CountdownNumbers)
+	end
+end
+
 function handlers.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW(spellID)
 	ForAll(Update.Glow, spellID, true)
 end

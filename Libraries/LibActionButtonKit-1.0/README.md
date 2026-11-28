@@ -59,11 +59,12 @@ LibActionButtonKit does that with three rules.
 | Feature | Detected by | Fallback |
 |---|---|---|
 | Usable updates | `ACTION_USABLE_CHANGED` event exists | `ACTIONBAR_UPDATE_USABLE` and a full refresh |
-| Range updates | `C_ActionBar.EnableActionRangeCheck` | Poll `IsActionInRange` on a throttle while a target exists |
+| Range updates | `C_ActionBar.EnableActionRangeCheck` | Poll `IsActionInRange` every 0.2 seconds for every shown slot |
 | Cooldown duration objects | `C_ActionBar.GetActionCooldownDuration` and `Cooldown.SetCooldownFromDurationObject` | `GetActionCooldown` and `SetCooldown` |
 | Proc glow state | `C_SpellActivationOverlay.IsSpellOverlayed` or `IsSpellOverlayed` | Events only, no state on refresh |
 | Flyouts | `SpellFlyout` | Flyout actions show their icon and do nothing on click |
 | Press and hold spells | `C_Spell.IsPressHoldReleaseSpell` | Off |
+| Level link lock | `C_LevelLink.IsActionLocked` | Off |
 
 Every row is checked once at load. A missing API turns its feature off and the
 rest of the library keeps working.
@@ -185,9 +186,9 @@ LibActionButtonKit-1.0/
 ### The button
 
 A `CheckButton` created with `SecureActionButtonTemplate` only. The library
-creates its own regions (`Icon`, `Cooldown`, `ChargeCooldown`,
-`LossOfControlCooldown`, `Count`, `HotKey`, `Name`, `Flash`, `Border`,
-`NewAction`) instead of inheriting `ActionButtonTemplate`. That template carries
+creates its own regions (`icon`, `cooldown`, `chargeCooldown`,
+`lossOfControlCooldown`, `Count`, `HotKey`, `Name`, `Flash`, `Border`,
+`FlyoutArrow`, `LevelLinkLock`) instead of inheriting `ActionButtonTemplate`. That template carries
 Blizzard's mixin and an `OnAttributeChanged` script that runs Blizzard's flyout
 code on our frame, which is exactly the kind of shared state the library must not
 touch. Building the regions also makes the button identical on every client.
@@ -217,9 +218,29 @@ combat start and end) walk the active buttons once.
 
 ### Updates
 
-`Update.lua` has one function per concern (`Icon`, `Cooldown`, `Count`, `Usable`,
-`Range`, `Checked`, `Flash`, `Glow`, `Text`, `Equipped`, `Grid`). Each takes a
-button, reads its slot, and draws. `Refresh(button)` runs them all. Every function
+`Update.lua` has one function per concern (`Icon`, `Visibility`, `Cooldown`,
+`CountdownNumbers`, `Count`, `Text`, `HotKey`, `Tint`, `Usable`, `LevelLink`,
+`Range`, `Checked`, `Flash`, `Equipped`, `Glow`, `FlyoutArrow`). Each takes a
+button, reads its slot, and draws.
+
+Countdown numbers show on the main cooldown only. The charge and loss of
+control cooldowns always hide theirs, as the game's `ActionButtonTemplate`
+does. The main cooldown follows the `countdownForCooldowns` setting unless the
+host sets `countdownNumbers`.
+
+An action that level link has locked is drawn desaturated with the
+`LevelLinkLock` padlock, checked on every usable update the way the game's
+`UpdateUsable` does, since the lock has no event of its own. The library owns
+the icon's desaturation.
+
+### Tooltip
+
+The tooltip is set again every `TOOLTIP_UPDATE_TIME` (0.2 seconds) while it
+stays on a button, so a cooldown, page change or stun shows without moving the
+pointer. The game's buttons get this from an `UpdateTooltip` field that the
+tooltip calls. That would be a library function called from Blizzard code, so
+the library runs its own timer instead, and stops it as soon as the tooltip is
+hidden or belongs to another frame. `Refresh(button)` runs them all. Every function
 that can receive a secret value passes it straight to a widget method that
 accepts secrets and never compares or does arithmetic on it.
 
@@ -290,6 +311,7 @@ Options
 | `macroNameLength` | `nil` | Characters of the macro name to show, `nil` for all |
 | `showHotKey` | `true` | Hotkey text |
 | `bindingName` | `nil` | Binding command whose key is shown as the hotkey |
+| `countdownNumbers` | `nil` | Countdown numbers on the cooldown, `nil` follows the game setting |
 
 ## Taint rules
 

@@ -9,7 +9,7 @@
 	Design and the source each rule rests on: README.md next to this file.
 -----------------------------------------------------------------------------]]
 
-local MAJOR, MINOR = "LibActionButtonKit-1.0", 1
+local MAJOR, MINOR = "LibActionButtonKit-1.0", 2
 
 local Kit = LibStub:NewLibrary(MAJOR, MINOR)
 if not Kit then
@@ -21,6 +21,7 @@ local pairs, pcall = pairs, pcall
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local C_ActionBar = C_ActionBar
+local C_LevelLink = C_LevelLink
 
 -- ---------------------------------------------------------------------------
 -- Private state
@@ -70,6 +71,8 @@ Kit.api = {
 	EnableActionRangeCheck = C_ActionBar and C_ActionBar.EnableActionRangeCheck,
 	PickupAction = Pick("PickupAction"),
 	PlaceAction = Pick("PlaceAction"),
+	-- Level link: an action the party level sync has locked.
+	IsActionLocked = C_LevelLink and C_LevelLink.IsActionLocked,
 }
 
 local api = Kit.api
@@ -83,6 +86,8 @@ Kit.features = {
 	rangeEvent = api.EnableActionRangeCheck ~= nil,
 	-- 12.x hands cooldowns out as duration objects that may hold secret values.
 	durationObjects = api.GetActionCooldownDuration ~= nil,
+	-- An action locked by level link is drawn grey with a padlock.
+	levelLink = api.IsActionLocked ~= nil,
 }
 
 -- One frame for the combat queue below, also used once here to ask whether the

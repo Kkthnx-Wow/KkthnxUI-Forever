@@ -18,6 +18,7 @@ end
 
 local pairs, type, next, setmetatable = pairs, type, next, setmetatable
 local GetBindingKey, GetBindingText = GetBindingKey, GetBindingText
+local GetCVarBool = GetCVarBool
 local CreateColor = CreateColor
 local C_Timer = C_Timer
 
@@ -193,6 +194,18 @@ function Update.Cooldown(button)
 	LossOfControl(button, slot)
 end
 
+-- Countdown numbers on the main cooldown, set the way the game's
+-- ActionButton_UpdateCooldownNumberHidden does. The game sets this on every
+-- button itself, so the widget's own default is never relied on.
+function Update.CountdownNumbers(button)
+	local _, buttonData = SlotOf(button)
+	local show = buttonData.options.countdownNumbers
+	if show == nil then
+		show = GetCVarBool("countdownForCooldowns")
+	end
+	button.cooldown:SetHideCountdownNumbers(not show)
+end
+
 -- ---------------------------------------------------------------------------
 -- Text
 -- ---------------------------------------------------------------------------
@@ -249,7 +262,8 @@ function Update.Text(button)
 	-- small button. Cut to a fixed length instead, and leave a secret value whole.
 	local name = button.Name
 	local length = options.macroNameLength
-	if not length or text == "" or issecretvalue(text) then
+	-- The secret test comes first, since comparing a secret with "" throws.
+	if not length or issecretvalue(text) or text == "" then
 		name:SetText(text)
 		return
 	end
@@ -357,12 +371,30 @@ function Update.Tint(button)
 	end
 end
 
+-- Level link (party sync) locks actions above the synced level. The game greys
+-- the icon and shows a padlock, and asks again on every usable update, since
+-- the lock has no event of its own. The library owns the icon's desaturation.
+-- A secret answer cannot be tested, so it counts as unlocked.
+function Update.LevelLink(button)
+	local slot = SlotOf(button)
+	local locked = false
+	if features.levelLink and HasActionAt(slot) then
+		local answer = api.IsActionLocked(slot)
+		if not issecretvalue(answer) then
+			locked = answer and true or false
+		end
+	end
+	button.icon:SetDesaturated(locked)
+	button.LevelLinkLock:SetShown(locked)
+end
+
 -- From ACTION_USABLE_CHANGED (values given) or a full refresh (values nil, so
 -- the game is asked).
 function Update.Usable(button, usable, noMana)
 	local _, buttonData = SlotOf(button)
 	buttonData.usable, buttonData.noMana = usable, noMana
 	Update.Tint(button)
+	Update.LevelLink(button)
 end
 
 -- inRange: true, false, or nil for an action without a range.
@@ -517,6 +549,7 @@ function Update.Refresh(button)
 	Update.Icon(button)
 	Update.Visibility(button)
 	Update.Cooldown(button)
+	Update.CountdownNumbers(button)
 	Update.Count(button)
 	Update.Text(button)
 	Update.HotKey(button)
