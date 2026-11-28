@@ -114,8 +114,8 @@ function Module:SetupBank()
 	deposit:Hide()
 	f.Deposit = deposit
 
-	K.CreateMover(f, "Bank", L["Bank"], { "TOPLEFT", UIParent, "TOPLEFT", 60, -60 }, f:GetWidth(), f:GetHeight())
-	K.EnableFrameDrag(f)
+	-- No mover. Dragged by itself, and right-clicking its close button puts it back.
+	K.MakeWindowDraggable(f, "BankWindow", { "TOPLEFT", UIParent, "TOPLEFT", 60, -60 }, "Bank")
 
 	-- Per character gold breakdown on hover of the money text.
 	if self.AttachGoldTooltip then

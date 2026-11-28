@@ -225,7 +225,15 @@ local function FullSlotButton(f)
 	local art = button:CreateTexture(nil, "ARTWORK")
 	art:SetPoint("TOPLEFT", 1, -1)
 	art:SetPoint("BOTTOMRIGHT", -1, 1)
-	art:SetAtlas("bags-item-slot64")
+	-- The keyring window shows the key chain slot, the same as its empty slots.
+	local keyringOnly = f.bags and #f.bags == 1 and f.bags[1] == KEYRING_BAG
+	art:SetAtlas(keyringOnly and "bags-item-slot-keychain" or "bags-item-slot64")
+	if keyringOnly then
+		-- The same 8% crop as the keyring's empty slots (Slots.lua), past its bevel.
+		local left, top, _, bottom, right = art:GetTexCoord()
+		local dx, dy = (right - left) * 0.08, (bottom - top) * 0.08
+		art:SetTexCoord(left + dx, right - dx, top + dy, bottom - dy)
+	end
 	local text = button:CreateFontString(nil, "OVERLAY")
 	K.SetFont(text, 14, K.FontOutlineStyle())
 	text:SetPoint("CENTER", 0, 0)
@@ -732,9 +740,28 @@ function Module:CreateContainer(name, title, bags, perRow)
 	-- tall button at y -9 shares its centre.
 	local close = CreateFrame("Button", name .. "Close", f, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -MARGIN, -9)
-	close:SetScript("OnClick", function()
+	-- Left click closes, right click puts a dragged window back at its default
+	-- spot. A window can swap what a left click does through close.onClose.
+	close.onClose = function()
 		Module:CloseAll()
+	end
+	close:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	close:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then
+			K.ResetWindowPosition(f)
+			-- The same click the game's own option buttons make, so the reset is heard.
+			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		else
+			self.onClose()
+		end
 	end)
+	close:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(L["Close"], 1, 1, 1)
+		GameTooltip:AddLine(L["Right-click to put this window back in its default place."], nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	close:HookScript("OnLeave", GameTooltip_Hide)
 	K.SkinCloseButton(close)
 	-- Reachable by the Gamepad UI cursor, with B on the close button.
 	K.RegisterGamepadFrame(f, close)
@@ -1072,14 +1099,9 @@ function Module:OpenKeyring()
 	local keyring = self.KeyringFrame
 	if keyring then
 		keyring:Show()
+		-- Pinned by its top right corner, so laying it out keeps the right edge
+		-- against the inventory window where the default position put it.
 		self:LayoutContainer(keyring)
-		-- The window hangs off its mover by the top left corner, so the mover takes the
-		-- window's real size once it is laid out. That keeps the right edge, which is
-		-- what sits against the inventory window, where the default position put it.
-		local mover = keyring.KKUI_Mover
-		if mover then
-			mover:SetSize(keyring:GetSize())
-		end
 	end
 end
 
@@ -1286,15 +1308,14 @@ function Module:OnEnable()
 	local mainBags = detach and { 0, 1, 2, 3, 4 } or self.BagIDs
 
 	self.BagFrame = self:CreateContainer("KKUI_BagFrame", L["Inventory"], mainBags, C.Bags.BagsPerRow)
-	K.CreateMover(self.BagFrame, "Bags", L["Inventory"], { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -SideBarsWidth(), 100 }, self.BagFrame:GetWidth(), self.BagFrame:GetHeight())
-	K.EnableFrameDrag(self.BagFrame)
+	-- No mover. Dragged by itself, and right-clicking its close button puts it back.
+	K.MakeWindowDraggable(self.BagFrame, "BagsWindow", { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -SideBarsWidth(), 100 }, "Bags")
 
 	if detach then
 		local reagent = self:CreateContainer("KKUI_ReagentFrame", L["Reagent Bag"], { REAGENT_BAG }, C.Bags.BagsPerRow)
 		reagent.noCategories = true
 		self.ReagentFrame = reagent
-		K.CreateMover(reagent, "ReagentBags", L["Reagent Bag"], { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -SideBarsWidth(), 100 + self.BagFrame:GetHeight() + 10 }, reagent:GetWidth(), reagent:GetHeight())
-		K.EnableFrameDrag(reagent)
+		K.MakeWindowDraggable(reagent, "ReagentWindow", { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -SideBarsWidth(), 100 + self.BagFrame:GetHeight() + 10 }, "ReagentBags")
 	end
 
 	-- The keyring gets its own small window where the game has one, flat since it
@@ -1308,14 +1329,13 @@ function Module:OnEnable()
 		-- Its close button closes just this window, not the inventory beside it.
 		local close = _G["KKUI_KeyringFrameClose"]
 		if close then
-			close:SetScript("OnClick", function()
+			close.onClose = function()
 				Module:CloseKeyring()
-			end)
+			end
 		end
 		self.KeyringFrame = keyring
 		-- Opens just left of the inventory window with the two tops level.
-		K.CreateMover(keyring, "Keyring", L["Keyring"], { "TOPRIGHT", self.BagFrame, "TOPLEFT", -10, 0 }, keyring:GetWidth(), keyring:GetHeight())
-		K.EnableFrameDrag(keyring)
+		K.MakeWindowDraggable(keyring, "KeyringWindow", { "TOPRIGHT", self.BagFrame, "TOPLEFT", -10, 0 }, "Keyring")
 	end
 
 	-- The bag slot strip lives on the bag window and starts at its saved state.

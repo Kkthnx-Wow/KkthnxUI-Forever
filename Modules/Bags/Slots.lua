@@ -123,6 +123,13 @@ local function Skin(button)
 		button.Count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
 	end
 
+	-- The junk coin sits top-left in the template, under our item level. Top-right
+	-- only holds the favourite star, which junk does not carry.
+	if button.JunkIcon then
+		button.JunkIcon:ClearAllPoints()
+		button.JunkIcon:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -1)
+	end
+
 	if button.Cooldown then
 		button.Cooldown:ClearAllPoints()
 		button.Cooldown:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
@@ -420,9 +427,10 @@ function Module:UpdateSlot(button, bag, slot)
 		-- Empty slots show a greyed bag icon, the way the game's combined bags do.
 		-- A special bag (quiver, ammo pouch, soul bag) only takes one kind of item,
 		-- so it shows its own icon, and every general slot shows the backpack one.
-		-- The keyring keeps the plain slot art.
+		-- The keyring (bag -1 on Forever) has its own key chain slot art instead.
+		local keyring = bag == Module.KeyringBag
 		local bagIcon
-		if empty and bag >= -1 then
+		if empty and bag >= -1 and not keyring then
 			local _, family = C_Container.GetContainerNumFreeSlots(bag)
 			if family and family ~= 0 and bag > 0 then
 				bagIcon = GetInventoryItemTexture("player", C_Container.ContainerIDToInventoryID(bag))
@@ -431,8 +439,18 @@ function Module:UpdateSlot(button, bag, slot)
 		end
 		if empty and empty.SetAtlas then
 			-- Under a bag icon the game uses its darker blank slot art.
-			empty:SetAtlas(bagIcon and "bags-item-slot-blank" or "bags-item-slot64")
-			empty:SetTexCoord(0, 1, 0, 1)
+			-- SetAtlas sets the atlas's own coordinates and replaces the item crop, so
+			-- nothing is reset after it. A 0 to 1 reset here showed the key chain and
+			-- blank art, which are single cells of a sheet, as the whole sheet shrunk.
+			empty:SetAtlas((keyring and "bags-item-slot-keychain") or (bagIcon and "bags-item-slot-blank") or "bags-item-slot64")
+			if keyring then
+				-- The key chain art carries its own bevel a little inside its edge,
+				-- which left a dark ring inside our border and a small emblem. Cropped
+				-- inside its own cell by the same 8% the item icons lose.
+				local left, top, _, bottom, right = empty:GetTexCoord()
+				local dx, dy = (right - left) * 0.08, (bottom - top) * 0.08
+				empty:SetTexCoord(left + dx, right - dx, top + dy, bottom - dy)
+			end
 			empty:Show()
 		end
 		SetItemButtonCount(button, 0)

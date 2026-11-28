@@ -305,6 +305,8 @@ end
 -- Each change remembers the saved position it replaced, so Undo can put it back.
 -- false stands for "had no saved position", which restores the default.
 local undo = {}
+-- Set further down with the draggable windows, which Revert and Reset place too.
+local PlaceAllWindows
 local sessionStart -- every saved position as move mode opened, for Revert
 
 local function CopyEntry(entry)
@@ -387,6 +389,7 @@ local function Revert()
 	for _, mover in ipairs(moverOrder) do
 		RestorePosition(mover)
 	end
+	PlaceAllWindows()
 	undo = {}
 	RefreshPanel()
 end
@@ -910,46 +913,95 @@ end
 -- loot window moves. The drag moves the frame, then on release its mover is
 -- slid underneath and the position saved through the normal mover storage, so it
 -- survives a reload and still resets from the Move UI panel.
-function K.EnableFrameDrag(frame)
-	local mover = frame.KKUI_Mover
-	if not mover then
+-- ---------------------------------------------------------------------------
+-- Draggable windows
+-- ---------------------------------------------------------------------------
+-- Windows such as the bags and the bank have no mover. They open at a default
+-- spot, are dragged by themselves, and stay where they were dropped. The spot is
+-- kept in the same per profile store as the movers, so profile export and import,
+-- Reset Positions and Revert all cover it. A window is always pinned by its
+-- default's point, so it keeps growing the same way however far it is dragged
+-- (the inventory grows up from its bottom right, the bank down from its top left).
+
+local windows = {}
+
+local function PlaceWindow(frame)
+	local saved = Store()[frame.windowKey]
+	local default = frame.windowDefault
+	if saved and saved.point then
+		Place(frame, saved.point, saved.x or 0, saved.y or 0)
+	else
+		frame:ClearAllPoints()
+		frame:SetPoint(default[1], default[2] or UIParent, default[3] or default[1], default[4] or 0, default[5] or 0)
+	end
+end
+
+local function SaveWindow(frame)
+	local point = frame.windowDefault[1]
+	local x, y = OffsetFor(frame, point)
+	x, y = Place(frame, point, x, y)
+	Store()[frame.windowKey] = { point = point, x = x, y = y }
+end
+
+-- Anchoring a window that holds item buttons waits for the fight to end.
+local function WhenOutOfCombat(frame, key, func)
+	if InCombatLockdown() then
+		K.DeferCombat(key .. frame.windowKey, function()
+			func(frame)
+		end)
 		return
 	end
+	func(frame)
+end
+
+-- key names the saved spot, default is a SetPoint list for the spot it opens at.
+-- oldKey is the mover the window used to have, whose saved entries are dropped
+-- from every profile. They were measured from the mover box, not the window.
+function K.MakeWindowDraggable(frame, key, default, oldKey)
+	if oldKey and KkthnxUIDB.movers then
+		for _, store in pairs(KkthnxUIDB.movers) do
+			if type(store) == "table" then
+				store[oldKey] = nil
+			end
+		end
+	end
+	frame.windowKey = key
+	frame.windowDefault = default
+	windows[#windows + 1] = frame
+
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetClampedToScreen(true)
 	frame:SetScript("OnDragStart", function(self)
-		if InCombatLockdown() or editing then
+		if InCombatLockdown() then
 			return
 		end
 		self:StartMoving()
 	end)
-	-- Match the mover to the frame's new corner, then persist by its own point
-	-- and re-anchor the frame to the mover as usual.
-	local function Settle()
-		local left, top = frame:GetLeft(), frame:GetTop()
-		if not left then
-			return
-		end
-		mover:ClearAllPoints()
-		mover:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-		local point = CurrentPoint(mover)
-		local ox, oy = OffsetFor(mover, point)
-		ApplyOffset(mover, ox, oy, point)
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", mover, "TOPLEFT", 0, 0)
-	end
 	frame:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
-		-- A drag started out of combat can end in it. Re-anchoring a frame that
-		-- holds item buttons waits for the fight to end.
-		if InCombatLockdown() then
-			K.DeferCombat(Settle, Settle)
-			return
-		end
-		Settle()
+		-- StartMoving marks a named frame as placed by the user, and the client
+		-- would then restore it from its own layout file over ours.
+		self:SetUserPlaced(false)
+		WhenOutOfCombat(self, "WindowSave", SaveWindow)
 	end)
+	PlaceWindow(frame)
+end
+
+-- Forget a window's spot and put it back at its default.
+function K.ResetWindowPosition(frame)
+	if not frame.windowKey then
+		return
+	end
+	Store()[frame.windowKey] = nil
+	WhenOutOfCombat(frame, "WindowReset", PlaceWindow)
+end
+
+function PlaceAllWindows()
+	for _, frame in ipairs(windows) do
+		WhenOutOfCombat(frame, "WindowReset", PlaceWindow)
+	end
 end
 
 -- Ordered list of { key, label } for the config GUI mover list.
@@ -1445,6 +1497,7 @@ function K.ResetMovers()
 	for _, mover in ipairs(moverOrder) do
 		RestorePosition(mover)
 	end
+	PlaceAllWindows()
 	undo = {}
 	RefreshPanel()
 	if popupTarget then
