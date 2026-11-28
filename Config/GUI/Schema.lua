@@ -518,6 +518,7 @@ GUI.schema = {
 			{ kind = "dropdown", label = L["Font"], path = { "General", "Font" }, options = MediaOptions(C.Media.Fonts), reload = true },
 			{ kind = "check", label = L["Font Outline"], path = { "General", "FontOutline" }, reload = true, tooltip = L["Draw a thin outline around the addon text so it stays readable on bright backgrounds."] },
 			{ kind = "check", label = L["Welcome Message"], path = { "General", "WelcomeMessage" }, tooltip = L["Print the version and a short tip in chat when you log in."] },
+			{ kind = "check", label = L["New Version Notice"], path = { "General", "VersionCheck" }, reload = true, since = "1.1.3", tooltip = L["Print one line in chat when someone in your guild or group runs a newer KkthnxUI. Your version is shared with them the same way, as a hidden addon message outside combat."] },
 			{ kind = "button", label = L["Run Setup"], since = "1.1.3", tooltip = L["Open the setup wizard for this character. Each character gets it once on its first login. Also /kk install."], onClick = function()
 				if K.GUI and K.GUI.Hide then
 					K.GUI.Hide()

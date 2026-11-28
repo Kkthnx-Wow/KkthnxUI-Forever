@@ -20,6 +20,7 @@ K.ConfigDefaults = {
 		Font = "Normal",
 		FontOutline = true,
 		WelcomeMessage = true,
+		VersionCheck = true, -- tell me when a guild or group member runs a newer version
 		CoordPrecision = "Game", -- Game follows the game's coordinates setting, Tenths and Whole force one
 	},
 
