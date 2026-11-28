@@ -332,7 +332,10 @@ end
 -- Item level for gear only. Cloth and potions have a level too, but it means
 -- nothing on a roll. An item the client has not loaded yet fills in once it
 -- arrives, if the row still shows that roll.
-local function SetItemLevel(row, link, r, g, b)
+-- retried is set on the call made after the load, so a level that stays nil or
+-- secret once loaded ends there instead of asking for a load that has already
+-- happened, over and over.
+local function SetItemLevel(row, link, r, g, b, retried)
 	row.level:SetText("")
 	if not (link and GetDetailedItemLevelInfo) or (IsEquippableItem and not IsEquippableItem(link)) then
 		return
@@ -345,11 +348,11 @@ local function SetItemLevel(row, link, r, g, b)
 		end
 		return
 	end
-	if Item then
+	if Item and not retried then
 		local rollID = row.rollID
 		Item:CreateFromItemLink(link):ContinueOnItemLoad(function()
 			if row.rollID == rollID then
-				SetItemLevel(row, link, r, g, b)
+				SetItemLevel(row, link, r, g, b, true)
 			end
 		end)
 	end

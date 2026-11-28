@@ -133,6 +133,20 @@ local function GroupChannel()
 	end
 end
 
+-- Sent once combat ends, or after a short wait when the lock is not combat,
+-- since then PLAYER_REGEN_ENABLED may not come for a long time.
+local function Queue(channel)
+	pending[channel] = true
+	Module:RegisterEvent("PLAYER_REGEN_ENABLED", "FlushPending")
+	if not retryQueued then
+		retryQueued = true
+		C_Timer.After(RETRY, function()
+			retryQueued = false
+			Module:FlushPending()
+		end)
+	end
+end
+
 local function Send(channel)
 	if not channel then
 		return
@@ -142,25 +156,19 @@ local function Send(channel)
 		return
 	end
 	if not CanSend() then
-		-- Sent once combat ends, or after a short wait when the lock is not
-		-- combat, since then PLAYER_REGEN_ENABLED may not come for a long time.
-		pending[channel] = true
-		Module:RegisterEvent("PLAYER_REGEN_ENABLED", "FlushPending")
-		if not retryQueued then
-			retryQueued = true
-			C_Timer.After(RETRY, function()
-				retryQueued = false
-				Module:FlushPending()
-			end)
-		end
+		Queue(channel)
 		return
 	end
-	-- The game answers with a result code rather than an error. Anything but
-	-- success leaves the channel free, so the next chance tries again.
+	-- The game answers with a result code rather than an error. Success marks
+	-- the channel sent. A throttle or lockdown is tried again shortly, since the
+	-- login broadcast is sent only once. Anything else (not in a group or guild)
+	-- is dropped until the next natural chance.
 	local result = C_ChatInfo.SendAddonMessage(PREFIX, FORMAT .. ":" .. K.Version, channel)
-	local success = Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0
-	if result == nil or result == success then
+	local codes = Enum.SendAddonMessageResult
+	if result == nil or result == (codes and codes.Success or 0) then
 		lastSent[channel] = now
+	elseif codes and (result == codes.AddonMessageThrottle or result == codes.ChannelThrottle or result == codes.AddOnMessageLockdown) then
+		Queue(channel)
 	end
 end
 

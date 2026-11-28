@@ -194,7 +194,8 @@ local function StartSwing(bar, swingDuration)
 	bar.duration:SetTimeFromStart(GetTime(), swingDuration)
 	bar.swinging = true
 	Arm(bar, swingDuration)
-	if bar.spark then
+	-- The option is live, so it is read here rather than trusted from build time.
+	if bar.spark and C.Unitframe.Swing.Spark then
 		bar.spark:Show()
 	end
 	Refresh(bar)

@@ -195,13 +195,17 @@ function OnGroupLootUpdate(self)
 	if not IsActive() then
 		return
 	end
-	local yOffset = GetStackYOffset()
+	-- Each roll frame owns reservedSize of the column, as in Blizzard's own stack,
+	-- plus the user's gap. The gap used to be a multiplier on reservedSize, which
+	-- at the default 0 put frames 60 apart and overlapped the 76 tall art.
+	local dir = POSITION == "TOP" and -1 or 1
+	local gap = C.AlertFrames.StackSpacing or 0
 	local lastIdx
 	for i = 1, self.maxIndex do
 		local frame = self.rollFrames[i]
 		if frame then
 			frame:ClearAllPoints()
-			frame:SetPoint("CENTER", self, POSITION, 0, self.reservedSize * (i - 1 + 0.5) * yOffset / 10)
+			frame:SetPoint("CENTER", self, POSITION, 0, dir * (self.reservedSize * (i - 0.5) + (i - 1) * gap))
 			lastIdx = i
 		end
 	end

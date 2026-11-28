@@ -62,14 +62,6 @@ local IsSecret = K.IsSecret
 local C_Reputation_GetWatchedFactionData = C_Reputation and C_Reputation.GetWatchedFactionData
 local C_GossipInfo_GetFriendshipReputation = C_GossipInfo and C_GossipInfo.GetFriendshipReputation
 
--- Midnight housing. GetCurrentHouseLevelFavor is a request, it returns nothing and
--- the client answers later with HOUSE_LEVEL_FAVOR_UPDATED, whose payload we cache.
-local C_Housing = _G.C_Housing
-local C_Housing_GetTrackedHouseGuid = C_Housing and C_Housing.GetTrackedHouseGuid
-local C_Housing_GetHouseLevelFavorForLevel = C_Housing and C_Housing.GetHouseLevelFavorForLevel
-local C_Housing_GetMaxHouseLevel = C_Housing and C_Housing.GetMaxHouseLevel
-local C_NeighborhoodInitiative = _G.C_NeighborhoodInitiative
-
 local SPARK = C.Media.Textures.Spark
 local REPORT_COOLDOWN = 10
 local INFO_COLOR = K.ColorHex("info")
@@ -89,9 +81,7 @@ local displayText = ""
 local reportLabel = ""
 local lastReport = 0
 
-local xpState, repState, honorState, housingState = {}, {}, {}, {}
--- Never filled on Forever (no housing), which keeps the housing state unavailable.
-local housingData -- luacheck: ignore 221
+local xpState, repState, honorState = {}, {}, {}
 
 local function CreateFS(parent, size)
 	local fs = parent:CreateFontString(nil, "OVERLAY")
@@ -243,10 +233,14 @@ local FADE_OUT_DELAY = 0.75
 local fadeEventFrame
 local hideTimer
 local isMouseOver = false
+-- Set from the combat events themselves. PLAYER_REGEN_DISABLED fires before the
+-- lockdown starts, so InCombatLockdown() still says false at that moment and the
+-- bar faded out as the fight began.
+local inCombat = false
 
 local function FadeForced()
 	local cfg = C.ExpRep
-	if cfg.FadeCombat and InCombatLockdown() then
+	if cfg.FadeCombat and (inCombat or InCombatLockdown()) then
 		return true
 	end
 	if cfg.FadeTarget and (UnitExists("target") or UnitExists("focus")) then
@@ -299,9 +293,18 @@ end
 local function RefreshFade()
 	if not fadeEventFrame then
 		fadeEventFrame = CreateFrame("Frame")
-		fadeEventFrame:SetScript("OnEvent", ApplyFadeState)
+		fadeEventFrame:SetScript("OnEvent", function(_, event)
+			if event == "PLAYER_REGEN_DISABLED" then
+				inCombat = true
+			elseif event == "PLAYER_REGEN_ENABLED" then
+				inCombat = false
+			end
+			ApplyFadeState()
+		end)
 	end
 	fadeEventFrame:UnregisterAllEvents()
+	-- The events may have been off for a while, so start from the real state.
+	inCombat = InCombatLockdown()
 
 	local cfg = C.ExpRep
 	if cfg.Fade then
@@ -444,63 +447,6 @@ local function BuildHonorState()
 	return true
 end
 
--- WoW Forever has no housing, so nothing here asks the server for housing favor
--- or neighbourhood initiative data. Its own UI never does either, it loads no
--- housing addon and its status bars have no house favor bar. The state builders
--- below only read, and return nothing when there is no tracked house.
-
-local function GetEndeavorProgress()
-	if not (C_NeighborhoodInitiative and C_NeighborhoodInitiative.GetNeighborhoodInitiativeInfo) then
-		return nil
-	end
-	local info = C_NeighborhoodInitiative.GetNeighborhoodInitiativeInfo()
-	if not info or not info.isLoaded or info.initiativeID == 0 then
-		return nil
-	end
-	local milestones = info.milestones
-	local maxProgress = milestones and #milestones > 0 and milestones[#milestones].requiredContributionAmount or info.progressRequired
-	if not maxProgress or maxProgress <= 0 then
-		return nil
-	end
-	local pct = (info.currentProgress or 0) / maxProgress * 100
-	return pct > 100 and 100 or pct
-end
-
-local function BuildHousingState()
-	if not (C_Housing_GetTrackedHouseGuid and C_Housing_GetHouseLevelFavorForLevel) then
-		housingState.available = nil
-		return false
-	end
-
-	local guid = C_Housing_GetTrackedHouseGuid()
-	if not guid or not housingData or housingData.houseGUID ~= guid then
-		housingState.available = nil
-		return false
-	end
-
-	local level = housingData.houseLevel or 1
-	local favor = housingData.houseFavor or 0
-	local minBar = C_Housing_GetHouseLevelFavorForLevel(level) or 0
-	local nextBar = C_Housing_GetHouseLevelFavorForLevel(level + 1) or minBar
-	local maxLevel = C_Housing_GetMaxHouseLevel and C_Housing_GetMaxHouseLevel()
-	local atMax = (maxLevel and level >= maxLevel) or nextBar <= minBar
-
-	housingState.available = true
-	housingState.level = level
-	housingState.capped = atMax
-
-	if atMax then
-		housingState.cur, housingState.max, housingState.percent, housingState.remaining = 1, 1, 100, 0
-		housingState.display = format("%s [%s %d]", _G.MAXIMUM or "Maximum", _G.LEVEL or "Level", level)
-	else
-		local cur, maxP, pct, capped, remaining = Progress(0, nextBar, favor)
-		housingState.cur, housingState.max, housingState.percent = cur, maxP, pct
-		housingState.remaining, housingState.capped = remaining, capped
-		housingState.display = format("%s - %s (%.1f%%)", K.ShortValue(cur), K.ShortValue(maxP), pct)
-	end
-	return true
-end
-
 -- ---------------------------------------------------------------------------
 -- Visible bar modes
 -- ---------------------------------------------------------------------------
@@ -550,19 +496,6 @@ local function ShowHonor()
 
 	bar.fill:SetStatusBarColor(HONOR_COLOR[1], HONOR_COLOR[2], HONOR_COLOR[3], 1)
 	SetBarValues(bar.fill, 0, honorState.max, honorState.cur)
-
-	bar.rest:Hide()
-	bar.quest:Hide()
-	bar.text:SetText(displayText)
-	bar:Show()
-end
-
-local function ShowHousing()
-	reportLabel = L["Housing Experience"]
-	displayText = housingState.display
-
-	bar.fill:SetStatusBarColor(1.0, 0.82, 0.0, 1)
-	SetBarValues(bar.fill, 0, housingState.max, housingState.cur)
 
 	bar.rest:Hide()
 	bar.quest:Hide()
@@ -721,29 +654,6 @@ local function AddHonorTooltip(addSpacing)
 	return true
 end
 
-local function AddHousingTooltip(addSpacing)
-	if not housingState.available then
-		return false
-	end
-	if addSpacing then
-		AddTooltipDivider()
-	end
-	_G.GameTooltip:AddDoubleLine(K.ColorText("accent", L["Housing Experience"]), format("%s %d", _G.LEVEL or "Level", housingState.level or 1))
-	_G.GameTooltip:AddLine(" ")
-	if housingState.capped then
-		_G.GameTooltip:AddLine(housingState.display, 1, 1, 1, true)
-	else
-		_G.GameTooltip:AddDoubleLine(L["XP"], format("%s - %s (%.1f%%)", K.ShortValue(housingState.cur), K.ShortValue(housingState.max), housingState.percent or 0), 1, 1, 1)
-		AddRemainingLine(housingState)
-	end
-
-	local endeavorPct = GetEndeavorProgress()
-	if endeavorPct then
-		_G.GameTooltip:AddDoubleLine(L["Endeavor Progress"], format("%.2f%%", endeavorPct), 1, 1, 1)
-	end
-	return true
-end
-
 -- Text is either always on, off, or only while the pointer is over the bar.
 local function UpdateTextVisibility()
 	if not bar then
@@ -767,8 +677,6 @@ local function OnEnter()
 	_G.GameTooltip:SetOwner(bar, "ANCHOR_CURSOR")
 
 	local any = AddExperienceTooltip()
-	local addedHousing = AddHousingTooltip(any)
-	any = any or addedHousing
 	local addedRep = AddReputationTooltip(any)
 	any = any or addedRep
 	local addedHonor = AddHonorTooltip(any)
@@ -812,7 +720,10 @@ local function OnMouseUp(_, button)
 	end
 	lastReport = GetTime()
 	if SendChatMessage then
-		SendChatMessage(reportLabel .. ": " .. displayText, "PARTY")
+		-- PARTY only reaches your own subgroup in a raid and fails in an instance
+		-- group, so pick the channel the group actually uses.
+		local channel = (IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT") or (IsInRaid() and "RAID") or "PARTY"
+		SendChatMessage(reportLabel .. ": " .. displayText, channel)
 	end
 end
 
@@ -828,14 +739,11 @@ local function UpdateBar(_, _, unit)
 	end
 
 	BuildExperienceState()
-	BuildHousingState()
 	BuildReputationState()
 	BuildHonorState()
 
 	if xpState.available then
 		ShowExperience()
-	elseif housingState.available then
-		ShowHousing()
 	elseif repState.available then
 		ShowReputation()
 	elseif honorState.available then

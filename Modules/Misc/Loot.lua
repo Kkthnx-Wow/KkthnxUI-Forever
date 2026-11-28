@@ -375,12 +375,8 @@ function Module:OnEnable()
 		CloseLoot()
 	end)
 
-	-- Move it like a bag window and register it with the mover system so the spot
-	-- survives a reload and resets from the Move UI panel.
+	-- Placed from the Move UI panel, so the spot survives a reload.
 	K.CreateMover(frame, "LootFrame", L["Loot Frame"] or "Loot Frame", { "TOPLEFT", UIParent, "TOPLEFT", 420, -240 }, C.Loot.Width, C.Loot.IconSize + 8)
-	if K.EnableFrameDrag then
-		K.EnableFrameDrag(frame)
-	end
 
 	-- Take the loot events off the stock window and onto ours. Escape still closes
 	-- our window because it is registered as a special frame.

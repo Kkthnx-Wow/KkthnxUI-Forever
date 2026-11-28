@@ -490,9 +490,13 @@ function Module:UpdateRoleCount()
 		return
 	end
 	local tanks, heals, damage = 0, 0, 0
-	local prefix = IsInRaid() and "raid" or "party"
-	local members = GetNumGroupMembers()
-	for i = 0, members do
+	-- raid1..raidN already include the player. A party is the player plus
+	-- party1..party(N-1). Solo still counts the player.
+	local raid = IsInRaid()
+	local prefix = raid and "raid" or "party"
+	local first = raid and 1 or 0
+	local last = raid and GetNumGroupMembers() or math.max(GetNumGroupMembers() - 1, 0)
+	for i = first, last do
 		local unit = i == 0 and "player" or (prefix .. i)
 		-- UnitGroupRolesAssigned is secret when that member's identity is
 		-- restricted, and a secret cannot be compared, so an unreadable member is

@@ -197,7 +197,7 @@ local STEPS = {
 			local themes = {
 				{ label = L["Default"], gold = false, color = { 1, 1, 1, 1 } },
 				{ label = L["Forever Gold"], gold = true },
-				{ label = L["Class Colour"], gold = false, color = { cc.r, cc.g, cc.b, 1 } },
+				{ label = L["Class Color"], gold = false, color = { cc.r, cc.g, cc.b, 1 } },
 			}
 
 			local done = Header(panel, 12, "", gold)

@@ -4,8 +4,7 @@
 	Purpose:
 		A compact, movable micro menu. The Blizzard micro buttons (character,
 		spellbook, collections, and so on) are reparented onto our own bar, sized
-		to a row, and given our border. An optional mouseover fade keeps it out of
-		the way.
+		to a row, and given our border.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]

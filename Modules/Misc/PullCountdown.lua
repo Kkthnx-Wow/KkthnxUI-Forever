@@ -76,15 +76,16 @@ function Module:Start(input)
 		K.Print(L["You must be in a group to start a pull countdown."])
 		return
 	end
-	if UnitAffectingCombat("player") then
-		K.Print(L["You can't start a pull countdown in combat."])
-		return
-	end
-
-	-- Toggle. A second /pull aborts the running timer.
+	-- Toggle. A second /pull aborts the running timer, in combat too, since a
+	-- pull that went early is exactly when it needs stopping.
 	if ticker then
 		ResetTicker()
 		SendGroup(L["Pull ABORTED!"])
+		return
+	end
+
+	if UnitAffectingCombat("player") then
+		K.Print(L["You can't start a pull countdown in combat."])
 		return
 	end
 
