@@ -8,7 +8,7 @@
 
 	Layout of KkthnxUIDB:
 		{
-			profileKeys = { ["Char - Realm"] = "ProfileName" },
+			profileKeys = { ["Player GUID"] = "ProfileName" },
 			profiles    = { ["ProfileName"] = { ...user overrides... } },
 		}
 -----------------------------------------------------------------------------]]
@@ -17,6 +17,7 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 
 local pairs = pairs
 local type = type
+local UnitGUID = UnitGUID
 local next = next
 local wipe = wipe
 
@@ -70,8 +71,41 @@ end
 -- Profile resolution
 -- ---------------------------------------------------------------------------
 
+-- Per-character records are keyed by the player GUID. The realm name is still
+-- blank when the addon loads on Forever, and the name alone is the first name,
+-- so the old "Name - Realm" key came out as "Name - " and every character with
+-- the same first name shared one profile and one setup record. The old key is
+-- kept for moving those records over and as a fallback when no GUID is known.
+local function LegacyCharKey()
+	return (K.Name or "") .. " - " .. (K.Realm or "")
+end
+K.LegacyCharKey = LegacyCharKey
+
+-- The key is settled once, at the first call, so every read and write in a
+-- session uses the same one.
+local sessionKey
 local function GetCharKey()
-	return K.Name .. " - " .. K.Realm
+	if not sessionKey then
+		local guid = UnitGUID("player")
+		sessionKey = (guid and guid ~= "") and guid or LegacyCharKey()
+	end
+	return sessionKey
+end
+K.GetCharKey = GetCharKey
+
+-- Moves one character's entry in a per-character table from the old key to the
+-- new one. The old entry is removed, so a later character with the same first
+-- name starts fresh instead of inheriting it.
+function K.MigrateCharEntry(tbl)
+	if type(tbl) ~= "table" then
+		return
+	end
+	local key, legacy = GetCharKey(), LegacyCharKey()
+	if key == legacy or tbl[key] ~= nil or tbl[legacy] == nil then
+		return
+	end
+	tbl[key] = tbl[legacy]
+	tbl[legacy] = nil
 end
 
 local activeProfileName
@@ -353,11 +387,13 @@ function K:SetupConfig()
 	KkthnxUIDB.profileKeys = KkthnxUIDB.profileKeys or {}
 	KkthnxUIDB.profiles = KkthnxUIDB.profiles or {}
 
-	local charKey = GetCharKey()
-	activeProfileName = KkthnxUIDB.profileKeys[charKey]
+	K.MigrateCharEntry(KkthnxUIDB.profileKeys)
+	K.MigrateCharEntry(KkthnxUIDB.installedChars)
+	local key = GetCharKey()
+	activeProfileName = KkthnxUIDB.profileKeys[key]
 	if not activeProfileName then
 		activeProfileName = "Default"
-		KkthnxUIDB.profileKeys[charKey] = activeProfileName
+		KkthnxUIDB.profileKeys[key] = activeProfileName
 	end
 
 	local profile = KkthnxUIDB.profiles[activeProfileName]

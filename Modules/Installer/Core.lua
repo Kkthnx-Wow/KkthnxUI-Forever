@@ -2,7 +2,7 @@
 	Addon: KkthnxUI
 	File: Modules/Installer/Core.lua
 	Purpose:
-		A first-run setup wizard. Five steps walk a new user through the addon,
+		A first-run setup wizard. Six steps walk a new user through the addon,
 		apply the chat and frame layout, and opt into a few system tweaks, then
 		reload. Nothing is changed until the user clicks an apply button, so the
 		defaults stay non-destructive. Completion is stored per install version in
@@ -15,8 +15,20 @@ local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 local Module = K:NewModule("Installer")
 
 local ipairs = ipairs
+local next = next
 local pairs = pairs
 local pcall = pcall
+local tostring = tostring
+local GetRealmName = GetRealmName
+local UnitGUID = UnitGUID
+local UnitName = UnitName
+local GetCVar = GetCVar
+local GetChannelList = GetChannelList
+local GetChatWindowInfo = GetChatWindowInfo
+local GetChatWindowMessages = GetChatWindowMessages
+local GetChatWindowChannels = GetChatWindowChannels
+local InCinematic = InCinematic
+local concat = table.concat
 local max = math.max
 local min = math.min
 local format = string.format
@@ -170,6 +182,47 @@ local STEPS = {
 		end,
 	},
 	{
+		name = L["Theme"],
+		build = function(_, panel)
+			local title = Header(panel, 15, L["Theme"], accent)
+			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+
+			local body = Body(panel, L["Pick a colour for every border. It changes straight away, and the options window can fine tune it later under General."])
+			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+
+			-- Each theme writes both settings, so picking one always replaces the
+			-- last instead of mixing with it. Forever Gold overrides the colour.
+			local cc = K.ClassColor
+			local themes = {
+				{ label = L["Default"], gold = false, color = { 1, 1, 1, 1 } },
+				{ label = L["Forever Gold"], gold = true },
+				{ label = L["Class Colour"], gold = false, color = { cc.r, cc.g, cc.b, 1 } },
+			}
+
+			local done = Header(panel, 12, "", gold)
+			local last
+			for i, theme in ipairs(themes) do
+				local b = Button(panel, 150, theme.label, function()
+					K:SetConfig({ "General", "ForeverGold" }, theme.gold)
+					if theme.color then
+						local c = theme.color
+						K:SetConfig({ "General", "BorderColor" }, { c[1], c[2], c[3], c[4] })
+					end
+					K.RefreshBorderColors()
+					done:SetText(CHECK .. " " .. K.ColorText("positive", theme.label))
+				end)
+				if i == 1 then
+					b:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -20)
+				else
+					b:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
+				end
+				last = b
+			end
+			done:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -14)
+		end,
+	},
+	{
 		name = L["System Tweaks"],
 		build = function(module, panel)
 			local title = Header(panel, 15, L["System Tweaks"], accent)
@@ -312,8 +365,16 @@ function Module:BuildFrame()
 	-- who skips setup is not shown it again at every login. /kk install reopens it.
 	-- OnHide also fires when UIParent hides (Alt+Z, a cinematic), and the window
 	-- itself is still shown then, so that is not a close.
+	-- A cinematic starting (a new character's intro) closes every open window
+	-- too, before the player has seen this one, so that close is not counted and
+	-- the window comes back when the cinematic ends.
 	f:HookScript("OnHide", function(self)
-		if not self:IsShown() then
+		if self:IsShown() then
+			return
+		end
+		if Module.cinematicPlaying then
+			Module.reopenAfterCinematic = true
+		else
 			Module:MarkInstalled()
 		end
 	end)
@@ -331,7 +392,7 @@ function Module:BuildFrame()
 	K.SkinCloseButton(close)
 	K.RegisterGamepadFrame(f, close)
 
-	-- Sidebar with the five steps.
+	-- Sidebar with the steps.
 	local nav = CreateFrame("Frame", nil, f)
 	nav:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -44)
 	nav:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, NAV_H)
@@ -414,8 +475,9 @@ end
 -- settings it applies are saved per character. Any recorded version counts as
 -- done, so an update does not put the window back on screen. /kk install
 -- reopens it. installedVersion stays account wide for the What's New baseline.
+-- The key is the one the profiles use, and Core/Config.lua moves old records.
 local function CharKey()
-	return K.Name .. " - " .. K.Realm
+	return K.GetCharKey()
 end
 
 function Module:IsInstalled()
@@ -430,18 +492,119 @@ function Module:MarkInstalled()
 	KkthnxUIDB.installedChars[CharKey()] = K.Version
 end
 
+-- /kk installinfo prints what the first-run check sees, so a report of the
+-- wizard not showing on a character can be read from chat. /kk installreset
+-- also forgets this character, so the wizard shows again on the next login.
+-- Developer output, so it stays in English.
+function Module:Debug(reset)
+	local key = CharKey()
+	if reset and KkthnxUIDB and KkthnxUIDB.installedChars then
+		KkthnxUIDB.installedChars[key] = nil
+		K.Print("Setup record cleared for '" .. key .. "'. Reload or log in again to see the wizard.")
+	end
+	local first, surname = UnitName("player")
+	K.Print(format("Setup key '%s'  installed: %s", key, tostring(self:IsInstalled())))
+	K.Print(format("Old style key '%s'  GUID now '%s'", K.LegacyCharKey(), tostring(UnitGUID("player"))))
+	K.Print(format("Name at load '%s'  now '%s'  surname '%s'", tostring(K.Name), tostring(first), tostring(surname)))
+	K.Print(format("Realm at load '%s'  now '%s'", tostring(K.Realm), tostring(GetRealmName())))
+	K.Print(format("Last setup version (account) %s  this build %s", tostring(KkthnxUIDB and KkthnxUIDB.installedVersion), K.Version))
+	local done = KkthnxUIDB and KkthnxUIDB.installedChars
+	if not done or not next(done) then
+		K.Print("No characters recorded.")
+	else
+		for charKey, version in pairs(done) do
+			local mark = charKey == key and " <- this character" or ""
+			K.Print(format("  '%s' = %s%s", charKey, tostring(version), mark))
+		end
+	end
+	self:PrintApplied()
+end
+
+-- What the setup steps leave behind, read back from the game, so a report can
+-- show which parts took and which did not.
+local CHAT_CVARS = { "chatMouseScroll", "chatStyle", "whisperMode", "colorChatNamesByClass" }
+
+function Module:PrintApplied()
+	local general = C.General or {}
+	local bc = general.BorderColor or {}
+	K.Print(format("Theme  Forever Gold %s  border colour %.2f %.2f %.2f", tostring(general.ForeverGold), bc[1] or 0, bc[2] or 0, bc[3] or 0))
+
+	local tweaks = {}
+	for _, tweak in ipairs(CVAR_TWEAKS) do
+		tweaks[#tweaks + 1] = tweak.cvar .. "=" .. tostring(GetCVar(tweak.cvar)) .. " (setup " .. tostring(tweak.value) .. ")"
+	end
+	K.Print("Game settings  " .. concat(tweaks, ", "))
+	local chatCVars = {}
+	for _, cvar in ipairs(CHAT_CVARS) do
+		chatCVars[#chatCVars + 1] = cvar .. "=" .. tostring(GetCVar(cvar))
+	end
+	K.Print("Chat settings  Chat enabled " .. tostring(C.Chat and C.Chat.Enable) .. "  " .. concat(chatCVars, ", "))
+
+	-- Joined channels, as number. name pairs.
+	local joined = {}
+	local list = { GetChannelList() }
+	for i = 1, #list, 3 do
+		joined[#joined + 1] = tostring(list[i]) .. ". " .. tostring(list[i + 1])
+	end
+	K.Print("Joined channels  " .. (#joined > 0 and concat(joined, ", ") or "none"))
+
+	-- Every chat window that is shown or docked, with what it receives.
+	for i = 1, Constants.ChatFrameConstants.MaxChatWindows do
+		local name, _, _, _, _, _, shown, _, docked = GetChatWindowInfo(i)
+		if name and name ~= "" and (shown or docked) then
+			local channels = {}
+			local raw = { GetChatWindowChannels(i) }
+			for j = 1, #raw, 2 do
+				channels[#channels + 1] = tostring(raw[j])
+			end
+			local messages = { GetChatWindowMessages(i) }
+			K.Print(format("Window %d '%s'  docked %s  channels: %s", i, name, tostring(docked), #channels > 0 and concat(channels, ", ") or "none"))
+			K.Print("    groups: " .. (#messages > 0 and concat(messages, ", ") or "none"))
+		end
+	end
+end
+
 function Module:OnEnable()
 	-- Expose for the slash command.
 	K.OpenInstaller = function()
 		Module:Open()
 	end
 
-	if not self:IsInstalled() then
-		-- Let the login settle, then greet a first-time user.
-		C_Timer.After(3, function()
-			if not Module:IsInstalled() then
-				Module:Open()
-			end
-		end)
+	if self:IsInstalled() then
+		return
 	end
+
+	-- A new character's intro cinematic starts a few seconds into the first
+	-- login, and starting it closes every open window. The window waits for the
+	-- cinematic to end, and one closed by the cinematic opens again after it.
+	-- Both callbacks fire from the game's cinematic frame. Starting comes before
+	-- it closes the other windows.
+	if EventRegistry then
+		EventRegistry:RegisterCallback("CinematicFrame.CinematicStarting", function()
+			Module.cinematicPlaying = true
+		end, Module)
+		EventRegistry:RegisterCallback("CinematicFrame.CinematicStopped", function()
+			Module.cinematicPlaying = false
+			if Module.reopenAfterCinematic and not Module:IsInstalled() then
+				Module.reopenAfterCinematic = nil
+				C_Timer.After(1, function()
+					if not Module:IsInstalled() then
+						Module:Open()
+					end
+				end)
+			end
+		end, Module)
+	end
+
+	-- Let the login settle, then greet a first-time user.
+	C_Timer.After(3, function()
+		if Module:IsInstalled() then
+			return
+		end
+		if Module.cinematicPlaying or (InCinematic and InCinematic()) then
+			Module.reopenAfterCinematic = true
+			return
+		end
+		Module:Open()
+	end)
 end

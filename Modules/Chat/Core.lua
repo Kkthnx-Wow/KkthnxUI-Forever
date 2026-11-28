@@ -1094,6 +1094,22 @@ function Module:StyleFrame(index, target)
 	end
 end
 
+-- The public channels that go to the Trade tab instead of General. Channel
+-- names are the server's base names. LocalDefense and WorldDefense stay in
+-- General. Services is a newer channel, and removing or adding a channel the
+-- server does not have is harmless.
+local PUBLIC_CHANNELS = { TRADE or "Trade", GENERAL or "General", "LookingForGroup", "GuildRecruitment", "Services" }
+
+-- Adds only the groups this client knows, so a group missing on Forever is
+-- skipped rather than registered as nothing.
+local function AddGroups(frame, groups)
+	for _, group in ipairs(groups) do
+		if ChatTypeGroup[group] then
+			frame:AddMessageGroup(group)
+		end
+	end
+end
+
 -- One-click chat layout. Reset to a single window,
 -- then dock General, Combat Log, Whispers, Trade, and Loot tabs with sensible
 -- message groups, and set a few chat CVars. Run from the installer or /kk.
@@ -1103,12 +1119,12 @@ function Module:InstallChat()
 	FCF_SetWindowName(_G.ChatFrame1, GENERAL or "General")
 	_G.ChatFrame1:Show()
 
-	-- General. Everything but trade and the recruitment channels.
+	-- General. Everything but the public chat channels, which get their own tab.
+	-- LocalDefense stays here, since a town under attack matters wherever you are
+	-- reading.
 	_G.ChatFrame1:RemoveAllMessageGroups()
-	for _, channel in ipairs({ TRADE, GENERAL, "LocalDefense", "LookingForGroup", "GuildRecruitment", "Services" }) do
-		if channel then
-			_G.ChatFrame1:RemoveChannel(channel)
-		end
+	for _, channel in ipairs(PUBLIC_CHANNELS) do
+		_G.ChatFrame1:RemoveChannel(channel)
 	end
 	local general = {
 		"SAY",
@@ -1140,46 +1156,45 @@ function Module:InstallChat()
 		"DND",
 		"IGNORED",
 		"ACHIEVEMENT",
+		"CHANNEL", -- joined and left channel notices
+		"BN_INLINE_TOAST_ALERT", -- Battle.net friends coming online and going offline
+		"TARGETICONS", -- raid marker changes
+		"PING",
 	}
-	for _, group in ipairs(general) do
-		_G.ChatFrame1:AddMessageGroup(group)
-	end
+	AddGroups(_G.ChatFrame1, general)
 
-	-- Combat log stays docked as the second tab.
+	-- Combat log stays docked as the second tab. The game resets it with gains
+	-- and crafting lines too, which the Loot tab now carries, so only the combat
+	-- side stays.
 	FCF_DockFrame(_G.ChatFrame2)
 	FCF_SetLocked(_G.ChatFrame2, true)
 	FCF_SetWindowName(_G.ChatFrame2, COMBAT_LOG or "Combat Log")
+	_G.ChatFrame2:RemoveAllMessageGroups()
+	AddGroups(_G.ChatFrame2, { "COMBAT_MISC_INFO", "PET_INFO" })
 	_G.ChatFrame2:Show()
 
 	local whispers = FCF_OpenNewWindow(L["Whispers"])
 	FCF_SetLocked(whispers, true)
 	FCF_DockFrame(whispers)
 	whispers:RemoveAllMessageGroups()
-	for _, group in ipairs({ "WHISPER", "BN_WHISPER" }) do
-		whispers:AddMessageGroup(group)
-	end
+	AddGroups(whispers, { "WHISPER", "BN_WHISPER" })
 
-	-- Trade and the general channels.
+	-- Trade, General and the other public channels.
 	local trade = FCF_OpenNewWindow(L["Trade"])
 	FCF_SetLocked(trade, true)
 	FCF_DockFrame(trade)
 	trade:RemoveAllMessageGroups()
 	-- The frame carries the channel methods now, the old global wrappers are deprecated.
-	if TRADE then
-		trade:AddChannel(TRADE)
-	end
-	if GENERAL then
-		trade:AddChannel(GENERAL)
+	for _, channel in ipairs(PUBLIC_CHANNELS) do
+		trade:AddChannel(channel)
 	end
 
-	-- Loot, money, and gains.
+	-- Loot, money, gains, and what you make or open.
 	local loot = FCF_OpenNewWindow(L["Loot"])
 	FCF_SetLocked(loot, true)
 	FCF_DockFrame(loot)
 	loot:RemoveAllMessageGroups()
-	for _, group in ipairs({ "COMBAT_XP_GAIN", "COMBAT_HONOR_GAIN", "COMBAT_FACTION_CHANGE", "LOOT", "CURRENCY", "MONEY", "SKILL" }) do
-		loot:AddMessageGroup(group)
-	end
+	AddGroups(loot, { "COMBAT_XP_GAIN", "COMBAT_HONOR_GAIN", "COMBAT_FACTION_CHANGE", "LOOT", "CURRENCY", "MONEY", "SKILL", "TRADESKILLS", "OPENING" })
 
 	-- Chat behaviour CVars.
 	SetCVar("chatMouseScroll", 1)

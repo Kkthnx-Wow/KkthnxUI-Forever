@@ -130,6 +130,7 @@ stds.wow = {
 			"UnitClassBase", "ATTACK_BUTTON_FLASH_TIME",
 			"GetQuestLogSpecialItemInfo", "IsQuestLogSpecialItemInRange",
 			"GetLootRollItemInfo", "GetLootRollItemLink", "GetLootRollTimeLeft", "GetActiveLootRollIDs", "RollOnLoot", "C_Loot",
+			"GetChatWindowInfo", "GetChatWindowMessages", "GetChatWindowChannels", "InCinematic", "GetChannelList", "ChatTypeGroup", "LE_PARTY_CATEGORY_INSTANCE",
 	},
 	globals = {
 		"KkthnxUI", "KkthnxUIDB",

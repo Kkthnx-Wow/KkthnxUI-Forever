@@ -59,6 +59,12 @@ SlashCmdList.KKTHNXUI = function(msg)
 			K.OpenInstaller()
 		end
 		return
+	elseif msg == "installinfo" or msg == "installreset" then
+		local installer = K:GetModule("Installer", true)
+		if installer and installer.Debug then
+			installer:Debug(msg == "installreset")
+		end
+		return
 	elseif msg == "chat" then
 		if K.InstallChat then
 			K.InstallChat()
