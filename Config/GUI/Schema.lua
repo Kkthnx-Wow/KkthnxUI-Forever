@@ -927,7 +927,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Chat Emojis"], path = { "Chat", "Emojis" }, since = "1.1.0", dependsOn = { "Chat", "Enable" }, tooltip = L["Show emoticons like :) and <3 and shortcodes like :heart: or :mage: as small icons in player chat."] },
 			{ kind = "header", label = L["Keywords"] },
 			{ kind = "check", label = L["Highlight Keywords"], path = { "Chat", "KeywordHighlight" }, dependsOn = { "Chat", "Enable" }, tooltip = L["Colour your name and any keywords you set wherever they appear in chat."] },
-			{ kind = "editbox", label = L["Extra Keywords"], path = { "Chat", "KeywordList" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Comma separated words to watch for. Your name is always watched."], apply = function()
+			{ kind = "list", entry = "word", name = "List_ChatKeywords", label = L["Extra Keywords"], path = { "Chat", "KeywordList" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Words and phrases to watch for. Your name is always watched."], help = L["Each entry is matched anywhere in a chat line, ignoring case."], apply = function()
 				local m = K:GetModule("Chat")
 				if m and m.RefreshKeywords then
 					m:RefreshKeywords()
@@ -1281,7 +1281,7 @@ GUI.schema = {
 				{ kind = "check", label = L["Skip Quests That Cost Gold"], path = { "AutoQuest", "SkipGoldCost" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Leave a quest for you to hand in when it asks for gold."] },
 				{ kind = "check", label = L["Accept Shared Quests"], path = { "AutoQuest", "SharedQuests" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Accept quests a party member shares with you, and confirm escort quests they start."] },
 				{ kind = "check", label = L["Share Quests"], path = { "AutoQuest", "Share" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Push accepted quests to your party."] },
-				{ kind = "editbox", label = L["Ignored NPCs"], path = { "AutoQuest", "BlockedNPCs" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Comma separated NPC IDs that auto quest leaves alone. While talking to an NPC, type /kk questblock to add or remove it."] },
+				{ kind = "list", entry = "npc", name = "List_QuestBlockedNPCs", label = L["Ignored NPCs"], path = { "AutoQuest", "BlockedNPCs" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["NPCs that auto quest leaves alone. While talking to an NPC, type /kk questblock to add or remove it."], help = L["Target an NPC and press Add Target, or type its NPC ID."] },
 				{ kind = "dropdown", label = L["Pause Key"], path = { "AutoQuest", "PauseKey" }, dependsOn = { "AutoQuest", "Enable" }, options = {
 					{ text = SHIFT_KEY_TEXT or "Shift", value = "SHIFT" },
 					{ text = CTRL_KEY_TEXT or "Ctrl", value = "CTRL" },
@@ -1357,7 +1357,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Pet"], path = { "QoL", "ReminderPet" }, dependsOn = { "QoL", "Reminders" }, apply = RefreshReminders, tooltip = L["A missing, dead or unhappy hunter pet, or a missing warlock demon."] },
 			{ kind = "check", label = L["Talents and Training"], path = { "QoL", "ReminderTalents" }, dependsOn = { "QoL", "Reminders" }, apply = RefreshReminders, tooltip = L["Unspent talent points, and spells you are high enough to learn from a trainer."] },
 			{ kind = "check", label = L["Cancel Unwanted Buffs"], path = { "QoL", "CancelBuffs" }, since = "1.1.2", reload = true, tooltip = L["Take off the buffs in the list below as soon as they land, such as costumes or the shrink from Noggenfogger Elixir. In combat they come off when the fight ends."] },
-			{ kind = "editbox", label = L["Buffs To Cancel"], path = { "QoL", "CancelBuffList" }, since = "1.1.2", dependsOn = { "QoL", "CancelBuffs" }, tooltip = L["Spell IDs separated by commas. Type /kk buffs to list the buffs you have now with their IDs."], apply = function()
+			{ kind = "list", entry = "spell", name = "List_CancelBuffs", label = L["Buffs To Cancel"], path = { "QoL", "CancelBuffList" }, since = "1.1.2", dependsOn = { "QoL", "CancelBuffs" }, tooltip = L["Buffs taken off as soon as they land."], help = L["Type a spell ID. /kk buffs lists the buffs you have now with their IDs."], apply = function()
 				local m = K:GetModule("QoL", true)
 				if m and m.RefreshCancelBuffs then
 					m:RefreshCancelBuffs()

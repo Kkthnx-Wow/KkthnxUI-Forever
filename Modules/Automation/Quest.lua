@@ -129,6 +129,12 @@ function Module:ToggleBlockedNPC()
 		name = tostring(npcID)
 	end
 	if nowBlocked then
+		-- The options list shows this name, since the game cannot look one up
+		-- from an NPC ID.
+		if K.RememberNPCName then
+			K.RememberNPCName(npcID, name)
+			K.RememberNPCDisplay(npcID, "npc")
+		end
 		K.Print(L["Auto quest now ignores %s."], K.ColorText("highlight", name))
 	else
 		K.Print(L["Auto quest works with %s again."], K.ColorText("highlight", name))

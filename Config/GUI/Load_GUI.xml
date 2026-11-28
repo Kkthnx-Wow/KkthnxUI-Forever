@@ -4,6 +4,7 @@
 	<Script file="Widgets.lua" />
 	<Script file="State.lua" />
 	<Script file="ExtraGUI.lua" />
+	<Script file="ListEditor.lua" />
 	<Script file="Schema.lua" />
 	<Script file="WhatsNew.lua" />
 	<Script file="Profiles.lua" />

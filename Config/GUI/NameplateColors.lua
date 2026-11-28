@@ -100,18 +100,36 @@ function GUI.CustomPanels.NameplateColors(parent)
 	empty:SetPoint("TOPLEFT", edit, "TOPLEFT", 0, -48)
 	empty:SetText(L["No custom colours yet. Type an npcID above, pick a colour and press Add."])
 
+	-- Rows are made once and reused, so adding and removing colours does not
+	-- leave hidden frames behind.
 	local rows = {}
-	local function ClearRows()
-		for _, row in ipairs(rows) do
-			row:Hide()
+	local function GetRow(i)
+		local row = rows[i]
+		if row then
+			return row
 		end
-		wipe(rows)
+		row = CreateFrame("Frame", nil, parent)
+		row:SetSize(300, 20)
+		row:SetPoint("TOPLEFT", edit, "TOPLEFT", 0, -48 - (i - 1) * 22)
+
+		row.box = row:CreateTexture(nil, "ARTWORK")
+		row.box:SetSize(16, 16)
+		row.box:SetPoint("LEFT")
+
+		row.text = row:CreateFontString(nil, "OVERLAY")
+		K.SetFont(row.text, 12)
+		row.text:SetPoint("LEFT", row.box, "RIGHT", 8, 0)
+
+		row.remove = MakeButton(row, L["Remove"], 70)
+		row.remove:SetPoint("LEFT", row, "LEFT", 210, 0)
+
+		rows[i] = row
+		return row
 	end
 
 	local Refresh
 
 	Refresh = function()
-		ClearRows()
 		local list = C.Nameplate.CustomColors or {}
 		local ids = {}
 		for id in pairs(list) do
@@ -119,33 +137,20 @@ function GUI.CustomPanels.NameplateColors(parent)
 		end
 		tsort(ids)
 
-		local y = -48
-		for _, id in ipairs(ids) do
+		for i, id in ipairs(ids) do
 			local color = list[id]
-			local row = CreateFrame("Frame", nil, parent)
-			row:SetSize(300, 20)
-			row:SetPoint("TOPLEFT", edit, "TOPLEFT", 0, y)
-
-			local box = row:CreateTexture(nil, "ARTWORK")
-			box:SetSize(16, 16)
-			box:SetPoint("LEFT")
-			box:SetColorTexture(color[1], color[2], color[3])
-
-			local text = row:CreateFontString(nil, "OVERLAY")
-			K.SetFont(text, 12)
-			text:SetPoint("LEFT", box, "RIGHT", 8, 0)
-			text:SetText(L["npcID"] .. " " .. id)
-
-			local remove = MakeButton(row, L["Remove"], 70)
-			remove:SetPoint("LEFT", row, "LEFT", 210, 0)
-			remove:SetScript("OnClick", function()
+			local row = GetRow(i)
+			row.box:SetColorTexture(color[1], color[2], color[3])
+			row.text:SetText(L["npcID"] .. " " .. id)
+			row.remove:SetScript("OnClick", function()
 				K:SetConfig({ "Nameplate", "CustomColors", id }, nil)
 				ApplyColors()
 				Refresh()
 			end)
-
-			rows[#rows + 1] = row
-			y = y - 22
+			row:Show()
+		end
+		for i = #ids + 1, #rows do
+			rows[i]:Hide()
 		end
 		empty:SetShown(#ids == 0)
 	end
