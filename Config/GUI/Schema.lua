@@ -1052,7 +1052,6 @@ GUI.schema = {
 			{ kind = "header", label = L["Alert Frames"] },
 			{ kind = "check", label = L["Enable Alert Frames"], path = { "AlertFrames", "Enable" }, reload = true, tooltip = L["Move achievement, loot, and reward popups to one movable anchor at the top of the screen (reload to restore Blizzard's)."] },
 			{ kind = "slider", label = L["Stack Spacing"], path = { "AlertFrames", "StackSpacing" }, min = -15, max = 10, step = 1, apply = ApplyAlertFrames, dependsOn = { "AlertFrames", "Enable" }, tooltip = L["Gap between stacked alerts. 0 is tight, negative overlaps the art padding."] },
-			{ kind = "check", label = L["Hide Talking Head"], path = { "AlertFrames", "HideTalkingHead" }, apply = ApplyAlertFrames, dependsOn = { "AlertFrames", "Enable" }, tooltip = L["Suppress the Talking Head dialog frame (reload to re-enable it)."] },
 		},
 	},
 

@@ -42,7 +42,6 @@ local parentFrame
 local showSequence = 0
 local showOrder = setmetatable({}, { __mode = "k" })
 local hooksInstalled = false
-local talkingHeadHidden = false
 
 local function IsActive()
 	return C.AlertFrames and C.AlertFrames.Enable and parentFrame ~= nil
@@ -157,7 +156,7 @@ end
 
 -- Re-run the anchor chain from our mover after Blizzard's own pass has finished.
 -- Blizzard has already sorted the subsystem list by then. The Talking Head is
--- skipped because it is placed or hidden separately.
+-- skipped because Blizzard places it on its own.
 local function RepositionAllAlerts(alertContainer)
 	local relativeFrame = parentFrame
 	for _, subSystem in ipairs(alertContainer.alertFrameSubSystems) do
@@ -228,24 +227,6 @@ local function RefreshLayout()
 end
 
 -- ---------------------------------------------------------------------------
--- Talking Head
--- ---------------------------------------------------------------------------
-local function HideTalkingHead()
-	if not (C.AlertFrames and C.AlertFrames.HideTalkingHead) then
-		return
-	end
-	local frame = _G.TalkingHeadFrame
-	if not frame or talkingHeadHidden then
-		return
-	end
-	talkingHeadHidden = true
-	frame:UnregisterAllEvents()
-	hooksecurefunc(frame, "Show", function(self)
-		self:Hide()
-	end)
-end
-
--- ---------------------------------------------------------------------------
 -- Hook installation
 -- ---------------------------------------------------------------------------
 local function InstallHooks()
@@ -292,6 +273,4 @@ function Module:OnEnable()
 
 	InstallHooks()
 	RefreshLayout()
-	-- The talking head is part of the base UI on Forever, so it exists by now.
-	HideTalkingHead()
 end

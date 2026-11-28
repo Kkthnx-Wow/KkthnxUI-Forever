@@ -395,7 +395,6 @@ K.ConfigDefaults = {
 	-- Collect Blizzard's alert popups on one movable anchor.
 	AlertFrames = {
 		Enable = true,
-		HideTalkingHead = false, -- suppress the Talking Head dialog frame
 		StackSpacing = 0, -- gap between stacked alerts (negative overlaps art padding)
 	},
 
