@@ -727,6 +727,8 @@ GUI.schema = {
 				{ kind = "check", label = L["Show Cast Timer"], path = { "Unitframe", "Castbar", "ShowTimer" }, reload = true, dependsOn = CASTBAR_DEP },
 				{ kind = "check", label = L["Show Spark"], path = { "Unitframe", "Castbar", "ShowSpark" }, reload = true, dependsOn = CASTBAR_DEP },
 				{ kind = "check", label = L["Show Latency"], path = { "Unitframe", "Castbar", "ShowLatency" }, reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Marks the window at the end of a cast where your spell is already on its way."] },
+				{ kind = "check", label = L["Show Channel Ticks"], path = { "Unitframe", "Castbar", "ShowTicks" }, since = "1.1.3", reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Lines on your castbar while you channel, one where each tick of damage or healing lands."] },
+				{ kind = "check", label = L["Show Pushback"], path = { "Unitframe", "Castbar", "ShowPushback" }, since = "1.1.3", reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Red seconds beside the timer when a hit slows your cast or cuts your channel short."] },
 				{ kind = "slider", label = L["Hold On Finish"], path = { "Unitframe", "Castbar", "TimeToHold" }, min = 0, max = 2, step = 0.1, reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Seconds an interrupted or failed cast stays on screen."] },
 				{ kind = "header", label = L["Player"] },
 				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "PlayerWidth" }, min = 120, max = 500, step = 2, reload = true, dependsOn = CASTBAR_DEP },

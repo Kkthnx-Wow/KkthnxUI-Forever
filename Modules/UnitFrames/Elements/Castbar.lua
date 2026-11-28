@@ -20,6 +20,8 @@ local Build = Module.Build
 
 local CreateFrame = CreateFrame
 local CreateColor = CreateColor
+local UnitCastingInfo = _G.UnitCastingInfo
+local UnitChannelInfo = UnitChannelInfo
 local IsSecret = K.IsSecret
 
 -- Blizzard's cast colour language from Core/Palette.lua, gold for a cast, green
@@ -59,6 +61,47 @@ local function Recolor(self, notInterruptible)
 	end
 end
 
+-- Pushback, taken from how far the end of the cast has moved since it started.
+-- A hit pushes a cast's end later and pulls a channel's end earlier. The client
+-- also hands out a delay value, but Blizzard's own castbar never reads it, so
+-- whether it counts one hit or all of them is unknown. The end time is not in
+-- doubt. Only the player's own cast is readable, every other unit's is secret.
+local PUSHBACK_MIN_MS = 50 -- below this it is rounding, not a hit
+
+local function CastEnd(unit)
+	local name, _, _, _, endMS = UnitCastingInfo(unit)
+	if name then
+		return endMS, false
+	end
+	name, _, _, _, endMS = UnitChannelInfo(unit)
+	if name then
+		return endMS, true
+	end
+end
+
+local function UpdatePushback(self, unit, isStart)
+	local text = self.Pushback
+	local endMS, channel = CastEnd(unit)
+	if not endMS or IsSecret(endMS) then
+		self.__pushEnd = nil
+		text:SetText("")
+		return
+	end
+	if isStart or not self.__pushEnd or self.__pushChannel ~= channel then
+		self.__pushEnd = endMS
+		self.__pushChannel = channel
+		text:SetText("")
+		return
+	end
+	local shift = channel and (self.__pushEnd - endMS) or (endMS - self.__pushEnd)
+	if shift >= PUSHBACK_MIN_MS then
+		-- Time added to a cast, or time lost from a channel.
+		text:SetFormattedText(channel and "-%.1f" or "+%.1f", shift / 1000)
+	else
+		text:SetText("")
+	end
+end
+
 local function OnCastStart(self, unit, _, notInterruptible)
 	-- Clear the interrupted state a previous cast may have left behind, and switch the
 	-- duration binding back on since an interrupt turns it off to stop the old cast
@@ -69,6 +112,33 @@ local function OnCastStart(self, unit, _, notInterruptible)
 		self.Time.binding:SetEnabled(true)
 	end
 	Recolor(self, notInterruptible)
+	if self.__ticks then
+		Module.ChannelTicks.Update(self, unit, true)
+	end
+	if self.Pushback then
+		UpdatePushback(self, unit, true)
+	end
+end
+
+-- Pushback moves the cast's end, so the ticks are placed again and the pushback
+-- readout is updated.
+local function OnCastUpdate(self, unit)
+	if self.__ticks then
+		Module.ChannelTicks.Update(self, unit, false)
+	end
+	if self.Pushback then
+		UpdatePushback(self, unit, false)
+	end
+end
+
+local function OnCastStop(self)
+	if self.__ticks then
+		Module.ChannelTicks.Hide(self)
+	end
+	if self.Pushback then
+		self.Pushback:SetText("")
+		self.__pushEnd = nil
+	end
 end
 
 -- The cast flipped between interruptible and not while running. Only the colour
@@ -82,6 +152,7 @@ local function OnCastInterruptible(self, _, _, notInterruptible)
 end
 
 local function OnCastFail(self)
+	OnCastStop(self)
 	self:SetStatusBarColor(FAIL_COLOR[1], FAIL_COLOR[2], FAIL_COLOR[3])
 	-- Freeze the timer for the failed hold. oUF keeps the bar up for timeToHold and
 	-- re-runs the time text during it, so a flag blocks those updates and the number
@@ -136,6 +207,8 @@ end
 --   width, height   bar size
 --   iconSide        "left" (default) or "right"
 --   latency         show the latency safe zone (player only)
+--   ticks           show channel tick marks (player only)
+--   pushback        show how much a hit pushed the cast back (player only)
 --   parent          frame the bar lives on, defaults to the unit frame
 local function CreateBar(self, opts)
 	local db = C.Unitframe.Castbar
@@ -185,16 +258,38 @@ local function CreateBar(self, opts)
 	name:SetJustifyH("LEFT")
 	cast.Text = name
 
+	-- The right edge the spell name stops at, the timer when there is one.
+	local nameEnd, nameGap = cast, -4
 	if db.ShowTimer then
 		local time = Module.NewText(cast, opts.height >= 24 and 12 or 11)
 		time:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
 		time:SetJustifyH("RIGHT")
 		cast.Time = time
+		nameEnd, nameGap = time, -6
+	end
 
-		-- Keep the spell name from running under the timer.
-		name:SetPoint("RIGHT", time, "LEFT", -6, 0)
+	if opts.pushback and db.ShowPushback then
+		-- Red seconds just left of the timer. Not named Delay, which oUF would
+		-- write from its own delay sum on every frame.
+		local push = Module.NewText(cast, opts.height >= 24 and 11 or 10)
+		local red = K.Colors.negative
+		push:SetTextColor(red[1], red[2], red[3])
+		push:SetJustifyH("RIGHT")
+		if nameEnd == cast then
+			push:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
+		else
+			push:SetPoint("RIGHT", nameEnd, "LEFT", -2, 0)
+		end
+		cast.Pushback = push
+		-- Empty most of the time, so the name keeps the same gap it had.
+		nameEnd, nameGap = push, (nameEnd == cast) and 0 or (nameGap + 2)
+	end
+
+	-- Keep the spell name from running under the timer.
+	if nameEnd == cast then
+		name:SetPoint("RIGHT", cast, "RIGHT", nameGap, 0)
 	else
-		name:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
+		name:SetPoint("RIGHT", nameEnd, "LEFT", nameGap, 0)
 	end
 
 	if db.ShowIcon then
@@ -209,6 +304,14 @@ local function CreateBar(self, opts)
 		local red = K.Colors.negative
 		safe:SetVertexColor(red[1], red[2], red[3], 0.75)
 		cast.SafeZone = safe
+	end
+
+	if opts.ticks and db.ShowTicks then
+		Module.ChannelTicks.Attach(cast)
+	end
+	if cast.__ticks or cast.Pushback then
+		cast.PostCastUpdate = OnCastUpdate
+		cast.PostCastStop = OnCastStop
 	end
 
 	self.Castbar = cast
@@ -233,6 +336,8 @@ function Build.DetachedCastbar(self, key, label, width, height, point, iconSide)
 		height = height,
 		iconSide = iconSide or "left",
 		latency = self.unit == "player",
+		ticks = self.unit == "player",
+		pushback = self.unit == "player",
 		parent = holder,
 	})
 	cast:SetWidth(width)
