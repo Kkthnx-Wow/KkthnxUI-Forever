@@ -929,6 +929,7 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Quests"] },
 			{ kind = "check", label = L["Quest Icon"], path = { "Nameplate", "ShowQuestIcon" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
+			{ kind = "check", label = L["Objective Type Icons"], path = { "Nameplate", "QuestTypeIcons" }, since = "1.1.3", reload = true, dependsOn = { "Nameplate", "ShowQuestIcon" }, tooltip = L["Show what the quest wants from a unit: a sword to kill it, a bag to loot it, a hand to use it. Other objectives keep the plain quest marker. Read from your own quest log, so a party member's quest you do not have shows the plain marker."] },
 			{ kind = "check", label = L["Show Party Quests"], path = { "Nameplate", "QuestShowParty" }, dependsOn = { "Nameplate", "ShowQuestIcon" }, tooltip = L["Also mark NPCs on a party member's quest (the icon is greyed)."] },
 			{ kind = "check", label = L["Progress On Target Only"], path = { "Nameplate", "QuestProgressOnTarget" }, dependsOn = { "Nameplate", "ShowQuestIcon" }, tooltip = L["Only show the objective progress text on your current target."] },
 			{ kind = "dropdown", label = L["Progress Format"], path = { "Nameplate", "QuestProgressFormat" }, dependsOn = { "Nameplate", "ShowQuestIcon" }, options = {

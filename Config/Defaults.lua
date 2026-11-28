@@ -246,6 +246,7 @@ K.ConfigDefaults = {
 		ShowHealthText = true,
 		ShowQuestIcon = true,
 		QuestShowParty = false, -- also mark NPCs on a party member's quest (greyed)
+		QuestTypeIcons = true, -- sword for kill, bag for loot, hand for use, in place of the plain marker
 		QuestProgressFormat = "Completed", -- Completed (3/7) or Remaining (4)
 		QuestProgressOnTarget = false, -- only show the progress text on your target
 		QuestieIcons = true, -- with Questie loaded, show its objective icon in our marker and turn off its own plate icons

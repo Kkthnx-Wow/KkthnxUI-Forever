@@ -42,6 +42,10 @@ local tonumber = tonumber
 local wipe = wipe
 local floor = math.floor
 local strmatch = string.match
+local gsub = string.gsub
+local ipairs = ipairs
+local type = type
+local C_QuestLog = C_QuestLog
 local AbbreviateNumbers = AbbreviateNumbers
 local IsInInstance = IsInInstance
 local IsSecret = K.IsSecret
@@ -318,9 +322,10 @@ end
 -- Quest objective marker. Outside instances we read
 -- the structured unit tooltip and return the first INCOMPLETE objective. Inside
 -- instances the tooltip is unreliable, so we fall back to the cheap relation
--- check and show the icon with no text. Returns (progress, fromParty), progress
--- is a string ("" means icon only) or nil for no quest, fromParty flags an
--- objective that belongs to a group member. Secret fields are checked first.
+-- check and show the icon with no text. Returns (progress, fromParty, text),
+-- progress is a string ("" means icon only) or nil for no quest, fromParty flags
+-- an objective that belongs to a group member, and text is the objective line
+-- itself when it could be read. Secret fields are checked first.
 local function ReadQuestTooltip(unit)
 	if not C.Nameplate.ShowQuestIcon then
 		return nil
@@ -366,12 +371,12 @@ local function ReadQuestTooltip(unit)
 			end
 			if done ~= nil and not IsSecret(done) then
 				if not done then
-					return text and FormatProgress(text) or "", not ownerIsPlayer
+					return text and FormatProgress(text) or "", not ownerIsPlayer, text
 				end
 			elseif text then
 				local progress = FormatProgress(text)
 				if progress then
-					return progress, not ownerIsPlayer
+					return progress, not ownerIsPlayer, text
 				end
 			end
 		end
@@ -384,14 +389,95 @@ end
 -- knows your own quests, so a unit it marks is never shown as a party quest.
 local Questie = K.Questie
 
+-- The marker art, the plain quest mark and the cursor icons alike, sits low in
+-- its square, so centred on the bar it hung below it (about 1.5 screen pixels
+-- in game at the default scale). The marker is lifted, and its count is moved
+-- back down by part of that so the text stays level with the bar.
+local QUEST_RAISE = 2
+local QUEST_COUNT_Y = -1
+
+-- Objective type icons. The quest log gives each objective a type, and the
+-- tooltip gives the unit's objective as text, so the two are matched on the
+-- text with its count taken out: the log writes "0/3 Scarlet Zealot slain", the
+-- tooltip can put the count after a colon. Types with no icon of their own
+-- (log, event and the rest) keep the plain marker. The art is the game's own
+-- interaction cursors, so a kill reads the same as the sword over an enemy.
+local TYPE_ATLAS = {
+	monster = "Crosshair_Attack_48",
+	item = "Crosshair_lootall_48",
+	object = "Crosshair_interact_48",
+}
+-- Every atlas above, so the marker can tell ours from the helper's textures.
+local TYPE_ART = {}
+for _, atlas in next, TYPE_ATLAS do
+	TYPE_ART[atlas] = true
+end
+
+local function ObjectiveKey(text)
+	text = strlower(text)
+	text = gsub(text, "^%s*%-%s+", "")
+	text = gsub(text, "%d+%s*/%s*%d+", "")
+	text = gsub(text, "%d+%%", "")
+	text = gsub(text, ":", "")
+	text = gsub(text, "%s+", " ")
+	return strmatch(text, "^%s*(.-)%s*$")
+end
+
+-- Objective key to type, rebuilt from the quest log after quest events mark it
+-- stale. Its size follows the quest log, so it needs no cap.
+local objectiveTypes = {}
+local objectiveTypesStale = true
+
+local function RebuildObjectiveTypes()
+	objectiveTypesStale = false
+	wipe(objectiveTypes)
+	if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetQuestObjectives) then
+		return
+	end
+	for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(i)
+		if info and not info.isHeader and info.questID then
+			local objectives = C_QuestLog.GetQuestObjectives(info.questID)
+			if objectives then
+				for _, objective in ipairs(objectives) do
+					local text, kind = objective.text, objective.type
+					if type(text) == "string" and type(kind) == "string" and not IsSecret(text) and not IsSecret(kind) then
+						objectiveTypes[ObjectiveKey(text)] = kind
+					end
+				end
+			end
+		end
+	end
+end
+
+local atlasKnown = {}
+local function TypeIcon(text)
+	if not text or not C.Nameplate.QuestTypeIcons then
+		return nil
+	end
+	if objectiveTypesStale then
+		RebuildObjectiveTypes()
+	end
+	local atlas = TYPE_ATLAS[objectiveTypes[ObjectiveKey(text)]]
+	if not atlas then
+		return nil
+	end
+	if atlasKnown[atlas] == nil then
+		atlasKnown[atlas] = C_Texture.GetAtlasInfo(atlas) ~= nil
+	end
+	return atlasKnown[atlas] and atlas or nil
+end
+
 local function QuestProgress(unit)
-	local progress, fromParty = ReadQuestTooltip(unit)
+	local progress, fromParty, text = ReadQuestTooltip(unit)
 	local icon = Questie.OwnsNameplateIcons() and Questie.UnitIcon(unit) or nil
 	if icon then
 		if not progress or fromParty then
 			progress = ""
 		end
 		fromParty = false
+	elseif progress then
+		icon = TypeIcon(text)
 	end
 	return progress, fromParty, icon
 end
@@ -409,6 +495,8 @@ local MAX_QUEST_CACHE = 300
 
 local function BumpQuestEpoch()
 	questEpoch = questEpoch + 1
+	-- Objectives were added, finished or dropped, so their types are re-read.
+	objectiveTypesStale = true
 end
 
 -- Quest events come in bursts, and rebuilding each plate's unit tooltip on every
@@ -487,7 +575,10 @@ local function SetQuestArt(self, icon, texture)
 		return
 	end
 	icon.__texture = texture
-	if texture then
+	if texture and TYPE_ART[texture] then
+		-- One of our objective type icons, which are atlases.
+		icon:SetAtlas(texture)
+	elseif texture then
 		icon:SetTexture(texture)
 		icon:SetTexCoord(0, 1, 0, 1)
 	else
@@ -496,7 +587,7 @@ local function SetQuestArt(self, icon, texture)
 	local count = self.QuestCount
 	if count then
 		count:ClearAllPoints()
-		count:SetPoint("LEFT", icon, "RIGHT", texture and 1 or -4, 0)
+		count:SetPoint("LEFT", icon, "RIGHT", texture and 1 or -4, QUEST_COUNT_Y)
 	end
 end
 
@@ -584,7 +675,9 @@ local function UpdateNameOnly(self)
 
 	-- Everything below is a pure function of friendly, so a plate already in this
 	-- state has nothing to do. This runs on every health event of every plate.
-	if self.__nameApplied == friendly then
+	-- The bar is checked too, because oUF re-shows it when a plate that served a
+	-- widget-only or game object unit is released, without our state knowing.
+	if self.__nameApplied == friendly and self.Health:IsShown() ~= friendly then
 		return
 	end
 	self.__nameApplied = friendly
@@ -647,9 +740,9 @@ local function UpdateNameOnly(self)
 		if quest then
 			quest:ClearAllPoints()
 			if friendly then
-				quest:SetPoint("LEFT", self.Name, "RIGHT", 2, 0)
+				quest:SetPoint("LEFT", self.Name, "RIGHT", 2, QUEST_RAISE)
 			else
-				quest:SetPoint("LEFT", self.Health, "RIGHT", 1, 0)
+				quest:SetPoint("LEFT", self.Health, "RIGHT", 1, QUEST_RAISE)
 			end
 		end
 	end
@@ -1305,7 +1398,7 @@ local function BuildIndicators(self)
 
 		local quest = holder:CreateTexture(nil, "OVERLAY")
 		quest:SetSize(db.NameSize + 8, db.NameSize + 8)
-		quest:SetPoint("LEFT", self.Health, "RIGHT", 1, 0)
+		quest:SetPoint("LEFT", self.Health, "RIGHT", 1, QUEST_RAISE)
 		quest:SetAtlas("QuestNormal")
 		quest:Hide()
 		self.QuestIcon = quest
@@ -1314,7 +1407,7 @@ local function BuildIndicators(self)
 		-- the text tucks in toward the "!".
 		local count = holder:CreateFontString(nil, "OVERLAY")
 		K.SetFont(count, db.NameSize, K.FontOutlineStyle())
-		count:SetPoint("LEFT", quest, "RIGHT", -4, 0)
+		count:SetPoint("LEFT", quest, "RIGHT", -4, QUEST_COUNT_Y)
 		self.QuestCount = count
 	end
 
@@ -1343,6 +1436,34 @@ end
 -- Shared style
 -- ---------------------------------------------------------------------------
 
+-- The soft target icon (Core.lua hands it to the plate on each spawn) shares the
+-- spot above the name with the raid marker. With a marker up it moves beside
+-- the marker, otherwise it takes the spot itself. The icon is Blizzard's and
+-- moves between plates, so the spot is kept per icon with the plate it was set
+-- for, and only rewritten when either changes.
+function Module.AnchorSoftIcon(self)
+	local icon = self.KKUI_SoftIcon
+	if not icon or icon:IsForbidden() then
+		return
+	end
+	local raid = self.RaidTargetIndicator
+	local beside = raid and raid:IsShown() or false
+	if icon.__kkuiPlate == self and icon.__kkuiBeside == beside then
+		return
+	end
+	icon.__kkuiPlate, icon.__kkuiBeside = self, beside
+	icon:ClearAllPoints()
+	if beside then
+		icon:SetPoint("RIGHT", raid, "LEFT", -2, 0)
+	else
+		icon:SetPoint("BOTTOM", self.Name, "TOP", 0, 2)
+	end
+end
+
+local function OnRaidMarkerUpdate(element)
+	Module.AnchorSoftIcon(element:GetParent())
+end
+
 -- Preview plates reuse the same builders through this style, nothing else.
 function Module.Style(self, unit)
 	-- Do not size `self`: oUF anchors it to the whole nameplate. The health bar
@@ -1359,6 +1480,7 @@ function Module.Style(self, unit)
 	local raid = self:CreateTexture(nil, "OVERLAY")
 	raid:SetSize(20, 20)
 	raid:SetPoint("BOTTOM", self.Name, "TOP", 0, 2)
+	raid.PostUpdate = OnRaidMarkerUpdate
 	self.RaidTargetIndicator = raid
 
 	-- Unitless events, fired on every plate by oUF, keep the target accent and

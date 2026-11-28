@@ -19,6 +19,28 @@ local oUF = K.oUF
 local SetCVar = SetCVar
 local InCombatLockdown = InCombatLockdown
 
+-- The soft target icon (the sword, hand or gear over what you would interact
+-- with) belongs to Blizzard's own plate frame, which sits under ours. oUF moves
+-- it onto the nameplate, but it keeps Blizzard's anchor, 8px into the top of a
+-- frame that is not where our name is, and a frame level below ours, so it was
+-- drawn behind our name text. It goes over our frame, above the name or beside a
+-- raid marker (Module.AnchorSoftIcon in Style.lua). The game hands out its plate
+-- frames separately from the nameplates, so this runs on every spawn, the same
+-- as oUF's own reparent.
+local function PlaceSoftTargetIcon(frame)
+	local nameplate = frame:GetParent()
+	local blizzard = nameplate and nameplate.UnitFrame
+	local icon = blizzard and blizzard.SoftTargetFrame
+	if not icon or icon:IsForbidden() or not frame.Name then
+		return
+	end
+	frame.KKUI_SoftIcon = icon
+	-- Forget the last spot, so the icon is always placed fresh for this spawn.
+	icon.__kkuiPlate = nil
+	icon:SetFrameLevel(frame:GetFrameLevel() + 10)
+	Module.AnchorSoftIcon(frame)
+end
+
 -- Console variables that shape the plates. Kept conservative and only applied
 -- when out of combat, since some of these are protected during combat.
 function Module:SetupCVars()
@@ -82,6 +104,12 @@ function Module:OnEnable()
 	-- Spawn the plates, then size the clickable footprint on the driver.
 	local driver = oUF:SpawnNamePlates("KKUI_NamePlate")
 	self.driver = driver
+	driver:SetAddedCallback(PlaceSoftTargetIcon)
+	-- The icon goes on to another plate, so a removed one must not move it on a
+	-- late raid marker update.
+	driver:SetRemovedCallback(function(frame)
+		frame.KKUI_SoftIcon = nil
+	end)
 
 	local function ApplyPlateSize()
 		if not (driver and driver.SetSize) then
