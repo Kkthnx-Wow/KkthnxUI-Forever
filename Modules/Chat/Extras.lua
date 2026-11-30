@@ -64,12 +64,17 @@ local IsSecret = K.IsSecret
 local NUM_FRAMES = Constants.ChatFrameConstants.MaxChatWindows
 local SENT_LIMIT = 100
 
-local function CharKey()
-	local name, realm = UnitName("player"), GetRealmName()
-	if not name or not realm then
-		return nil
+-- Saved under the character key. The old "FirstName - Realm" key was shared by
+-- every character with that first name on Forever. An entry still under it is
+-- dropped, since it may belong to another character.
+local function CharKey(store)
+	local key = K.GetCharKey()
+	local name = UnitName("player")
+	local old = name and (name .. " - " .. (GetRealmName() or ""))
+	if old and old ~= key then
+		store[old] = nil
 	end
-	return name .. " - " .. realm
+	return key
 end
 
 -- ---------------------------------------------------------------------------
@@ -102,11 +107,14 @@ end
 
 local function SetupSentMemory()
 	local db = _G.KkthnxUIDB
-	local key = CharKey()
-	if type(db) ~= "table" or not key then
+	if type(db) ~= "table" then
 		return
 	end
 	db.chatSent = db.chatSent or {}
+	local key = CharKey(db.chatSent)
+	if not key then
+		return
+	end
 	db.chatSent[key] = db.chatSent[key] or {}
 	sentLines = db.chatSent[key]
 

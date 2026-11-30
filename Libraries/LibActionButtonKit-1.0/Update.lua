@@ -539,6 +539,142 @@ function Update.FlyoutArrow(button)
 end
 
 -- ---------------------------------------------------------------------------
+-- Cast visuals
+-- ---------------------------------------------------------------------------
+
+-- The library draws no cast visuals either. It works out which buttons hold the
+-- spell the player is casting and fires:
+--   CastStarted(button, kind, duration)  kind is "cast" or "channel". duration
+--       is the client's duration object for it, nil on clients without one.
+--   CastStopped(button, finished)  finished is true when it completed.
+--   CastInterrupted(button)
+--   ReticleShown(button), ReticleHidden(button)  a ground targeted spell from
+--       this button is waiting for its target.
+-- The duration object goes straight into StatusBar:SetTimerDuration, so a host
+-- draws the fill without ever reading a time, which also keeps it safe should
+-- cast times turn secret.
+
+local select = select
+local UnitCastingInfo, UnitChannelInfo = UnitCastingInfo, UnitChannelInfo
+local UnitCastingDuration, UnitChannelDuration = UnitCastingDuration, UnitChannelDuration
+
+-- The spell a button casts: its spell, its macro's spell, or its item's spell,
+-- the same match the game's own buttons make.
+local function CastSpellOf(slot)
+	if not HasActionAt(slot) then
+		return nil
+	end
+	local actionType, id, subType = api.GetActionInfo(slot)
+	if actionType == "spell" or (actionType == "macro" and subType == "spell") then
+		return id
+	elseif actionType == "item" and api.GetSpell then
+		return api.GetSpell(slot)
+	end
+end
+
+-- A secret value cannot be compared, so a secret on either side is no match.
+local function Same(a, b)
+	return a ~= nil and b ~= nil and not issecretvalue(a) and not issecretvalue(b) and a == b
+end
+
+local function SetReticle(button, buttonData, spellID)
+	local shown = spellID ~= nil
+	if (buttonData.reticleSpell ~= nil) ~= shown then
+		Kit:Fire(shown and "ReticleShown" or "ReticleHidden", button)
+	end
+	buttonData.reticleSpell = spellID
+end
+
+local function BeginCast(button, buttonData, kind, spellID)
+	SetReticle(button, buttonData, nil)
+	local duration
+	if kind == "channel" then
+		duration = UnitChannelDuration and UnitChannelDuration("player")
+	else
+		duration = UnitCastingDuration and UnitCastingDuration("player")
+	end
+	buttonData.castKind, buttonData.castSpell = kind, spellID
+	Kit:Fire("CastStarted", button, kind, duration)
+end
+
+local function EndCast(button, buttonData, finished)
+	if buttonData.castKind then
+		buttonData.castKind, buttonData.castSpell = nil, nil
+		Kit:Fire("CastStopped", button, finished)
+	end
+end
+
+-- From the cast events. what is one of start, channel, succeeded,
+-- channelstop, stop, interrupted, reticle, reticleclear.
+function Update.CastEvent(button, what, spellID)
+	local slot, buttonData = SlotOf(button)
+	if not buttonData then
+		return
+	end
+	if what == "start" or what == "channel" or what == "reticle" then
+		if not Same(CastSpellOf(slot), spellID) then
+			return
+		end
+		if what == "reticle" then
+			SetReticle(button, buttonData, spellID)
+		else
+			BeginCast(button, buttonData, what == "channel" and "channel" or "cast", spellID)
+		end
+		return
+	end
+
+	-- Every ending clears a waiting reticle for that spell.
+	if Same(buttonData.reticleSpell, spellID) then
+		SetReticle(button, buttonData, nil)
+	end
+	-- Endings match the spell the button started with, so a button whose action
+	-- changed mid cast still closes its own visual.
+	local own = Same(buttonData.castSpell, spellID)
+	if what == "succeeded" then
+		if own and buttonData.castKind == "cast" then
+			EndCast(button, buttonData, true)
+		end
+	elseif what == "channelstop" then
+		if own and buttonData.castKind == "channel" then
+			EndCast(button, buttonData, true)
+		end
+	elseif what == "stop" then
+		if own then
+			EndCast(button, buttonData, false)
+		end
+	elseif what == "interrupted" then
+		if own then
+			EndCast(button, buttonData, false)
+		end
+		if own or Same(CastSpellOf(slot), spellID) then
+			Kit:Fire("CastInterrupted", button)
+		end
+	end
+end
+
+-- On refresh, so a button that pages to a spell mid cast picks the visual up
+-- and one that pages away drops it, as the game's own buttons do.
+function Update.Cast(button)
+	local slot, buttonData = SlotOf(button)
+	local spell = CastSpellOf(slot)
+	local kind
+	if spell then
+		if Same(spell, select(8, UnitChannelInfo("player"))) then
+			kind = "channel"
+		elseif Same(spell, select(9, UnitCastingInfo("player"))) then
+			kind = "cast"
+		end
+	end
+	if kind then
+		if buttonData.castKind ~= kind or not Same(buttonData.castSpell, spell) then
+			BeginCast(button, buttonData, kind, spell)
+		end
+	else
+		EndCast(button, buttonData, false)
+	end
+end
+
+-- ---------------------------------------------------------------------------
 -- Everything
 -- ---------------------------------------------------------------------------
 
@@ -558,6 +694,7 @@ function Update.Refresh(button)
 	Update.Flash(button)
 	Update.Equipped(button)
 	Update.Glow(button)
+	Update.Cast(button)
 	Update.FlyoutArrow(button)
 	Kit:Fire("ButtonUpdated", button)
 end

@@ -12,6 +12,11 @@
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("BagBar")
+-- The bag buttons cannot be reparented in combat. A reload mid fight ran Skin
+-- there, the pcall swallowed the SetParent error after the button was already
+-- marked as ours, and the bar came up with every slot in its stock art. Setup
+-- waits for combat to end instead.
+Module.enableAfterCombat = true
 
 local _G = _G
 local pcall = pcall
@@ -172,6 +177,7 @@ local function UpdateAmmo()
 			end
 			if text then
 				text:SetText(isAmmoBag and total > 0 and K.ShortValue(total) or "")
+				K.FitCountText(text, btn:GetWidth() - 4)
 				text:SetShown(isAmmoBag and true or false)
 			end
 			-- The game's own held count would sit under ours.

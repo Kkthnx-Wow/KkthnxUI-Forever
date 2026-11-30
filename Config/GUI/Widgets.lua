@@ -28,8 +28,64 @@ K.GUI = GUI
 GUI.refreshers = {}
 
 -- Settings that only take effect after a reload. The window gives each one a small
--- "needs reload" tag, shown once the setting is changed.
+-- reload icon beside the row, shown once the setting is changed.
 GUI.reloadMarks = {}
+
+-- Whether the client has an atlas. The white UI tool icons below are not used
+-- anywhere in the game's own interface code, so each one falls back to art that
+-- is, rather than drawing nothing on a client without it.
+local function HasAtlas(name)
+	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
+end
+GUI.HasAtlas = HasAtlas
+
+-- Row marks in the gutter beside a control. The icons are 20 by 20 and white, so
+-- each takes the colour of what it marks. Drawn a little under their size so
+-- they fit the gutter.
+GUI.MARK_SIZE = 14
+GUI.RELOAD_COLOR = K.Colors.warning
+GUI.CHANGED_COLOR = K.Colors.warning
+local RELOAD_ATLAS = "uitools-icon-refresh"
+local RELOAD_FALLBACK = "Legacy-Tree-Frame-reset-button"
+local CHANGED_ATLAS = "uitools-icon-warning"
+
+function GUI.SetReloadIcon(tex)
+	tex:SetSize(GUI.MARK_SIZE, GUI.MARK_SIZE)
+	if HasAtlas(RELOAD_ATLAS) then
+		tex:SetAtlas(RELOAD_ATLAS, false)
+		local c = GUI.RELOAD_COLOR
+		tex:SetVertexColor(c[1], c[2], c[3])
+	else
+		-- The fallback is coloured art, so it keeps its own colours.
+		tex:SetAtlas(RELOAD_FALLBACK, false)
+		tex:SetVertexColor(1, 1, 1)
+	end
+end
+
+-- Without the icon the mark is the small square dot it used to be.
+function GUI.SetChangedIcon(tex)
+	local c = GUI.CHANGED_COLOR
+	if HasAtlas(CHANGED_ATLAS) then
+		tex:SetSize(GUI.MARK_SIZE, GUI.MARK_SIZE)
+		tex:SetAtlas(CHANGED_ATLAS, false)
+		tex:SetVertexColor(c[1], c[2], c[3])
+	else
+		tex:SetSize(6, 6)
+		tex:SetColorTexture(c[1], c[2], c[3], 1)
+	end
+end
+
+-- The reload icon inline in text, for the footer hint, tinted the same way.
+function GUI.ReloadIconMarkup()
+	local size = GUI.MARK_SIZE
+	if HasAtlas(RELOAD_ATLAS) then
+		-- Atlas markup with a vertex colour: height, width, x and y offset, then red,
+		-- green and blue from 0 to 255.
+		local c = GUI.RELOAD_COLOR
+		return format("|A:%s:%d:%d:0:0:%d:%d:%d|a", RELOAD_ATLAS, size, size, c[1] * 255, c[2] * 255, c[3] * 255)
+	end
+	return "|A:" .. RELOAD_FALLBACK .. ":" .. size .. ":" .. size .. "|a"
+end
 GUI.pendingReload = {}
 GUI.pendingCount = 0
 
@@ -44,6 +100,15 @@ function GUI.FlagReload(control)
 	local mark = GUI.reloadMarks[control]
 	if mark then
 		mark:Show()
+	end
+	-- The reload icon stands in for the changed dot on the same spot.
+	local dot = GUI.modifiedDots[control]
+	if dot then
+		dot:Hide()
+	end
+	local holder = GUI.controlWidgets and GUI.controlWidgets[control]
+	if holder and holder.widget and GUI.PlaceRowMarks then
+		GUI.PlaceRowMarks(holder.widget)
 	end
 	if GUI.MarkReload then
 		GUI.MarkReload()
@@ -197,6 +262,14 @@ function GUI.AttachTooltip(frame, control, refresh)
 		if GUI.IsModified(control) then
 			GameTooltip:AddLine(L["Changed from the default."], K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
 		end
+		-- The row icon says a reload is waiting, the tooltip says so in words.
+		if control.reload then
+			if GUI.pendingReload[control] then
+				GameTooltip:AddLine(L["Changed. Reload to apply."], K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
+			else
+				GameTooltip:AddLine(L["Takes effect after a reload."], K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
+			end
+		end
 		-- Say why a greyed row is greyed.
 		if control.dependsOn and not GUI.GetValue(control.dependsOn) then
 			local dependency = DependencyLabel(control.dependsOn)
@@ -343,7 +416,8 @@ end
 -- A padlock just after the label of a setting that cannot be changed right
 -- now. The tooltip says which setting has to change first. Made on first need,
 -- and kept at full strength while the row itself is faded.
-local LOCK_ATLAS = "UI-Journeys-GreatVault-Lock"
+local LOCK_ATLAS = "legionmission-lock"
+GUI.LOCK_ATLAS = LOCK_ATLAS
 function GUI.SetLocked(widget, locked)
 	local lock = widget.KKUI_LockIcon
 	if not lock then
@@ -352,14 +426,63 @@ function GUI.SetLocked(widget, locked)
 		end
 		lock = widget:CreateTexture(nil, "OVERLAY")
 		lock:SetAtlas(LOCK_ATLAS)
-		-- The art is 32 by 38 and the padlock fills only the middle of it, so it is
-		-- drawn about twice the text height to read at the size of the label.
-		lock:SetSize(24, 28)
+		-- The art is 32 by 42, drawn at that shape about the height of the label
+		-- text so it reads as part of the line.
+		lock:SetSize(12, 16)
 		lock:SetIgnoreParentAlpha(true)
-		lock:SetPoint("LEFT", widget.KKUI_LockAnchor or widget, "RIGHT", 0, 0)
+		lock:SetPoint("LEFT", widget.KKUI_LockAnchor or widget, "RIGHT", 4, 0)
 		widget.KKUI_LockIcon = lock
 	end
 	lock:SetShown(locked)
+	GUI.PlaceRowMarks(widget)
+end
+
+-- Everything that rides after a label, in one line: the padlock, then the
+-- changed or reload mark (they share a spot, one stands in for the other), then
+-- the NEW label. Each steps past whichever of the ones before it is showing, so
+-- run this whenever one of them shows or hides.
+function GUI.PlaceRowMarks(widget)
+	local anchor = widget.KKUI_LockAnchor
+	if not anchor then
+		return
+	end
+	local lock = widget.KKUI_LockIcon
+	if lock and lock:IsShown() then
+		anchor = lock
+	end
+
+	local reload, changed = widget.KKUI_ReloadMark, widget.KKUI_ChangedMark
+	if reload then
+		reload:ClearAllPoints()
+		reload:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+	end
+	if changed then
+		changed:ClearAllPoints()
+		changed:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+	end
+	local mark = (reload and reload:IsShown() and reload) or (changed and changed:IsShown() and changed)
+
+	local badge = widget.KKUI_NewBadge
+	if badge then
+		badge:ClearAllPoints()
+		if mark then
+			badge:SetPoint("LEFT", mark, "RIGHT", 10, 0)
+		elseif anchor == lock then
+			badge:SetPoint("LEFT", lock, "RIGHT", 10, 0)
+		else
+			badge:SetPoint("LEFT", anchor, "RIGHT", 14, 0)
+		end
+	end
+end
+GUI.PlaceNewBadge = GUI.PlaceRowMarks
+
+-- The row marks follow the label, so a setting whose mark changed is placed
+-- again.
+local function ReplaceMarks(control)
+	local holder = GUI.controlWidgets and GUI.controlWidgets[control]
+	if holder and holder.widget then
+		GUI.PlaceRowMarks(holder.widget)
+	end
 end
 
 function GUI.RefreshDependencies()
@@ -388,7 +511,11 @@ GUI.modifiedDots = {}
 
 function GUI.RefreshModified()
 	for control, dot in pairs(GUI.modifiedDots) do
-		dot:SetShown(GUI.IsModified(control))
+		local shown = GUI.IsModified(control) and not GUI.pendingReload[control]
+		if dot:IsShown() ~= shown then
+			dot:SetShown(shown)
+			ReplaceMarks(control)
+		end
 	end
 end
 

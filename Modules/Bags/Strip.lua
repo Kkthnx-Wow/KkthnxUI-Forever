@@ -8,10 +8,9 @@
 		An empty bag slot shows the game's own empty slot art, and a quiver or ammo
 		pouch shows how much ammo it holds instead of how many slots are free.
 
-		Where the game has them, the strip also carries the keyring (opens its own
-		window and takes a key dropped on it) and the ammo slot. The ammo slot only
-		shows for a character that uses ammo and either has ammo equipped or carries
-		a quiver, so it is not a dead box for a class that never fires anything.
+		Where the game has one, the strip also carries the keyring (opens its own
+		window and takes a key dropped on it). The ammo slot is left to the
+		character frame, the strip is for bags.
 
 		Swapping goes through the cursor and is blocked in combat, so it stays clean
 		of the secure action path.
@@ -34,7 +33,6 @@ local PickupInventoryItem = PickupInventoryItem
 local GetInventoryItemTexture = GetInventoryItemTexture
 local GetInventoryItemQuality = GetInventoryItemQuality
 local GetInventoryItemLink = GetInventoryItemLink
-local GetInventoryItemCount = GetInventoryItemCount
 local GetInventorySlotInfo = GetInventorySlotInfo
 local GetCVarBool = GetCVarBool
 local C_Container = C_Container
@@ -56,11 +54,6 @@ local KEYRING_ATLAS = "UI-HUD-ActionBar-Keyring-Small"
 local KEYRING_EMPTY_ATLAS = "UI-HUD-ActionBar-IconFrame-Slot-Small"
 local KEYRING_ASPECT = 27 / 40
 
--- Not bag ids, so they cannot collide with 0 to 5 or with the keyring's -1.
-local AMMO = "ammo"
--- The ammo slot is inventory slot 0, the same number as the backpack's bag id.
-local AMMO_SLOT = _G.INVSLOT_AMMO or 0
-
 -- The inventory slot name each carried bag id answers to, so the game can say what
 -- an empty one looks like. GetInventorySlotInfo returns the slot id and the empty
 -- slot texture the character frame uses.
@@ -71,7 +64,6 @@ local BAG_SLOT_NAME = {
 	[4] = "Bag3Slot",
 	[5] = "ReagentBag0Slot",
 }
-local AMMO_SLOT_NAME = "AmmoSlot"
 
 local emptyArt = {}
 
@@ -88,15 +80,11 @@ end
 -- Outer height of the attached strip panel.
 Module.BagStripHeight = SLOT + PAD * 2
 
--- Backpack, the four carried bags, and the reagent pouch, then the keyring and the
--- ammo slot. Whether the keyring exists and whether the character uses ammo can
--- change, so those buttons are always built and only shown when they apply.
+-- Backpack, the four carried bags, and the reagent pouch, then the keyring.
+-- Whether the keyring exists can change, so its button is always built and only
+-- shown when it applies.
 local function StripBags()
-	return { 0, 1, 2, 3, 4, 5, Module.KeyringBag, AMMO }
-end
-
-local function UsesAmmo()
-	return _G.UnitUsesAmmo and _G.UnitUsesAmmo("player") and true or false
+	return { 0, 1, 2, 3, 4, 5, Module.KeyringBag }
 end
 
 -- A quiver or ammo pouch is told apart by item class, the same test the game's own
@@ -109,24 +97,6 @@ end
 local function EquippedBagLink(bag)
 	local inv = C_Container.ContainerIDToInventoryID(bag)
 	return inv and GetInventoryItemLink("player", inv) or nil
-end
-
-local function HasQuiver()
-	for bag = 1, 4 do
-		if IsQuiverLink(EquippedBagLink(bag)) then
-			return true
-		end
-	end
-	return false
-end
-
--- Ammo goes where it applies. A character that uses ammo gets the slot while ammo is
--- equipped, or while a quiver is carried to receive it.
-local function AmmoApplies()
-	if not UsesAmmo() then
-		return false
-	end
-	return GetInventoryItemTexture("player", AMMO_SLOT) ~= nil or HasQuiver()
 end
 
 -- How many projectiles a quiver holds, summed over its slots.
@@ -203,14 +173,6 @@ local function KeyringDrop()
 	end
 end
 
--- Ammo dropped on the slot is equipped through the cursor, like a bag swap.
-local function AmmoDrop()
-	if InCombatLockdown() or not CursorHasItem() then
-		return
-	end
-	PickupInventoryItem(AMMO_SLOT)
-end
-
 local function AddUsage(bag)
 	local total = C_Container.GetContainerNumSlots(bag) or 0
 	local free = C_Container.GetContainerNumFreeSlots(bag) or 0
@@ -224,15 +186,6 @@ local function OnEnter(self)
 	local bag = self.bagID
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 
-	if bag == AMMO then
-		if not GameTooltip:SetInventoryItem("player", AMMO_SLOT) then
-			GameTooltip:SetText(L["Ammo"], 1, 1, 1)
-			GameTooltip:AddLine(L["Drop ammo here to equip it."], K.Colors.silver[1], K.Colors.silver[2], K.Colors.silver[3])
-		end
-		GameTooltip:Show()
-		return
-	end
-
 	if bag == Module.KeyringBag then
 		GameTooltip:SetText(L["Keyring"], 1, 1, 1)
 		AddUsage(bag)
@@ -245,7 +198,10 @@ local function OnEnter(self)
 	else
 		local link = EquippedBagLink(bag)
 		local name = link and C_Item.GetItemInfo and C_Item.GetItemInfo(link)
-		GameTooltip:SetText(name or L["Empty Bag Slot"], 1, 1, 1)
+		-- An empty reagent slot takes only a reagent bag, so it says so, in the
+		-- game's own words as its bag bar does.
+		local empty = (bag == 5 and _G.EQUIP_CONTAINER_REAGENT) or L["Empty Bag Slot"]
+		GameTooltip:SetText(name or empty, 1, 1, 1)
 		if IsQuiverLink(link) then
 			GameTooltip:AddLine(L["Ammunition"], K.Colors.silver[1], K.Colors.silver[2], K.Colors.silver[3])
 		end
@@ -264,17 +220,13 @@ local function OnLeave(self)
 end
 
 -- Place the buttons that apply right now left to right and size the panel to fit.
--- The ammo slot drops out when it does not apply, and the keyring where the game
--- has none, so neither leaves a gap.
+-- The keyring drops out where the game has none, so it leaves no gap.
 local function LayoutStrip(strip)
 	local gap = C.Bags.Spacing
 	local x = PAD
 	local keyring = Module.HasKeyring()
-	local ammo = AmmoApplies()
 	for _, button in ipairs(strip.buttons) do
-		if button.bagID == AMMO then
-			button:SetShown(ammo)
-		elseif button.bagID == Module.KeyringBag then
+		if button.bagID == Module.KeyringBag then
 			button:SetShown(keyring)
 		end
 		if button:IsShown() then
@@ -332,10 +284,7 @@ function Module:CreateBagStrip(f)
 		button:HookScript("OnMouseUp", function(self)
 			PlaceIcon(self)
 		end)
-		if bag == AMMO then
-			button:SetScript("OnReceiveDrag", AmmoDrop)
-			button:HookScript("OnClick", AmmoDrop)
-		elseif bag == Module.KeyringBag then
+		if bag == Module.KeyringBag then
 			button:SetScript("OnReceiveDrag", KeyringDrop)
 			button:HookScript("OnClick", KeyringClick)
 		else
@@ -367,17 +316,6 @@ local function SetQualityBorder(button, quality)
 	else
 		button.__q = nil
 	end
-end
-
-local function UpdateAmmoButton(button)
-	local tex = GetInventoryItemTexture("player", AMMO_SLOT)
-	-- Empty, it shows the game's own ammo slot art, dimmed so it reads as a place to
-	-- drop ammo and not as a held item.
-	button.Icon:SetTexture(tex or EmptyArt(AMMO_SLOT_NAME) or DEFAULT_ICON)
-	button.Icon:SetAlpha(tex and 1 or 0.75)
-	SetQualityBorder(button, tex and GetInventoryItemQuality("player", AMMO_SLOT))
-	local ammo = tex and GetInventoryItemCount("player", AMMO_SLOT) or 0
-	button.Count:SetText(ammo > 0 and ammo or "")
 end
 
 local function UpdateKeyringButton(button)
@@ -435,13 +373,13 @@ function Module:UpdateBagStrip(f)
 
 	for _, button in ipairs(strip.buttons) do
 		local bag = button.bagID
-		if bag == AMMO then
-			UpdateAmmoButton(button)
-		elseif bag == Module.KeyringBag then
+		if bag == Module.KeyringBag then
 			UpdateKeyringButton(button)
 		else
 			UpdateBagButton(button, bag)
 		end
+		-- A quiver's count runs to four digits.
+		K.FitCountText(button.Count, button:GetWidth() - 4)
 	end
 end
 

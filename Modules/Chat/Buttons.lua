@@ -36,22 +36,29 @@ local function MakeButton(parent, texture, tooltip, onClick, texCoord, opts)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:SetSize(SIZE, SIZE)
 
-	-- Same gradient skin as the chat, bar, and edit box, a horizontal fade with a
-	-- class-coloured hairline top and bottom, no border. Hover brightens the lines.
-	local color = K.ClassColor or { r = 0.4, g = 0.6, b = 1 }
-	local grad = button:CreateTexture(nil, "BACKGROUND")
-	grad:SetAllPoints()
-	grad:SetColorTexture(1, 1, 1)
-	K.ShadeGradient(grad, K.GradientAlpha.washSoft)
 	button.KKUI_Lines = {}
-	for _, edge in ipairs({ "TOP", "BOTTOM" }) do
-		local line = button:CreateTexture(nil, "ARTWORK")
-		line:SetHeight(1)
-		line:SetPoint(edge .. "LEFT")
-		line:SetPoint(edge .. "RIGHT")
-		line:SetColorTexture(1, 1, 1)
-		K.FadeGradient(line, color.r, color.g, color.b, K.GradientAlpha.lineSoft)
-		button.KKUI_Lines[#button.KKUI_Lines + 1] = line
+	if Module.IsPanelStyle() then
+		-- Panel style. Fill and border like the rest of the UI, the border takes
+		-- the class colour on hover.
+		K.CreateGradientBackground(button, Module.PANEL_ALPHA)
+		button.KKUI_Border = K.CreateBorder(button)
+	else
+		-- Same gradient skin as the chat, bar, and edit box, a horizontal fade with a
+		-- class-coloured hairline top and bottom, no border. Hover brightens the lines.
+		local color = K.ClassColor or { r = 0.4, g = 0.6, b = 1 }
+		local grad = button:CreateTexture(nil, "BACKGROUND")
+		grad:SetAllPoints()
+		grad:SetColorTexture(1, 1, 1)
+		K.ShadeGradient(grad, K.GradientAlpha.washSoft)
+		for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+			local line = button:CreateTexture(nil, "ARTWORK")
+			line:SetHeight(1)
+			line:SetPoint(edge .. "LEFT")
+			line:SetPoint(edge .. "RIGHT")
+			line:SetColorTexture(1, 1, 1)
+			K.FadeGradient(line, color.r, color.g, color.b, K.GradientAlpha.lineSoft)
+			button.KKUI_Lines[#button.KKUI_Lines + 1] = line
+		end
 	end
 
 	-- Desaturate every glyph and tint it a uniform soft grey so the mismatched
@@ -80,6 +87,9 @@ local function MakeButton(parent, texture, tooltip, onClick, texCoord, opts)
 		for _, line in ipairs(self.KKUI_Lines) do
 			K.FadeGradient(line, c.r, c.g, c.b, K.GradientAlpha.lineActive, 0.2)
 		end
+		if self.KKUI_Border then
+			K.SetBorderColor(self.KKUI_Border, c.r, c.g, c.b, 1)
+		end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(tooltip, 1, 1, 1)
 		if opts.subtext then
@@ -92,6 +102,9 @@ local function MakeButton(parent, texture, tooltip, onClick, texCoord, opts)
 		self.icon:SetVertexColor(IDLE, IDLE, IDLE)
 		for _, line in ipairs(self.KKUI_Lines) do
 			K.FadeGradient(line, c.r, c.g, c.b, K.GradientAlpha.lineSoft)
+		end
+		if self.KKUI_Border then
+			K.ResetBorderColor(self.KKUI_Border)
 		end
 		GameTooltip:Hide()
 	end)
@@ -110,7 +123,14 @@ function Module:CreateSideButtons()
 	local bar = CreateFrame("Frame", "KKUI_ChatButtons", UIParent)
 	-- Lifted so the top button lines up with the tab strip rather than the frame's
 	-- message top.
-	bar:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 6)
+	if Module.IsPanelStyle() then
+		-- The Panel style's window covers the background region, which runs past
+		-- the frame on the right, so the strip keeps its gap from that edge, and its
+		-- top button's border lines up with the top of the window's border.
+		bar:SetPoint("TOPLEFT", Module.BackdropRegion(anchor), "TOPRIGHT", GAP, 0)
+	else
+		bar:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 6)
+	end
 	bar:SetWidth(SIZE)
 	bar:SetAlpha(FADE_OUT)
 
@@ -159,41 +179,27 @@ function Module:CreateSideButtons()
 	self.sideButtons = bar
 	self.sideButtonList = buttons
 
-	-- Drive the fade from a single throttled loop rather than OnEnter/OnLeave
-	-- events. Event-based fading could strand the strip fully visible when a fade
-	-- was interrupted or a leave never fired (opening the config panel over it, a
-	-- fast mouse move). Here the target alpha is recomputed every tick from the
-	-- live mouse-over state, so the strip can never get stuck. The tab dock counts
-	-- as hovering the chat so the strip stays up while picking a tab.
+	-- Fade on hover through the shared hover poll (Core/HoverWatch.lua) rather
+	-- than OnEnter/OnLeave events. Event-based fading could strand the strip fully
+	-- visible when a leave never fired (opening the config panel over it, a fast
+	-- mouse move). The poll reads the live mouse-over state, so the strip can never
+	-- get stuck, and the glide only runs while the alpha is moving. The tab dock
+	-- counts as hovering the chat so the strip stays up while picking a tab.
 	local dock = _G.GeneralDockManager
-	local elapsed = 0
-	local target = FADE_OUT
 	local FADE_STEP = 4 -- alpha per second, so a full fade takes about a quarter second
-	local CHECK = 0.05 -- how often hover is read, the fade itself still glides every frame
-	bar:SetScript("OnUpdate", function(_, delta)
-		elapsed = elapsed + delta
-		if elapsed >= CHECK then
-			-- The hover read and the jump button check are the costly part, so they
-			-- run on the throttle and the frames in between only move the alpha.
-			local over = bar:IsMouseOver() or anchor:IsMouseOver() or (dock and dock:IsMouseOver())
-			target = over and FADE_IN or FADE_OUT
-
-			-- Only show the jump-to-newest button while the window is scrolled up,
-			-- so it tracks scrolling and new lines.
-			local frame = CurrentFrame()
-			scroll:SetShown(frame and not frame:AtBottom())
-			elapsed = 0
-		end
-
-		local current = bar:GetAlpha()
-		if current ~= target then
-			local step = FADE_STEP * delta
-			if current < target then
-				bar:SetAlpha(math.min(target, current + step))
-			else
-				bar:SetAlpha(math.max(target, current - step))
-			end
-		end
+	bar:SetAlpha(FADE_OUT)
+	local glide = K.NewGlide(function(alpha)
+		bar:SetAlpha(alpha)
+	end, FADE_STEP, FADE_OUT)
+	K.WatchHover(function()
+		return bar:IsMouseOver() or anchor:IsMouseOver() or (dock and dock:IsMouseOver())
+	end, function(over)
+		glide:SetTarget(over and FADE_IN or FADE_OUT)
+	end, function()
+		-- Only show the jump-to-newest button while the window is scrolled up,
+		-- so it tracks scrolling and new lines.
+		local frame = CurrentFrame()
+		scroll:SetShown(frame and not frame:AtBottom() or false)
 	end)
 
 	return bar

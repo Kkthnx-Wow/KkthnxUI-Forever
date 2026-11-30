@@ -169,6 +169,51 @@ end
 
 local characterStyled
 
+-- The gold frame and glows that play over the model when gear is enchanted are
+-- fixed-size art, drawn for the stock model area (the frame art is 387 by 420).
+-- Our model area is wider and taller, so the frame sat inside it with a gap all
+-- round. Each time the effect shows, the frame is stretched over the model area
+-- and the glows and their mask grow by the same amount. Hooked with HookScript,
+-- so nothing is written onto Blizzard's frames.
+local ENCHANT_FRAME_W, ENCHANT_FRAME_H = 387, 420
+local ENCHANT_GLOW, ENCHANT_SPARKLES = 650, 585
+local ENCHANT_MASK_W, ENCHANT_MASK_H = 855, 670
+
+local function FitEnchantAnimation(scene)
+	local anim = scene.GearEnchantAnimation
+	local fx = anim and anim.FrameFX
+	local top = anim and anim.TopFrame
+	if not (fx and top and top.Frame) then
+		return
+	end
+	local function Fit()
+		local w, h = scene:GetSize()
+		if not w or w <= 0 or h <= 0 then
+			return
+		end
+		local sx, sy = w / ENCHANT_FRAME_W, h / ENCHANT_FRAME_H
+		top.Frame:ClearAllPoints()
+		top.Frame:SetPoint("TOPLEFT", scene, "TOPLEFT", 0, 0)
+		top.Frame:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", 0, 0)
+		-- The glows spin, so they stay square and grow by the larger stretch. The
+		-- mask keeps the frame's shape, so it stretches each way on its own.
+		local grow = sx > sy and sx or sy
+		for _, key in ipairs({ "PurpleGlow", "BlueGlow" }) do
+			if fx[key] then
+				fx[key]:SetSize(ENCHANT_GLOW * grow, ENCHANT_GLOW * grow)
+			end
+		end
+		if fx.Sparkles then
+			fx.Sparkles:SetSize(ENCHANT_SPARKLES * grow, ENCHANT_SPARKLES * grow)
+		end
+		if fx.Mask then
+			fx.Mask:SetSize(ENCHANT_MASK_W * sx, ENCHANT_MASK_H * sy)
+		end
+	end
+	fx:HookScript("OnShow", Fit)
+	top:HookScript("OnShow", Fit)
+end
+
 local function StyleCharacterFrame()
 	if characterStyled then
 		return
@@ -201,6 +246,8 @@ local function StyleCharacterFrame()
 	-- near black. It is the only region on the scene's border layer, so the whole
 	-- layer is switched off instead.
 	scene:DisableDrawLayer("BORDER")
+
+	FitEnchantAnimation(scene)
 
 	local _, class = UnitClass("player")
 	if class then
@@ -408,7 +455,10 @@ local function StyleInspectFrame()
 	-- behind the slots. Off the slot it always lands just above the row.
 	local weaponRow = _G.InspectSecondaryHandSlot or _G.InspectMainHandSlot
 	if weaponRow then
-		inspectLevel:SetPoint("BOTTOM", weaponRow, "TOP", 0, 6)
+		-- Above the gem and enchant markers too (GearInfo.lua), which sit in a 14
+		-- pixel strip 6 above the weapon row. The line used to sit in that strip,
+		-- and a marker covered its first letters.
+		inspectLevel:SetPoint("BOTTOM", weaponRow, "TOP", 0, 6 + 14 + 6)
 	else
 		inspectLevel:SetPoint("BOTTOM", inset, "BOTTOM", 0, 32)
 	end

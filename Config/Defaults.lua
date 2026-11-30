@@ -10,6 +10,45 @@
 local K = KkthnxUI[1]
 
 -- Stored on the engine so Core/Config.lua can read it without a global.
+-- Debuffs kept off enemy nameplates by default. The shared part only shows with
+-- Only My Debuffs off: Honorless Target, Recently Bandaged (two IDs), Forbearance,
+-- Weakened Soul, Resurrection Sickness and Deserter. The class part is your own
+-- passive procs: the Frost and Ice Armor and Improved Blizzard chills for mages,
+-- the Aftermath daze for warlocks. IDs from the Forever 1.60.1.71091 spell data.
+local HIDDEN_DEBUFFS_SHARED = "2479, 11196, 1305047, 25771, 6788, 15007, 26013"
+local HIDDEN_DEBUFFS_CLASS = {
+	MAGE = "6136, 7321, 12484",
+	WARLOCK = "18118",
+}
+-- Debuffs a whole group shares, shown on enemy plates from any other caster
+-- while Only My Debuffs is on, every rank, from the Forever 1.60.1.71091 spell
+-- data. Without these a warrior never saw another warrior's Sunder stacks. The
+-- curses are here because one warlock owns each curse in a group. Faerie Fire
+-- (Feral) has no spell entry on this client, so only the caster form is listed.
+local SHARED_DEBUFFS = {
+	-- Sunder Armor, Thunder Clap, Demoralizing Shout
+	WARRIOR = "7386, 7405, 8380, 11596, 11597, 6343, 8198, 8204, 8205, 11580, 11581, 1160, 6190, 11554, 11555, 11556",
+	-- Winter's Chill, Fire Vulnerability (Improved Scorch)
+	MAGE = "12579, 22959",
+	-- Curses of Recklessness, the Elements, Tongues and Weakness, Shadow Vulnerability
+	WARLOCK = "704, 7658, 7659, 11717, 440892, 1311676, 1311677, 1311680, 1714, 11719, 702, 1108, 6205, 7646, 11707, 11708, 17794",
+	-- Shadow Weaving
+	PRIEST = "15258",
+	-- Faerie Fire, Demoralizing Roar
+	DRUID = "770, 778, 9749, 9907, 99, 1735, 9490, 9747, 9898",
+	-- Expose Armor
+	ROGUE = "8647, 8649, 8650, 11197, 11198",
+	-- Hunter's Mark
+	HUNTER = "1130, 14323, 14324, 14325",
+	-- Judgements of the Crusader, Light, Wisdom and Justice
+	PALADIN = "21183, 20188, 20300, 20301, 20302, 20303, 20185, 20344, 20345, 20346, 20186, 20354, 20355, 20184",
+}
+
+local function DefaultHiddenDebuffs()
+	local own = HIDDEN_DEBUFFS_CLASS[K.Class]
+	return own and (HIDDEN_DEBUFFS_SHARED .. ", " .. own) or HIDDEN_DEBUFFS_SHARED
+end
+
 K.ConfigDefaults = {
 	General = {
 		AutoScale = true,
@@ -28,11 +67,13 @@ K.ConfigDefaults = {
 		Enable = true,
 		ShowGrid = true,
 		AutoUpgradeRanks = true, -- swap a newly learned spell rank into the slots holding a lower rank
+		SwingSweep = true, -- main hand swing sweep on Heroic Strike, Cleave, Maul and Raptor Strike buttons
 		RangeColoring = "button", -- how out-of-range shows: button, hotkey, or none
 		RangeColor = { 0.8, 0.1, 0.1 }, -- out-of-range tint
 		ManaColor = { 0.5, 0.5, 1.0 }, -- out-of-mana tint
 		KeyDown = "Default", -- Default follows the game setting, Press casts on key press, Release on key release
-		ProcGlow = "Pixel", -- spell-activation glow style: Pixel, Autocast, or Default
+		ProcGlow = "Auto", -- spell-activation glow style: Auto (follows the border style), Pixel, Autocast, or Default
+		CastVisuals = true, -- cast fill, finish and interrupt flash, and target pulse on the casting button
 		Font = "Normal",
 		FontSize = 12,
 		FontFlag = "OUTLINE",
@@ -115,7 +156,7 @@ K.ConfigDefaults = {
 		Pet = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true, Debuffs = false, Happiness = true, FeedMenu = true },
 		Focus = { Enable = true, Width = 204, Height = 34, PowerHeight = 14, ShowPower = true, Debuffs = true },
 		FocusTarget = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true },
-		Party = { Enable = true, Width = 150, Height = 26, PowerHeight = 10, ShowPower = true, ShowSolo = false, ShowPlayer = true, Debuffs = true, DispelHighlight = true, Portrait = true, Castbar = true, RaidStyle = false, Spacing = 24, RoleIcon = true, HealthText = "Default", NameLength = 0 },
+		Party = { Enable = true, Width = 150, Height = 26, PowerHeight = 10, ShowPower = true, ShowSolo = false, ShowPlayer = true, Debuffs = true, DispelHighlight = true, Portrait = true, PortraitStyle = "Default", Castbar = true, RaidStyle = false, Spacing = 24, RoleIcon = true, HealthText = "Default", NameLength = 0 },
 		-- Height is the health bar, the power bar (PowerHeight) sits below it with a
 		-- PowerGap so the two read as separate bars. PowerMode: All, Mana, or None.
 		Raid = { Enable = true, Width = 80, Height = 30, PowerHeight = 6, PowerGap = 6, PowerMode = "All", GroupsPerRow = 5, GroupBy = "GROUP", RaidWide = false, SortDirection = "ASC", Orientation = "DOWN_RIGHT", DispelHighlight = true, ShowGroupNumber = true, Debuffs = false, DebuffSize = 16, HealthText = "None", NameLength = 5, SortBy = "INDEX", Spacing = 6, RoleIcon = true },
@@ -243,8 +284,16 @@ K.ConfigDefaults = {
 		CoordPosition = "BOTTOMLEFT",
 		Reveal = false, -- draw unexplored map areas (toggle on the map itself)
 		RevealDim = true, -- dim the revealed areas so explored ground still stands out
+		ZoneLevels = true, -- level range of the hovered zone on a continent map
+		TravelPins = true, -- flight masters, entrances and transports on the world map
+		TravelFlight = true, -- flight masters of your faction
+		TravelDungeon = true, -- dungeon entrances
+		TravelRaid = true, -- raid entrances
+		TravelTransport = true, -- boats, zeppelins, trams and portals you captured with /kk mappin
+		TravelRares = true, -- rares you have met, where you last saw each one
 		Waypoints = true, -- /way and Alt+click on the map set the game's own super-tracked waypoint
-		ArrivalTime = true, -- time to arrive under the game's on-screen navigation distance
+		ArrivalTime = true, -- time to arrive under the on-screen navigation distance
+		NavMarker = true, -- our own on-screen marker for a tracked waypoint, Forever's own stays invisible
 		FadeWhileMoving = false, -- fade the world map and zone map while moving, in place of the game's fixed fade
 		FadeAlpha = 0.4, -- opacity the maps fade to while moving
 		ZoneMapSkin = true, -- our border and close button on the Shift+M zone map
@@ -274,8 +323,13 @@ K.ConfigDefaults = {
 		FriendlyClassIcon = true, -- class icon beside friendly player names, tank or healer icon for group roles
 		ShowCastbar = true,
 		CastbarHeight = 14, -- matches the health bar so a cast does not outweigh it
+		InterruptName = true, -- "Interrupted: Name" on a kicked cast, held a moment so it can be read
 		ShowDebuffs = true,
 		OnlyMyDebuffs = true,
+		HiddenDebuffs = DefaultHiddenDebuffs(), -- spell IDs kept off the debuff row, enemy plates only
+		SharedDebuffs = SHARED_DEBUFFS[K.Class] or "", -- group debuffs shown from any caster, with Only My Debuffs
+		CrowdControl = true, -- other players' crowd control on the plate, with Only My Debuffs
+		EnemyBuffs = true, -- enemy buffs your class can remove, in a row above the debuffs
 		TargetHighlight = true,
 		TargetPower = true, -- your class resource on the target's nameplate
 		ThreatColor = true,
@@ -361,6 +415,7 @@ K.ConfigDefaults = {
 		BagsPerRow = 12,
 		Categories = true, -- group items into New/Junk/Equipment/etc.
 		MergeStacks = false, -- fold duplicate stackable items into one button
+		ShowAllEmpty = false, -- every empty slot as its own button instead of one counting button
 		GroupGearBySlot = false, -- split gear into per equipment slot shelves
 		ShowItemLevel = true, -- item level on equippable gear
 		PawnArrows = true, -- Pawn upgrade arrows on gear (only if Pawn is installed)
@@ -519,6 +574,8 @@ K.ConfigDefaults = {
 		RareAlert = false, -- announce rares that show on the minimap
 		RareAlertSound = true, -- play a sound with the rare alert
 		RareAlertChat = true, -- print a map link in chat with the rare alert
+		RareTreasures = false, -- alert treasures too, not only rare creatures
+		RareCardSeconds = 20, -- how long the rare alert card stays up
 		BlockInvites = false, -- turn away group invites from strangers
 		BlockRequests = false, -- also turn away requests to join your group
 		BlockSharedQuests = false, -- also turn away quests a stranger in your group shares
@@ -624,7 +681,9 @@ K.ConfigDefaults = {
 		LeaveChannelMenu = true, -- a Leave entry when right-clicking a channel name
 		CopyButton = true,
 		Timestamps = true,
-		GradientBackdrop = true,
+		GradientBackdrop = true, -- the window backdrop, in whichever Style is picked
+		Style = "Gradient", -- Gradient (fade and hairlines) or Panel (fill and border on the window, edit box, buttons and bar)
+		BackdropAlpha = 0.6, -- opacity of the window backdrop, 0.6 is the original fade
 	},
 
 	Tooltip = {
@@ -640,6 +699,7 @@ K.ConfigDefaults = {
 		ShowItemLevel = true, -- inspect item level on players
 		ItemLevelOnShift = false, -- only look it up while shift is held
 		ShowIDs = true, -- spell / item / currency / mount ids
+		GatherSkill = true, -- the skill a herb or ore node needs, coloured by skill-up chance
 		ShowItemCount = true, -- how many of an item you hold in the bags and the bank
 		QuestItemInfo = true, -- name and status of the quest a bag item starts
 		ShowIcons = true, -- icon beside the tooltip title

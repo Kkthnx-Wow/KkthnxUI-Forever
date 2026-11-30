@@ -137,7 +137,9 @@ local function Build()
 	oUF:SetActiveStyle("KkthnxUI_NamePlate")
 	local plates = {}
 	for i, variant in ipairs(VARIANTS) do
-		local plate = oUF:Spawn("player", "KKUI_NamePlatePreview" .. i)
+		-- noHandle, or the spawn silences Blizzard's player frame, which stays gone
+		-- until a reload when our unit frames are turned off.
+		local plate = oUF:Spawn("player", "KKUI_NamePlatePreview" .. i, true)
 		-- The unit watch would keep the frame on and fight the holder.
 		UnregisterUnitWatch(plate)
 		plate:SetParent(holder)

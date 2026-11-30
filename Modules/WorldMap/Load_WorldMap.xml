@@ -3,6 +3,9 @@
 	<Script file="Core.lua" />
 	<Script file="RawMapData.lua" />
 	<Script file="Reveal.lua" />
+	<Script file="ZoneLevels.lua" />
+	<Script file="TravelData.lua" />
+	<Script file="TravelPins.lua" />
 	<Script file="Waypoint.lua" />
 	<Script file="Navigation.lua" />
 	<Script file="Extras.lua" />

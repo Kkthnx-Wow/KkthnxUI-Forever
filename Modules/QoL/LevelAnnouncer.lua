@@ -35,12 +35,22 @@ local function FormatDuration(seconds)
 	return format("%dh %dm %ds", floor(minutes / 60), minutes % 60, seconds % 60)
 end
 
--- One saved clock per character, kept in the account saved variables.
+-- One saved clock per character, kept in the account saved variables. Keyed by
+-- the character key. The old "FirstName-Realm" key was shared by every character
+-- with that first name on Forever, and the realm is blank at load, so an entry
+-- still under it may belong to another character and is dropped.
 local function Clock()
-	KkthnxUIDB.levelClock = KkthnxUIDB.levelClock or {}
-	local key = K.Name .. "-" .. K.Realm
-	KkthnxUIDB.levelClock[key] = KkthnxUIDB.levelClock[key] or {}
-	return KkthnxUIDB.levelClock[key]
+	local clocks = KkthnxUIDB.levelClock or {}
+	KkthnxUIDB.levelClock = clocks
+	local key = K.GetCharKey()
+	local name = K.Name or ""
+	for _, old in ipairs({ name .. "-" .. (K.Realm or ""), name .. "-" .. (GetRealmName() or "") }) do
+		if old ~= key then
+			clocks[old] = nil
+		end
+	end
+	clocks[key] = clocks[key] or {}
+	return clocks[key]
 end
 
 local function StartClock(level)

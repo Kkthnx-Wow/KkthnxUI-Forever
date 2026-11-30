@@ -39,4 +39,4 @@ Open an issue and include your build number and the error text. An error catcher
 
 ## Credits
 
-Written by Josh "Kkthnx" Russell. Bundled libraries keep their own licenses, including oUF, LibCustomGlow and LibSharedMedia. The action buttons use LibActionButtonKit, our own library in `Libraries/LibActionButtonKit-1.0`.
+Written by Josh "Kkthnx" Russell. Bundled libraries keep their own licenses, including oUF and LibSharedMedia. Our own libraries live in `Libraries` too: LibActionButtonKit for the action buttons, LibGlowKit for button glows, LibRangeKit for range and LibUnfitKit for gear you cannot use.

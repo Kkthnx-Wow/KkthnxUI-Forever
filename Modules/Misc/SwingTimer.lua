@@ -86,29 +86,40 @@ local TEST_ICON = 134400 -- the question mark, for a slot with nothing in it
 -- Weapon state
 -- ---------------------------------------------------------------------------
 
+-- The game's attack speed for the bar's swing type, as given. It can be nil or
+-- secret, and the game makes it secret for the whole of a fight.
+local function RawSpeed(bar)
+	local main, off, ranged = UnitAttackSpeed("player")
+	if bar.swingType == Enum.PlayerSwingType.OffHand then
+		return off
+	elseif bar.swingType == Enum.PlayerSwingType.Ranged then
+		return ranged
+	end
+	return main
+end
+
 -- Attack speed of the bar's weapon, or nil when it has none. The main hand always
 -- swings, a fist counts. A secret speed is treated as unknown.
 local function EquippedSpeed(bar)
-	local main, off, ranged = UnitAttackSpeed("player")
-	local speed
-	if bar.swingType == Enum.PlayerSwingType.OffHand then
-		speed = off
-	elseif bar.swingType == Enum.PlayerSwingType.Ranged then
-		speed = ranged
-	else
-		speed = main
-	end
+	local speed = RawSpeed(bar)
 	if speed == nil or IsSecret(speed) or speed <= 0 then
 		return nil
 	end
 	return speed
 end
 
+-- A secret speed says nothing about whether a weapon is there, so the last
+-- readable answer stands. Reading secret as no weapon hid the off hand and
+-- ranged bars for every fight.
 local function HasWeapon(bar)
 	if bar.swingType == Enum.PlayerSwingType.MainHand then
 		return true
 	end
-	return EquippedSpeed(bar) ~= nil
+	local speed = RawSpeed(bar)
+	if not IsSecret(speed) then
+		bar.armed = speed ~= nil and speed > 0
+	end
+	return bar.armed
 end
 
 -- ---------------------------------------------------------------------------
@@ -261,6 +272,9 @@ end
 function Module:PLAYER_SWING(_, swingDuration, swingType)
 	local bar = bars[swingType]
 	if bar and not testing and bar.db.Visibility ~= "hidden" then
+		-- A swing proves the weapon is there, which covers a reload mid fight
+		-- before any readable speed has been seen.
+		bar.armed = true
 		StartSwing(bar, swingDuration)
 	end
 end
@@ -454,6 +468,7 @@ local function Build(info, swingType)
 		duration = C_DurationUtil.CreateDuration(),
 		binding = C_DurationUtil.CreateDurationTextBinding(),
 		swinging = false,
+		armed = false,
 		outOfRange = false,
 		rangeOn = false,
 	}

@@ -451,7 +451,10 @@ function Module:SetupUnitInfo()
 			return
 		end
 		local tt = _G.GameTooltip
-		if tt:IsShown() and UnitExists("mouseover") then
+		-- Only a unit tooltip is rebuilt. Without this an item or spell tooltip on
+		-- screen while a mouseover unit still exists was swapped for that unit.
+		local _, shownUnit = tt:GetUnit()
+		if tt:IsShown() and shownUnit and UnitExists("mouseover") then
 			tt:SetUnit("mouseover")
 		end
 	end)

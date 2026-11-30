@@ -45,10 +45,16 @@ local function TakeEscape(frame, close)
 		end
 	end)
 	-- Other keys reach the game until Escape is pressed. Propagation is put back
-	-- one frame after hiding, once the Escape that closed it is spent, so a
-	-- dialog opened later in combat never swallows the player's keys.
+	-- one frame after hiding, once the Escape that closed it is spent.
+	-- A keyboard frame swallows every key until propagation is turned on, and that
+	-- call is refused in combat. So a dialog shown in combat takes no keyboard at
+	-- all, and Escape closes it through the UISpecialFrames fallback. Before this a
+	-- dialog whose first showing was in combat ate the player's keys until closed.
 	local function Restore()
-		if not InCombatLockdown() then
+		if InCombatLockdown() then
+			frame:EnableKeyboard(false)
+		else
+			frame:EnableKeyboard(true)
 			frame:SetPropagateKeyboardInput(true)
 		end
 	end

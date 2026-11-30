@@ -4,9 +4,9 @@
 	<Include file="UTF8\UTF8.xml" />
 	<Script file="CallbackHandler-1.0\CallbackHandler-1.0.lua" />
 	<Script file="LibSharedMedia-3.0\LibSharedMedia-3.0.lua" />
-	<Script file="LibCustomGlow-1.0\LibCustomGlow-1.0.lua" />
+	<Script file="LibGlowKit-1.0\LibGlowKit-1.0.lua" />
 	<Include file="LibActionButtonKit-1.0\LibActionButtonKit-1.0.xml" />
-	<Script file="LibUnfit-1.0\LibUnfit-1.0.lua" />
+	<Script file="LibUnfitKit-1.0\LibUnfitKit-1.0.lua" />
 	<Script file="LibRangeKit-1.0\LibRangeKit-1.0.lua" />
 	<Include file="oUF\oUF.xml" />
 </Ui>

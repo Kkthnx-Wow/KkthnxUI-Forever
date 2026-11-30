@@ -34,7 +34,7 @@ stds.wow = {
 		"InterfaceOptionsCheckButtonTemplate", "OptionsSliderTemplate",
 		"GameTooltip", "GameTooltip_Hide", "ColorPickerFrame", "OpacitySliderFrame",
 		"UISpecialFrames", "UIPanelButtonTemplate", "InputBoxTemplate",
-		"UnitIsPlayer", "UnitReaction", "UnitSelectionType", "UnitTokenFromGUID", "UnitExists", "GetCreatureDifficultyColor",
+		"UnitIsPlayer", "UnitReaction", "UnitSelectionType", "UnitTokenFromGUID", "UnitNameFromGUID", "UnitClassFromGUID", "UnitExists", "GetCreatureDifficultyColor",
 		"CUSTOM_CLASS_COLORS", "FACTION_BAR_COLORS", "TooltipDataProcessor",
 		"GameTooltip_SetDefaultAnchor", "SharedTooltip_SetBackdropStyle",
 		"PVP_ENABLED", "TARGET", "YOU", "UnitIsUnit",

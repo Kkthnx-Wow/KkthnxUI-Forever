@@ -153,6 +153,9 @@ local function SetWaypoint(mapID, x, y)
 	return true
 end
 
+-- The travel pins (TravelPins.lua) set their waypoint through the same path.
+Module.SetWaypointAt = SetWaypoint
+
 local function ClearWaypoint()
 	if C_Map.HasUserWaypoint() then
 		C_Map.ClearUserWaypoint()

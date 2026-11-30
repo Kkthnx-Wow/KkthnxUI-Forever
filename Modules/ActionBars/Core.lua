@@ -146,6 +146,9 @@ function Module:OnEnable()
 	if self.SetupProcGlow then
 		self:SetupProcGlow()
 	end
+	if self.SetupCastVisuals then
+		self:SetupCastVisuals()
+	end
 
 	for _, def in ipairs(self.BarDefs) do
 		local bar = self:CreateBar(def)
@@ -184,6 +187,9 @@ function Module:OnEnable()
 	self:CreateExtras()
 
 	self:SetupRankUpgrade()
+	if self.SetupSwingSweep then
+		self:SetupSwingSweep()
+	end
 
 	-- Bind keys to our buttons and keep them in sync with binding changes.
 	self:ReassignBindings()

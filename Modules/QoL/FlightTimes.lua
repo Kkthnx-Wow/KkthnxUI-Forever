@@ -8,9 +8,14 @@
 		have not flown yet says so, and its bar counts up instead, so the first
 		trip records it.
 
-		Nothing ships with the addon. Times come only from your own flights,
-		keyed by the start and end flight points. Landing early with the leave
-		button does not overwrite a time.
+		Times come only from your own flights, keyed by every flight point on the
+		route. Landing early with the leave button does not overwrite a time.
+
+		A route not flown yet gets an estimate, marked with a tilde: its length
+		from the client's flight path data (FlightLengths.lua) over your flight
+		speed, worked out from the routes you have flown. The client gives no
+		speed or duration of its own, so the first estimate appears after your
+		first timed flight, and each landing refines the speed.
 
 		Forever can open either the old taxi frame or the newer flight map, so
 		the tooltip is added to both. TakeTaxiNode is the one call both use to
@@ -28,6 +33,7 @@ local floor = math.floor
 local concat = table.concat
 local format = string.format
 local match = string.match
+local gmatch = string.gmatch
 local sort = table.sort
 local wipe = wipe
 
@@ -157,6 +163,59 @@ local function RouteKey(slot)
 end
 
 -- ---------------------------------------------------------------------------
+-- Estimates
+-- ---------------------------------------------------------------------------
+
+-- A route's flown length in yards, the sum of its hops in FlightLengths.lua, or
+-- nil when it is keyed by names or a hop is not in the data.
+local function RouteLength(key)
+	local lengths = Module.FlightLengths
+	if not (lengths and key and match(key, "^%d+[>%d]*$")) then
+		return nil
+	end
+	local total, previous = 0, nil
+	for id in gmatch(key, "%d+") do
+		id = tonumber(id)
+		if previous then
+			local hop = lengths[previous * 10000 + id]
+			if not hop then
+				return nil
+			end
+			total = total + hop
+		end
+		previous = id
+	end
+	return total > 0 and total or nil
+end
+
+-- Your flight speed in yards a second, from every route you have flown that the
+-- length data covers. The client gives no flight speed or duration, so with no
+-- flight landed yet there is nothing to estimate from. Reset on each landing.
+local speed
+
+local function FlightSpeed()
+	if speed == nil then
+		local yards, seconds = 0, 0
+		for key, flown in pairs(times) do
+			local length = RouteLength(key)
+			if length and flown > 0 then
+				yards = yards + length
+				seconds = seconds + flown
+			end
+		end
+		speed = seconds > 0 and yards / seconds or false
+	end
+	return speed or nil
+end
+
+-- Seconds a route should take, for one not timed yet.
+local function EstimateRoute(key)
+	local length = RouteLength(key)
+	local rate = length and FlightSpeed()
+	return rate and length / rate or nil
+end
+
+-- ---------------------------------------------------------------------------
 -- Flight master
 -- ---------------------------------------------------------------------------
 
@@ -194,9 +253,14 @@ local function AddTimeLine(slot)
 	end
 	local seconds = times[key]
 	local label = L["Flight time"]
+	local estimate = not seconds and EstimateRoute(key)
 	if seconds then
 		local info = K.Colors.info
 		GameTooltip:AddDoubleLine(label, Clock(seconds), 1, 0.82, 0, info[1], info[2], info[3])
+	elseif estimate then
+		-- A tilde marks a figure worked out from the route's length, not flown.
+		local soft = K.Colors.secondary
+		GameTooltip:AddDoubleLine(label, "~" .. Clock(estimate), 1, 0.82, 0, soft[1], soft[2], soft[3])
 	else
 		local muted = K.Colors.muted
 		GameTooltip:AddDoubleLine(label, L["Not timed yet"], 1, 0.82, 0, muted[1], muted[2], muted[3])
@@ -240,6 +304,8 @@ local function Land(now)
 	local duration = now - flight.start
 	if not flight.aborted and duration >= MIN_FLIGHT then
 		times[flight.key] = floor(duration + 0.5)
+		-- A new time changes the speed every estimate reads.
+		speed = nil
 	end
 	StopFlight()
 end
@@ -253,7 +319,7 @@ local function UpdateBar(now)
 			left = 0
 		end
 		bar:SetValue(left / known)
-		bar.Time:SetText(Clock(left))
+		bar.Time:SetText(flight.estimated and ("~" .. Clock(left)) or Clock(left))
 		bar.Lands:SetText(format(L["lands %s"], LandingClock(left)))
 	else
 		bar:SetValue(1)
@@ -397,9 +463,14 @@ local function OnTakeTaxiNode(slot)
 	if not key then
 		return
 	end
+	-- A route not timed yet counts down from its estimate when there is one, and
+	-- the landing still records the real time.
+	local known = times[key]
+	local estimate = not known and EstimateRoute(key)
 	flight = {
 		key = key,
-		known = times[key],
+		known = known or estimate or nil,
+		estimated = estimate and true or nil,
 		picked = GetTime(),
 	}
 	ShowBar(nodes[slot].name, origin.name, GetNumRoutes(slot) - 1)

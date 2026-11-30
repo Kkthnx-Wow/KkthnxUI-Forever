@@ -265,4 +265,14 @@ function Module:OnEnable()
 	if self.SetupReveal then
 		self:SetupReveal()
 	end
+
+	-- Level range under the hovered zone on a continent map (ZoneLevels.lua).
+	if self.SetupZoneLevels then
+		self:SetupZoneLevels()
+	end
+
+	-- Flight masters, entrances and transports on the map (TravelPins.lua).
+	if self.SetupTravelPins then
+		self:SetupTravelPins()
+	end
 end

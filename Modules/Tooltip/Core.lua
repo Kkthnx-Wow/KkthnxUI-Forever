@@ -41,4 +41,7 @@ function Module:OnEnable()
 	if self.SetupMountSource then
 		self:SetupMountSource()
 	end
+	if self.SetupGatherSkill then
+		self:SetupGatherSkill()
+	end
 end

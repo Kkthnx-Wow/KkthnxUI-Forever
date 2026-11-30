@@ -102,7 +102,30 @@ local function UpdatePushback(self, unit, isStart)
 	end
 end
 
+-- oUF sizes the latency zone as latency over the cast's length and caps it at the
+-- bar, but a cast whose start and end read the same (seen on the Lesser Arcane
+-- Amalgamation item cast) makes that 0 / 0, a NaN that slips past the cap. The
+-- zone then covered the whole bar and ran out past the icon. Runs after oUF has
+-- sized it, so anything that is not a real width inside the bar is put right.
+local function ClampSafeZone(self)
+	local safe = self.SafeZone
+	if not safe then
+		return
+	end
+	local width, barWidth = safe:GetWidth(), self:GetWidth()
+	if width ~= width or width < 0 then
+		safe:SetWidth(0.001)
+		safe:Hide()
+	elseif width > barWidth then
+		safe:SetWidth(barWidth)
+		safe:Show()
+	else
+		safe:Show()
+	end
+end
+
 local function OnCastStart(self, unit, _, notInterruptible)
+	ClampSafeZone(self)
 	-- Clear the interrupted state a previous cast may have left behind, and switch the
 	-- duration binding back on since an interrupt turns it off to stop the old cast
 	-- counting down.

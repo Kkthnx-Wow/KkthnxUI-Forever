@@ -9,6 +9,7 @@
 	<Script file="HideTips.lua" />
 	<Script file="BossBanner.lua" />
 	<Script file="SecondaryStats.lua" />
+	<Script file="RareCard.lua" />
 	<Script file="RareAlert.lua" />
 	<Script file="BlockInvites.lua" />
 	<Script file="Crosshair.lua" />
@@ -25,6 +26,7 @@
 	<Script file="Reminders.lua" />
 	<Script file="TrainAll.lua" />
 	<Script file="QuestLevels.lua" />
+	<Script file="FlightLengths.lua" />
 	<Script file="FlightTimes.lua" />
 	<Script file="CancelBuffs.lua" />
 </Ui>

@@ -17,6 +17,7 @@ local floor = math.floor
 local UnitPower = UnitPower
 local UnitPowerMax = UnitPowerMax
 local UnitExists = UnitExists
+local UnitCanAttack = UnitCanAttack
 local IsSecret = K.IsSecret
 local C_NamePlate = C_NamePlate
 local Enum = Enum
@@ -127,7 +128,13 @@ local function Reanchor(force)
 	if not holder then
 		return
 	end
-	local plate = UnitExists("target") and C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+	-- Combo points only land on something you can attack, so a friendly or
+	-- neutral target (a vendor, a quest giver) gets no empty row over its name.
+	local attackable = UnitExists("target") and UnitCanAttack("player", "target")
+	if IsSecret(attackable) then
+		attackable = false
+	end
+	local plate = attackable and C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
 	if not force and plate == currentPlate then
 		return
 	end

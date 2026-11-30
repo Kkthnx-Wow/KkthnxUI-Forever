@@ -428,14 +428,9 @@ function Module:CreatePerformance()
 
 	-- One tick a second. Record the framerate, redraw the readout only when its
 	-- text changed, and keep an open tooltip live.
+	-- On a looping animation, so nothing runs between ticks.
 	local shown
-	local elapsed = UPDATE_INTERVAL
-	perf:SetScript("OnUpdate", function(_, delta)
-		elapsed = elapsed + delta
-		if elapsed < UPDATE_INTERVAL then
-			return
-		end
-		elapsed = 0
+	local function Refresh()
 		RecordFPS(CurrentFPS())
 		local value = BuildText()
 		if value ~= shown then
@@ -445,5 +440,7 @@ function Module:CreatePerformance()
 		if tipOwner then
 			RefreshTooltip()
 		end
-	end)
+	end
+	Refresh()
+	K.NewTicker(perf, UPDATE_INTERVAL, Refresh)
 end

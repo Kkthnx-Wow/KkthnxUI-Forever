@@ -140,12 +140,13 @@ for _, event in ipairs({
 end
 
 watcher:SetScript("OnEvent", function(_, event, addon)
-	-- The hooks go on as soon as the frames exist and then gate on the stream flag,
-	-- so a switched off stream costs nothing.
-	InstallHooks()
+	-- Nothing is hooked on the tracker until the stream is on, so a normal session
+	-- never runs our code inside Blizzard's tracker updates. The stream is read at
+	-- load, so switching it on takes a reload, as the header says.
 	if not stream.enabled then
 		return
 	end
+	InstallHooks()
 	if event == "ADDON_LOADED" then
 		-- Every load is a chance for something to have been written, but only the
 		-- ones that can matter are worth a line.

@@ -75,40 +75,63 @@ function Module:CreateChatBar()
 		return
 	end
 
+	local panel = Module.IsPanelStyle()
 	local bar = CreateFrame("Frame", "KKUI_ChatBar", UIParent)
-	bar:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -12)
 	bar:SetHeight(20)
 
-	-- The same horizontal gradient the chat window wears, so the channel row reads
-	-- as a continuation of the chat skin, dark on the left fading to clear on the
-	-- right, with a class-coloured hairline along the top and bottom.
-	-- The chat gradient reaches about 4px left of the frame, so the bar gradient is
-	-- extended the same amount to sit flush under it.
-	local color = K.ClassColor or { r = 0.4, g = 0.6, b = 1 }
-	local grad = bar:CreateTexture(nil, "BACKGROUND")
-	grad:SetPoint("TOPLEFT", bar, "TOPLEFT", -4, 0)
-	grad:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
-	grad:SetColorTexture(1, 1, 1)
-	K.ShadeGradient(grad)
-	for _, edge in ipairs({ "TOP", "BOTTOM" }) do
-		local line = bar:CreateTexture(nil, "ARTWORK")
-		line:SetHeight(1)
-		line:SetPoint(edge .. "LEFT", bar, edge .. "LEFT", -4, 0)
-		line:SetPoint(edge .. "RIGHT")
-		line:SetColorTexture(1, 1, 1)
-		K.FadeGradient(line, color.r, color.g, color.b, K.GradientAlpha.line)
+	-- Labels start this far in from the bar's left edge. The Panel style needs room
+	-- inside its border.
+	local inset = 0
+	if panel then
+		-- A bordered strip as wide as the window panel, 6px under it, the gap
+		-- bordered frames keep elsewhere. Anchored to the background region the
+		-- panel covers, which Blizzard runs past the frame on the right.
+		bar:SetPoint("TOPLEFT", Module.BackdropRegion(anchor), "BOTTOMLEFT", 0, -6)
+		K.CreateGradientBackground(bar, Module.PANEL_ALPHA)
+		K.CreateBorder(bar)
+		inset = 6
+	else
+		bar:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -12)
+		-- The same horizontal gradient the chat window wears, so the channel row reads
+		-- as a continuation of the chat skin, dark on the left fading to clear on the
+		-- right, with a class-coloured hairline along the top and bottom.
+		-- The chat gradient reaches about 4px left of the frame, so the bar gradient is
+		-- extended the same amount to sit flush under it.
+		local color = K.ClassColor or { r = 0.4, g = 0.6, b = 1 }
+		local grad = bar:CreateTexture(nil, "BACKGROUND")
+		grad:SetPoint("TOPLEFT", bar, "TOPLEFT", -4, 0)
+		grad:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+		grad:SetColorTexture(1, 1, 1)
+		K.ShadeGradient(grad)
+		for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+			local line = bar:CreateTexture(nil, "ARTWORK")
+			line:SetHeight(1)
+			line:SetPoint(edge .. "LEFT", bar, edge .. "LEFT", -4, 0)
+			line:SetPoint(edge .. "RIGHT")
+			line:SetColorTexture(1, 1, 1)
+			K.FadeGradient(line, color.r, color.g, color.b, K.GradientAlpha.line)
+		end
 	end
 
 	-- Borderless labels sitting on the bar gradient, so the row matches the chat
 	-- window rather than looking like a strip of boxed buttons. Hover lifts a soft
 	-- channel-coloured wash behind the label instead of a border.
-	-- Labels are left-anchored and the first one sits at the bar's left edge, so the
-	-- row lines up flush with the chat text above it. The button is just wide enough
+	-- Labels are left-anchored and the first one sits at the row's left edge, so in
+	-- the Gradient style they line up flush with the chat text above. The button is just wide enough
 	-- for its label plus a little breathing room for the hover wash.
 	local PADDING = 8
 	local GAP = 6
 	local buttons = BuildButtons()
 	RefreshColors(buttons)
+	-- The labels hang off this row. In the Gradient style it is the bar itself, so
+	-- they stay flush left under the chat text. The Panel style centres a row of
+	-- their width in the bordered bar.
+	local row = bar
+	if panel then
+		row = CreateFrame("Frame", nil, bar)
+		row:SetHeight(20)
+		row:SetPoint("CENTER", bar, "CENTER", 0, 0)
+	end
 	local x = 0
 	for _, data in ipairs(buttons) do
 		local button = CreateFrame("Button", nil, bar)
@@ -132,7 +155,7 @@ function Module:CreateChatBar()
 
 		local width = math.ceil(text:GetStringWidth()) + PADDING
 		button:SetWidth(width)
-		button:SetPoint("LEFT", bar, "LEFT", x, 0)
+		button:SetPoint("LEFT", row, "LEFT", x, 0)
 		x = x + width + GAP
 
 		button:SetScript("OnClick", data[5])
@@ -158,7 +181,39 @@ function Module:CreateChatBar()
 		end
 	end)
 
-	bar:SetWidth(math.max(1, x - GAP))
+	-- x ends one GAP past the last button, and each button runs PADDING past its
+	-- label, so the labels span x - GAP - PADDING. The Gradient bar keeps the
+	-- trailing PADDING as before. The Panel row is the labels alone, so it centres
+	-- on the text, and the bar needs an inset of room on each side of it.
+	local needed
+	if panel then
+		local labels = math.max(1, x - GAP - PADDING)
+		row:SetWidth(labels)
+		needed = labels + inset * 2
+	else
+		needed = math.max(1, x - GAP)
+	end
+	bar:SetWidth(needed)
+	if panel then
+		-- Follow the panel's width, but never narrower than the labels, so a slim
+		-- chat window cannot push them out past the border. A watcher frame over the
+		-- region sees its size change, the bar's own anchors cannot hold a minimum.
+		local region = Module.BackdropRegion(anchor)
+		local function Fit(width)
+			if width and width > 0 then
+				bar:SetWidth(math.max(needed, width))
+			end
+		end
+		local watcher = CreateFrame("Frame", nil, bar)
+		watcher:SetAllPoints(region)
+		watcher:EnableMouse(false)
+		watcher:SetScript("OnSizeChanged", function(_, width)
+			Fit(width)
+		end)
+		-- The chat is already laid out by now, so take its width straight away
+		-- rather than wait for the first change.
+		Fit(region:GetWidth())
+	end
 	self.chatBar = bar
 	return bar
 end

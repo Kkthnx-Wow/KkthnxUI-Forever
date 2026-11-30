@@ -186,7 +186,9 @@ end
 local function SetTooltip(self)
 	local data = Kit.data[self]
 	local slot = data and data.slot
-	if not slot or GameTooltip:IsForbidden() then
+	-- An empty slot is drawn invisible but still takes the mouse, and SetAction
+	-- on it leaves an empty tooltip box showing.
+	if not slot or not Kit.api.HasAction(slot) or GameTooltip:IsForbidden() then
 		return false
 	end
 	_G.GameTooltip_SetDefaultAnchor(GameTooltip, self)

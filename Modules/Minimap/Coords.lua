@@ -74,17 +74,11 @@ function Module:CreateCoords()
 	shade:Show()
 	coords.Shade = shade
 
-	-- A FontString cannot take an OnUpdate, so a small driver frame runs the
-	-- throttled poll and writes the text. Cheaper than a coordinate event and
-	-- always current.
+	-- A FontString cannot run a ticker, so a small driver frame on the minimap
+	-- polls twice a second and writes the text. There is no coordinate event to
+	-- listen to instead. The driver is a child of the minimap, so it stops with it.
 	local driver = CreateFrame("Frame", nil, Minimap)
-	local elapsed = 0.5
-	driver:SetScript("OnUpdate", function(_, delta)
-		elapsed = elapsed + delta
-		if elapsed < 0.5 then
-			return
-		end
-		elapsed = 0
+	local function Refresh()
 		local x, y = PlayerXY()
 		if x then
 			coords:SetText(K.FormatCoords(x, y))
@@ -94,6 +88,8 @@ function Module:CreateCoords()
 		end
 		-- No position in instances, so the strip goes with the text.
 		coords.Shade:SetShown(x ~= nil)
-	end)
+	end
+	Refresh()
+	K.NewTicker(driver, 0.5, Refresh)
 	self.coordsDriver = driver
 end

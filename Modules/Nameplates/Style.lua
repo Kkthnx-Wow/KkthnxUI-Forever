@@ -44,11 +44,18 @@ local floor = math.floor
 local strmatch = string.match
 local gsub = string.gsub
 local ipairs = ipairs
+local pairs = pairs
+local pcall = pcall
+local setmetatable = setmetatable
+local gmatch = string.gmatch
 local type = type
 local C_QuestLog = C_QuestLog
+local AuraUtil = _G.AuraUtil
 local AbbreviateNumbers = AbbreviateNumbers
 local IsInInstance = IsInInstance
 local IsSecret = K.IsSecret
+local UnitNameFromGUID = UnitNameFromGUID
+local UnitClassFromGUID = UnitClassFromGUID
 
 -- Health readout for plates. Enemy health is a secret number in Midnight, which
 -- cannot be divided or compared, so those plates fall back to an abbreviated
@@ -840,11 +847,13 @@ local function UpdateClassIcon(self)
 		end
 		return
 	end
-	local key = guid .. role
-	if icon.__key == key then
+	-- Compared as two fields rather than one joined string, since joining them
+	-- built a new string on every health event of every friendly player plate.
+	-- __key holds the GUID, so clearing it alone still forces a redraw.
+	if icon.__key == guid and icon.__role == role then
 		return
 	end
-	icon.__key = key
+	icon.__key, icon.__role = guid, role
 
 	local atlas
 	if role == "TANK" or role == "HEALER" then
@@ -869,6 +878,27 @@ local function OnRosterChanged(self)
 	end
 end
 
+-- The enemy buff row filters on dispel type alone, so on a friendly unit it
+-- would list that unit's own Magic buffs. Hide it on anything the player cannot
+-- attack.
+local function UpdateEnemyBuffs(self)
+	local container = self.KKUI_Buffs
+	if not container then
+		return
+	end
+	local show
+	if self.__previewNameOnly ~= nil then
+		show = not self.__previewNameOnly
+	else
+		local attackable = self.unit and UnitCanAttack("player", self.unit)
+		show = not IsSecret(attackable) and attackable == true
+	end
+	if container.__kkuiShown ~= show then
+		container.__kkuiShown = show
+		container:SetShown(show)
+	end
+end
+
 local function PostUpdateHealth(health, unit)
 	local self = health.__owner
 	if not self then
@@ -877,6 +907,7 @@ local function PostUpdateHealth(health, unit)
 	UpdateExecute(self, unit)
 	-- Name-only first. The target highlight reads self.__nameOnly.
 	UpdateNameOnly(self)
+	UpdateEnemyBuffs(self)
 	UpdateClassIcon(self)
 	UpdateTargetHighlight(self)
 	UpdateClassification(self)
@@ -1218,8 +1249,19 @@ end
 local function OnCastStart(cast, unit, _, notInterruptible)
 	-- A friendly name-only plate has no bar to hang a cast on, and no health event
 	-- hides the cast again on every update, so it is hidden here.
+	-- Read fresh rather than from __nameOnly. On a new spawn oUF can run the
+	-- castbar before the health update that sets it, so a recycled plate still
+	-- held the last unit's state and hid an enemy's cast or showed a friend's.
 	local owner = cast.__owner
-	if owner and owner.__nameOnly then
+	local nameOnly
+	if owner then
+		if owner.__previewNameOnly ~= nil then
+			nameOnly = owner.__previewNameOnly
+		else
+			nameOnly = IsNameOnlyUnit(unit)
+		end
+	end
+	if nameOnly then
 		cast:Hide()
 		return
 	end
@@ -1259,6 +1301,39 @@ local function OnCastFail(cast)
 	cast:SetValue(1)
 end
 
+-- How long a kicked or failed cast stays up while Show Interrupter is on. Without
+-- a hold oUF hides the bar on the next frame, too soon to read a name.
+local INTERRUPT_HOLD = 1.5
+local INTERRUPTED_TEXT = _G.INTERRUPTED or "Interrupted"
+local INTERRUPTED_BY_TEXT = _G.SPELL_INTERRUPTED_BY or "Interrupted: %s"
+local UNKNOWN_NAME = _G.UNKNOWNOBJECT
+
+-- "Interrupted: Name" in the interrupter's class colour, the way the game's own
+-- castbar words it. oUF has already written plain "Interrupted", which stays when
+-- the GUID or name comes back secret, empty or unknown.
+local function InterrupterText(guid)
+	if not guid or IsSecret(guid) or guid == "" then
+		return nil
+	end
+	local name = UnitNameFromGUID(guid)
+	if not name or IsSecret(name) or name == "" or name == UNKNOWN_NAME then
+		return nil
+	end
+	-- A pet or NPC interrupter has no class and keeps the plain text colour.
+	local _, class = UnitClassFromGUID(guid)
+	if class and not IsSecret(class) and K.ClassColors[class] then
+		name = K.ClassColorText(class, name)
+	end
+	return INTERRUPTED_BY_TEXT:format(name)
+end
+
+local function OnCastInterrupted(cast, _, _, interruptedBy)
+	OnCastFail(cast)
+	if cast.Text then
+		cast.Text:SetText(InterrupterText(interruptedBy) or INTERRUPTED_TEXT)
+	end
+end
+
 local function BuildCastbar(self)
 	if not C.Nameplate.ShowCastbar then
 		return
@@ -1275,7 +1350,12 @@ local function BuildCastbar(self)
 	cast.PostCastStart = OnCastStart
 	cast.PostCastInterruptible = OnCastInterruptible
 	cast.PostCastFail = OnCastFail
-	cast.PostCastInterrupted = OnCastFail
+	if C.Nameplate.InterruptName then
+		cast.timeToHold = INTERRUPT_HOLD
+		cast.PostCastInterrupted = OnCastInterrupted
+	else
+		cast.PostCastInterrupted = OnCastFail
+	end
 
 	-- Square icon box to the left, matched to the castbar height.
 	local iconHolder = CreateFrame("Frame", nil, cast)
@@ -1323,11 +1403,126 @@ end
 -- How many debuffs fit across the plate, and how many rows that makes. A single
 -- row of the maximum ran past the right edge of the plate whenever the icons were
 -- wider than the bar, so extra icons wrap upward instead.
+-- With Only My Debuffs on, the debuff row gains two small groups for auras other
+-- players put on the unit. Crowd control comes first so a sheep or a stun is the
+-- first icon, and the shared class debuffs (Sunder Armor, curses, Faerie Fire)
+-- follow your own. Each has its own cap, so the row is sized for all three.
+local CC_MAX, SHARED_MAX = 2, 3
+
+local function ExtraDebuffGroups(db)
+	if not db.OnlyMyDebuffs then
+		return false, false
+	end
+	return db.CrowdControl == true, db.SharedDebuffs ~= nil
+end
+
+local function DebuffSlotCount(db)
+	local cc, shared = ExtraDebuffGroups(db)
+	return db.MaxAuras + (cc and CC_MAX or 0) + (shared and SHARED_MAX or 0)
+end
+
 local function DebuffGrid(db)
+	local total = DebuffSlotCount(db)
 	local step = db.AuraSize + db.AuraSpacing
 	local perRow = floor((db.Width + db.AuraSpacing) / step)
-	perRow = math.max(1, math.min(db.MaxAuras, perRow))
-	return perRow, math.ceil(db.MaxAuras / perRow)
+	perRow = math.max(1, math.min(total, perRow))
+	return perRow, math.ceil(total / perRow)
+end
+
+-- A spell ID list setting as the map the aura container takes, nil when empty.
+local function SpellSet(list)
+	local set
+	for id in gmatch(list or "", "%d+") do
+		set = set or {}
+		set[tonumber(id)] = true
+	end
+	return set
+end
+
+-- Candidate filters per group. The Hidden Debuffs list rides every group. The
+-- shared group always gets an include list, an empty one when the setting is
+-- empty, because a group with no include list would admit every debuff.
+local function DebuffGroupFilters(key)
+	local db = C.Nameplate
+	local hidden = SpellSet(db.HiddenDebuffs)
+	if key == "npshared" then
+		local include = SpellSet(db.SharedDebuffs) or {}
+		if hidden then
+			for id in pairs(hidden) do
+				include[id] = nil
+			end
+		end
+		return { includeSpellIDs = include }
+	end
+	return hidden and { excludeSpellIDs = hidden } or nil
+end
+
+-- Every debuff container ever built, so a list edit reaches the plates already
+-- on screen. Weak keys, because the plates are pooled and never freed anyway.
+local debuffContainers = setmetatable({}, { __mode = "k" })
+
+-- Push the current lists to every plate. An empty table, not nil, so a cleared
+-- list really clears the old filter.
+function Module:RefreshHiddenDebuffs()
+	local ccOn, sharedOn = ExtraDebuffGroups(C.Nameplate)
+	local keys = { "npdebuffs" }
+	if ccOn then
+		keys[#keys + 1] = "npcc"
+	end
+	if sharedOn then
+		keys[#keys + 1] = "npshared"
+	end
+	for _, key in ipairs(keys) do
+		local filters = DebuffGroupFilters(key) or {}
+		for container in pairs(debuffContainers) do
+			if container.SetAuraGroupCandidateFilters then
+				pcall(container.SetAuraGroupCandidateFilters, container, key, filters)
+			end
+		end
+	end
+end
+Module.RefreshSharedDebuffs = Module.RefreshHiddenDebuffs
+
+-- What each class can take off an enemy, from the Forever 1.60.1.71091 spell
+-- data. Dispel Magic, Purge and the Felhunter's Devour Magic remove Magic.
+-- Tranquilizing Shot removes Frenzy, a dispel type with no name in the data, so
+-- the aura carries no dispelName at all. Shield Slam is a Protection talent, so
+-- warriors are left out.
+local REMOVABLE_BUFFS = {
+	PRIEST = "Magic",
+	SHAMAN = "Magic",
+	WARLOCK = "Magic",
+	HUNTER = "Frenzy",
+}
+
+-- The filter string and candidate filters for the enemy buff row. DISPELLABLE is
+-- worked out by the client itself, so it keeps working where enemy aura data is
+-- secret (instanced PvP), where a candidate compare on dispelName sees nothing.
+-- It admits Magic and Frenzy alike, so a hunter's row drops Magic to keep only
+-- the frenzies. A client without the token falls back to matching Magic by name,
+-- and hunters get no row there because Frenzy has no name to match.
+local function EnemyBuffFilters(kind)
+	local tokens = AuraUtil and AuraUtil.AuraFilters
+	local dispellable = tokens and tokens.Dispellable
+	if dispellable then
+		local filter = "HELPFUL|" .. (tokens.IncludeNameplateOnly or "INCLUDE_NAME_PLATE_ONLY") .. "|" .. dispellable
+		if kind == "Frenzy" then
+			return filter, { excludeDispelTypes = { Magic = true, Curse = true, Disease = true, Poison = true } }
+		end
+		return filter, nil
+	end
+	if kind == "Magic" then
+		return "HELPFUL", { includeDispelTypes = { Magic = true } }
+	end
+end
+
+-- Height the debuff rows take, so the rows above them clear it.
+local function DebuffRowsHeight(db)
+	if not db.ShowDebuffs then
+		return 0
+	end
+	local _, rows = DebuffGrid(db)
+	return rows * (db.AuraSize + db.AuraSpacing)
 end
 
 local function BuildDebuffs(self)
@@ -1337,6 +1532,19 @@ local function BuildDebuffs(self)
 	local db = C.Nameplate
 	local perRow = DebuffGrid(db)
 	local filter = db.OnlyMyDebuffs and "HARMFUL|PLAYER" or "HARMFUL"
+	-- Slots lay out in the order given. The extra groups take only what other
+	-- players cast (!PLAYER, worked out by the client so it holds where aura data
+	-- is secret), so nothing of yours shows twice.
+	local slots = {}
+	local ccOn, sharedOn = ExtraDebuffGroups(db)
+	local tokens = AuraUtil and AuraUtil.AuraFilters
+	if ccOn and tokens and tokens.CrowdControl then
+		slots[#slots + 1] = { key = "npcc", filter = "HARMFUL|" .. tokens.CrowdControl .. "|!PLAYER", max = CC_MAX, candidateFilters = DebuffGroupFilters("npcc") }
+	end
+	slots[#slots + 1] = { key = "npdebuffs", filter = filter, max = db.MaxAuras, candidateFilters = DebuffGroupFilters("npdebuffs") }
+	if sharedOn then
+		slots[#slots + 1] = { key = "npshared", filter = "HARMFUL|!PLAYER", max = SHARED_MAX, candidateFilters = DebuffGroupFilters("npshared") }
+	end
 	-- Built on the CustomAuraContainer intrinsic (12.1 blocks reading enemy auras
 	-- from tainted code). Sits clear above the name and class-resource bar.
 	local container = K.CreateAuraContainer(self, {
@@ -1349,9 +1557,44 @@ local function BuildDebuffs(self)
 		growthV = "Up",
 		dispelBorder = true,
 		shadow = true,
-		slots = { { key = "npdebuffs", filter = filter, max = db.MaxAuras } },
+		slots = slots,
 	})
 	self.KKUI_Debuffs = container
+	if container then
+		debuffContainers[container] = true
+		K.TrackAuraContainer(self, container)
+	end
+end
+
+-- One row of enemy buffs the player can remove, above the debuffs. The game does
+-- not let an addon pick enemy buffs by spell, only by dispel type, so the row
+-- asks for what this class removes. Shown on attackable units only, see
+-- UpdateEnemyBuffs.
+local function BuildEnemyBuffs(self)
+	local kind = C.Nameplate.EnemyBuffs and REMOVABLE_BUFFS[K.Class]
+	local filter, candidates
+	if kind then
+		filter, candidates = EnemyBuffFilters(kind)
+	end
+	if not filter then
+		return
+	end
+	local db = C.Nameplate
+	local perRow = DebuffGrid(db)
+	local container = K.CreateAuraContainer(self, {
+		point = { "BOTTOMLEFT", self.Health, "TOPLEFT", 0, db.NameSize + 32 + DebuffRowsHeight(db) },
+		size = db.AuraSize,
+		spacing = db.AuraSpacing,
+		perRow = perRow,
+		anchorPoint = "BOTTOMLEFT",
+		growthH = "Right",
+		growthV = "Up",
+		dispelBorder = true,
+		shadow = true,
+		slots = { { key = "npbuffs", filter = filter, max = perRow, candidateFilters = candidates } },
+	})
+	-- KKUI_Buffs is the name the test mode looks for, so Test Plates show the row.
+	self.KKUI_Buffs = container
 	if container then
 		K.TrackAuraContainer(self, container)
 	end
@@ -1372,10 +1615,9 @@ local function BuildPrivateAuras(self)
 	local size = db.PrivateAuraSize or db.AuraSize
 	local num = 3
 
-	local base = db.NameSize + 32
-	if db.ShowDebuffs then
-		local _, rows = DebuffGrid(db)
-		base = base + rows * (db.AuraSize + db.AuraSpacing)
+	local base = db.NameSize + 32 + DebuffRowsHeight(db)
+	if self.KKUI_Buffs then
+		base = base + db.AuraSize + db.AuraSpacing
 	end
 
 	local frame = CreateFrame("Frame", nil, self)
@@ -1497,6 +1739,8 @@ function Module.Style(self, unit)
 	BuildName(self)
 	BuildCastbar(self)
 	BuildDebuffs(self)
+	-- Before the private auras, which sit above this row when it exists.
+	BuildEnemyBuffs(self)
 	BuildPrivateAuras(self)
 	BuildIndicators(self)
 

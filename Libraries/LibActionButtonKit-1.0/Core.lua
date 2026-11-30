@@ -71,6 +71,8 @@ Kit.api = {
 	EnableActionRangeCheck = C_ActionBar and C_ActionBar.EnableActionRangeCheck,
 	PickupAction = Pick("PickupAction"),
 	PlaceAction = Pick("PlaceAction"),
+	-- The spell an item action casts, so cast events can find item buttons.
+	GetSpell = C_ActionBar and C_ActionBar.GetSpell,
 	-- Level link: an action the party level sync has locked.
 	IsActionLocked = C_LevelLink and C_LevelLink.IsActionLocked,
 }
@@ -108,7 +110,9 @@ Kit.SLOTS_PER_PAGE = _G.NUM_ACTIONBAR_BUTTONS or 12
 -- ---------------------------------------------------------------------------
 
 -- ButtonCreated(button), ButtonUpdated(button), GlowShown(button),
--- GlowHidden(button). Fired from addon code, never from a secure path.
+-- GlowHidden(button), and the cast visuals in Update.lua: CastStarted,
+-- CastStopped, CastInterrupted, ReticleShown, ReticleHidden. Fired from addon
+-- code, never from a secure path.
 local CallbackHandler = LibStub("CallbackHandler-1.0")
 Kit.callbacks = Kit.callbacks or CallbackHandler:New(Kit)
 

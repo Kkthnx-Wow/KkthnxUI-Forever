@@ -1,0 +1,331 @@
+--[[-----------------------------------------------------------------------------
+	Addon: KkthnxUI
+	File: Modules/QoL/RareCard.lua
+	Purpose:
+		The rare alert card: the rare's icon and name, its level and kind with the
+		zone, how far it is, and how often you have met it. Set Waypoint puts the
+		game's waypoint on it, Target targets it. The card counts down along its
+		bottom edge, holds while the cursor is on it, and closes itself after the
+		chosen time. A newer alert replaces it. It has its own mover.
+
+		Targeting is a protected action, so the card's own button cannot do it. A
+		secure button on UIParent lies over the Target button and runs
+		/targetexact with the rare's name. Its macro is set, and it is placed over
+		the card, only out of combat, when the card appears. It is hidden as combat
+		starts (PLAYER_REGEN_DISABLED comes just before the lockdown, so the hide
+		is still allowed), since a protected frame anchored to the card would stop
+		the card closing in a fight. The card itself stays a plain frame.
+-----------------------------------------------------------------------------]]
+
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
+
+local Module = K:GetModule("QoL")
+
+local _G = _G
+local CreateVector2D = _G.CreateVector2D
+local C_Map = C_Map
+local C_VignetteInfo = C_VignetteInfo
+local CreateFrame = CreateFrame
+local InCombatLockdown = InCombatLockdown
+local format = string.format
+local sqrt = math.sqrt
+local time = time
+
+local WIDTH, HEIGHT = 280, 82
+local ICON = 40
+local PAD = 8
+local TICK = 0.25
+
+local card, targetButton
+local shownFor -- the sighting on the card
+local remaining, sinceTick = 0, 0
+
+-- ---------------------------------------------------------------------------
+-- Reading the sighting
+-- ---------------------------------------------------------------------------
+
+local function KindText(s)
+	if s.kind == "treasure" then
+		return L["Treasure"]
+	end
+	local kind = s.classification == "rareelite" and L["Rare Elite"] or L["Rare"]
+	if s.level and s.level > 0 then
+		return format(L["Level %d %s"], s.level, kind)
+	end
+	return kind
+end
+
+local function ZoneName(mapID)
+	local info = mapID and C_Map.GetMapInfo(mapID)
+	return info and info.name
+end
+
+-- The rare's position now. A vignette moves with its creature, so it is read
+-- again. Otherwise where it was seen.
+local function LivePosition(s)
+	if s.vignetteGUID and s.mapID then
+		local pos = C_VignetteInfo.GetVignettePosition(s.vignetteGUID, s.mapID)
+		if pos then
+			local x, y = pos:GetXY()
+			s.x, s.y = x, y
+		end
+	end
+	return s.mapID, s.x, s.y
+end
+
+-- Yards between the player and the rare, through the map's world positions.
+local function Distance(s)
+	local mapID, x, y = LivePosition(s)
+	if not (mapID and x) then
+		return nil
+	end
+	local here = C_Map.GetPlayerMapPosition(mapID, "player")
+	if not here then
+		return nil
+	end
+	local _, a = C_Map.GetWorldPosFromMapPos(mapID, here)
+	local _, b = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
+	if not (a and b) then
+		return nil
+	end
+	local ax, ay = a:GetXY()
+	local bx, by = b:GetXY()
+	return sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
+end
+
+local function UpdateDistance()
+	local yards = shownFor and Distance(shownFor)
+	if yards then
+		card.Distance:SetText(format(L["%d yds"], yards))
+	else
+		card.Distance:SetText("")
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Target button
+-- ---------------------------------------------------------------------------
+
+-- Out of combat only: set the macro and lay the secure button over Target.
+local function ArmTarget(s)
+	if not targetButton or InCombatLockdown() then
+		return
+	end
+	if s.kind ~= "rare" then
+		targetButton:Hide()
+		return
+	end
+	targetButton:SetAttribute("macrotext1", "/targetexact " .. s.name)
+	targetButton:ClearAllPoints()
+	targetButton:SetAllPoints(card.Target)
+	targetButton:Show()
+end
+
+local function DisarmTarget()
+	if targetButton and not InCombatLockdown() then
+		targetButton:Hide()
+		targetButton:ClearAllPoints()
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Card
+-- ---------------------------------------------------------------------------
+
+local function Close()
+	shownFor = nil
+	card:Hide()
+	DisarmTarget()
+end
+
+local function OnUpdate(self, elapsed)
+	-- The countdown holds while the cursor is on the card or its Target overlay.
+	local hovered = self:IsMouseOver() or (targetButton and targetButton:IsShown() and targetButton:IsMouseOver())
+	if not hovered then
+		remaining = remaining - elapsed
+		if remaining <= 0 then
+			Close()
+			return
+		end
+	end
+	self.Timer:SetValue(remaining)
+	sinceTick = sinceTick + elapsed
+	if sinceTick >= TICK then
+		sinceTick = 0
+		UpdateDistance()
+	end
+end
+
+local function NewButton(parent, text, width)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(width, 20)
+	b:SetText(text)
+	K.SkinButton(b)
+	local fs = b:GetFontString()
+	if fs then
+		K.SetFont(fs, 11, "")
+	end
+	return b
+end
+
+function Module:CreateRareCard()
+	if card then
+		return card
+	end
+	card = CreateFrame("Frame", "KKUI_RareCard", UIParent)
+	card:SetSize(WIDTH, HEIGHT)
+	card:SetFrameStrata("HIGH")
+	card:EnableMouse(true)
+	K.CreateGradientBackground(card, 0.95)
+	K.CreateBorder(card)
+	card:Hide()
+
+	local iconFrame = CreateFrame("Frame", nil, card)
+	iconFrame:SetSize(ICON, ICON)
+	iconFrame:SetPoint("TOPLEFT", PAD, -PAD)
+	K.CreateBorder(iconFrame)
+	local icon = iconFrame:CreateTexture(nil, "ARTWORK")
+	icon:SetAllPoints()
+	card.Icon = icon
+
+	local name = card:CreateFontString(nil, "OVERLAY")
+	K.SetFont(name, 14, K.FontOutlineStyle())
+	name:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", PAD, 0)
+	name:SetPoint("RIGHT", card, "RIGHT", -28, 0)
+	name:SetJustifyH("LEFT")
+	name:SetWordWrap(false)
+	card.Name = name
+
+	local kind = card:CreateFontString(nil, "OVERLAY")
+	K.SetFont(kind, 11, K.FontOutlineStyle())
+	kind:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+	kind:SetPoint("RIGHT", card, "RIGHT", -PAD, 0)
+	kind:SetJustifyH("LEFT")
+	kind:SetWordWrap(false)
+	local soft = K.Colors.secondary
+	kind:SetTextColor(soft[1], soft[2], soft[3])
+	card.Kind = kind
+
+	local seen = card:CreateFontString(nil, "OVERLAY")
+	K.SetFont(seen, 11, K.FontOutlineStyle())
+	seen:SetPoint("TOPLEFT", kind, "BOTTOMLEFT", 0, -3)
+	seen:SetJustifyH("LEFT")
+	local muted = K.Colors.muted
+	seen:SetTextColor(muted[1], muted[2], muted[3])
+	card.Seen = seen
+
+	local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
+	close:SetSize(22, 22)
+	close:SetPoint("TOPRIGHT", 2, 2)
+	close:SetScript("OnClick", Close)
+	if K.SkinCloseButton then
+		K.SkinCloseButton(close)
+	end
+
+	local waypoint = NewButton(card, L["Set Waypoint"], 100)
+	waypoint:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -PAD, PAD + 2)
+	waypoint:SetScript("OnClick", function()
+		local s = shownFor
+		local map = K:GetModule("WorldMap", true)
+		if s and s.mapID and s.x and map and map.SetWaypointAt then
+			map.SetWaypointAt(s.mapID, s.x, s.y)
+		end
+	end)
+	card.Waypoint = waypoint
+
+	-- The look of the Target button. The click goes to the secure overlay.
+	local target = NewButton(card, L["Target"], 70)
+	target:SetPoint("RIGHT", waypoint, "LEFT", -6, 0)
+	card.Target = target
+
+	local distance = card:CreateFontString(nil, "OVERLAY")
+	K.SetFont(distance, 12, K.FontOutlineStyle())
+	distance:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", PAD, PAD + 5)
+	distance:SetTextColor(1, 0.82, 0)
+	card.Distance = distance
+
+	local timer = CreateFrame("StatusBar", nil, card)
+	timer:SetPoint("BOTTOMLEFT", 1, 1)
+	timer:SetPoint("BOTTOMRIGHT", -1, 1)
+	timer:SetHeight(2)
+	timer:SetStatusBarTexture(K.GetTexture(C.Unitframe.Texture))
+	local accent = K.Colors.accent
+	timer:SetStatusBarColor(accent[1], accent[2], accent[3])
+	card.Timer = timer
+
+	card:SetScript("OnUpdate", OnUpdate)
+
+	targetButton = CreateFrame("Button", "KKUI_RareCardTarget", UIParent, "SecureActionButtonTemplate")
+	targetButton:SetFrameStrata("HIGH")
+	targetButton:SetFrameLevel(card:GetFrameLevel() + 20)
+	targetButton:RegisterForClicks("AnyUp", "AnyDown")
+	targetButton:SetAttribute("type1", "macro")
+	targetButton:Hide()
+	-- The visible button lights with the overlay, since it never gets the mouse.
+	targetButton:SetScript("OnEnter", function()
+		target:LockHighlight()
+	end)
+	targetButton:SetScript("OnLeave", function()
+		target:UnlockHighlight()
+	end)
+
+	local watcher = CreateFrame("Frame")
+	watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
+	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+	watcher:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_REGEN_DISABLED" then
+			-- Just before the lockdown, so the secure overlay can still hide and let
+			-- go of the card, which then stays free to close in the fight.
+			targetButton:Hide()
+			targetButton:ClearAllPoints()
+			target:Disable()
+		else
+			target:Enable()
+			if shownFor and card:IsShown() then
+				ArmTarget(shownFor)
+			end
+		end
+	end)
+
+	K.CreateMover(card, "RareCard", L["Rare Alert"], { "TOP", UIParent, "TOP", 0, -170 }, WIDTH, HEIGHT)
+	return card
+end
+
+-- Show the card for a sighting, replacing any card already up. entry is the
+-- rare's history, for how often it has been met.
+function Module:ShowRareCard(s, entry)
+	if not card then
+		self:CreateRareCard()
+	end
+	shownFor = s
+
+	local atlas = s.atlas or (s.classification == "rareelite" and "VignetteKillElite") or "VignetteKill"
+	card.Icon:SetAtlas(atlas)
+	card.Name:SetText(s.name)
+	local zone = ZoneName(s.mapID)
+	card.Kind:SetText(zone and format("%s, %s", KindText(s), zone) or KindText(s))
+
+	if entry and entry.n and entry.n > 1 then
+		card.Seen:SetText(format(L["Seen %d times, first %s"], entry.n, Module.RareAgo(time() - entry.first)))
+	elseif s.kind == "rare" then
+		card.Seen:SetText(L["First time seen"])
+	else
+		card.Seen:SetText("")
+	end
+
+	card.Waypoint:SetShown(s.mapID and s.x and true or false)
+	card.Target:SetShown(s.kind == "rare")
+	if InCombatLockdown() then
+		card.Target:Disable()
+	else
+		card.Target:Enable()
+	end
+
+	remaining = C.QoL.RareCardSeconds or 20
+	card.Timer:SetMinMaxValues(0, remaining)
+	card.Timer:SetValue(remaining)
+	sinceTick = TICK
+	card:Show()
+	UpdateDistance()
+	ArmTarget(s)
+end

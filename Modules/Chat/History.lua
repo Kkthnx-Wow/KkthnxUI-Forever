@@ -38,13 +38,17 @@ local MAX_TEXT = 4096
 local buffer = {}
 local restoring = false -- replayed lines must not be captured again
 
-local function CharKey()
+-- Saved under the character key. The old "FirstName - Realm" key was shared by
+-- every character with that first name on Forever, so one saw the other's chat.
+-- An entry still under it is dropped, since it may belong to another character.
+local function CharKey(db)
+	local key = K.GetCharKey()
 	local name = UnitName("player")
-	local realm = GetRealmName()
-	if not name or not realm then
-		return nil
+	local old = name and (name .. " - " .. (GetRealmName() or ""))
+	if old and old ~= key then
+		db[old] = nil
 	end
-	return name .. " - " .. realm
+	return key
 end
 
 -- Only keep genuine player chat. Those lines carry a player or Battle.net link.
@@ -175,7 +179,7 @@ function Module:SetupHistory()
 	end
 	_G.KkthnxUIDB.chatHistory = _G.KkthnxUIDB.chatHistory or {}
 
-	local key = CharKey()
+	local key = CharKey(_G.KkthnxUIDB.chatHistory)
 	if not key then
 		return
 	end

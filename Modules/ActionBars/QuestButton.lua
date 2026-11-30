@@ -228,13 +228,7 @@ local function OnLeave()
 	GameTooltip:Hide()
 end
 
-local rangeElapsed = 0
-local function OnUpdate(_, elapsed)
-	rangeElapsed = rangeElapsed + elapsed
-	if rangeElapsed < RANGE_INTERVAL then
-		return
-	end
-	rangeElapsed = 0
+local function RangeTick()
 	if not testing then
 		UpdateRange()
 	end
@@ -320,7 +314,10 @@ local function Build()
 	-- and setting a script afterwards would throw those hooks away.
 	button:SetScript("OnEnter", OnEnter)
 	button:SetScript("OnLeave", OnLeave)
-	button:SetScript("OnUpdate", OnUpdate)
+	-- Range is polled while the button is up, from a plain child frame so the
+	-- secure button carries nothing of ours, and on a ticker so nothing runs
+	-- between polls.
+	K.NewTicker(CreateFrame("Frame", nil, button), RANGE_INTERVAL, RangeTick)
 
 	-- The extra action button's skin: slot, border, hover glow, cooldown swipe and
 	-- shortened key text.

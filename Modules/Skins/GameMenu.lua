@@ -137,10 +137,18 @@ local function OnLayout(frame)
 		return
 	end
 
-	-- Gather the active pool buttons in their current top-to-bottom order.
-	local order = {}
+	-- Gather the active pool buttons in their current top-to-bottom order, plus
+	-- any shown child another addon slotted into the menu's own layout with a
+	-- layoutIndex. Leaving those out moved the pool buttons on top of them.
+	local order, seen = {}, {}
 	for poolButton in frame.buttonPool:EnumerateActive() do
 		order[#order + 1] = poolButton
+		seen[poolButton] = true
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if not seen[child] and child ~= button and type(child.layoutIndex) == "number" and child:IsShown() then
+			order[#order + 1] = child
+		end
 	end
 	if #order == 0 then
 		button:Hide()
@@ -199,7 +207,12 @@ local function OnLayout(frame)
 	-- Keep the first button where Blizzard anchored it, then chain the rest below
 	-- using each button's own measured gap, so the grouping is preserved.
 	local topOffset = (frame:GetTop() or 0) - (flow[1]:GetTop() or 0)
-	local totalGap = 0
+	-- Sum real heights: a child from another addon may not match the buttons.
+	local totalGap, totalHeight = 0, 0
+	for i = 1, #flow do
+		local h = flow[i] == button and height or flow[i]:GetHeight()
+		totalHeight = totalHeight + (h or height or 34)
+	end
 	for i = 2, #flow do
 		-- Open the tight rows up to at least MIN_GAP while keeping the larger breaks
 		-- Blizzard leaves between the button groups.
@@ -212,7 +225,7 @@ local function OnLayout(frame)
 		totalGap = totalGap + gap
 	end
 
-	frame:SetHeight(topOffset + #flow * (height or 34) + totalGap + BOTTOM_PAD)
+	frame:SetHeight(topOffset + totalHeight + totalGap + BOTTOM_PAD)
 end
 
 function Module:OnEnable()

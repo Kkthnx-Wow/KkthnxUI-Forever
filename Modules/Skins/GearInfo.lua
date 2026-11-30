@@ -2,8 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/GearInfo.lua
 	Purpose:
-		Beside each equipment slot on the Character and Inspect windows: a red
-		marker when an enchantable slot has no enchant, and the gems socketed in
+		Beside each equipment slot on the Character and Inspect windows: a green
+		marker on an enchanted slot (the enchant shows on hover), a red one when
+		an enchantable slot has none at the level cap, and the gems socketed in
 		the item (an empty socket shows as such).
 
 		Forever draws its own socket display only for timerunning characters, so
@@ -32,6 +33,8 @@ local UnitLevel = UnitLevel
 local GetInventoryItemLink = GetInventoryItemLink
 local GetMaxLevelForPlayerExpansion = GetMaxLevelForPlayerExpansion
 local IsSecret = K.IsSecret
+local ipairs = ipairs
+local C_TooltipInfo = _G.C_TooltipInfo
 
 local crimson = K.Colors.crimson
 
@@ -41,21 +44,80 @@ local MAX_GEMS = 3
 local MISSING_ICON = 134400 -- inv_misc_questionmark
 local EMPTY_SOCKET_ATLAS = "character-emptysocket" -- Blizzard's own, used by the slot socket display
 
--- Slots that take a permanent enchant, by inventory slot id. This is the Retail
--- list (head, shoulder, chest, legs, feet, both rings, both weapons). UNKNOWN for
--- Forever. No source for its enchantable slots was found, so edit this one table
--- if the game differs and nothing else needs to change.
+-- Slots that take a permanent enchant, by inventory slot id, as in this era:
+-- Enchanting covers back, chest, wrist, hands, feet and weapons, an arcanum the
+-- head and legs, a shoulder enchant the shoulders, and a scope the ranged slot.
+-- Rings are left out, ring enchanting came later (the Retail list had them,
+-- which flagged every ring). The off hand and ranged slots only count for the
+-- items that can carry one, see Enchantable.
 local ENCHANTABLE = {
 	[1] = "HEADSLOT",
 	[3] = "SHOULDERSLOT",
+	[15] = "BACKSLOT",
 	[5] = "CHESTSLOT",
+	[9] = "WRISTSLOT",
+	[10] = "HANDSSLOT",
 	[7] = "LEGSSLOT",
 	[8] = "FEETSLOT",
-	[11] = "FINGER0SLOT",
-	[12] = "FINGER1SLOT",
 	[16] = "MAINHANDSLOT",
 	[17] = "SECONDARYHANDSLOT",
+	[18] = "RANGEDSLOT",
 }
+
+-- A scope fits a bow, gun or crossbow, never a wand or a thrown weapon.
+local SCOPE_SUBCLASSES = { [2] = true, [3] = true, [18] = true }
+
+-- Whether the item in this slot can carry a permanent enchant. An off hand only
+-- can when it is a weapon or a shield, not a held item such as a tome.
+local function Enchantable(id, link)
+	if not ENCHANTABLE[id] then
+		return false
+	end
+	if id ~= 17 and id ~= 18 then
+		return true
+	end
+	if not (C_Item.GetItemInfoInstant and Enum.ItemClass) then
+		return false
+	end
+	local _, _, _, equipLoc, _, classID, subClassID = C_Item.GetItemInfoInstant(link)
+	if id == 17 then
+		return classID == Enum.ItemClass.Weapon or equipLoc == "INVTYPE_SHIELD"
+	end
+	return classID == Enum.ItemClass.Weapon and SCOPE_SUBCLASSES[subClassID] == true
+end
+
+-- The enchant's own words from the game's tooltip data, "Agility +8" from the
+-- "Enchanted: Agility +8" line, read only when the marker is hovered.
+-- Pattern characters in another language's string are escaped first, then its
+-- %s becomes the capture.
+local function LinePattern(line)
+	if not line then
+		return nil
+	end
+	local escaped = line:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
+	local pattern = escaped:gsub("%%s", "(.+)")
+	return "^" .. pattern
+end
+local ENCHANTED_PATTERN = LinePattern(_G.ENCHANTED_TOOLTIP_LINE)
+
+local function EnchantText(unit, id)
+	if not (ENCHANTED_PATTERN and C_TooltipInfo and C_TooltipInfo.GetInventoryItem) then
+		return nil
+	end
+	local data = C_TooltipInfo.GetInventoryItem(unit, id)
+	for _, line in ipairs(data and data.lines or {}) do
+		local text = line.leftText
+		if text and not IsSecret(text) then
+			local enchant = text:match(ENCHANTED_PATTERN)
+			if enchant then
+				return enchant
+			end
+		end
+	end
+end
+
+-- The enchanting trade icon for an enchanted slot.
+local ENCHANTED_ICON = 136244 -- trade_engraving
 
 -- Which way the strip grows from a slot. Left column slots grow rightward, right
 -- column slots leftward, and the weapon row grows rightward above its slots so it
@@ -84,6 +146,13 @@ local function OnEnter(self)
 		GameTooltip:SetHyperlink("item:" .. self.gemID)
 	elseif self.isMissing then
 		GameTooltip:SetText(_G.ENCHANT_MISSING or "Missing Enchant", crimson[1], crimson[2], crimson[3])
+		if self.slotName then
+			GameTooltip:AddLine(self.slotName, 1, 1, 1)
+		end
+	elseif self.isEnchanted then
+		local positive = K.Colors.positive
+		local text = EnchantText(self.unit, self.slotID)
+		GameTooltip:SetText(text or _G.ENCHANTS or "Enchanted", positive[1], positive[2], positive[3])
 		if self.slotName then
 			GameTooltip:AddLine(self.slotName, 1, 1, 1)
 		end
@@ -142,7 +211,7 @@ local function Place(slot, overlay, id)
 	else
 		frame:SetPoint("TOPRIGHT", slot, "TOPLEFT", -ICON_GAP - step, -2)
 	end
-	frame.gemID, frame.isMissing, frame.slotName = nil, nil, nil
+	frame.gemID, frame.isMissing, frame.isEnchanted, frame.slotName = nil, nil, nil, nil
 	frame:Show()
 	return frame
 end
@@ -188,13 +257,25 @@ function Module.UpdateGear(slot, unit, id, link)
 	end
 
 	local slotGlobal = ENCHANTABLE[id]
-	if slotGlobal and not EnchantID(link) and AtLevelCap(unit) then
-		local frame = Place(slot, overlay, id)
-		frame.isMissing = true
-		frame.slotName = _G[slotGlobal]
-		frame.edge:SetColorTexture(crimson[1], crimson[2], crimson[3])
-		frame.icon:SetTexture(MISSING_ICON)
-		frame.icon:SetVertexColor(crimson[1], crimson[2], crimson[3])
+	if Enchantable(id, link) then
+		if EnchantID(link) then
+			-- An enchanted slot shows so, the enchant itself on hover.
+			local frame = Place(slot, overlay, id)
+			local positive = K.Colors.positive
+			frame.isEnchanted = true
+			frame.unit, frame.slotID = unit, id
+			frame.slotName = _G[slotGlobal]
+			frame.edge:SetColorTexture(positive[1], positive[2], positive[3])
+			frame.icon:SetTexture(ENCHANTED_ICON)
+			frame.icon:SetVertexColor(1, 1, 1)
+		elseif AtLevelCap(unit) then
+			local frame = Place(slot, overlay, id)
+			frame.isMissing = true
+			frame.slotName = _G[slotGlobal]
+			frame.edge:SetColorTexture(crimson[1], crimson[2], crimson[3])
+			frame.icon:SetTexture(MISSING_ICON)
+			frame.icon:SetVertexColor(crimson[1], crimson[2], crimson[3])
+		end
 	end
 
 	local sockets = C_Item.GetItemNumSockets and C_Item.GetItemNumSockets(link) or 0

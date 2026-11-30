@@ -40,6 +40,26 @@ end
 SLASH_KKTHNXUI1 = "/kk"
 SLASH_KKTHNXUI2 = "/kkthnxui"
 SlashCmdList.KKTHNXUI = function(msg)
+	-- Map pin captures carry a name, so they are read before the spaces go.
+	local word, rest = (msg or ""):match("^%s*(%S+)%s*(.-)%s*$")
+	word = word and word:lower()
+	if word == "rares" then
+		local qol = K:GetModule("QoL", true)
+		if qol and qol.RareCommand then
+			qol:RareCommand(rest and rest:lower() or "")
+		end
+		return
+	end
+	if word == "mappin" or word == "mappins" then
+		local map = K:GetModule("WorldMap", true)
+		if map and word == "mappin" and map.CaptureMapPin then
+			map:CaptureMapPin(rest)
+		elseif map and map.ExportMapPins then
+			map:ExportMapPins()
+		end
+		return
+	end
+
 	msg = (msg or ""):lower():gsub("%s+", "")
 
 	if msg == "reset" then
@@ -111,6 +131,12 @@ SlashCmdList.KKTHNXUI = function(msg)
 		local range = K:GetModule("RangeDisplay", true)
 		if range and range.ToggleCalibration then
 			range:ToggleCalibration()
+		end
+		return
+	elseif msg == "rangeinfo" then
+		local range = K:GetModule("RangeDisplay", true)
+		if range and range.PrintRangeInfo then
+			range:PrintRangeInfo()
 		end
 		return
 	elseif msg == "proctest" then

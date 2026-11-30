@@ -179,6 +179,44 @@ local STEPS = {
 			end)
 			layout:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -12)
 			layoutDone:SetPoint("LEFT", layout, "RIGHT", 10, 0)
+
+			-- The chat look, the same choice as Chat Style in the options. It is
+			-- built when the chat loads, so it lands with the reload at the end.
+			local styleTitle = Header(panel, 13, L["Chat Style"], accent)
+			styleTitle:SetPoint("TOPLEFT", layout, "BOTTOMLEFT", 0, -22)
+
+			local styleBody = Body(panel, L["Gradient is a soft fade with class-colored lines. Panel gives the chat window, edit box, side buttons and channel bar the same background and border as the rest of the UI."])
+			styleBody:SetPoint("TOPLEFT", styleTitle, "BOTTOMLEFT", 0, -8)
+			styleBody:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+
+			local styles = {
+				{ value = "Gradient", label = L["Gradient"] },
+				{ value = "Panel", label = L["Panel"] },
+			}
+			local styleDone = Header(panel, 12, "", gold)
+			local function ShowStyle(value)
+				for _, style in ipairs(styles) do
+					if style.value == value then
+						styleDone:SetText(CHECK .. " " .. K.ColorText("positive", style.label))
+					end
+				end
+			end
+			local last
+			for i, style in ipairs(styles) do
+				local b = Button(panel, 120, style.label, function()
+					K:SetConfig({ "Chat", "Style" }, style.value)
+					ShowStyle(style.value)
+				end)
+				if i == 1 then
+					b:SetPoint("TOPLEFT", styleBody, "BOTTOMLEFT", 0, -14)
+				else
+					b:SetPoint("LEFT", last, "RIGHT", 10, 0)
+				end
+				last = b
+			end
+			styleDone:SetPoint("LEFT", last, "RIGHT", 10, 0)
+			-- Show what is set now, so skipping the choice is a clear default.
+			ShowStyle(C.Chat and C.Chat.Style or "Gradient")
 		end,
 	},
 	{

@@ -39,13 +39,25 @@ local function DB()
 	return root.goldTracker
 end
 
-local function CharKey()
+-- Entries were once keyed "FirstName - Realm". Forever first names are not unique,
+-- so two characters sharing one overwrote each other's gold. They are keyed by the
+-- character key now and carry their full name for the tooltip.
+local function OldCharKey()
 	return UnitName("player") .. " - " .. GetRealmName()
 end
 
--- Strip the realm off a stored key for a tidy tooltip name.
-local function ShortName(key)
-	return key:match("^(.-) %- ") or key
+-- First name and surname, the way the game shows a Forever name.
+local function FullName()
+	local first, surname = UnitName("player")
+	if surname and surname ~= "" then
+		return first .. " " .. surname
+	end
+	return first
+end
+
+-- The stored name, or the name part of an entry still under an old key.
+local function DisplayName(key, data)
+	return data.name or key:match("^(.-) %- ") or key
 end
 
 -- Record this character's gold.
@@ -56,7 +68,15 @@ function Module:CaptureGold()
 	end
 
 	local _, class = UnitClass("player")
-	db.chars[CharKey()] = {
+	-- The old entry may hold another character's gold under the same first name,
+	-- so it is dropped rather than moved. That character is written again under its
+	-- own key at its next login.
+	local key, old = K.GetCharKey(), OldCharKey()
+	if old ~= key then
+		db.chars[old] = nil
+	end
+	db.chars[key] = {
+		name = FullName(),
 		gold = GetMoney(),
 		class = class,
 		faction = UnitFactionGroup("player"),
@@ -81,7 +101,7 @@ local function ShowGoldTooltip(anchor, point)
 	-- Sort characters by gold, richest first.
 	local list, total = {}, 0
 	for key, data in pairs(db.chars) do
-		list[#list + 1] = { key = key, gold = data.gold or 0, class = data.class }
+		list[#list + 1] = { name = DisplayName(key, data), gold = data.gold or 0, class = data.class }
 		total = total + (data.gold or 0)
 	end
 	tsort(list, function(a, b)
@@ -90,7 +110,7 @@ local function ShowGoldTooltip(anchor, point)
 
 	for _, entry in ipairs(list) do
 		GameTooltip:AddDoubleLine(
-			K.ClassColorText(entry.class, ShortName(entry.key)),
+			K.ClassColorText(entry.class, entry.name),
 			GetCoinTextureString(entry.gold), 1, 1, 1, 1, 1, 1
 		)
 	end

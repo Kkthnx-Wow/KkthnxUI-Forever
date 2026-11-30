@@ -10,6 +10,11 @@
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("MicroMenu")
+-- The micro buttons cannot be reparented or moved in combat. A reload mid fight
+-- ran Skin there, the pcall swallowed the SetParent error after the button was
+-- already marked as ours, and Layout then threw outside it. Setup waits for
+-- combat to end instead.
+Module.enableAfterCombat = true
 
 local _G = _G
 local pcall = pcall
@@ -291,9 +296,15 @@ function Module:Setup()
 	end
 
 	-- Late-set atlases (some buttons finish their art after login) get one more pass.
+	-- A loading screen can end in combat, so the layout waits for it like the hook
+	-- above does.
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", function()
 		ReapplyIcons()
-		Layout()
+		if InCombatLockdown() then
+			K.DeferCombat("MicroMenuLayout", Layout)
+		else
+			Layout()
+		end
 	end)
 end
 

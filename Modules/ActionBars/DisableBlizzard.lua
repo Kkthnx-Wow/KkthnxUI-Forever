@@ -8,7 +8,7 @@
 		login, out of combat.
 -----------------------------------------------------------------------------]]
 
-local K = KkthnxUI[1]
+local K, C = KkthnxUI[1], KkthnxUI[2]
 
 local Module = K:GetModule("ActionBars")
 
@@ -94,6 +94,16 @@ function Module:DisableBlizzardBars()
 		if frame then
 			frame:UnregisterAllEvents()
 		end
+	end
+
+	-- Our pet bar takes the stock pet buttons, but the empty stock bar stayed on
+	-- UIParent, mouse enabled at MEDIUM strata, over the second bar where it ate
+	-- clicks meant for those buttons. It goes on the hidden parent too, only while
+	-- ours is on, since without ours it is the only pet bar. Its events are left
+	-- alone: they keep the pet buttons on our bar up to date.
+	local petBar = C.ActionBar.PetBar
+	if petBar and petBar.Enable and _G.PetActionBar then
+		_G.PetActionBar:SetParent(hidden)
 	end
 
 	DisableControllerEvents()

@@ -39,7 +39,10 @@ _G.KkthnxUI = Engine
 -- Local caching
 -- ---------------------------------------------------------------------------
 
+local ipairs = ipairs
 local pairs = pairs
+local setmetatable = setmetatable
+local tostring = tostring
 local type = type
 local next = next
 local tinsert = table.insert
@@ -250,12 +253,19 @@ end
 -- registered with RegisterUnitEvent instead. The unit list belongs to that frame,
 -- so it is one unit set per module and event, the last call's. unitFrames is
 -- declared with the other event tables above, since UnregisterAllEvents uses it.
+-- Walks the list the way the shared dispatcher does, so a handler that removes
+-- itself does not make its next sibling get skipped.
 local function UnitDispatch(frame, event, ...)
 	local list = frame.handlers
-	for i = 1, #list do
+	local remaining = #list
+	local i = 1
+	while i <= remaining and i <= #list do
 		local handler = list[i]
-		if handler ~= nil then
-			xpcall(CallHandler, errorHandler, frame.module, handler, event, ...)
+		xpcall(CallHandler, errorHandler, frame.module, handler, event, ...)
+		if list[i] == handler then
+			i = i + 1
+		else
+			remaining = remaining - 1
 		end
 	end
 end

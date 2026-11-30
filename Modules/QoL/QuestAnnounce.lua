@@ -43,7 +43,11 @@ local MAX_QUEUED = 4
 local outbox, draining = {}, false
 
 local function Channel()
-	if IsInRaid() then
+	-- A group finder group only has the instance channel. PARTY or RAID there
+	-- only gets "You aren't in a party" back.
+	if IsPartyLFG and IsPartyLFG() then
+		return "INSTANCE_CHAT"
+	elseif IsInRaid() then
 		return "RAID"
 	elseif IsInGroup() then
 		return "PARTY"

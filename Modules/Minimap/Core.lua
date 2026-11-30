@@ -351,24 +351,14 @@ function Module:OnEnable()
 	end
 
 	-- Fade the map out until you hover it, so it sits quietly when you are not
-	-- reading it. A throttled hover check covers the map and its children.
+	-- reading it. The shared hover poll (Core/HoverWatch.lua) covers the map and
+	-- its children, and the alpha is only written when hover flips.
 	if db.MouseoverFade then
 		local faded = db.FadeAlpha or 0.25
-		Minimap:SetAlpha(faded)
-		-- Kept here rather than read back, since GetAlpha returns a rounded value.
-		local shown = faded
-		local elapsed = 0
-		Minimap:HookScript("OnUpdate", function(self, delta)
-			elapsed = elapsed + delta
-			if elapsed < 0.1 then
-				return
-			end
-			elapsed = 0
-			local alpha = self:IsMouseOver() and 1 or faded
-			if shown ~= alpha then
-				shown = alpha
-				self:SetAlpha(alpha)
-			end
+		K.WatchHover(function()
+			return Minimap:IsMouseOver()
+		end, function(over)
+			Minimap:SetAlpha(over and 1 or faded)
 		end)
 	end
 

@@ -150,14 +150,9 @@ function Module:CreateClock()
 	end)
 	clock:SetScript("OnLeave", GameTooltip_Hide)
 
-	-- Self-throttled updater on the datatext itself.
-	local elapsed = 1
-	clock:SetScript("OnUpdate", function(_, delta)
-		elapsed = elapsed + delta
-		if elapsed < 1 then
-			return
-		end
-		elapsed = 0
+	-- Once a second on the datatext itself, from a looping animation so nothing
+	-- runs between ticks.
+	local function Refresh()
 		local str, pending = TimeText()
 		text:SetText(str)
 		if pending then
@@ -165,5 +160,7 @@ function Module:CreateClock()
 		else
 			text:SetTextColor(K.Colors.offWhite[1], K.Colors.offWhite[2], K.Colors.offWhite[3])
 		end
-	end)
+	end
+	Refresh()
+	K.NewTicker(clock, 1, Refresh)
 end

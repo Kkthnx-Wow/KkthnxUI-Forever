@@ -20,6 +20,7 @@ local tinsert = table.insert
 local max, min = math.max, math.min
 local ipairs, pairs = ipairs, pairs
 local C_Timer = C_Timer
+local InCombatLockdown = InCombatLockdown
 
 -- Theme colours from the palette so the window tracks any palette change.
 local ACCENT = K.Colors.accent
@@ -28,8 +29,14 @@ local PANEL = K.Colors.panel
 local DEFAULT_WIDTH, DEFAULT_HEIGHT = 900, 640
 local MIN_WIDTH, MIN_HEIGHT = 700, 440
 local NAV_WIDTH = 170
+-- Space between neighbouring bordered buttons, the same 6 the unit frames and
+-- movers use, so two borders never read as one thick line.
+local GAP = 6
+local NAV_BUTTON_HEIGHT = 30
+-- The footer row: the reload button's bottom offset and height. The hint and the
+-- legend centre on its middle.
+local FOOTER_Y, FOOTER_H = 12, 26
 local NEW_COLOR = K.Colors.highlight
-local MODIFIED_COLOR = K.Colors.warning
 
 -- Category name to a game icon. These come from the client's own icon library so
 -- there is no art of ours to ship or keep current. A category with no entry here
@@ -72,6 +79,8 @@ local GROUPS = {
 
 local GUI = K.GUI
 GUI.CustomPanels = GUI.CustomPanels or {}
+-- Shared with What's New, which marks each row with its page's icon.
+GUI.CATEGORY_ICON = CATEGORY_ICON
 
 -- control -> { widget, card, category }, so search can find and light a setting.
 GUI.controlWidgets = {}
@@ -189,38 +198,52 @@ local function BuildCard(host, section, category)
 				GUI.controlWidgets[control] = { widget = widget, card = card, category = category }
 			end
 
-			-- A small tag at the right of the row, shown once this setting is changed
-			-- and still waiting on a reload.
+			-- The changed and reload marks follow the label, after the padlock, the
+			-- way the padlock does (GUI.PlaceRowMarks). A control with no label to
+			-- follow keeps them in the gutter on its left.
+			local anchor = widget.KKUI_LockAnchor
+
+			-- A reload icon once this setting is changed and still waiting on a
+			-- reload. It takes the place of the changed dot, which it implies.
 			if control.reload and control.path then
-				local mark = card:CreateFontString(nil, "OVERLAY")
-				K.SetFont(mark, 10)
-				mark:SetTextColor(K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
-				mark:SetText(L["needs reload"])
+				local mark = card:CreateTexture(nil, "OVERLAY")
+				GUI.SetReloadIcon(mark)
+				if not anchor then
+					mark:SetPoint("CENTER", widget, "LEFT", -2 - GUI.MARK_SIZE / 2, 0)
+				end
 				mark:SetShown(GUI.pendingReload[control] == true)
 				GUI.reloadMarks[control] = mark
-				card.items[#card.items].mark = mark
+				widget.KKUI_ReloadMark = mark
 			end
 
-			-- Dot for a setting that differs from its default.
+			-- A mark for a setting that differs from its default.
 			if control.path then
 				local dot = card:CreateTexture(nil, "OVERLAY")
-				dot:SetSize(6, 6)
-				dot:SetColorTexture(MODIFIED_COLOR[1], MODIFIED_COLOR[2], MODIFIED_COLOR[3], 1)
-				dot:SetPoint("RIGHT", widget, "TOPLEFT", -5, control.kind == "check" and -15 or -8)
-				dot:SetShown(GUI.IsModified(control))
+				GUI.SetChangedIcon(dot)
+				if not anchor then
+					dot:SetPoint("CENTER", widget, "LEFT", -2 - GUI.MARK_SIZE / 2, 0)
+				end
+				dot:SetShown(GUI.IsModified(control) and not GUI.pendingReload[control])
 				GUI.modifiedDots[control] = dot
+				widget.KKUI_ChangedMark = dot
+			end
+			if anchor then
+				GUI.PlaceRowMarks(widget)
 			end
 
 			-- Blizzard's NEW label on a setting its page has not shown yet.
 			if GUI.IsNew(control) then
 				sectionHasNew = true
 				local badge = CreateNewBadge(card, true)
-				if control.kind == "check" and widget.Text then
-					badge:SetPoint("LEFT", widget.Text, "RIGHT", 14, 0)
-				elseif control.kind == "button" or control.kind == "extra" then
+				if control.kind == "button" or control.kind == "extra" then
 					-- On the button's top corner, since buttons now share rows and a
 					-- tag beside one would land on its neighbour.
 					badge:SetPoint("CENTER", widget, "TOPRIGHT", -16, 2)
+				elseif widget.KKUI_LockAnchor then
+					-- Right after the label. The top right corner, where it used to
+					-- go, is where a slider keeps its value box.
+					widget.KKUI_NewBadge = badge
+					GUI.PlaceNewBadge(widget)
 				else
 					badge:SetPoint("TOPRIGHT", widget, "TOPRIGHT", -24, 2)
 				end
@@ -298,10 +321,6 @@ local function FitCard(card, width)
 			end
 			widget:ClearAllPoints()
 			widget:SetPoint("TOPLEFT", card, "TOPLEFT", control.kind == "description" and 12 or 16, y)
-			if item.mark then
-				item.mark:ClearAllPoints()
-				item.mark:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, y - 3)
-			end
 			y = y - (widget.height or 28)
 		end
 	end
@@ -384,15 +403,218 @@ function GUI.LayoutControls(host, controls, opts)
 end
 
 -- ---------------------------------------------------------------------------
+-- Page buttons and tabs
+-- ---------------------------------------------------------------------------
+
+-- The page list and the tabs inside a page share one look, the skinned button
+-- recipes and border the rest of the UI uses. The open one sits pushed in with
+-- its border lit in the accent. Hover adds the border glow.
+local function SetupStateButton(btn)
+	K.GradientBG(btn)
+	K.CreateBorder(btn)
+	btn.KKUI_HoverGlow = K.CreateHighlightBorder(btn, ACCENT[1], ACCENT[2], ACCENT[3], 0.45)
+end
+
+local function PaintStateButton(btn)
+	local P = K.Colors
+	local pressed = btn.KKUI_Pressed and btn.KKUI_Hover
+	if btn.KKUI_Active or pressed then
+		K.ApplyGradient(btn.KKUI_Background, "buttonPressed")
+	elseif btn.KKUI_Hover then
+		K.ApplyGradient(btn.KKUI_Background, "buttonHover")
+	else
+		K.ApplyGradient(btn.KKUI_Background, "buttonRest")
+	end
+	if btn.KKUI_Active or btn.KKUI_Hover then
+		K.SetBorderColor(btn.KKUI_Border, ACCENT[1], ACCENT[2], ACCENT[3], 1)
+		btn.Text:SetTextColor(P.info[1], P.info[2], P.info[3])
+	else
+		K.ResetBorderColor(btn.KKUI_Border)
+		btn.Text:SetTextColor(P.offWhite[1], P.offWhite[2], P.offWhite[3])
+	end
+	btn.KKUI_HoverGlow:SetShown(btn.KKUI_Hover == true)
+end
+
+-- Hover and press go through paint rather than a HIGHLIGHT texture, which
+-- washed over the open button's look as well.
+local function HookStateButton(btn, paint)
+	btn:HookScript("OnEnter", function(self)
+		self.KKUI_Hover = true
+		paint(self)
+	end)
+	btn:HookScript("OnLeave", function(self)
+		self.KKUI_Hover = nil
+		paint(self)
+	end)
+	btn:HookScript("OnMouseDown", function(self)
+		self.KKUI_Pressed = true
+		paint(self)
+	end)
+	btn:HookScript("OnMouseUp", function(self)
+		self.KKUI_Pressed = nil
+		paint(self)
+	end)
+	paint(btn)
+end
+
+-- ---------------------------------------------------------------------------
 -- Pages
 -- ---------------------------------------------------------------------------
 
-local pages = {} -- category name -> { scroll, child, category }
+local pages = {} -- category name -> { scroll, child, category, tabs }
+
+local TAB_TOP, TAB_HEIGHT = -34, 22
+
+-- A long page can split into tabs. A header names its tab with `tab`, headers
+-- without one stay on the tab before them, and tabs show in the order they are
+-- first named. Grouping by name rather than by position lets a section join a
+-- tab without moving it in the schema. Returns nil for a page with fewer than
+-- two tabs, which stays one scrolling page.
+local function SplitTabs(controls)
+	local tabs, byLabel, lead, current = {}, {}, {}, nil
+	for _, control in ipairs(controls) do
+		if control.kind == "header" and control.tab then
+			current = byLabel[control.tab]
+			if not current then
+				current = { label = control.tab, controls = {} }
+				byLabel[control.tab] = current
+				tabs[#tabs + 1] = current
+			end
+		end
+		local list = current and current.controls or lead
+		list[#list + 1] = control
+	end
+	if #tabs < 2 then
+		return nil
+	end
+	-- Anything above the first named header belongs to the first tab.
+	for i = #lead, 1, -1 do
+		tinsert(tabs[1].controls, 1, lead[i])
+	end
+	return tabs
+end
+
+-- Which tab holds a control, flyout settings included, so search can open it.
+local function MapTabs(tabOf, controls, index)
+	for _, control in ipairs(controls or {}) do
+		tabOf[control] = index
+		MapTabs(tabOf, control.searchControls, index)
+	end
+end
+
+local function HasNew(controls)
+	for _, control in ipairs(controls or {}) do
+		if GUI.IsNew(control) or HasNew(control.searchControls) then
+			return true
+		end
+	end
+	return false
+end
+
+local function RefreshTabDots(info)
+	for index, tab in ipairs(info.tabs or {}) do
+		tab.button.Dot:SetShown(index ~= info.tab and HasNew(tab.controls))
+	end
+end
+
+local function SelectTab(info, index)
+	local tab = info.tabs and info.tabs[index]
+	if not tab then
+		return
+	end
+	info.tab = index
+	for i, other in ipairs(info.tabs) do
+		other.host:SetShown(i == index)
+		other.button.KKUI_Active = i == index
+		PaintStateButton(other.button)
+	end
+	-- Each tab is placed at the width it is shown at, so a tab built or last
+	-- seen at another width reflows when it comes up.
+	local width = info.child:GetWidth()
+	if tab.host.KKUI_placedWidth ~= width then
+		tab.host:SetWidth(width)
+		tab.host.KKUI_Place(width)
+	end
+	info.child:SetHeight(tab.host:GetHeight())
+	info.scroll:SetVerticalScroll(0)
+	RefreshTabDots(info)
+end
+
+local function BuildTabs(parent, info, tabs)
+	local bar = CreateFrame("Frame", nil, parent)
+	bar:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, TAB_TOP)
+	bar:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, TAB_TOP)
+	bar:SetHeight(TAB_HEIGHT)
+	-- The bar lives on the content area, outside the scroll frame's clipping,
+	-- and follows its page in and out of view.
+	info.scroll:HookScript("OnShow", function()
+		bar:Show()
+	end)
+	info.scroll:HookScript("OnHide", function()
+		bar:Hide()
+	end)
+	bar:Hide()
+
+	info.tabs = tabs
+	info.tabOf = {}
+	local width = info.child:GetWidth()
+	local previous
+	for index, tab in ipairs(tabs) do
+		local btn = CreateFrame("Button", nil, bar)
+		btn:SetHeight(TAB_HEIGHT)
+		SetupStateButton(btn)
+		local text = btn:CreateFontString(nil, "OVERLAY")
+		K.SetFont(text, 12)
+		text:SetPoint("CENTER")
+		text:SetText(tab.label)
+		btn.Text = text
+		btn:SetWidth(math.ceil(text:GetStringWidth()) + 28)
+		if previous then
+			btn:SetPoint("LEFT", previous, "RIGHT", GAP, 0)
+		else
+			btn:SetPoint("LEFT", bar, "LEFT", 0, 0)
+		end
+		previous = btn
+
+		local dot = btn:CreateTexture(nil, "OVERLAY")
+		dot:SetSize(6, 6)
+		dot:SetColorTexture(NEW_COLOR[1], NEW_COLOR[2], NEW_COLOR[3], 1)
+		dot:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -4, -4)
+		dot:Hide()
+		btn.Dot = dot
+
+		HookStateButton(btn, PaintStateButton)
+		btn:SetScript("OnClick", function()
+			SelectTab(info, index)
+		end)
+		tab.button = btn
+
+		local host = CreateFrame("Frame", nil, info.child)
+		host:SetPoint("TOPLEFT", info.child, "TOPLEFT", 0, 0)
+		host:SetWidth(width)
+		GUI.LayoutControls(host, tab.controls, { columns = info.category.columns, category = info.category })
+		host:Hide()
+		tab.host = host
+		MapTabs(info.tabOf, tab.controls, index)
+	end
+
+	-- FitPage reflows through this. Only the open tab is placed, the others
+	-- catch up in SelectTab.
+	info.child.KKUI_Place = function(newWidth)
+		info.child.KKUI_placedWidth = newWidth
+		local open = tabs[info.tab]
+		open.host:SetWidth(newWidth)
+		info.child:SetHeight(open.host.KKUI_Place(newWidth))
+	end
+	SelectTab(info, 1)
+end
 
 local function BuildPanel(parent, category)
 	local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
-	-- Leave room at the top for the section title and its rule.
-	scroll:SetPoint("TOPLEFT", 4, -34)
+	local tabs = not category.custom and category.controls and SplitTabs(category.controls)
+	-- Leave room at the top for the section title and its rule, and the tab
+	-- bar under them when the page has one.
+	scroll:SetPoint("TOPLEFT", 4, tabs and (TAB_TOP - TAB_HEIGHT - 6) or -34)
 	scroll:SetPoint("BOTTOMRIGHT", -26, 4)
 
 	K.SkinScrollBar(scroll.ScrollBar)
@@ -402,14 +624,17 @@ local function BuildPanel(parent, category)
 	scroll:SetScrollChild(child)
 	child:SetWidth(parent:GetWidth() - 34)
 
+	local info = { scroll = scroll, child = child, category = category }
 	if category.custom and GUI.CustomPanels[category.custom] then
 		GUI.CustomPanels[category.custom](child)
+	elseif tabs then
+		BuildTabs(parent, info, tabs)
 	else
 		GUI.LayoutControls(child, category.controls, { columns = category.columns, category = category })
 	end
 
 	scroll:Hide()
-	pages[category.name] = { scroll = scroll, child = child, category = category }
+	pages[category.name] = info
 	return scroll
 end
 
@@ -467,6 +692,12 @@ end
 function GUI.JumpTo(entry)
 	GUI.SelectPage(entry.category.name)
 	local info = pages[entry.category.name]
+	-- A setting on a tabbed page opens its tab first. A flyout setting opens the
+	-- tab that holds the flyout's button.
+	local tab = info and info.tabOf and info.tabOf[entry.extra or entry.control]
+	if tab and tab ~= info.tab then
+		SelectTab(info, tab)
+	end
 	if entry.extra then
 		-- The setting lives on a flyout page, so open it first.
 		local holder = GUI.controlWidgets[entry.extra]
@@ -516,6 +747,142 @@ local function RestoreWindow()
 	window:SetPoint("CENTER", UIParent, "CENTER", saved and saved.x or 0, saved and saved.y or 0)
 end
 
+-- ---------------------------------------------------------------------------
+-- Key to the marks
+-- ---------------------------------------------------------------------------
+
+-- What each mark beside a setting means, and the two mouse gestures every
+-- setting takes. Opened from the info button in the window's top left corner.
+-- Each mark is drawn by the same function that draws it on the rows, so the key
+-- always shows what the page shows.
+
+local INFO_ATLAS = "glueannouncementpopup-icon-info"
+local LEGEND_WIDTH = 340
+-- The column the marks sit in, wide enough for the NEW word, so every line of
+-- text starts at one edge.
+local LEGEND_MARKS = 34
+
+local function BuildLegend(owner, anchor)
+	local panel = CreateFrame("Frame", nil, owner)
+	panel:SetFrameLevel(owner:GetFrameLevel() + 40)
+	panel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
+	panel:SetWidth(LEGEND_WIDTH)
+	-- Takes the mouse so a click on the key never lands on the page under it.
+	panel:EnableMouse(true)
+	K.CreateGradientBackground(panel, 0.97)
+	K.CreateBorder(panel)
+	panel:Hide()
+
+	local title = panel:CreateFontString(nil, "OVERLAY")
+	K.SetFont(title, 13, "OUTLINE")
+	title:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
+	title:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -10)
+	title:SetText(L["Key"])
+
+	local markX = 12 + LEGEND_MARKS / 2
+	local textX = 12 + LEGEND_MARKS + 8
+	local y = -34
+
+	-- One line of the key. paint draws the mark centred on the text's first line.
+	local function Row(paint, text)
+		local fs = panel:CreateFontString(nil, "OVERLAY")
+		K.SetFont(fs, 12)
+		fs:SetTextColor(K.Colors.offWhite[1], K.Colors.offWhite[2], K.Colors.offWhite[3])
+		fs:SetJustifyH("LEFT")
+		fs:SetWidth(LEGEND_WIDTH - textX - 12)
+		fs:SetPoint("TOPLEFT", panel, "TOPLEFT", textX, y)
+		fs:SetText(text)
+		if paint then
+			paint(y - 7)
+		end
+		y = y - max(22, fs:GetStringHeight() + 10)
+	end
+
+	local function Icon(setter)
+		return function(centerY)
+			local tex = panel:CreateTexture(nil, "OVERLAY")
+			setter(tex)
+			tex:SetPoint("CENTER", panel, "TOPLEFT", markX, centerY)
+		end
+	end
+
+	local function Lock(tex)
+		tex:SetAtlas(GUI.LOCK_ATLAS)
+		tex:SetSize(12, 16)
+	end
+
+	local function NewWord(centerY)
+		local fs = panel:CreateFontString(nil, "OVERLAY")
+		K.SetFont(fs, 11, "OUTLINE")
+		fs:SetTextColor(NEW_COLOR[1], NEW_COLOR[2], NEW_COLOR[3])
+		fs:SetPoint("CENTER", panel, "TOPLEFT", markX, centerY)
+		fs:SetText(L["NEW"])
+	end
+
+	Row(Icon(GUI.SetChangedIcon), L["Changed from the default. Click the key at the bottom of the window to list every changed setting."])
+	Row(Icon(GUI.SetReloadIcon), L["Changed and waiting on a reload. Reload UI at the bottom applies it."])
+	Row(NewWord, L["New since your last update. It clears once you have opened its page."])
+	Row(Icon(Lock), L["Cannot change right now because of another setting. Point at it to see which."])
+	if GUI.SetCogIcon then
+		Row(Icon(GUI.SetCogIcon), L["Opens a list you can add to and remove from."])
+	end
+	Row(nil, K.ColorText("accent", L["Right click"]) .. " " .. L["a setting to put it back to its default."])
+	Row(nil, K.ColorText("accent", L["Shift + wheel"]) .. " " .. L["over a slider or dropdown changes it. The plain wheel scrolls the page."])
+
+	panel:SetHeight(-y + 4)
+	return panel
+end
+
+local function BuildInfoButton(owner)
+	local button = CreateFrame("Button", nil, owner)
+	button:SetSize(21, 21)
+	button:SetPoint("TOPLEFT", owner, "TOPLEFT", 10, -10)
+
+	-- The info atlas is not used by the game's own interface code here, so a
+	-- client without it gets a plain question mark.
+	local art
+	if GUI.HasAtlas(INFO_ATLAS) then
+		art = button:CreateTexture(nil, "ARTWORK")
+		art:SetAllPoints()
+		art:SetAtlas(INFO_ATLAS, false)
+	else
+		art = button:CreateFontString(nil, "OVERLAY")
+		K.SetFont(art, 16, "OUTLINE")
+		art:SetPoint("CENTER")
+		art:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
+		art:SetText("?")
+	end
+	-- Quiet at rest, full on hover or while the key is open.
+	art:SetAlpha(0.75)
+
+	local legend = BuildLegend(owner, button)
+	local function Light()
+		art:SetAlpha((button:IsMouseOver() or legend:IsShown()) and 1 or 0.75)
+	end
+
+	button:SetScript("OnClick", function()
+		legend:SetShown(not legend:IsShown())
+		Light()
+	end)
+	button:SetScript("OnEnter", function(self)
+		Light()
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		GameTooltip:SetText(L["Key"], 1, 1, 1)
+		GameTooltip:AddLine(L["What the marks beside each setting mean."], K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3], true)
+		GameTooltip:Show()
+	end)
+	button:SetScript("OnLeave", function()
+		GameTooltip_Hide()
+		Light()
+	end)
+	-- Closed again whenever the window closes, so it does not reopen over the page.
+	owner:HookScript("OnHide", function()
+		legend:Hide()
+		Light()
+	end)
+	return button
+end
+
 local function BuildWindow()
 	window = CreateFrame("Frame", "KKUI_ConfigWindow", UIParent)
 	window:SetFrameStrata("HIGH")
@@ -545,6 +912,8 @@ local function BuildWindow()
 	close:SetPoint("TOPRIGHT", -6, -6)
 	K.SkinCloseButton(close)
 	K.RegisterGamepadFrame(window, close)
+
+	BuildInfoButton(window)
 
 	-- Left page column, scrollable so it never runs into the footer no matter how
 	-- many pages exist.
@@ -617,6 +986,18 @@ local function BuildWindow()
 	local currentName
 	local currentCategory
 
+	-- One place draws a page button from its state, so hover, press and the open
+	-- page never fight over the same textures. A press also nudges the label down
+	-- a pixel, which a left-aligned label beside an icon needs to read as pushed.
+	local function StyleNavButton(btn)
+		PaintStateButton(btn)
+		local pressed = btn.KKUI_Pressed and btn.KKUI_Hover
+		if btn.KKUI_TextPressed ~= pressed then
+			btn.KKUI_TextPressed = pressed
+			btn.Text:SetPoint("LEFT", btn.KKUI_TextX + (pressed and 1 or 0), pressed and -1 or 0)
+		end
+	end
+
 	-- Dots on the page list. A count of new settings on What's New, a small dot on
 	-- a page that holds some.
 	function GUI.UpdateNav()
@@ -629,6 +1010,9 @@ local function BuildWindow()
 			else
 				btn.Dot:SetShown(GUI.CountNew(category) > 0 and name ~= currentName)
 			end
+		end
+		for _, info in pairs(pages) do
+			RefreshTabDots(info)
 		end
 	end
 
@@ -650,6 +1034,13 @@ local function BuildWindow()
 			end
 		end
 		currentName = name
+		-- Pages are built the first time they are shown. Building all of them at
+		-- once made the first open one long script, and a slower machine hit
+		-- "script ran too long" and was left with a half-built window.
+		if not pages[name] and GUI.categoryByName[name] then
+			BuildPanel(content, GUI.categoryByName[name])
+			GUI.RefreshDependencies()
+		end
 		for key, info in pairs(pages) do
 			local active = key == name
 			info.scroll:SetShown(active)
@@ -659,20 +1050,13 @@ local function BuildWindow()
 					info.child.KKUI_Refresh()
 				end
 			end
-			local btn = buttons[key]
-			if btn then
-				-- The open page sits on a darkened accent with info coloured text,
-				-- the rest on the raised colour with secondary text.
-				local P = K.Colors
-				if active then
-					btn.KKUI_Background:SetVertexColor(P.accent[1] * 0.55, P.accent[2] * 0.6, P.accent[3] * 0.75, 0.9)
-					btn.Text:SetTextColor(P.info[1], P.info[2], P.info[3])
-				else
-					btn.KKUI_Background:SetVertexColor(P.raised[1], P.raised[2], P.raised[3], 0.5)
-					btn.Text:SetTextColor(P.secondary[1], P.secondary[2], P.secondary[3])
-				end
-				btn.Accent:SetShown(active)
-			end
+		end
+		-- Every button, not only those with a built page. Pages are built on first
+		-- view, so styling through the page list left unvisited buttons on their
+		-- creation colour and visited ones on the inactive colour.
+		for key, btn in pairs(buttons) do
+			btn.KKUI_Active = key == name
+			StyleNavButton(btn)
 		end
 		contentTitle:SetText(GUI.categoryTitles[name] or "")
 		currentCategory = GUI.categoryByName[name]
@@ -683,6 +1067,23 @@ local function BuildWindow()
 	end
 
 	window:HookScript("OnHide", function()
+		-- A window closed under the cursor may never send OnLeave or OnMouseUp, so
+		-- a button would reopen still lit or pressed.
+		for _, btn in pairs(buttons) do
+			if btn.KKUI_Hover or btn.KKUI_Pressed then
+				btn.KKUI_Hover, btn.KKUI_Pressed = nil, nil
+				StyleNavButton(btn)
+			end
+		end
+		for _, info in pairs(pages) do
+			for _, tab in ipairs(info.tabs or {}) do
+				local btn = tab.button
+				if btn.KKUI_Hover or btn.KKUI_Pressed then
+					btn.KKUI_Hover, btn.KKUI_Pressed = nil, nil
+					PaintStateButton(btn)
+				end
+			end
+		end
 		CommitSeen(currentName)
 		GUI.UpdateNav()
 		if GUI.HideExtras then
@@ -706,29 +1107,16 @@ local function BuildWindow()
 	GUI.categoryTitles = {}
 	GUI.categoryByName = {}
 
-	-- Build every page and its button.
+	-- A button for every page. The page itself is built by SelectPage.
 	for _, category in ipairs(GUI.schema) do
 		GUI.categoryTitles[category.name] = category.title
 		GUI.categoryByName[category.name] = category
 	end
 
 	for _, category in ipairs(GUI.schema) do
-		BuildPanel(content, category)
-
 		local btn = CreateFrame("Button", nil, navChild)
-		btn:SetSize(NAV_WIDTH - 18, 30)
-		-- No per-button border. A clean rail where only the accent bar and a soft
-		-- background mark the active page.
-		K.CreateBackground(btn, 0.16, 0.16, 0.16, 0.5)
-
-		-- Accent bar on the left marks the active page.
-		local acc = btn:CreateTexture(nil, "OVERLAY")
-		acc:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
-		acc:SetPoint("TOPLEFT", btn.KKUI_Background, "TOPLEFT", 0, 0)
-		acc:SetPoint("BOTTOMLEFT", btn.KKUI_Background, "BOTTOMLEFT", 0, 0)
-		acc:SetWidth(3)
-		acc:Hide()
-		btn.Accent = acc
+		btn:SetSize(NAV_WIDTH - 18, NAV_BUTTON_HEIGHT)
+		SetupStateButton(btn)
 
 		local iconName = CATEGORY_ICON[category.name]
 		local hasIcon = iconName ~= nil or category.icon
@@ -754,7 +1142,8 @@ local function BuildWindow()
 
 		local text = btn:CreateFontString(nil, "OVERLAY")
 		K.SetFont(text, 12)
-		text:SetPoint("LEFT", hasIcon and 34 or 12, 0)
+		btn.KKUI_TextX = hasIcon and 34 or 12
+		text:SetPoint("LEFT", btn.KKUI_TextX, 0)
 		text:SetText(category.title)
 		btn.Text = text
 
@@ -773,9 +1162,7 @@ local function BuildWindow()
 		count:Hide()
 		btn.Count = count
 
-		local hl = btn:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints(btn.KKUI_Background)
-		hl:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.2)
+		HookStateButton(btn, StyleNavButton)
 
 		btn:SetScript("OnClick", function()
 			GUI.SelectPage(category.name)
@@ -931,7 +1318,7 @@ local function BuildWindow()
 					y = y - 22
 				else
 					frame:SetPoint("TOP", navChild, "TOP", 0, y)
-					y = y - 34
+					y = y - NAV_BUTTON_HEIGHT - GAP
 				end
 				frame:Show()
 			end
@@ -1001,8 +1388,8 @@ local function BuildWindow()
 
 	-- Footer. Reload button and hint.
 	local reload = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
-	reload:SetSize(140, 26)
-	reload:SetPoint("BOTTOMRIGHT", -30, 12)
+	reload:SetSize(140, FOOTER_H)
+	reload:SetPoint("BOTTOMRIGHT", -30, FOOTER_Y)
 	reload:SetText(L["Reload UI"])
 	K.SkinButton(reload, true)
 	reload:SetScript("OnClick", ReloadUI)
@@ -1023,13 +1410,15 @@ local function BuildWindow()
 
 	reloadHint = window:CreateFontString(nil, "OVERLAY")
 	K.SetFont(reloadHint, 11)
-	reloadHint:SetPoint("BOTTOMLEFT", 16, 18)
-	reloadHint:SetText(L["Changes marked with a reload take effect after /reload."])
+	-- Centred on the reload button's middle, the same line the legend on the
+	-- right uses. Pinned by its bottom edge it rode high, because the inline
+	-- reload icon makes the line taller than the text.
+	reloadHint:SetPoint("LEFT", window, "BOTTOMLEFT", 16, FOOTER_Y + FOOTER_H / 2)
+	reloadHint:SetText(string.format(L["Changes marked %s take effect after /reload."], GUI.ReloadIconMarkup()))
 
-	-- Key to the orange dot beside a changed setting.
+	-- Key to the mark beside a changed setting, drawn the same way as on the rows.
 	local legendDot = window:CreateTexture(nil, "OVERLAY")
-	legendDot:SetSize(6, 6)
-	legendDot:SetColorTexture(MODIFIED_COLOR[1], MODIFIED_COLOR[2], MODIFIED_COLOR[3], 1)
+	GUI.SetChangedIcon(legendDot)
 	-- The key sits left of the reload button so it never crowds the hint on the left.
 	legendDot:SetPoint("RIGHT", reload, "LEFT", -150, 0)
 	local legend = window:CreateFontString(nil, "OVERLAY")
@@ -1124,6 +1513,12 @@ function GUI.MarkReload()
 end
 
 function K.ToggleConfigGUI()
+	-- Every way in (game menu, slash command, chat button) comes through here,
+	-- so the combat check lives here too. Closing is always allowed.
+	if not (window and window:IsShown()) and InCombatLockdown() then
+		K.Print(L["The options cannot open during combat."])
+		return
+	end
 	if not window then
 		BuildWindow()
 	end

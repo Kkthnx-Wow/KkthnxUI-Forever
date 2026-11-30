@@ -71,7 +71,9 @@ Module.Styles.Party = function(self)
 	-- the member's level on the gradient strip above it, the way the target frame
 	-- shows it.
 	if cfg.Portrait then
-		Build.Portrait(self, "left", Module.TotalHeight(cfg))
+		-- "Default" follows the shared Portrait Style.
+		local style = cfg.PortraitStyle ~= "Default" and cfg.PortraitStyle or nil
+		Build.Portrait(self, "left", Module.TotalHeight(cfg), style)
 		Build.PortraitLevel(self)
 	end
 	-- Name on the gradient strip above health, value centred on the bar.

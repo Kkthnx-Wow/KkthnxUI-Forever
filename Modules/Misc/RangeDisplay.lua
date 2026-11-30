@@ -68,7 +68,6 @@ local STATE_COLOR = {
 
 local holder, status, text
 local inCombat = false
-local elapsed = 0
 local lastText, lastState
 
 local function Readable(value)
@@ -102,6 +101,12 @@ local function MainRanged(list)
 			return list[i]
 		end
 	end
+	-- A hunter is judged by Auto Shot alone. Without it the longest plain spell
+	-- would be Hunter's Mark at 100 yards, which called almost any distance in
+	-- range, so there is no main attack instead.
+	if K.Class == "HUNTER" then
+		return nil
+	end
 	for i = 1, #list do
 		local probe = list[i]
 		if not probe.melee and probe.min == 0 then
@@ -127,7 +132,15 @@ local function State(lo, hi, inMelee, kind)
 		main = MainRanged(list)
 	end
 	if main then
-		if hi and lo >= main.min and hi <= main.max then
+		-- The game's own answer for the main attack wins. The band only says the
+		-- unit is somewhere between two ranges, so near the edge of the main
+		-- attack's reach it guessed green while the attack itself, and the faded
+		-- target frame that asks it, said out of range. The band is the fallback
+		-- for when the spell gives no answer.
+		local live = RangeKit.Answer(main.id)
+		if live == true then
+			return "main"
+		elseif live == nil and hi and lo >= main.min and hi <= main.max then
 			return "main"
 		end
 	elseif kind == "help" then
@@ -183,11 +196,82 @@ local function Update()
 	end
 end
 
-local function OnUpdate(_, delta)
-	elapsed = elapsed + delta
-	if elapsed >= POLL then
-		elapsed = 0
-		Update()
+-- ---------------------------------------------------------------------------
+-- /kk rangeinfo
+-- ---------------------------------------------------------------------------
+
+-- Prints what the bar is working from for the current target: every probe with
+-- its range and its answer, the interact checks, the band and the state it
+-- picked, and Auto Shot asked directly. For telling a wrong band from a wrong
+-- colour without guessing.
+local function Answer(value)
+	if value == nil then
+		return L["no answer"]
+	elseif IsSecret(value) then
+		return L["secret"]
+	end
+	return value and L["in"] or L["out"]
+end
+
+local function SpellLabel(id)
+	local name = GetSpellName(id)
+	return string_format("%s (%d)", (name and not IsSecret(name)) and name or "?", id)
+end
+
+-- An item probe, marked so it is not read as a spell with the same number.
+local function ItemLabel(id)
+	local name = C_Item.GetItemNameByID(id)
+	return string_format("%s (%s %d)", name or "?", L["item"], id)
+end
+
+function Module:PrintRangeInfo()
+	if not UnitExists("target") or UnitIsUnit("target", "player") then
+		K.Print(L["Target something first, then type /kk rangeinfo."])
+		return
+	end
+
+	local lo, hi, inMelee, deadZone = RangeKit.GetRange("target")
+	local canAttack = UnitCanAttack("player", "target")
+	local kind = (Readable(canAttack) and canAttack) and "harm" or "help"
+	local list = RangeKit.GetProbes(kind)
+
+	K.Print(string_format(L["Band %s to %s yd, melee %s, dead zone %s, %s target"], tostring(lo), tostring(hi), tostring(inMelee), tostring(deadZone), kind))
+	if lo then
+		K.Print(string_format(L["Bar state: %s"], State(lo, hi, inMelee, kind)))
+	end
+
+	local main
+	if kind == "harm" and not MainIsMelee() then
+		main = MainRanged(list)
+	end
+	if main then
+		K.Print(string_format(L["Main attack: %s, %s to %s yd"], SpellLabel(main.id), main.min, main.max))
+	else
+		K.Print(L["Main attack: none, melee or a friendly target"])
+	end
+
+	K.Print(string_format(L["%d probes, longest first:"], #list))
+	for _, probe in ipairs(list) do
+		local label = probe.item and ItemLabel(probe.id) or SpellLabel(probe.id)
+		K.Print(string_format("  %s  %s to %s yd  %s", label, probe.min, probe.max, Answer(RangeKit.Answer(probe.key))))
+	end
+
+	for index, yards in pairs(RangeKit.GetInteract()) do
+		local allowed = kind == "harm" or not InCombatLockdown()
+		K.Print(string_format(L["  Interact %d (%s yd): %s"], index, yards, allowed and Answer(CheckInteractDistance("target", index)) or L["not allowed in combat"]))
+	end
+
+	-- Auto Shot asked straight, outside the library, the same way the target
+	-- frame's fade asks it. If it is missing from the probes above, the flag
+	-- below says why.
+	if K.Class == "HUNTER" then
+		local info = C_Spell.GetSpellInfo(AUTO_SHOT)
+		local autoAttack = C_Spell.IsAutoAttackSpell and C_Spell.IsAutoAttackSpell(AUTO_SHOT)
+		K.Print(string_format(L["Auto Shot asked directly: %s, range %s to %s yd, counted as auto attack %s"],
+			Answer(IsSpellInRange(AUTO_SHOT, "target")),
+			info and tostring(info.minRange) or "?",
+			info and tostring(info.maxRange) or "?",
+			tostring(autoAttack)))
 	end
 end
 
@@ -220,7 +304,6 @@ function Module:Refresh()
 	holder:SetShown(show)
 	if show then
 		-- A new target is read at once, not on the next poll.
-		elapsed = 0
 		Update()
 	end
 end
@@ -461,13 +544,16 @@ local function BuildRows(kind, solo)
 	end
 	if kind then
 		for _, probe in ipairs(RangeKit.GetProbes(kind)) do
-			rows[#rows + 1] = {
-				label = (GetSpellName(probe.id) or probe.id) .. " (" .. (probe.melee and L["Melee"] or probe.max) .. ")",
-				spell = probe.id,
-				listed = probe.max,
-				-- Melee and minimum range spells do not flip at their listed range.
-				ref = not probe.melee and probe.min == 0,
-			}
+			-- Calibration asks each row as a spell, so the item probes stay out.
+			if not probe.item then
+				rows[#rows + 1] = {
+					label = (GetSpellName(probe.id) or probe.id) .. " (" .. (probe.melee and L["Melee"] or probe.max) .. ")",
+					spell = probe.id,
+					listed = probe.max,
+					-- Melee and minimum range spells do not flip at their listed range.
+					ref = not probe.melee and probe.min == 0,
+				}
+			end
 		end
 	end
 	if solo then
@@ -581,7 +667,9 @@ function Module:OnEnable()
 	text:SetPoint("CENTER", status, "CENTER", 0, 0)
 
 	K.CreateMover(holder, "RangeDisplay", L["Range Display"], { "CENTER", UIParent, "CENTER", 0, -160 }, db.Width, db.Height)
-	holder:SetScript("OnUpdate", OnUpdate)
+	-- Polled while the bar is up. Range has no event, and the ticker runs nothing
+	-- between polls where a throttled OnUpdate ran on every frame.
+	K.NewTicker(holder, POLL, Update)
 
 	inCombat = InCombatLockdown() and true or false
 	self:RegisterEvent("PLAYER_TARGET_CHANGED")

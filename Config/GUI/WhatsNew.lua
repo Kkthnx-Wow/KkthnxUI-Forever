@@ -55,31 +55,42 @@ function GUI.CustomPanels.WhatsNew(parent)
 		row:SetHeight(ROW_HEIGHT - 4)
 		K.GradientBG(row, 0.16, 0.17, 0.19, 0.55, 0.10, 0.10, 0.12, 0.55)
 
-		row.new = row:CreateFontString(nil, "OVERLAY")
-		K.SetFont(row.new, 11, "OUTLINE")
-		row.new:SetTextColor(K.Colors.highlight[1], K.Colors.highlight[2], K.Colors.highlight[3])
-		row.new:SetPoint("LEFT", 10, 0)
-		row.new:SetWidth(44)
-		row.new:SetJustifyH("LEFT")
-
-		row.label = row:CreateFontString(nil, "OVERLAY")
-		K.SetFont(row.label, 12)
-		row.label:SetPoint("TOPLEFT", 62, -9)
-		row.label:SetPoint("RIGHT", row, "RIGHT", -70, 0)
-		row.label:SetJustifyH("LEFT")
-
-		row.where = row:CreateFontString(nil, "OVERLAY")
-		K.SetFont(row.where, 10)
-		row.where:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
-		row.where:SetPoint("BOTTOMLEFT", 62, 8)
-		row.where:SetPoint("RIGHT", row, "RIGHT", -70, 0)
-		row.where:SetJustifyH("LEFT")
+		-- The page's icon in the same framed chip the page list uses, so a row
+		-- reads as belonging to that page at a glance.
+		local chip = CreateFrame("Frame", nil, row)
+		chip:SetSize(30, 30)
+		chip:SetPoint("LEFT", 10, 0)
+		K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
+		K.CreateBorder(chip)
+		row.icon = chip:CreateTexture(nil, "ARTWORK")
+		row.icon:SetPoint("TOPLEFT", 1, -1)
+		row.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+		row.chip = chip
 
 		row.go = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
 		row.go:SetSize(50, 20)
 		row.go:SetPoint("RIGHT", -8, 0)
 		row.go:SetText(L["Go"])
 		K.SkinButton(row.go)
+
+		row.new = row:CreateFontString(nil, "OVERLAY")
+		K.SetFont(row.new, 11, "OUTLINE")
+		row.new:SetTextColor(K.Colors.highlight[1], K.Colors.highlight[2], K.Colors.highlight[3])
+		row.new:SetPoint("RIGHT", row.go, "LEFT", -10, 0)
+		row.new:SetJustifyH("RIGHT")
+
+		row.label = row:CreateFontString(nil, "OVERLAY")
+		K.SetFont(row.label, 12)
+		row.label:SetPoint("TOPLEFT", 50, -9)
+		row.label:SetPoint("RIGHT", row.new, "LEFT", -8, 0)
+		row.label:SetJustifyH("LEFT")
+
+		row.where = row:CreateFontString(nil, "OVERLAY")
+		K.SetFont(row.where, 10)
+		row.where:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
+		row.where:SetPoint("BOTTOMLEFT", 50, 8)
+		row.where:SetPoint("RIGHT", row.new, "LEFT", -8, 0)
+		row.where:SetJustifyH("LEFT")
 
 		rows[i] = row
 		return row
@@ -122,6 +133,17 @@ function GUI.CustomPanels.WhatsNew(parent)
 			row.new:SetText(unseen and L["NEW"] or "")
 			row.label:SetText(entry.label)
 			row.label:SetAlpha(unseen and 1 or 0.6)
+			local iconName = GUI.CATEGORY_ICON and GUI.CATEGORY_ICON[entry.category.name]
+			if iconName and K.SetGUIIcon then
+				K.SetGUIIcon(row.icon, iconName)
+				row.chip:Show()
+			elseif entry.category.icon then
+				row.icon:SetTexture(entry.category.icon)
+				row.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
+				row.chip:Show()
+			else
+				row.chip:Hide()
+			end
 			-- Name the section only when it says something the page title does not.
 			local showSection = entry.section and entry.section ~= entry.category.title
 			row.where:SetText(showSection and (entry.category.title .. "  >  " .. entry.section) or entry.category.title)

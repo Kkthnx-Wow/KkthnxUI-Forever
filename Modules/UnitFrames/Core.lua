@@ -333,7 +333,10 @@ function Module:SpawnParty()
 	-- sit the header inside it, so the mover edge matches the real left edge. That
 	-- way the default and any drag place the whole block, portrait included, the
 	-- right distance from the screen edge instead of pushing the portrait off it.
-	local portraitExtent = (not useRaid) and cfg.Portrait and (Module.GAP + Module.TotalHeight(cfg)) or 0
+	-- The shared Show Portrait gates every portrait, so with it off the party draws
+	-- none and the mover must not keep room for one.
+	local hasPortrait = C.Unitframe.Portrait and cfg.Portrait
+	local portraitExtent = (not useRaid) and hasPortrait and (Module.GAP + Module.TotalHeight(cfg)) or 0
 	K.CreateMover(header, "PartyFrames", "Party", { "TOPLEFT", UIParent, "TOPLEFT", 4, -300 }, width + portraitExtent, header:GetHeight())
 	if portraitExtent > 0 then
 		header:ClearAllPoints()

@@ -4,9 +4,9 @@
 	Purpose:
 		Draw the spell activation (proc) glow on our action buttons.
 		LibActionButtonKit tracks which buttons should glow and reports it through
-		its GlowShown and GlowHidden callbacks. We draw the glow with the embedded
-		LibCustomGlow in the chosen style: a pixel ring or an autocast sparkle in
-		the palette gold, or the classic button glow for "Default".
+		its GlowShown and GlowHidden callbacks. We draw the glow with LibGlowKit in
+		the chosen style: a pixel ring or an autocast sparkle in the palette gold,
+		or the client's own spell alert for "Default".
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -17,79 +17,40 @@ local ipairs = ipairs
 local next = next
 local pairs = pairs
 
-local LCG = LibStub and LibStub("LibCustomGlow-1.0-KkthnxUI", true)
+local Glow = LibStub and LibStub("LibGlowKit-1.0", true)
 local GLOW_KEY = "KKUI_Proc"
 -- How far the Pixel ring's frame sits outside the button edge. Our border art
 -- draws its solid line from about 1.6px outside the button edge to 0.6px inside
 -- it, and the 2px ring runs from this offset inward, so 1 lays it on the line.
 local PIXEL_OFFSET = 1
--- Size of the Default style's ant ring against the button. Measured in game on a
--- 38px button: the library's 1.19 put the ring 2.5px inside our border line
--- (17px from the centre instead of 19.5), so it is grown by 19.5 / 17.
-local ANTS_SCALE = 1.365
--- The glow frame is 1.4 times the button, so the ring's size against the frame.
-local ANTS_OF_FRAME = ANTS_SCALE / 1.4
+-- Frame levels above the button for the glow. The border is drawn on the
+-- button itself and the hover highlight sits 3 above it, so the glow goes
+-- above both.
+local GLOW_LEVEL = 4
 
--- Glow frames come from a shared pool, so the hook is per frame, not per button.
-local antsHooked = setmetatable({}, { __mode = "k" })
-
--- Size the Default style's ant ring so it runs on our border line. Takes the
--- intro animation (or the glow frame itself) and works from the glow frame's
--- own size, so it is right for whichever button the pooled frame is on.
-local function FitAnts(source)
-	local glow = source.ants and source or source:GetParent()
-	if not (glow and glow.ants) then
-		return
-	end
-	local width, height = glow:GetSize()
-	glow.ants:SetSize(width * ANTS_OF_FRAME, height * ANTS_OF_FRAME)
-end
--- Frame levels above the button for the Pixel ring. The border is drawn on the
--- button itself and the hover highlight sits 3 above it, so at the library's
--- default of 0 the ring fell behind the border it sits on.
-local PIXEL_LEVEL = 4
-
+-- The saved style names stay as they were, so existing settings keep working.
 local function Styles(color)
-	return {
-		Default = {
-			start = function(button)
-				LCG.ButtonGlow_Start(button)
-				local glow = button._ButtonGlow
-				if glow and glow.ants then
-					-- The library puts its own size back whenever the glow's
-					-- intro plays, so each pooled glow frame is hooked once to
-					-- size the ring again after it.
-					if glow.animIn and not antsHooked[glow] then
-						antsHooked[glow] = true
-						glow.animIn:HookScript("OnPlay", FitAnts)
-					end
-					FitAnts(glow.animIn or glow)
-				end
-			end,
-			stop = function(button)
-				LCG.ButtonGlow_Stop(button)
-			end,
-		},
-		Autocast = {
-			start = function(button)
-				LCG.AutoCastGlow_Start(button, color, nil, nil, nil, nil, nil, GLOW_KEY)
-			end,
-			stop = function(button)
-				LCG.AutoCastGlow_Stop(button, GLOW_KEY)
-			end,
-		},
-		-- A ring of moving segments around the button.
-		Pixel = {
-			start = function(button)
-				-- Pushed PIXEL_OFFSET out from the button edge so the ring runs on our
-				-- border band rather than just inside it, over the icon.
-				LCG.PixelGlow_Start(button, color, 8, 0.25, nil, 2, PIXEL_OFFSET, PIXEL_OFFSET, false, GLOW_KEY, PIXEL_LEVEL)
-			end,
-			stop = function(button)
-				LCG.PixelGlow_Stop(button, GLOW_KEY)
-			end,
-		},
+	local options = {
+		Default = { key = GLOW_KEY, level = GLOW_LEVEL },
+		Autocast = { key = GLOW_KEY, level = GLOW_LEVEL, color = color },
+		-- A ring of moving segments around the button, pushed PIXEL_OFFSET out
+		-- from the edge so it runs on our border band rather than over the icon.
+		Pixel = { key = GLOW_KEY, level = GLOW_LEVEL, color = color, lines = 8, thickness = 2, period = 4, offset = PIXEL_OFFSET },
 	}
+	local kit = { Default = "Proc", Autocast = "Sparkle", Pixel = "Pixel" }
+	local styles = {}
+	for name, opts in pairs(options) do
+		local kind = kit[name]
+		styles[name] = {
+			start = function(button)
+				Glow.Show(button, kind, opts)
+			end,
+			stop = function(button)
+				Glow.Hide(button, GLOW_KEY)
+			end,
+		}
+	end
+	return styles
 end
 
 -- Buttons a real proc is lighting right now, so the test never switches one off.
@@ -100,12 +61,21 @@ local testLit = {}
 local TEST_BUTTONS = 3
 
 function Module:SetupProcGlow()
-	if not LCG then
+	if not Glow then
 		return
 	end
 	local color = { K.Colors.gold[1], K.Colors.gold[2], K.Colors.gold[3], 1 }
 	local styles = Styles(color)
-	local style = styles[C.ActionBar.ProcGlow or "Pixel"] or styles.Pixel
+	-- Auto matches the border. The Pixel ring is drawn to sit on the thin pixel
+	-- border line, so it goes with the pixel styles. The thicker KkthnxUI and
+	-- AzeriteUI borders take the game's own alert, which is made for a framed
+	-- button.
+	local choice = C.ActionBar.ProcGlow or "Auto"
+	if choice == "Auto" then
+		local border = C.General and C.General.BorderStyle
+		choice = (border == "KkthnxUI_Pixel" or border == "KkthnxUI_Blank") and "Pixel" or "Default"
+	end
+	local style = styles[choice] or styles.Default
 	self.procStyle = style
 
 	self.Kit.RegisterCallback(self, "GlowShown", function(_, button)

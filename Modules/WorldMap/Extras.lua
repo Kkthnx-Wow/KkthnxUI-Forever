@@ -48,6 +48,10 @@ end
 local function AttachFade(map)
 	local holder = CreateFrame("Frame", nil, map)
 	local elapsedTotal = 0
+	-- The alpha last set, kept rather than read back: GetAlpha returns a rounded
+	-- value, so a faded target like 0.4 never compared equal and the map was set
+	-- again on every check while moving.
+	local applied = 1
 	holder:SetScript("OnUpdate", function(_, elapsed)
 		elapsedTotal = elapsedTotal + elapsed
 		if elapsedTotal < CHECK_GAP then
@@ -57,14 +61,15 @@ local function AttachFade(map)
 		if IsPlayerMoving() and not map:IsMouseOver() then
 			target = C.WorldMap.FadeAlpha or 0.4
 		end
-		local current = map:GetAlpha()
-		if current ~= target then
-			map:SetAlpha(Approach(current, target, FADE_SPEED * elapsedTotal))
+		if applied ~= target then
+			applied = Approach(applied, target, FADE_SPEED * elapsedTotal)
+			map:SetAlpha(applied)
 		end
 		elapsedTotal = 0
 	end)
 	-- A map closed mid fade opens at full opacity next time.
 	map:HookScript("OnHide", function(self)
+		applied = 1
 		self:SetAlpha(1)
 	end)
 end

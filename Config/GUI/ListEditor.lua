@@ -501,13 +501,24 @@ end
 -- The row on the page
 -- ---------------------------------------------------------------------------
 
--- The game's gamepad menu cog, which comes with its own pressed and disabled
--- art. It fills most of its square, so it is drawn about the label's height.
+-- A white settings cog, 20 by 20, tinted for each state and drawn a little
+-- above the label's height. A client without it gets the gamepad menu cog,
+-- which brings its own pressed and disabled art.
+local COG_WHITE = "uitools-icon-settings"
 local COG = "gamepad-radial-icon-gamemenu2"
 local COG_DOWN = "gamepad-radial-icon-gamemenu2-down"
 local COG_DISABLED = "gamepad-radial-icon-gamemenu2-disabled"
-local COG_SIZE = 22
+local USE_WHITE = GUI.HasAtlas(COG_WHITE)
+local COG_SIZE = USE_WHITE and 16 or 22
 local COG_Y = 0
+
+-- The cog at rest, for the window's key to the row marks.
+function GUI.SetCogIcon(tex)
+	tex:SetSize(COG_SIZE, COG_SIZE)
+	tex:SetAtlas(USE_WHITE and COG_WHITE or COG)
+	local c = K.Colors.muted
+	tex:SetVertexColor(c[1], c[2], c[3])
+end
 
 local function CountText(control)
 	local count = Count(control)
@@ -558,6 +569,12 @@ function GUI.CreateListButton(parent, control)
 			atlas, color = COG_DOWN, K.Colors.accent
 		elseif state == "disabled" then
 			atlas, color = COG_DISABLED, nil
+		end
+		if USE_WHITE then
+			-- One white cog for every state. Disabled stays the quiet grey, and the
+			-- row's own alpha does the fading.
+			atlas = COG_WHITE
+			color = color or K.Colors.muted
 		end
 		cog:SetAtlas(atlas)
 		if color then

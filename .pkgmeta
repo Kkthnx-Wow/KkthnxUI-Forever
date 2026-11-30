@@ -12,5 +12,6 @@ ignore:
     - .vscode
     - stylua.toml
     - README.md
+    - Tools
 
 license-output: LICENSE.txt

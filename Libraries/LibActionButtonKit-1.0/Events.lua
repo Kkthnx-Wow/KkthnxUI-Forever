@@ -278,6 +278,47 @@ function handlers.SPELL_ACTIVATION_OVERLAY_GLOW_HIDE(spellID)
 	ForAll(Update.Glow, spellID, false)
 end
 
+-- The player's casts, for the cast visuals. Registered for the player only,
+-- below. Payload: unit, castGUID, spellID.
+function handlers.UNIT_SPELLCAST_START(_, _, spellID)
+	ForAll(Update.CastEvent, "start", spellID)
+end
+
+function handlers.UNIT_SPELLCAST_CHANNEL_START(_, _, spellID)
+	ForAll(Update.CastEvent, "channel", spellID)
+end
+
+function handlers.UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
+	ForAll(Update.CastEvent, "succeeded", spellID)
+end
+
+function handlers.UNIT_SPELLCAST_CHANNEL_STOP(_, _, spellID)
+	ForAll(Update.CastEvent, "channelstop", spellID)
+end
+
+function handlers.UNIT_SPELLCAST_STOP(_, _, spellID)
+	ForAll(Update.CastEvent, "stop", spellID)
+end
+
+function handlers.UNIT_SPELLCAST_INTERRUPTED(_, _, spellID)
+	ForAll(Update.CastEvent, "interrupted", spellID)
+end
+
+function handlers.UNIT_SPELLCAST_RETICLE_TARGET(_, _, spellID)
+	ForAll(Update.CastEvent, "reticle", spellID)
+end
+
+function handlers.UNIT_SPELLCAST_RETICLE_CLEAR(_, _, spellID)
+	ForAll(Update.CastEvent, "reticleclear", spellID)
+end
+handlers.UNIT_SPELLCAST_FAILED = handlers.UNIT_SPELLCAST_RETICLE_CLEAR
+
+-- This one carries the target name first. Payload: unit, target, castGUID,
+-- spellID.
+function handlers.UNIT_SPELLCAST_SENT(_, _, _, spellID)
+	ForAll(Update.CastEvent, "reticleclear", spellID)
+end
+
 -- ---------------------------------------------------------------------------
 -- Frame
 -- ---------------------------------------------------------------------------
@@ -289,6 +330,16 @@ local UNIT_EVENTS = {
 	-- Only the player's own loss of control touches the action cooldowns.
 	LOSS_OF_CONTROL_ADDED = "player",
 	LOSS_OF_CONTROL_UPDATE = "player",
+	UNIT_SPELLCAST_START = "player",
+	UNIT_SPELLCAST_CHANNEL_START = "player",
+	UNIT_SPELLCAST_SUCCEEDED = "player",
+	UNIT_SPELLCAST_CHANNEL_STOP = "player",
+	UNIT_SPELLCAST_STOP = "player",
+	UNIT_SPELLCAST_INTERRUPTED = "player",
+	UNIT_SPELLCAST_RETICLE_TARGET = "player",
+	UNIT_SPELLCAST_RETICLE_CLEAR = "player",
+	UNIT_SPELLCAST_FAILED = "player",
+	UNIT_SPELLCAST_SENT = "player",
 }
 
 local frame = CreateFrame("Frame")

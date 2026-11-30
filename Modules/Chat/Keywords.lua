@@ -128,6 +128,11 @@ local function Highlight(segment)
 	return segment
 end
 
+-- The last line highlighted. Blizzard runs the filter for each window showing
+-- the line, one straight after the other, so the second window on gets the
+-- first one's result instead of running every keyword pattern again.
+local cacheLine, cacheIn, cacheOut
+
 local function Filter(_, event, message, ...)
 	if not C.Chat.KeywordHighlight or type(message) ~= "string" or IsSecret(message) then
 		return false, message, ...
@@ -136,8 +141,14 @@ local function Filter(_, event, message, ...)
 	-- Payload after the text. Author is 1, line ID is 10 (see CHAT_MSG_SAY).
 	local author, lineID = select(1, ...), select(10, ...)
 
-	CurrentHex()
-	local highlighted = Module.OutsideLinks(message, Highlight)
+	local highlighted
+	if lineID and lineID == cacheLine and message == cacheIn then
+		highlighted = cacheOut
+	else
+		CurrentHex()
+		highlighted = Module.OutsideLinks(message, Highlight)
+		cacheLine, cacheIn, cacheOut = lineID, message, highlighted
+	end
 	local hit = highlighted ~= message
 	message = highlighted
 

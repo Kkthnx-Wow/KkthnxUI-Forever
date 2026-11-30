@@ -27,8 +27,9 @@ end
 
 -- side is "left" or "right", relative to the unit frame. Standalone units get
 -- their square width set later from the real frame height, header children (party)
--- have no such pass, so they pass an explicit width here.
-function Build.Portrait(self, side, width)
+-- have no such pass, so they pass an explicit width here. style overrides the
+-- shared Portrait Style for one unit (party has its own), nil follows it.
+function Build.Portrait(self, side, width, style)
 	if not C.Unitframe.Portrait then
 		return
 	end
@@ -46,7 +47,7 @@ function Build.Portrait(self, side, width)
 	end
 	K.CreateBackground(holder, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
 
-	local style = C.Unitframe.PortraitStyle
+	style = style or C.Unitframe.PortraitStyle
 	local portrait
 
 	if style == "3D" then

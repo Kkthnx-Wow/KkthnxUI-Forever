@@ -15,6 +15,7 @@ local _G = _G
 local ipairs = ipairs
 local pairs = pairs
 local type = type
+local setmetatable = setmetatable
 local hooksecurefunc = hooksecurefunc
 local math_ceil = math.ceil
 local gsub = string.gsub
@@ -69,7 +70,7 @@ local function CreateGradient(frame)
 	local bg = holder:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(1, 1, 1)
-	K.ShadeGradient(bg)
+	K.ShadeGradient(bg, C.Chat.BackdropAlpha)
 
 	local top = holder:CreateTexture(nil, "ARTWORK")
 	top:SetHeight(1)
@@ -88,6 +89,47 @@ local function CreateGradient(frame)
 	frame.KKUI_Gradient = holder
 	return holder
 end
+
+-- ---------------------------------------------------------------------------
+-- Panel backdrop
+-- ---------------------------------------------------------------------------
+-- The Panel chat style. The window, edit box, side buttons and channel bar wear
+-- the same gradient fill and border as the rest of the UI instead of the fade.
+-- The window panel covers the frame's own background region, as the fade does,
+-- and sits on a frame below the chat so the messages draw over it.
+
+local function IsPanelStyle()
+	return C.Chat.Style == "Panel"
+end
+Module.IsPanelStyle = IsPanelStyle
+
+-- Fill alpha for the small panels (edit box, side buttons, channel bar), the
+-- same one the social button uses.
+Module.PANEL_ALPHA = 0.85
+
+-- The region the window backdrop covers. The edit box, side strip and channel
+-- bar line up against it in the Panel style.
+local function BackdropRegion(frame)
+	return frame.Background or _G[frame:GetName() .. "Background"] or frame
+end
+Module.BackdropRegion = BackdropRegion
+
+local function CreatePanel(frame)
+	if frame.KKUI_Panel then
+		return frame.KKUI_Panel
+	end
+	local region = BackdropRegion(frame)
+	local holder = CreateFrame("Frame", nil, frame)
+	holder:SetFrameLevel(0)
+	holder:SetAllPoints(region)
+	K.CreateGradientBackground(holder, C.Chat.BackdropAlpha)
+	K.CreateBorder(holder)
+	frame.KKUI_Panel = holder
+	return holder
+end
+
+-- Edit box borders, kept here rather than written onto the Blizzard edit box.
+local editBorders = setmetatable({}, { __mode = "k" })
 
 -- ---------------------------------------------------------------------------
 -- Font
@@ -114,7 +156,8 @@ end
 -- numbered channel, its per-channel colour. Falls back to the class colour.
 local function ColorEditBox(editBox)
 	local lines = editBox.KKUI_Lines
-	if not lines then
+	local border = editBorders[editBox]
+	if not lines and not border then
 		return
 	end
 
@@ -129,6 +172,11 @@ local function ColorEditBox(editBox)
 	end
 
 	local color = info or K.ClassColor
+	if border then
+		-- The Panel style tints its border to the channel instead.
+		K.SetBorderColor(border, color.r, color.g, color.b, 1)
+		return
+	end
 	for _, line in ipairs(lines) do
 		K.FadeGradient(line, color.r, color.g, color.b, K.GradientAlpha.line)
 	end
@@ -239,20 +287,28 @@ local function SkinEditBox(editBox)
 		end
 	end
 
-	-- Same horizontal gradient the chat and channel bar wear, with a hairline along
-	-- the top and bottom that ColorEditBox tints to the channel you are typing in.
-	local grad = editBox:CreateTexture(nil, "BACKGROUND")
-	grad:SetAllPoints()
-	grad:SetColorTexture(1, 1, 1)
-	K.ShadeGradient(grad)
-	editBox.KKUI_Lines = {}
-	for _, edge in ipairs({ "TOP", "BOTTOM" }) do
-		local line = editBox:CreateTexture(nil, "ARTWORK")
-		line:SetHeight(1)
-		line:SetPoint(edge .. "LEFT")
-		line:SetPoint(edge .. "RIGHT")
-		line:SetColorTexture(1, 1, 1)
-		editBox.KKUI_Lines[#editBox.KKUI_Lines + 1] = line
+	local panel = IsPanelStyle()
+	if panel then
+		-- Panel style. Kept off the edit box itself (keepOffFrame), since it is a
+		-- Blizzard frame. ColorEditBox tints the border to the channel.
+		K.CreateGradientBackground(editBox, Module.PANEL_ALPHA, true)
+		editBorders[editBox] = K.CreateBorder(editBox, nil, nil, true)
+	else
+		-- Same horizontal gradient the chat and channel bar wear, with a hairline along
+		-- the top and bottom that ColorEditBox tints to the channel you are typing in.
+		local grad = editBox:CreateTexture(nil, "BACKGROUND")
+		grad:SetAllPoints()
+		grad:SetColorTexture(1, 1, 1)
+		K.ShadeGradient(grad)
+		editBox.KKUI_Lines = {}
+		for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+			local line = editBox:CreateTexture(nil, "ARTWORK")
+			line:SetHeight(1)
+			line:SetPoint(edge .. "LEFT")
+			line:SetPoint(edge .. "RIGHT")
+			line:SetColorTexture(1, 1, 1)
+			editBox.KKUI_Lines[#editBox.KKUI_Lines + 1] = line
+		end
 	end
 
 	-- Left/right arrows move the cursor instead of cycling chat channels.
@@ -267,10 +323,21 @@ local function SkinEditBox(editBox)
 			return
 		end
 		self:ClearAllPoints()
-		-- Nudged 4px left so the box gradient lines up with the chat and bar
-		-- gradients, which reach the same amount past the frame edge.
-		self:SetPoint("BOTTOMLEFT", parent, "TOPLEFT", -4, 26)
-		self:SetPoint("BOTTOMRIGHT", parent, "TOPRIGHT", 0, 26)
+		if panel then
+			-- Square with the window panel, so anchored to the same background
+			-- region. Blizzard runs that region 15px past the frame on the right for
+			-- the scroll bar, which no fixed offset from the frame would follow. The
+			-- box sits 6px higher than the Gradient one, since its border reaches
+			-- down toward the tab labels and the fade has no border.
+			local region = BackdropRegion(parent)
+			self:SetPoint("BOTTOMLEFT", region, "TOPLEFT", 0, 29)
+			self:SetPoint("BOTTOMRIGHT", region, "TOPRIGHT", 0, 29)
+		else
+			-- Nudged 4px left so the box gradient lines up with the chat and bar
+			-- gradients, which reach the same amount past the frame edge.
+			self:SetPoint("BOTTOMLEFT", parent, "TOPLEFT", -4, 26)
+			self:SetPoint("BOTTOMRIGHT", parent, "TOPRIGHT", 0, 26)
+		end
 		self:SetHeight(22)
 	end
 	Reposition(editBox)
@@ -1176,7 +1243,11 @@ function Module:StyleFrame(index, target)
 	end
 
 	if db.GradientBackdrop then
-		CreateGradient(frame)
+		if IsPanelStyle() then
+			CreatePanel(frame)
+		else
+			CreateGradient(frame)
+		end
 	end
 
 	if Module.hyperlinkTooltips then
@@ -1642,57 +1713,54 @@ function Module:OnEnable()
 		local function IsDocked(f)
 			return f == main or f.isDocked
 		end
-		local fadeFrame = CreateFrame("Frame")
-		local elapsed = 0
-		local target = 1
 		local STEP = 3 -- alpha per second
-		fadeFrame:SetScript("OnUpdate", function(_, delta)
-			local shown = _G.SELECTED_DOCK_FRAME or _G.ChatFrame1
-
-			-- The hover read is the costly part, so it runs on a throttle and the
-			-- frames in between only move the alpha.
-			elapsed = elapsed + delta
-			if elapsed >= 0.1 then
-				elapsed = 0
-				local over = false
-				for i = 1, NUM_FRAMES do
-					local editBox = _G[editBoxNames[i]]
-					if editBox and editBox:HasFocus() then
-						over = true
-						break
-					end
-				end
-				over = over or shown:IsMouseOver() or (dock and dock:IsMouseOver())
-				if not over and _G.KKUI_ChatBar then
-					over = _G.KKUI_ChatBar:IsMouseOver()
-				end
-				target = over and 1 or rest
-
-				for _, f in ipairs(windows) do
-					if not IsDocked(f) and f:GetAlpha() ~= 1 then
-						f:SetAlpha(1)
-					end
+		local lastShown
+		-- The glide keeps the alpha it set, not read back. GetAlpha returns a
+		-- rounded value, so a resting alpha like 0.25 never compared equal and
+		-- every chat window was set again on every frame while idle. It only runs
+		-- while the alpha is moving.
+		local glide = K.NewGlide(function(alpha)
+			for _, f in ipairs(windows) do
+				if IsDocked(f) then
+					f:SetAlpha(alpha)
 				end
 			end
+			if bar then
+				bar:SetAlpha(alpha)
+			end
+			lastShown = nil
+		end, STEP, main:GetAlpha())
 
-			-- The main window is always docked, so it carries the group's alpha.
-			local current = main:GetAlpha()
-			if current ~= target then
-				local move = STEP * delta
-				current = current < target and math.min(target, current + move) or math.max(target, current - move)
-				for _, f in ipairs(windows) do
-					if IsDocked(f) then
-						f:SetAlpha(current)
-					end
-				end
-				if bar then
-					bar:SetAlpha(current)
+		-- Hover through the shared poll (Core/HoverWatch.lua). A focused edit box,
+		-- the tab you are looking at, the tab dock and the channel bar all count.
+		K.WatchHover(function()
+			for i = 1, NUM_FRAMES do
+				local editBox = _G[editBoxNames[i]]
+				if editBox and editBox:HasFocus() then
+					return true
 				end
 			end
-			-- A temporary window (a whisper tab) sits past the permanent ones, and one
-			-- selected again may still hold the alpha it was left at.
-			if shown ~= main and shown:GetAlpha() ~= current then
-				shown:SetAlpha(current)
+			local shown = _G.SELECTED_DOCK_FRAME or main
+			if shown:IsMouseOver() or (dock and dock:IsMouseOver()) then
+				return true
+			end
+			return _G.KKUI_ChatBar and _G.KKUI_ChatBar:IsMouseOver() or false
+		end, function(over)
+			glide:SetTarget(over and 1 or rest)
+		end, function()
+			-- A window pulled out of the dock stays at full alpha.
+			for _, f in ipairs(windows) do
+				if not IsDocked(f) and f:GetAlpha() ~= 1 then
+					f:SetAlpha(1)
+				end
+			end
+			-- A temporary window (a whisper tab) sits past the permanent ones, and
+			-- one selected again may still hold the alpha it was left at. Set once
+			-- per tab change or alpha step, not on every pass.
+			local shown = _G.SELECTED_DOCK_FRAME or main
+			if shown ~= main and lastShown ~= shown then
+				lastShown = shown
+				shown:SetAlpha(glide.current)
 			end
 		end)
 	end

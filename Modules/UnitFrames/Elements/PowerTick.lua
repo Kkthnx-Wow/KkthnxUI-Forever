@@ -92,54 +92,69 @@ local function Log(fmt, ...)
 	end
 end
 
--- The spark follows the beat while it has an anchor and the bar has something
--- to say, and costs nothing otherwise because the OnUpdate is removed.
+-- The tick spark rides a looping animation that carries it the width of the bar
+-- once per beat, so the client moves it and no Lua runs while it sweeps. It is
+-- up for as long as a mana or energy user is alive, which is most of a session,
+-- and moving it with SetPoint meant a call and a re-layout on every frame. The
+-- five second rule spark keeps an OnUpdate, since it only runs for five seconds
+-- after a spend and has a countdown to write as well.
 local UpdateShown
 
 local function RuleActive(tick, now)
 	return tick.ruleEnd and tick.token == "MANA" and now < tick.ruleEnd
 end
 
+-- Start the sweep at the point in the beat the last tick puts it, so a restart
+-- (a re-sync, the rule ending, a resize) lands where the spark should be.
+local function StartSweep(tick)
+	local width = tick.bar:GetWidth()
+	if not tick.lastTick or width <= 0 then
+		return
+	end
+	tick.move:SetOffset(width, 0)
+	local phase = (GetTime() - tick.lastTick) % TICK_INTERVAL
+	tick.sweep:Stop()
+	tick.sweep:Play(false, phase)
+end
+
 local function OnUpdate(driver)
 	local tick = driver.tick
 	local now = GetTime()
-	local width = tick.bar:GetWidth()
-
-	if tick.ruleEnd then
-		if RuleActive(tick, now) then
-			local left = tick.ruleEnd - now
-			tick.ruleSpark:SetPoint("CENTER", tick.bar, "LEFT", (1 - left / FIVE_SECOND_RULE) * width, 0)
-			-- The text shows tenths, so it only needs writing when they change,
-			-- not on every frame.
-			local tenths = floor(left * 10)
-			if tenths ~= tick.ruleTenths then
-				tick.ruleTenths = tenths
-				tick.ruleText:SetText(format("%.1f", tenths / 10))
-			end
-			return
+	if RuleActive(tick, now) then
+		local left = tick.ruleEnd - now
+		tick.ruleSpark:SetPoint("CENTER", tick.bar, "LEFT", (1 - left / FIVE_SECOND_RULE) * tick.bar:GetWidth(), 0)
+		-- The text shows tenths, so it only needs writing when they change,
+		-- not on every frame.
+		local tenths = floor(left * 10)
+		if tenths ~= tick.ruleTenths then
+			tick.ruleTenths = tenths
+			tick.ruleText:SetText(format("%.1f", tenths / 10))
 		end
-		-- Over, so the tick spark takes the bar back.
-		tick.ruleEnd = nil
-		UpdateShown(tick)
 		return
 	end
-
-	if tick.lastTick then
-		local progress = ((now - tick.lastTick) % TICK_INTERVAL) / TICK_INTERVAL
-		tick.spark:SetPoint("CENTER", tick.bar, "LEFT", progress * width, 0)
-	end
+	-- Over, so the tick spark takes the bar back.
+	tick.ruleEnd = nil
+	UpdateShown(tick)
 end
 
 function UpdateShown(tick)
 	local alive = not UnitIsDeadOrGhost("player")
 	local rule = tick.ruleSpark and alive and RuleActive(tick, GetTime()) and true or false
 	local show = tick.showTick and tick.enabled and not tick.continuous and tick.lastTick and alive and not rule
-	tick.spark:SetShown(show and true or false)
+	show = show and true or false
+	tick.spark:SetShown(show)
+	if show then
+		-- Every call here follows a change worth re-syncing to, an accepted tick
+		-- above all, so the sweep is restarted rather than left running.
+		StartSweep(tick)
+	else
+		tick.sweep:Stop()
+	end
 	if tick.ruleSpark then
 		tick.ruleSpark:SetShown(rule)
 		tick.ruleText:SetShown(rule)
 	end
-	tick.driver:SetScript("OnUpdate", (show or rule) and OnUpdate or nil)
+	tick.driver:SetScript("OnUpdate", rule and OnUpdate or nil)
 end
 
 -- True when casting the spell spent mana. Costs tied to a form or aura the
@@ -310,19 +325,34 @@ function Build.PowerTick(self)
 	spark:SetBlendMode("ADD")
 	spark:SetVertexColor(1, 1, 1, 0.8)
 	spark:SetSize(SPARK_WIDTH, bar:GetHeight() > 0 and bar:GetHeight() or 16)
-	-- One anchor only, moved every frame. The height follows the bar instead of
-	-- coming from extra anchors, which would fight the moving one.
+	-- One anchor only, at the start of the bar. The sweep below moves the spark
+	-- from there, and the height follows the bar instead of coming from extra
+	-- anchors, which would fight the animation.
 	spark:SetPoint("CENTER", bar, "LEFT", 0, 0)
 	spark:Hide()
+
+	-- One beat across the full bar, repeating. The offset is the bar's width,
+	-- set when the sweep starts.
+	local sweep = spark:CreateAnimationGroup()
+	sweep:SetLooping("REPEAT")
+	local move = sweep:CreateAnimation("Translation")
+	move:SetDuration(TICK_INTERVAL)
+	move:SetSmoothing("NONE")
+
+	local driver = CreateFrame("Frame", nil, bar)
+	local tick = { bar = bar, spark = spark, driver = driver, sweep = sweep, move = move, showTick = db.PowerTick and true or false }
+	driver.tick = tick
+
 	bar:HookScript("OnSizeChanged", function(_, _, height)
 		if height and height > 0 then
 			spark:SetHeight(height)
 		end
+		-- A new width needs a new offset, so a running sweep starts again at
+		-- the same point in the beat.
+		if spark:IsShown() then
+			StartSweep(tick)
+		end
 	end)
-
-	local driver = CreateFrame("Frame", nil, bar)
-	local tick = { bar = bar, spark = spark, driver = driver, showTick = db.PowerTick and true or false }
-	driver.tick = tick
 	-- Made once, so a held power update does not build a closure each time.
 	tick.settle = function()
 		SettlePending(tick)

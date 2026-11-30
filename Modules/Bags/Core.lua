@@ -343,6 +343,22 @@ function Module:LayoutContainer(f)
 	local topBand = TOP_BAND + (f.extraTop or 0)
 	local y = -topBand
 
+	-- Show Every Empty Slot draws each empty slot as its own button where the
+	-- single counting button would otherwise stand. Items and empties together never
+	-- outnumber the window's slots, so the pool holds enough buttons for either way.
+	local showAllEmpty = cfg.ShowAllEmpty
+	local function placeEmpty(entry, index, top)
+		local button = self:AcquireSlot(f)
+		if not button then
+			return false
+		end
+		local holder = button:GetParent()
+		holder:ClearAllPoints()
+		holder:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN + (index % perRow) * step, top - floor(index / perRow) * step)
+		self:UpdateSlot(button, entry[1], entry[2])
+		return true
+	end
+
 	-- free (optional): a list of empty slots for this group. They collapse to one
 	-- trailing button, in the grid flow after the items, showing how many are free.
 	-- groupName (optional): set on the header so its menu offers group actions.
@@ -392,11 +408,18 @@ function Module:LayoutContainer(f)
 				-- Merged stacks show the combined total, not the one slot's count.
 				if entry.mergeCount then
 					SetItemButtonCount(button, entry.mergeCount)
+					-- A merged total is the likeliest to pass four digits.
+					K.FitCountText(button.Count, button:GetWidth() - 4)
 				end
 			end
 		end
 		local total = #list
-		if freeCount > 0 then
+		if freeCount > 0 and showAllEmpty then
+			for i, entry in ipairs(free) do
+				placeEmpty(entry, #list + i - 1, y)
+			end
+			total = total + freeCount
+		elseif freeCount > 0 then
 			total = total + 1
 			local col = #list % perRow
 			local row = floor(#list / perRow)
@@ -489,11 +512,18 @@ function Module:LayoutContainer(f)
 
 	-- Rather than pad the window with dozens of blank squares, the empty slots
 	-- collapse to a single button that shows how many are free and still takes a
-	-- dropped item (it is bound to the first empty slot).
+	-- dropped item (it is bound to the first empty slot). Show Every Empty Slot
+	-- lays them all out instead, in the same order and spot.
 	-- The general free button leads the row, then one per special bag kind that has
 	-- room (a quiver, a soul bag), each bound to its own first empty slot.
 	local col = 0
-	if #empties > 0 then
+	if #empties > 0 and showAllEmpty then
+		for _, entry in ipairs(empties) do
+			if placeEmpty(entry, col, y) then
+				col = col + 1
+			end
+		end
+	elseif #empties > 0 then
 		local first = empties[1]
 		local button = self:AcquireSlot(f)
 		if button then
@@ -514,7 +544,13 @@ function Module:LayoutContainer(f)
 	end
 	for _, kind in ipairs(specialOrder) do
 		local pool = special[kind]
-		if #pool > 0 and not pool.placed then
+		if #pool > 0 and not pool.placed and showAllEmpty then
+			for _, entry in ipairs(pool) do
+				if placeEmpty(entry, col, y) then
+					col = col + 1
+				end
+			end
+		elseif #pool > 0 and not pool.placed then
 			local button = self:AcquireSlot(f)
 			if button then
 				local holder = button:GetParent()
@@ -1369,7 +1405,7 @@ function Module:OnEnable()
 			self:CaptureGold()
 		end
 		-- Money changes nothing in the grid, so only the readouts are redrawn.
-		for _, f in ipairs({ self.BagFrame, self.ReagentFrame, self.BankFrame }) do
+		for _, f in ipairs({ self.BagFrame, self.ReagentFrame, self.KeyringFrame, self.BankFrame }) do
 			if f and f:IsShown() then
 				self:UpdateInfoText(f)
 			end

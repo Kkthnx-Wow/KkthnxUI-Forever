@@ -85,6 +85,13 @@ local function Suppressed()
 	if combatOnly and not UnitAffectingCombat("player") then
 		return true
 	end
+	-- Blizzard's /fstack asks every region under the cursor for its anchor points,
+	-- and a Line has none, so each trail line threw "Wrong object type" there. The
+	-- trail steps aside while that tool is open.
+	local frameStack = _G.FrameStackTooltip
+	if frameStack and frameStack:IsShown() then
+		return true
+	end
 	return false
 end
 

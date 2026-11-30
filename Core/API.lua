@@ -186,6 +186,20 @@ function K.Clamp(value, low, high)
 	return max(low, min(high, value))
 end
 
+-- Shrink a count to fit inside its button. A stack of 1000 ammo is four digits,
+-- wider than a bag slot, and ran out past the border. The full number stays,
+-- only the text scale drops, and never below 60% so it stays readable.
+function K.FitCountText(fontString, width)
+	if not (fontString and fontString.SetTextScale) then
+		return
+	end
+	fontString:SetTextScale(1)
+	local textWidth = fontString:GetUnboundedStringWidth()
+	if textWidth and width and width > 0 and textWidth > width then
+		fontString:SetTextScale(max(0.6, width / textWidth))
+	end
+end
+
 -- Short numeric formatting (12.3k, 4.5m, ...)
 function K.ShortValue(value)
 	local absValue = value < 0 and -value or value

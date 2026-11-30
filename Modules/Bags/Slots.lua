@@ -526,6 +526,8 @@ function Module:UpdateSlot(button, bag, slot)
 		button.KKUI_Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	end
 	SetItemButtonCount(button, info.stackCount)
+	-- Inside the border, two pixels each side, for a four digit stack.
+	K.FitCountText(button.Count, button:GetWidth() - 4)
 
 	local quality = info.quality
 	local isJunk = IsJunk(info)
