@@ -31,10 +31,17 @@ local format = string.format
 local sqrt = math.sqrt
 local time = time
 
-local WIDTH, HEIGHT = 280, 82
-local ICON = 40
+local WIDTH = 300
+local ICON = 42
 local PAD = 8
+local GAP = 6
+local LINE = 3 -- between text rows
+local BUTTON_H = 22
+local CLOSE = 20
+-- The tallest the card gets, for its mover. Body rows are about 13px.
+local HEIGHT = PAD + ICON + GAP + 13 + LINE + 13 + GAP + BUTTON_H + PAD
 local TICK = 0.25
+local RARE_ICON = K.MediaFolder .. "Textures\\RareIcon"
 
 local card, targetButton
 local shownFor -- the sighting on the card
@@ -158,14 +165,50 @@ end
 
 local function NewButton(parent, text, width)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	b:SetSize(width, 20)
+	b:SetSize(width, BUTTON_H)
 	b:SetText(text)
 	K.SkinButton(b)
 	local fs = b:GetFontString()
 	if fs then
-		K.SetFont(fs, 11, "")
+		K.SetFont(fs, 12, "")
 	end
 	return b
+end
+
+-- The shown buttons share the bottom row in equal widths, one alone takes it all.
+local function LayoutButtons()
+	local shown = {}
+	if card.Target:IsShown() then
+		shown[#shown + 1] = card.Target
+	end
+	if card.Waypoint:IsShown() then
+		shown[#shown + 1] = card.Waypoint
+	end
+	local n = #shown
+	if n == 0 then
+		return false
+	end
+	local w = (WIDTH - PAD * 2 - GAP * (n - 1)) / n
+	for i = 1, n do
+		local b = shown[i]
+		b:ClearAllPoints()
+		b:SetSize(w, BUTTON_H)
+		b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", PAD + (i - 1) * (w + GAP), PAD)
+	end
+	return true
+end
+
+-- The card fits its rows, so an empty seen line or button row leaves no hole.
+local function FitHeight()
+	local h = PAD + ICON + GAP + card.Zone:GetStringHeight()
+	local seen = card.Seen:GetText()
+	if seen and seen ~= "" then
+		h = h + LINE + card.Seen:GetStringHeight()
+	end
+	if LayoutButtons() then
+		h = h + GAP + BUTTON_H
+	end
+	card:SetHeight(h + PAD)
 end
 
 function Module:CreateRareCard()
@@ -188,17 +231,29 @@ function Module:CreateRareCard()
 	icon:SetAllPoints()
 	card.Icon = icon
 
+	-- The close button sits inside the padding, level with the icon top.
+	local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
+	close:SetScript("OnClick", Close)
+	if K.SkinCloseButton then
+		K.SkinCloseButton(close)
+	end
+	-- The skin forces its own size, so this comes after it.
+	close:SetSize(CLOSE, CLOSE)
+	close:ClearAllPoints()
+	close:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -PAD)
+
+	-- Header: name on the icon's top edge, level and kind on its bottom edge.
 	local name = card:CreateFontString(nil, "OVERLAY")
-	K.SetFont(name, 14, K.FontOutlineStyle())
-	name:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", PAD, 0)
-	name:SetPoint("RIGHT", card, "RIGHT", -28, 0)
+	K.SetFont(name, 16, K.FontOutlineStyle())
+	name:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", GAP, -1)
+	name:SetPoint("RIGHT", card, "RIGHT", -(PAD + CLOSE + GAP), 0)
 	name:SetJustifyH("LEFT")
 	name:SetWordWrap(false)
 	card.Name = name
 
 	local kind = card:CreateFontString(nil, "OVERLAY")
-	K.SetFont(kind, 11, K.FontOutlineStyle())
-	kind:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+	K.SetFont(kind, 12, K.FontOutlineStyle())
+	kind:SetPoint("BOTTOMLEFT", iconFrame, "BOTTOMRIGHT", GAP, 1)
 	kind:SetPoint("RIGHT", card, "RIGHT", -PAD, 0)
 	kind:SetJustifyH("LEFT")
 	kind:SetWordWrap(false)
@@ -206,24 +261,35 @@ function Module:CreateRareCard()
 	kind:SetTextColor(soft[1], soft[2], soft[3])
 	card.Kind = kind
 
+	-- Body rows run the full width from the icon's left edge. The zone gives way
+	-- to the distance, which keeps the right edge.
+	local distance = card:CreateFontString(nil, "OVERLAY")
+	K.SetFont(distance, 12, K.FontOutlineStyle())
+	distance:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -(PAD + ICON + GAP))
+	distance:SetJustifyH("RIGHT")
+	distance:SetTextColor(1, 0.82, 0)
+	card.Distance = distance
+
+	local zone = card:CreateFontString(nil, "OVERLAY")
+	K.SetFont(zone, 12, K.FontOutlineStyle())
+	zone:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -(PAD + ICON + GAP))
+	zone:SetPoint("RIGHT", distance, "LEFT", -GAP, 0)
+	zone:SetJustifyH("LEFT")
+	zone:SetWordWrap(false)
+	card.Zone = zone
+
 	local seen = card:CreateFontString(nil, "OVERLAY")
-	K.SetFont(seen, 11, K.FontOutlineStyle())
-	seen:SetPoint("TOPLEFT", kind, "BOTTOMLEFT", 0, -3)
+	K.SetFont(seen, 12, K.FontOutlineStyle())
+	seen:SetPoint("TOPLEFT", zone, "BOTTOMLEFT", 0, -LINE)
+	seen:SetPoint("RIGHT", card, "RIGHT", -PAD, 0)
 	seen:SetJustifyH("LEFT")
+	seen:SetWordWrap(false)
 	local muted = K.Colors.muted
 	seen:SetTextColor(muted[1], muted[2], muted[3])
 	card.Seen = seen
 
-	local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
-	close:SetSize(22, 22)
-	close:SetPoint("TOPRIGHT", 2, 2)
-	close:SetScript("OnClick", Close)
-	if K.SkinCloseButton then
-		K.SkinCloseButton(close)
-	end
-
-	local waypoint = NewButton(card, L["Set Waypoint"], 100)
-	waypoint:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -PAD, PAD + 2)
+	-- Placed in LayoutButtons, since either button can be absent.
+	local waypoint = NewButton(card, L["Set Waypoint"], 1)
 	waypoint:SetScript("OnClick", function()
 		local s = shownFor
 		local map = K:GetModule("WorldMap", true)
@@ -234,15 +300,8 @@ function Module:CreateRareCard()
 	card.Waypoint = waypoint
 
 	-- The look of the Target button. The click goes to the secure overlay.
-	local target = NewButton(card, L["Target"], 70)
-	target:SetPoint("RIGHT", waypoint, "LEFT", -6, 0)
+	local target = NewButton(card, L["Target"], 1)
 	card.Target = target
-
-	local distance = card:CreateFontString(nil, "OVERLAY")
-	K.SetFont(distance, 12, K.FontOutlineStyle())
-	distance:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", PAD, PAD + 5)
-	distance:SetTextColor(1, 0.82, 0)
-	card.Distance = distance
 
 	local timer = CreateFrame("StatusBar", nil, card)
 	timer:SetPoint("BOTTOMLEFT", 1, 1)
@@ -299,11 +358,15 @@ function Module:ShowRareCard(s, entry)
 	end
 	shownFor = s
 
-	local atlas = s.atlas or (s.classification == "rareelite" and "VignetteKillElite") or "VignetteKill"
-	card.Icon:SetAtlas(atlas)
+	if s.kind == "rare" then
+		card.Icon:SetTexture(RARE_ICON)
+		card.Icon:SetTexCoord(0, 1, 0, 1)
+	else
+		card.Icon:SetAtlas(s.atlas or "VignetteKill")
+	end
 	card.Name:SetText(s.name)
-	local zone = ZoneName(s.mapID)
-	card.Kind:SetText(zone and format("%s, %s", KindText(s), zone) or KindText(s))
+	card.Kind:SetText(KindText(s))
+	card.Zone:SetText(ZoneName(s.mapID) or "")
 
 	if entry and entry.n and entry.n > 1 then
 		card.Seen:SetText(format(L["Seen %d times, first %s"], entry.n, Module.RareAgo(time() - entry.first)))
@@ -320,6 +383,7 @@ function Module:ShowRareCard(s, entry)
 	else
 		card.Target:Enable()
 	end
+	FitHeight()
 
 	remaining = C.QoL.RareCardSeconds or 20
 	card.Timer:SetMinMaxValues(0, remaining)

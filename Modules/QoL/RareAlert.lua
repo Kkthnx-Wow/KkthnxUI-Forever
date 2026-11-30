@@ -368,8 +368,38 @@ local function Ago(seconds)
 end
 Module.RareAgo = Ago
 
--- /kk rares lists the newest sightings, /kk rares clear forgets this realm's.
+-- A made-up rare a short way east of the player, to check the card's look. It
+-- goes straight to the card, so nothing is recorded and no alert is spent.
+local function TestCard()
+	if not Module.ShowRareCard then
+		return
+	end
+	local mapID = C_Map.GetBestMapForUnit("player")
+	local here = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+	local x, y
+	if here then
+		x, y = here:GetXY()
+		x = math.min(x + 0.01, 1)
+	end
+	local s = {
+		kind = "rare",
+		name = L["Test Rare"],
+		classification = "rareelite",
+		level = UnitLevel("player"),
+		mapID = mapID,
+		x = x,
+		y = y,
+	}
+	Module:ShowRareCard(s, { n = 3, first = time() - 7200 })
+end
+
+-- /kk rares lists the newest sightings, /kk rares clear forgets this realm's,
+-- /kk rares test shows a sample card.
 function Module:RareCommand(arg)
+	if arg == "test" then
+		TestCard()
+		return
+	end
 	local list = History()
 	if not list then
 		return
