@@ -496,6 +496,9 @@ local function UnitControls(key, opts)
 	if opts.showPlayer then
 		Add({ kind = "check", label = L["Show Player"], path = { "Unitframe", key, "ShowPlayer" }, reload = true, dependsOn = dep, tooltip = L["Include your own frame in the party. Turn off if your player frame is enough."] })
 	end
+	if opts.roleSort then
+		Add({ kind = "check", label = L["Sort By Role"], path = { "Unitframe", key, "SortByRole" }, reload = true, dependsOn = dep, tooltip = L["Order the party tanks, then healers, then damage. Members without an assigned role go last."] })
+	end
 	if opts.dispelHighlight then
 		Add({ kind = "check", label = L["Dispel Highlight"], path = { "Unitframe", key, "DispelHighlight" }, reload = true, dependsOn = dep, tooltip = L["Colour the border of any member with a debuff you can dispel."] })
 	end
@@ -713,7 +716,7 @@ GUI.schema = {
 			ExtraButton(L["Focus Target"], "UF_FocusTarget", UnitControls("FocusTarget", { power = true }), L["Who your focus is targeting."]),
 
 			{ kind = "header", label = L["Group Frames"] },
-			ExtraButton(L["Party"], "UF_Party", UnitControls("Party", { power = true, debuffs = true, portrait = true, portraitStyle = true, showSolo = true, showPlayer = true, dispelHighlight = true, castbar = true, raidStyle = true, partyText = true, groupSpacing = true, roleIcon = true }), L["Frames for a five person party."]),
+			ExtraButton(L["Party"], "UF_Party", UnitControls("Party", { power = true, debuffs = true, portrait = true, portraitStyle = true, showSolo = true, showPlayer = true, roleSort = true, dispelHighlight = true, castbar = true, raidStyle = true, partyText = true, groupSpacing = true, roleIcon = true }), L["Frames for a five person party."]),
 			ExtraButton(L["Raid"], "UF_Raid", UnitControls("Raid", { powerHeight = true, powerMode = true, debuffs = true, debuffSize = true, raidText = true, groupsPerRow = true, groupBy = true, groupNumber = true, raidLayout = true, dispelHighlight = true, groupSpacing = true, roleIcon = true }), L["Frames for a raid group, with their own layout and grouping options."]),
 			ExtraButton(L["Boss"], "UF_Boss", UnitControls("Boss", { power = true, debuffs = true, spacing = true, castbar = true, portrait = true }), L["The boss frames that appear during an encounter."]),
 

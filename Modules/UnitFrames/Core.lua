@@ -309,6 +309,12 @@ function Module:SpawnParty()
 	else
 		partySpacing = (cfg.Spacing or 24) + (cfg.Castbar and 12 or 0)
 	end
+	-- Every party member is subgroup 1, so GROUP keeps plain index order. Role
+	-- sorting reads UnitGroupRolesAssigned through the header, and the header
+	-- re-sorts itself on GROUP_ROSTER_UPDATE when roles change. NONE is listed
+	-- so unassigned members land last in a fixed spot.
+	local partyGroupBy = cfg.SortByRole and "ASSIGNEDROLE" or "GROUP"
+	local partyGroupingOrder = cfg.SortByRole and "TANK,HEALER,DAMAGER,NONE" or "1,2,3,4,5,6,7,8"
 	local header = oUF:SpawnHeader("KKUI_Party", nil,
 		"showPlayer", cfg.ShowPlayer ~= false,
 		"showSolo", cfg.ShowSolo,
@@ -317,8 +323,8 @@ function Module:SpawnParty()
 		"xOffset", 0,
 		"yOffset", -partySpacing,
 		"point", "TOP",
-		"groupBy", "GROUP",
-		"groupingOrder", "1,2,3,4,5,6,7,8",
+		"groupBy", partyGroupBy,
+		"groupingOrder", partyGroupingOrder,
 		"sortMethod", "INDEX",
 		"maxColumns", 1,
 		"unitsPerColumn", 5,
