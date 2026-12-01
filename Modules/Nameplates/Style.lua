@@ -413,6 +413,9 @@ local TYPE_ATLAS = {
 	monster = "Crosshair_Attack_48",
 	item = "Crosshair_lootall_48",
 	object = "Crosshair_interact_48",
+	-- Not a log type. A "Speak with" objective is logged as monster, so a monster
+	-- objective on a unit you cannot attack is shown as talk instead of the sword.
+	talk = "Crosshair_Speak_48",
 }
 -- Every atlas above, so the marker can tell ours from the helper's textures.
 local TYPE_ART = {}
@@ -426,20 +429,40 @@ end
 local TYPE_ART_PAD = 2
 local TYPE_ART_GAP = 3
 
+-- Next to a name the cursor art is sized from the name font, not the hidden
+-- bar. A font string's middle sits below its letters' middle, because it holds
+-- room for descenders, so the art is lifted to the letters.
+local TYPE_ART_NAME_RAISE = 1
+
 -- The marker follows the bar's end, or the name on a name-only plate, lifted
--- by whatever its current art needs.
+-- by whatever its current art needs. The count after it stays at one height
+-- whatever the icon's lift, so it does not jump when the art changes.
 local function AnchorQuest(self)
 	local quest = self.QuestIcon
 	if not quest then
 		return
 	end
-	local raise = quest.__raise or QUEST_RAISE
-	local gap = quest.__gap or 0
+	local db = C.Nameplate
+	local named = self.__nameAnchored
+	local raise, gap = QUEST_RAISE, 0
+	if quest.__typeArt then
+		local size = (named and db.NameSize or db.Height) + TYPE_ART_PAD
+		quest:SetSize(size, size)
+		raise = named and TYPE_ART_NAME_RAISE or 0
+		-- No padding in the cursor art, so its handle touched the bar's border. A
+		-- name has no border, and the gap there split the icon from the name.
+		gap = named and 0 or TYPE_ART_GAP
+	end
 	quest:ClearAllPoints()
-	if self.__nameAnchored then
+	if named then
 		quest:SetPoint("LEFT", self.Name, "RIGHT", 2 + gap, raise)
 	else
 		quest:SetPoint("LEFT", self.Health, "RIGHT", 1 + gap, raise)
+	end
+	local count = self.QuestCount
+	if count then
+		count:ClearAllPoints()
+		count:SetPoint("LEFT", quest, "RIGHT", quest.__texture and 1 or -4, QUEST_RAISE + QUEST_COUNT_Y - raise)
 	end
 end
 
@@ -481,14 +504,18 @@ local function RebuildObjectiveTypes()
 end
 
 local atlasKnown = {}
-local function TypeIcon(text)
+local function TypeIcon(text, unit)
 	if not text or not C.Nameplate.QuestTypeIcons then
 		return nil
 	end
 	if objectiveTypesStale then
 		RebuildObjectiveTypes()
 	end
-	local atlas = TYPE_ATLAS[objectiveTypes[ObjectiveKey(text)]]
+	local kind = objectiveTypes[ObjectiveKey(text)]
+	if kind == "monster" and not UnitCanAttack("player", unit) then
+		kind = "talk"
+	end
+	local atlas = TYPE_ATLAS[kind]
 	if not atlas then
 		return nil
 	end
@@ -507,7 +534,7 @@ local function QuestProgress(unit)
 		end
 		fromParty = false
 	elseif progress then
-		icon = TypeIcon(text)
+		icon = TypeIcon(text, unit)
 	end
 	return progress, fromParty, icon
 end
@@ -616,19 +643,12 @@ local function SetQuestArt(self, icon, texture)
 	else
 		icon:SetAtlas("QuestNormal")
 	end
-	local size = typeArt and (db.Height + TYPE_ART_PAD) or (db.NameSize + 8)
-	icon:SetSize(size, size)
-	icon.__raise = typeArt and 0 or QUEST_RAISE
-	-- No padding in the cursor art either, so its handle touched the bar's border.
-	icon.__gap = typeArt and TYPE_ART_GAP or 0
-	AnchorQuest(self)
-	local count = self.QuestCount
-	if count then
-		count:ClearAllPoints()
-		-- The count stays at the same height whatever the icon's lift, so it does not
-		-- jump when the art changes.
-		count:SetPoint("LEFT", icon, "RIGHT", texture and 1 or -4, QUEST_RAISE + QUEST_COUNT_Y - icon.__raise)
+	icon.__typeArt = typeArt
+	if not typeArt then
+		icon:SetSize(db.NameSize + 8, db.NameSize + 8)
 	end
+	-- The cursor art's size, lift and gap depend on the anchor, set there.
+	AnchorQuest(self)
 end
 
 local function UpdateQuest(self, force)
