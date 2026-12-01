@@ -31,7 +31,6 @@ local _G = _G
 local C_Map = C_Map
 local C_Texture = C_Texture
 local CreateFrame = CreateFrame
-local CreateVector2D = _G.CreateVector2D
 local GameTooltip = GameTooltip
 local GetRealZoneText = _G.GetRealZoneText
 local concat = table.concat
@@ -41,16 +40,20 @@ local ipairs = ipairs
 
 -- The four switches. Captured kinds fold into these: a boat, zeppelin, tram or
 -- portal is a transport.
+-- The atlases are the ones the retail map uses, %s being Alliance, Horde or
+-- Neutral. A pin takes its atlas's own size the way the game's map pins do
+-- (BaseMapPoiPinMixin uses the atlas size), so the kinds match. size is used
+-- only for the plain file a client without the atlas falls back to, and rares
+-- keep a fixed size.
 local KINDS = {
-	-- The atlases Forever's own map legend uses come first (Blizzard_UIPanels_Game
-	-- MapLegendFrameData: FlightPath, Dungeon, Raid, TaxiNode_Continent_Neutral).
-	flight = { setting = "TravelFlight", size = 18, atlases = { "FlightPath", "TaxiNode_Neutral" }, file = "Interface\\Minimap\\Tracking\\FlightMaster" },
-	dungeon = { setting = "TravelDungeon", size = 20, atlases = { "Dungeon" }, file = "Interface\\Minimap\\Tracking\\Profession" },
-	raid = { setting = "TravelRaid", size = 22, atlases = { "Raid" }, file = "Interface\\Minimap\\Tracking\\Profession" },
-	transport = { setting = "TravelTransport", size = 20, atlases = { "TaxiNode_Continent_Neutral" }, file = "Interface\\Minimap\\Tracking\\FlightMaster" },
+	flight = { setting = "TravelFlight", atlases = { "TaxiNode_%s", "FlightPath" }, size = 18, file = "Interface\\Minimap\\Tracking\\FlightMaster" },
+	dungeon = { setting = "TravelDungeon", atlases = { "Dungeon" }, size = 20, file = "Interface\\Minimap\\Tracking\\Profession" },
+	raid = { setting = "TravelRaid", atlases = { "Raid" }, size = 22, file = "Interface\\Minimap\\Tracking\\Profession" },
+	transport = { setting = "TravelTransport", atlases = { "TaxiNode_Continent_%s_Timed", "TaxiNode_Continent_Neutral" }, size = 20, file = "Interface\\Minimap\\Tracking\\FlightMaster" },
 	-- Rares you have met, from the rare alert's history (QoL/RareAlert.lua).
-	rare = { setting = "TravelRares", size = 18, atlases = { "VignetteKill" }, file = "Interface\\Minimap\\Tracking\\Profession" },
+	rare = { setting = "TravelRares", atlases = { "VignetteKill" }, size = 18, fixed = true, file = "Interface\\Minimap\\Tracking\\Profession" },
 }
+local FACTION_ATLAS = { A = "Alliance", H = "Horde", N = "Neutral" }
 local KIND_ORDER = { "flight", "dungeon", "raid", "transport", "rare" }
 
 local CAPTURE_KINDS = { boat = "transport", zeppelin = "transport", tram = "transport", portal = "transport", dungeon = "dungeon", raid = "raid" }
@@ -68,16 +71,25 @@ local function KindLabel(kind)
 	return L["Boats and Zeppelins"]
 end
 
--- The first atlas this client has, else the file.
-local function ApplyIcon(texture, kind)
+-- The first atlas this client has, else the file, and the pin sized to it.
+local function ApplyIcon(pin, kind, faction)
 	local info = KINDS[kind]
-	for _, atlas in ipairs(info.atlases) do
-		if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
-			texture:SetAtlas(atlas)
+	local side = FACTION_ATLAS[faction] or "Neutral"
+	for _, name in ipairs(info.atlases) do
+		local atlas = format(name, side)
+		local atlasInfo = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+		if atlasInfo then
+			pin.Icon:SetAtlas(atlas)
+			if info.fixed or not (atlasInfo.width and atlasInfo.width > 0) then
+				pin:SetSize(info.size, info.size)
+			else
+				pin:SetSize(atlasInfo.width, atlasInfo.height)
+			end
 			return
 		end
 	end
-	texture:SetTexture(info.file)
+	pin.Icon:SetTexture(info.file)
+	pin:SetSize(info.size, info.size)
 end
 
 local function Enabled(kind)
@@ -171,11 +183,9 @@ local function Place(mapID, x, y, kind, name, faction, detail)
 	pin.anchor:ClearAllPoints()
 	pin.anchor:SetPoint("CENTER", holder, "TOPLEFT", x * width, -y * height)
 	pin.anchor:Show()
-	local size = KINDS[kind].size
-	pin:SetSize(size, size)
-	if pin.kind ~= kind then
-		pin.kind = kind
-		ApplyIcon(pin.Icon, kind)
+	if pin.kind ~= kind or pin.faction ~= faction then
+		pin.kind, pin.faction = kind, faction
+		ApplyIcon(pin, kind, faction)
 	end
 	local info = pin.info
 	info.mapID, info.x, info.y = mapID, x, y
@@ -229,10 +239,15 @@ local function Refresh()
 	end
 
 	local faction = PlayerFaction()
-	for _, entry in ipairs(Module.TravelData and Module.TravelData[mapID] or {}) do
+	-- Like retail, a continent shows none of these. Flight points, entrances,
+	-- boats and zeppelins wait until you open a zone.
+	local data = not IsContinent(mapID) and Module.TravelData and Module.TravelData[mapID]
+	for _, entry in ipairs(data or {}) do
 		local kind = entry[3]
-		if Enabled(kind) and (kind ~= "flight" or entry[5] == "N" or entry[5] == faction) then
-			Place(mapID, entry[1], entry[2], kind, PinName(entry), kind == "flight" and entry[5] or nil)
+		-- Like retail, flight points, boats and zeppelins of the other faction are hidden.
+		local sided = kind == "flight" or kind == "transport"
+		if Enabled(kind) and (not sided or entry[5] == "N" or entry[5] == faction) then
+			Place(mapID, entry[1], entry[2], kind, PinName(entry), sided and entry[5] or nil)
 		end
 	end
 
@@ -249,25 +264,14 @@ local function Refresh()
 		end
 	end
 
-	-- Captured pins show on the map they were taken on and on its continent.
+	-- Captured pins are all entrances and transports, so they show only on the
+	-- zone they were taken in.
 	local captures = _G.KkthnxUIDB and _G.KkthnxUIDB.mapPins
 	if captures and #captures > 0 then
-		local continent = IsContinent(mapID)
 		for _, capture in ipairs(captures) do
 			local kind = CAPTURE_KINDS[capture.kind]
-			if kind and Enabled(kind) then
-				local x, y
-				if capture.mapID == mapID then
-					x, y = capture.x, capture.y
-				elseif continent and CreateVector2D then
-					local _, pos = C_Map.GetMapPosFromWorldPos(capture.continent, CreateVector2D(capture.wx, capture.wy), mapID)
-					if pos then
-						x, y = pos:GetXY()
-					end
-				end
-				if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-					Place(mapID, x, y, kind, capture.name, nil)
-				end
+			if kind and Enabled(kind) and capture.mapID == mapID then
+				Place(mapID, capture.x, capture.y, kind, capture.name, nil)
 			end
 		end
 	end
@@ -368,7 +372,7 @@ function Module:SetupTravelPins()
 		return
 	end
 	local map = _G.WorldMapFrame
-	if not (map and map.GetCanvas and map.GetMapID and C_Map.GetMapPosFromWorldPos) then
+	if not (map and map.GetCanvas and map.GetMapID) then
 		return
 	end
 	local canvas = map:GetCanvas()

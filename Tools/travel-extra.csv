@@ -1,26 +1,26 @@
 # Travel pins the client data has no position for, captured in game with
 # /kk mappin and copied from /kk mappins. Read by travel-pins.py.
-# kind;name;uiMapID;x;y;continent;worldX;worldY
-boat;Menethil Harbor, boat to Theramore;1437;0.0502;0.6339;0;-3895.19;-597.21
-boat;Menethil Harbor, boat to Auberdine;1437;0.0462;0.5718;0;-3723.81;-580.74
-boat;Auberdine, boat to Menethil Harbor;1439;0.3319;0.4015;1;6579.91;767.89
-boat;Auberdine, boat to Rut'theran Village;1439;0.3242;0.4377;1;6422.07;818.01
-boat;Rut'theran Village, boat to Auberdine;1438;0.5484;0.9702;1;8538.76;1022.45
-boat;Theramore, boat to Menethil Harbor;1445;0.7155;0.5633;1;-4004.91;-4731.21
-boat;Booty Bay, boat to Ratchet;1434;0.2568;0.7304;0;-14275.81;582.44
-boat;Ratchet, boat to Booty Bay;1413;0.6376;0.3876;1;-1006.41;-3837.87
-boat;Feathermoon Stronghold, boat to the Forgotten Coast;1444;0.3103;0.3959;1;-4200.94;3285.38
-boat;Forgotten Coast, boat to Feathermoon Stronghold;1444;0.4312;0.4283;1;-4351.07;2444.69
+# kind;name;uiMapID;x;y;continent;worldX;worldY[;faction]
+boat;Menethil Harbor, boat to Theramore;1437;0.0502;0.6339;0;-3895.19;-597.21;A
+boat;Menethil Harbor, boat to Auberdine;1437;0.0462;0.5718;0;-3723.81;-580.74;A
+boat;Auberdine, boat to Menethil Harbor;1439;0.3319;0.4015;1;6579.91;767.89;A
+boat;Auberdine, boat to Rut'theran Village;1439;0.3242;0.4377;1;6422.07;818.01;A
+boat;Rut'theran Village, boat to Auberdine;1438;0.5484;0.9702;1;8538.76;1022.45;A
+boat;Theramore, boat to Menethil Harbor;1445;0.7155;0.5633;1;-4004.91;-4731.21;A
+boat;Booty Bay, boat to Ratchet;1434;0.2568;0.7304;0;-14275.81;582.44;N
+boat;Ratchet, boat to Booty Bay;1413;0.6376;0.3876;1;-1006.41;-3837.87;N
+boat;Feathermoon Stronghold, boat to the Forgotten Coast;1444;0.3103;0.3959;1;-4200.94;3285.38;A
+boat;Forgotten Coast, boat to Feathermoon Stronghold;1444;0.4312;0.4283;1;-4351.07;2444.69;A
 # The zeppelin towers and tram ends are the classic map coordinates, confirmed in
 # game, turned into world positions through each zone's UiMapAssignment rectangle.
-zeppelin;Orgrimmar, zeppelin to Undercity;1411;0.5080;0.1380;1;1321.88;-4648.55
-zeppelin;Orgrimmar, zeppelin to Grom'gol;1411;0.5080;0.1250;1;1367.71;-4648.55
-zeppelin;Undercity, zeppelin to Orgrimmar;1420;0.6070;0.5880;0;2066.15;290.45
-zeppelin;Undercity, zeppelin to Grom'gol;1420;0.6150;0.5950;0;2045.06;254.30
-zeppelin;Grom'gol, zeppelin to Orgrimmar;1434;0.3160;0.2910;0;-12406.71;204.36
-zeppelin;Grom'gol, zeppelin to Undercity;1434;0.3120;0.3020;0;-12453.51;229.88
-tram;Stormwind, Deeprun Tram;1453;0.6200;0.1000;0;-8111.66;645.67
-tram;Ironforge, Deeprun Tram;1455;0.7650;0.5100;0;-4838.32;-1318.42
+zeppelin;Orgrimmar, zeppelin to Undercity;1411;0.5080;0.1380;1;1321.88;-4648.55;H
+zeppelin;Orgrimmar, zeppelin to Grom'gol;1411;0.5080;0.1250;1;1367.71;-4648.55;H
+zeppelin;Undercity, zeppelin to Orgrimmar;1420;0.6070;0.5880;0;2066.15;290.45;H
+zeppelin;Undercity, zeppelin to Grom'gol;1420;0.6150;0.5950;0;2045.06;254.30;H
+zeppelin;Grom'gol, zeppelin to Orgrimmar;1434;0.3160;0.2910;0;-12406.71;204.36;H
+zeppelin;Grom'gol, zeppelin to Undercity;1434;0.3120;0.3020;0;-12453.51;229.88;H
+tram;Stormwind, Deeprun Tram;1453;0.6200;0.1000;0;-8111.66;645.67;A
+tram;Ironforge, Deeprun Tram;1455;0.7650;0.5100;0;-4838.32;-1318.42;A
 # Forever's new dungeons, the nine in the client's own dungeon list. The client
 # has no entrance point for any of them, so each is captured at its portal.
 dungeon;Ruins of Lordaeron;1458;0.7175;0.1142;0;1804.86;184.85
