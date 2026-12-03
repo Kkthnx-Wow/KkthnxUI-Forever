@@ -208,6 +208,11 @@ function Border:SetSize(size)
 end
 
 function Border:SetVertexColor(r, g, b, a)
+	-- A border on a frame the client later marks forbidden (widget tooltips in
+	-- battlegrounds) owns forbidden textures that tainted code may not colour.
+	if self.TOPLEFT:IsForbidden() then
+		return
+	end
 	self.TOPLEFT:SetVertexColor(r, g, b, a)
 	self.TOPRIGHT:SetVertexColor(r, g, b, a)
 	self.BOTTOMLEFT:SetVertexColor(r, g, b, a)
@@ -516,7 +521,7 @@ function K.RefreshBorderColors()
 		end
 	end
 	for texture in pairs(K.BorderTinted) do
-		if not texture.__customColor then
+		if not texture.__customColor and not texture:IsForbidden() then
 			texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
 		end
 	end
