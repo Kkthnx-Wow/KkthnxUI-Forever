@@ -67,6 +67,15 @@ local function OnHolderResize(holder)
 	LayoutSegments(holder, holder.count or 1)
 end
 
+-- Forever keeps combo points on a unit. They can move to another unit without
+-- their count changing, and then no power event fires for oUF to act on.
+local function OnComboTargetChanged(self)
+	local element = self.ClassPower
+	if element and element.ForceUpdate then
+		element:ForceUpdate()
+	end
+end
+
 -- Build the holder plus its segments and return the array oUF wants.
 local function CreateSegmented(self, total)
 	local db = C.Unitframe.ClassPower
@@ -121,6 +130,7 @@ function Build.ClassPower(self)
 	end
 
 	self.ClassPower = bars
+	self:RegisterEvent("COMBO_TARGET_CHANGED", OnComboTargetChanged, true)
 	return bars
 end
 

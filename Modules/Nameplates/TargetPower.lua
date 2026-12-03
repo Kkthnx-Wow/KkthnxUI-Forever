@@ -14,6 +14,7 @@ local Module = K:GetModule("Nameplates")
 
 local CreateFrame = CreateFrame
 local floor = math.floor
+local GetComboPoints = GetComboPoints
 local UnitPower = UnitPower
 local UnitPowerMax = UnitPowerMax
 local UnitPowerType = UnitPowerType
@@ -115,7 +116,14 @@ local function Update()
 	if not holder or not powerType then
 		return
 	end
-	local cur = UnitPower("player", powerType)
+	-- Forever stores combo points on the target. UnitPower is the player's whole
+	-- pool, which would show points on a mob that holds none.
+	local cur
+	if powerType == Enum.PowerType.ComboPoints then
+		cur = GetComboPoints("player", "target")
+	else
+		cur = UnitPower("player", powerType)
+	end
 	local max = UnitPowerMax("player", powerType)
 	if IsSecret(cur) or IsSecret(max) or not max or max < 1 then
 		holder:Hide()
@@ -200,13 +208,19 @@ function Module:SetupTargetPower()
 		watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
 	end
 	watcher:RegisterEvent("PLAYER_TARGET_CHANGED")
+	-- Points can move to another unit without their count changing, and then no
+	-- power event fires.
+	watcher:RegisterEvent("COMBO_TARGET_CHANGED")
 	watcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 	watcher:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 	watcher:SetScript("OnEvent", function(_, event, _, powerToken)
 		if event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" then
-			-- The token is not always sent, so only a token that is present and
-			-- belongs to another power is ignored.
+			-- Both events carry the power token. One for another power is skipped.
 			if holder:IsShown() and (not powerToken or not eventToken or powerToken == eventToken) then
+				Update()
+			end
+		elseif event == "COMBO_TARGET_CHANGED" then
+			if holder:IsShown() then
 				Update()
 			end
 		else
