@@ -247,7 +247,9 @@ function Module:BuildPanel(tab)
 	for i = 1, 8 do
 		local button = IconButton(panel, ICON, i, true)
 		button:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
-		button:RegisterForClicks("AnyUp")
+		-- Both edges, because the secure handler acts on the down edge when the
+		-- ActionButtonUseKeyDown cvar is on and on the up edge when it is off.
+		button:RegisterForClicks("AnyUp", "AnyDown")
 		-- Secure worldmarker action. Left toggles the ground marker, right clears it.
 		-- The ground flare is NOT numbered the same way as the raid target icon, so
 		-- placing marker i under icon i drops a different colour than the button
@@ -263,7 +265,7 @@ function Module:BuildPanel(tab)
 	end
 	local wmClear = IconButton(panel, ICON, 0, true)
 	wmClear:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
-	wmClear:RegisterForClicks("AnyUp")
+	wmClear:RegisterForClicks("AnyUp", "AnyDown")
 	-- No marker on the clear action clears every ground marker.
 	wmClear:SetAttribute("type1", "worldmarker")
 	wmClear:SetAttribute("action1", "clear")
@@ -282,7 +284,7 @@ function Module:BuildPanel(tab)
 	for i = 1, 8 do
 		local button = IconButton(panel, ICON, i, true)
 		button:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
-		button:RegisterForClicks("AnyUp")
+		button:RegisterForClicks("AnyUp", "AnyDown")
 		-- Secure raidtarget action. Toggle mark i on the current target.
 		button:SetAttribute("unit", "target")
 		button:SetAttribute("type1", "raidtarget")
@@ -292,7 +294,7 @@ function Module:BuildPanel(tab)
 	end
 	local tiClear = IconButton(panel, ICON, 0, true)
 	tiClear:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
-	tiClear:RegisterForClicks("AnyUp")
+	tiClear:RegisterForClicks("AnyUp", "AnyDown")
 	tiClear:SetAttribute("unit", "target")
 	tiClear:SetAttribute("type1", "raidtarget")
 	tiClear:SetAttribute("marker", 0)
