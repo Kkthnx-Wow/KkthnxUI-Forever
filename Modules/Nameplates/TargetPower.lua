@@ -16,6 +16,7 @@ local CreateFrame = CreateFrame
 local floor = math.floor
 local UnitPower = UnitPower
 local UnitPowerMax = UnitPowerMax
+local UnitPowerType = UnitPowerType
 local UnitExists = UnitExists
 local UnitCanAttack = UnitCanAttack
 local IsSecret = K.IsSecret
@@ -56,6 +57,19 @@ if tokenColor then
 end
 
 local holder
+
+-- Druids only build combo points in cat form, which is the only form that runs
+-- on energy. Bear, caster and travel forms get no row.
+local isDruid = K.Class == "DRUID"
+local ENERGY = Enum.PowerType.Energy
+
+local function PowerActive()
+	if not isDruid then
+		return true
+	end
+	local current = UnitPowerType("player")
+	return not IsSecret(current) and current == ENERGY
+end
 
 -- Match the spacing we use elsewhere so our borders clear each other instead of
 -- overlapping (our border extends a few pixels outside each segment).
@@ -134,7 +148,7 @@ local function Reanchor(force)
 	if IsSecret(attackable) then
 		attackable = false
 	end
-	local plate = attackable and C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+	local plate = attackable and PowerActive() and C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
 	if not force and plate == currentPlate then
 		return
 	end
@@ -181,6 +195,10 @@ function Module:SetupTargetPower()
 	local watcher = CreateFrame("Frame")
 	watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 	watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
+	if isDruid then
+		-- A shapeshift swaps the power type, which shows or hides the row.
+		watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
+	end
 	watcher:RegisterEvent("PLAYER_TARGET_CHANGED")
 	watcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 	watcher:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
@@ -192,7 +210,7 @@ function Module:SetupTargetPower()
 				Update()
 			end
 		else
-			Reanchor(event == "PLAYER_TARGET_CHANGED")
+			Reanchor(event == "PLAYER_TARGET_CHANGED" or event == "UNIT_DISPLAYPOWER")
 		end
 	end)
 
