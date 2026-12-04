@@ -15,11 +15,13 @@ local _G = _G
 local ipairs = ipairs
 local pairs = pairs
 local type = type
+local tonumber = tonumber
 local setmetatable = setmetatable
 local hooksecurefunc = hooksecurefunc
 local math_ceil = math.ceil
 local gsub = string.gsub
 local strfind = string.find
+local strmatch = string.match
 local strlower = string.lower
 local concat = table.concat
 local IsSecret = K.IsSecret
@@ -843,6 +845,26 @@ function Module:CreateCopyWindow()
 	return frame
 end
 
+-- Battle.net names are protected |K codes that addons cannot read, and an edit
+-- box given any of them refuses the whole text, which left the copy window empty
+-- after a friend came online. The BattleTag from the link's account ID stands in.
+local function BattleTagFor(id)
+	local info = id and C_BattleNet.GetAccountInfoByID(tonumber(id))
+	local tag = info and info.battleTag
+	if type(tag) == "string" and not IsSecret(tag) then
+		return (gsub(tag, "#%d+$", ""))
+	end
+	return "?"
+end
+
+-- The link data is name:accountID:lineID:chatType:chatTarget.
+local function UnprotectBNLink(data, text)
+	local id = strmatch(data, "^[^:]*:(%d+)")
+	return (gsub(text, "|K[^|]*|k", function()
+		return BattleTagFor(id)
+	end))
+end
+
 -- Drop textures and atlases so the copied text is clean, keeping the colour.
 local function CleanMessage(msg, r, g, b)
 	-- Emoji icons go back to the text that was typed rather than vanishing.
@@ -851,6 +873,9 @@ local function CleanMessage(msg, r, g, b)
 	end
 	msg = gsub(msg, "|T(.-):.-|t", "")
 	msg = gsub(msg, "|A(.-):.-|a", "")
+	-- The link data holds a protected name too, so the link is reduced to its text.
+	msg = gsub(msg, "|HBNplayer:(.-)|h(.-)|h", UnprotectBNLink)
+	msg = gsub(msg, "|K[^|]*|k", "?")
 	return K.RGBToHex(r or 1, g or 1, b or 1) .. msg .. "|r"
 end
 
