@@ -169,6 +169,13 @@ local function UpdatePowerText(element, unit, cur)
 		return
 	end
 
+	-- The health text already says Offline or Dead, so the power bar stays blank
+	-- rather than reading 0 0%.
+	if not UnitIsConnected(unit) or UnitIsDeadOrGhost(unit) then
+		text:SetText("")
+		return
+	end
+
 	-- nil power type means "whatever the bar is showing", and unmodified false so
 	-- the number matches the fill rather than the raw value.
 	local mode = C.Unitframe.PowerFormat
