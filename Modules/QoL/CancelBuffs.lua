@@ -112,11 +112,12 @@ end
 function Module:PrintBuffs()
 	local found = false
 	for index = 1, MAX_BUFFS do
-		local aura = K.GetAuraData("player", index, "HELPFUL")
-		if not aura then
+		local aura, failed = K.GetAuraData("player", index, "HELPFUL")
+		-- A read that threw skips that buff, only a clean nil ends the list.
+		if not aura and not failed then
 			break
 		end
-		local spellID, name = aura.spellId, aura.name
+		local spellID, name = aura and aura.spellId, aura and aura.name
 		if spellID and not IsSecret(spellID) and name and not IsSecret(name) then
 			K.Print(name .. "  " .. K.ColorText("muted", spellID))
 			found = true

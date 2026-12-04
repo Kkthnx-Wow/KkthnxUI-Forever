@@ -113,6 +113,8 @@ end
 -- the stack (enemies, and some hidden player auras). Wrap it so callers get nil
 -- instead of an error. The full display for secret-aura units needs the
 -- CustomAuraContainer intrinsic system, which is a larger rework.
+-- The second return is true when the read threw, so a loop can skip that one
+-- aura instead of taking the nil as the end of the list.
 local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 function K.GetAuraData(unit, index, filter)
 	if not GetAuraDataByIndex then
@@ -122,7 +124,7 @@ function K.GetAuraData(unit, index, filter)
 	if ok then
 		return data
 	end
-	return nil
+	return nil, true
 end
 
 -- ---------------------------------------------------------------------------

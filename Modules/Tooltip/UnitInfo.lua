@@ -356,11 +356,12 @@ function Module:OnUnitTooltip(tt)
 	-- Mount the unit is riding, from their buff list.
 	if db.ShowMount and isPlayer and unit ~= "player" and C_MountJournal and C_MountJournal.GetMountFromSpell then
 		for i = 1, 40 do
-			local data = K.GetAuraData(unit, i, "HELPFUL")
-			if not data then
+			local data, failed = K.GetAuraData(unit, i, "HELPFUL")
+			-- A read that threw skips that buff, only a clean nil ends the list.
+			if not data and not failed then
 				break
 			end
-			local spellID = data.spellId
+			local spellID = data and data.spellId
 			if spellID and not IsSecret(spellID) and C_MountJournal.GetMountFromSpell(spellID) then
 				tt:AddLine(Labelled(_G.MOUNT or "Mount", ColorText("text", data.name)))
 				break

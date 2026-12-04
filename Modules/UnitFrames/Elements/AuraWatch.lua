@@ -148,6 +148,30 @@ local function FilterFor(entry)
 	return entry.mine and (base .. "|PLAYER") or base
 end
 
+local function MatchAura(element, filter, data)
+	-- Matched by name first. Forever gives every rank of a spell its own
+	-- ID (Renew is 139, 6074, 6075 and on), and the list names one, so an
+	-- ID match alone only ever lit up rank 1. The ID is the fallback for a
+	-- name that reads as secret. With both secret the aura is skipped.
+	local key
+	local name = data.name
+	if name and not IsSecret(name) then
+		key = element.byName[name]
+	end
+	if not key then
+		local spellId = data.spellId
+		if spellId and not IsSecret(spellId) and element.watch[spellId] then
+			key = spellId
+		end
+	end
+	local entry = key and element.watch[key]
+	-- An aura can show up under a wider filter than its entry asked for, a
+	-- shared buff walk finding someone else's copy of a "mine" entry.
+	if entry and element.entryFilter[key] == filter then
+		ShowEntry(element, entry, data)
+	end
+end
+
 local function Update(self, _, unit)
 	if unit and unit ~= self.unit then
 		return
@@ -165,30 +189,13 @@ local function Update(self, _, unit)
 
 	for _, filter in ipairs(element.filters) do
 		for i = 1, 40 do
-			local data = K.GetAuraData(unit, i, filter)
-			if not data then
+			local data, failed = K.GetAuraData(unit, i, filter)
+			-- A read that threw is one unreadable aura, not the end of the list,
+			-- so the walk carries on past it.
+			if data then
+				MatchAura(element, filter, data)
+			elseif not failed then
 				break
-			end
-			-- Matched by name first. Forever gives every rank of a spell its own
-			-- ID (Renew is 139, 6074, 6075 and on), and the list names one, so an
-			-- ID match alone only ever lit up rank 1. The ID is the fallback for a
-			-- name that reads as secret. With both secret the aura is skipped.
-			local key
-			local name = data.name
-			if name and not IsSecret(name) then
-				key = element.byName[name]
-			end
-			if not key then
-				local spellId = data.spellId
-				if spellId and not IsSecret(spellId) and element.watch[spellId] then
-					key = spellId
-				end
-			end
-			local entry = key and element.watch[key]
-			-- An aura can show up under a wider filter than its entry asked for, a
-			-- shared buff walk finding someone else's copy of a "mine" entry.
-			if entry and element.entryFilter[key] == filter then
-				ShowEntry(element, entry, data)
 			end
 		end
 	end
