@@ -74,6 +74,13 @@ local function Readable(value)
 	return value ~= nil and not IsSecret(value)
 end
 
+-- UnitIsUnit answers secret while unit comparison is restricted, and a secret
+-- cannot be tested. Unknown is taken as someone else, the range then decides.
+local function TargetIsSelf()
+	local isSelf = UnitIsUnit("target", "player")
+	return Readable(isSelf) and isSelf
+end
+
 local function Round(yards)
 	return math_floor(yards + 0.5)
 end
@@ -225,7 +232,7 @@ local function ItemLabel(id)
 end
 
 function Module:PrintRangeInfo()
-	if not UnitExists("target") or UnitIsUnit("target", "player") then
+	if not UnitExists("target") or TargetIsSelf() then
 		K.Print(L["Target something first, then type /kk rangeinfo."])
 		return
 	end
@@ -281,7 +288,7 @@ end
 
 local function ShouldShow()
 	local db = C.Unitframe.RangeDisplay
-	if not UnitExists("target") or UnitIsUnit("target", "player") then
+	if not UnitExists("target") or TargetIsSelf() then
 		return false
 	end
 	if db.CombatOnly and not inCombat then
@@ -573,7 +580,7 @@ function Module:ToggleCalibration()
 		K.Print(L["Range calibration cannot run in combat."])
 		return
 	end
-	if not UnitExists("target") or UnitIsUnit("target", "player") then
+	if not UnitExists("target") or TargetIsSelf() then
 		K.Print(L["Target something that stands still first, a friendly guard works best, then type /kk rangecal."])
 		return
 	end

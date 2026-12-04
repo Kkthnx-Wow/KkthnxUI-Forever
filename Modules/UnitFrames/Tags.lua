@@ -196,13 +196,17 @@ oUF.Tags.Events["kkui:afkdnd"] = "PLAYER_FLAGS_CHANGED"
 
 -- Level plus the classification shorthand, so "82+" reads as an elite.
 oUF.Tags.Methods["kkui:level"] = function(unit)
+	-- Either can come back secret on a restricted unit, and a secret cannot be
+	-- compared, so those fall back the same way an unknown level does.
 	local level = UnitLevel(unit)
-	if not level or level <= 0 then
+	if not level or IsSecret(level) or level <= 0 then
 		return "??"
 	end
 
 	local class = UnitClassification(unit)
-	if class == "worldboss" then
+	if IsSecret(class) then
+		return level
+	elseif class == "worldboss" then
 		return level .. "B"
 	elseif class == "rareelite" then
 		return level .. "R+"

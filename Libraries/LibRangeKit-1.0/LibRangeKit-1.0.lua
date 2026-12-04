@@ -43,7 +43,7 @@
 	  Kit.MELEE  the yards a melee probe stands for when it says no.
 -----------------------------------------------------------------------------]]
 
-local MAJOR, MINOR = "LibRangeKit-1.0", 3
+local MAJOR, MINOR = "LibRangeKit-1.0", 4
 
 local Kit = LibStub:NewLibrary(MAJOR, MINOR)
 if not Kit then
@@ -516,7 +516,13 @@ function Kit.GetRange(unit)
 		Scan()
 	end
 	wipe(answers)
-	if not UnitExists(unit) or UnitIsUnit(unit, "player") then
+	if not UnitExists(unit) then
+		return nil
+	end
+	-- Secret while unit comparison is restricted. Unknown is asked like anyone
+	-- else, the probes then answer or not.
+	local isSelf = UnitIsUnit(unit, "player")
+	if Readable(isSelf) and isSelf then
 		return nil
 	end
 
