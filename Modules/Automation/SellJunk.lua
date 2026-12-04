@@ -274,13 +274,24 @@ _G.BINDING_NAME_KKUI_SELLJUNK = L["Sell Junk"]
 -- The safe selling count starts over at each merchant visit. Its own listener,
 -- since the bags' Sell button uses the cap even with Automation switched off.
 -- It also keeps merchantOpen, so the queue stops the moment the merchant closes.
+-- Both MERCHANT_SHOW listeners start the visit, in whatever order they run, and
+-- only the first one resets the count. A reset from the second one landed after
+-- the first sale and let safe selling go one item past the buyback page.
+local function StartVisit()
+	if not merchantOpen then
+		merchantOpen = true
+		soldThisVisit = 0
+	end
+end
+
 local visitWatcher = CreateFrame("Frame")
 visitWatcher:RegisterEvent("MERCHANT_SHOW")
 visitWatcher:RegisterEvent("MERCHANT_CLOSED")
 visitWatcher:SetScript("OnEvent", function(_, event)
-	merchantOpen = event == "MERCHANT_SHOW"
-	if merchantOpen then
-		soldThisVisit = 0
+	if event == "MERCHANT_SHOW" then
+		StartVisit()
+	else
+		merchantOpen = false
 	end
 end)
 
@@ -288,10 +299,7 @@ function Module:MERCHANT_SHOW_SELLJUNK()
 	if not C.Automation.SellJunk then
 		return
 	end
-	-- Set here too, since the order the two MERCHANT_SHOW listeners run in is
-	-- not fixed and the first sale happens right away.
-	merchantOpen = true
-	soldThisVisit = 0
+	StartVisit()
 	K.SellGreyItems()
 end
 
