@@ -28,11 +28,14 @@ local FRAMES_TO_HIDE = {
 	"MultiBar7",
 	"PossessActionBar",
 	"OverrideActionBar",
+	-- Our stance bar takes its buttons. The empty stock bar is still shown and
+	-- hidden by its own Update, so it goes where nothing of it can draw.
+	"StanceBar",
 }
 
 -- Frames we also silence by unregistering their events. StanceBar is not on the
--- list because we reuse its buttons in our own stance bar. Its controller is
--- silenced below with the rest, so StanceBar.lua refreshes those buttons itself.
+-- list. Its cooldown event redraws the stance cooldowns, and SetCooldown is a
+-- protected call that our code cannot make on those buttons in combat.
 local FRAMES_TO_DISABLE = {
 	"MultiBarBottomLeft",
 	"MultiBarBottomRight",
@@ -65,6 +68,11 @@ local function DisableControllerEvents()
 		_G.ActionBarController:UnregisterAllEvents()
 		_G.ActionBarController:RegisterEvent("SETTINGS_LOADED")
 		_G.ActionBarController:RegisterEvent("UPDATE_EXTRA_ACTIONBAR")
+		-- The stock StanceBar shows and hides each stance button from a form count
+		-- that only its Update refreshes, and this event is what calls it. Without
+		-- it the count went stale and a form learned after login was hidden again
+		-- at the next stance cooldown.
+		_G.ActionBarController:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
 	end
 	if _G.ActionBarActionEventsFrame then
 		_G.ActionBarActionEventsFrame:UnregisterAllEvents()

@@ -6,12 +6,11 @@
 		reuse Blizzard's stance buttons: reparent them onto our own bar, skin them,
 		and re-lay the row whenever the available forms change.
 
-		The stock controller that normally refreshes these buttons is switched off
-		with the rest of the stock bars (see DisableBlizzard.lua), and its bar is
-		never shown, so nothing else tells the buttons how many forms there are or
-		what each one looks like. This file does both: it shows only the buttons for
-		forms that exist, and keeps each icon, active mark, usable tint and cooldown
-		current from the form events.
+		The stock controller is switched off with the rest of the stock bars (see
+		DisableBlizzard.lua) apart from the form count event, which keeps the stock
+		bar's own count right for the cooldown redraws it still does. This file
+		shows only the buttons for forms that exist, and keeps each icon, active
+		mark and usable tint current from the form events.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
