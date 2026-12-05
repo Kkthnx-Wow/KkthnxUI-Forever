@@ -6,6 +6,7 @@
 	<Script file="MovieSkip.lua" />
 	<Script file="AutoRepair.lua" />
 	<Script file="SellJunk.lua" />
+	<Script file="Restock.lua" />
 	<Script file="AutoAccept.lua" />
 	<Script file="BattlegroundRelease.lua" />
 	<Script file="WhisperInvite.lua" />

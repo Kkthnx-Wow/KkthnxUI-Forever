@@ -11,9 +11,15 @@
 		modules that read it, profiles and import and export are unchanged.
 
 		Control fields, besides the usual label, path, tooltip, dependsOn, apply:
-		  entry   "spell", "npc" or "word"
+		  entry   "spell", "npc", "word" or "item"
 		  name    flyout key, unique per list
 		  help    one line at the top of the flyout
+		  get/set optional, read and write the text somewhere other than a config
+		          path (the restock list is kept per character, not per profile)
+
+		Item entries carry an amount and are stored as "itemID:count". Adding an
+		item that is already listed changes its amount in place. An item can be
+		dragged onto the entry box as well as typed by ID.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -28,6 +34,10 @@ local UnitGUID = UnitGUID
 local UnitName = UnitName
 local C_Spell = C_Spell
 local Spell = _G.Spell
+local C_Item = C_Item
+local Item = _G.Item
+local GetCursorInfo = GetCursorInfo
+local ClearCursor = ClearCursor
 local IsSecret = K.IsSecret
 local ipairs = ipairs
 local tonumber = tonumber
@@ -51,10 +61,33 @@ local QUESTION_ICON = 134400 -- the game's question mark icon
 
 -- Entries in the order they were written, without repeats. IDs are numbers,
 -- words keep their case but repeat checks ignore it.
+-- Item entries are "id:count" strings. The ID is what makes two entries the
+-- same item.
+local MAX_ITEM_COUNT = 1000
+
+local function ItemParts(value)
+	local id, count = strmatch(tostring(value), "^(%d+):(%d+)$")
+	return tonumber(id), tonumber(count)
+end
+
 local function Parse(text, entry)
 	local list, seen = {}, {}
 	text = type(text) == "string" and text or ""
-	if entry == "word" then
+	if entry == "item" then
+		for id, count in gmatch(text, "(%d+)%s*:%s*(%d+)") do
+			id, count = tonumber(id), tonumber(count)
+			if id and id > 0 and count and count > 0 then
+				count = math.min(count, MAX_ITEM_COUNT)
+				local value = id .. ":" .. count
+				if seen[id] then
+					list[seen[id]] = value
+				else
+					list[#list + 1] = value
+					seen[id] = #list
+				end
+			end
+		end
+	elseif entry == "word" then
 		for word in gmatch(text, "[^,]+") do
 			word = strmatch(word, "^%s*(.-)%s*$")
 			local key = strlower(word)
@@ -83,8 +116,16 @@ local function Join(list)
 	return tconcat(out, ", ")
 end
 
+-- The stored text, from the control's own getter or its config path.
+local function ReadText(control)
+	if control.get then
+		return control.get()
+	end
+	return GUI.GetValue(control.path)
+end
+
 local function Count(control)
-	return #Parse(GUI.GetValue(control.path), control.entry)
+	return #Parse(ReadText(control), control.entry)
 end
 
 -- ---------------------------------------------------------------------------
@@ -217,10 +258,32 @@ local function TargetNPC()
 	return tonumber(id), UnitName("target")
 end
 
+-- An item's icon comes at once from the client's item list, its name only once
+-- the item is cached, so a missing one is asked for and the list redraws.
+local itemRequested = {}
+
+local function ItemLabel(id, onLoaded)
+	local itemID, _, _, _, icon = C_Item.GetItemInfoInstant(id or 0)
+	if not itemID then
+		return nil, nil
+	end
+	local name = C_Item.GetItemNameByID(itemID)
+	if name and not IsSecret(name) and name ~= "" then
+		return name, icon
+	end
+	if not itemRequested[itemID] and Item and onLoaded then
+		itemRequested[itemID] = true
+		Item:CreateFromItemID(itemID):ContinueOnItemLoad(onLoaded)
+	end
+	return nil, icon or QUESTION_ICON
+end
+
 -- Name and icon for one entry. A missing name reads as the ID alone.
 local function Describe(entry, value, onLoaded)
 	if entry == "spell" then
 		return SpellLabel(value, onLoaded)
+	elseif entry == "item" then
+		return ItemLabel((ItemParts(value)), onLoaded)
 	elseif entry == "npc" then
 		return NPCNames()[value], nil
 	end
@@ -266,18 +329,33 @@ local function BuildPage(parent, control, onChanged)
 	help:SetPoint("TOPLEFT", 6, -8)
 	help:SetText(control.help or "")
 
-	local edit = CreateFrame("EditBox", nil, parent)
+	local function MakeEdit(width)
+		local box = CreateFrame("EditBox", nil, parent)
+		box:SetSize(width, 22)
+		box:SetAutoFocus(false)
+		box:SetFontObject("ChatFontNormal")
+		box:SetTextInsets(6, 6, 0, 0)
+		K.SkinEditBox(box)
+		return box
+	end
+
 	-- The entry row fills the page width with an even gap between its parts.
-	edit:SetSize(entry == "npc" and 98 or 190, 22)
+	local edit = MakeEdit((entry == "npc" or entry == "item") and (entry == "npc" and 98 or 118) or 190)
 	edit:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -12)
-	edit:SetAutoFocus(false)
-	edit:SetFontObject("ChatFontNormal")
-	edit:SetTextInsets(6, 6, 0, 0)
 	edit:SetNumeric(numeric)
-	K.SkinEditBox(edit)
+
+	-- Items take an amount beside the ID.
+	local amount
+	if entry == "item" then
+		amount = MakeEdit(64)
+		amount:SetPoint("LEFT", edit, "RIGHT", GAP, 0)
+		amount:SetNumeric(true)
+		amount:SetMaxLetters(4)
+		amount:SetText(tostring(control.defaultCount or 20))
+	end
 
 	local add = MakeButton(parent, L["Add"], entry == "npc" and 62 or 70)
-	add:SetPoint("LEFT", edit, "RIGHT", GAP, 0)
+	add:SetPoint("LEFT", amount or edit, "RIGHT", GAP, 0)
 
 	local target
 	if entry == "npc" then
@@ -307,15 +385,31 @@ local function BuildPage(parent, control, onChanged)
 	local Refresh
 
 	local function Store(list)
-		GUI.ApplyChange(control, Join(list))
+		local text = Join(list)
+		if control.set then
+			control.set(text)
+		else
+			GUI.ApplyChange(control, text)
+		end
 		onChanged()
 		Refresh()
 	end
 
+	-- Two entries name the same thing: the same ID, the same word in any case,
+	-- or the same item whatever its amount.
+	local function Same(a, b)
+		if entry == "item" then
+			return ItemParts(a) == ItemParts(b)
+		elseif entry == "word" then
+			return strlower(a) == strlower(b)
+		end
+		return a == b
+	end
+
 	local function Remove(value)
-		local list = Parse(GUI.GetValue(control.path), entry)
+		local list = Parse(ReadText(control), entry)
 		for i = #list, 1, -1 do
-			local same = list[i] == value or (entry == "word" and strlower(list[i]) == strlower(value))
+			local same = Same(list[i], value)
 			if same then
 				table.remove(list, i)
 			end
@@ -377,7 +471,7 @@ local function BuildPage(parent, control, onChanged)
 	end
 
 	Refresh = function()
-		local list = Parse(GUI.GetValue(control.path), entry)
+		local list = Parse(ReadText(control), entry)
 		for i, value in ipairs(list) do
 			local row = GetRow(i)
 			row.value = value
@@ -401,7 +495,11 @@ local function BuildPage(parent, control, onChanged)
 				row.name:SetPoint("LEFT", row, "LEFT", 2, 0)
 			end
 			row.name:SetPoint("RIGHT", row.id, "LEFT", -6, 0)
-			if numeric then
+			if entry == "item" then
+				local id, count = ItemParts(value)
+				row.name:SetText(name or format("%s %d", L["Item"], id or 0))
+				row.id:SetText("x" .. (count or 0))
+			elseif numeric then
 				row.name:SetText(name or (entry == "npc" and L["Unknown NPC"] or L["Unknown spell"]))
 				row.id:SetText(value)
 			else
@@ -441,6 +539,14 @@ local function BuildPage(parent, control, onChanged)
 			else
 				ShowPreview(L["No spell with that ID."], nil, true)
 			end
+		elseif entry == "item" then
+			local id = tonumber(text)
+			local name, icon = ItemLabel(id, UpdatePreview)
+			if name or icon then
+				ShowPreview(name or format("%s %d", L["Item"], id), icon)
+			else
+				ShowPreview(L["No item with that ID."], nil, true)
+			end
 		elseif entry == "npc" then
 			local known = NPCNames()[tonumber(text)]
 			ShowPreview(known or L["Any NPC ID works. Its name shows once you add it by targeting."])
@@ -458,13 +564,18 @@ local function BuildPage(parent, control, onChanged)
 			ShowPreview(L["No spell with that ID."], nil, true)
 			return
 		end
+		if entry == "item" and not (C_Item.GetItemInfoInstant(ItemParts(value) or 0)) then
+			ShowPreview(L["No item with that ID."], nil, true)
+			return
+		end
 		if entry == "npc" and name then
 			K.RememberNPCName(value, name)
 			K.RememberNPCDisplay(value, "target")
 		end
-		local list = Parse(GUI.GetValue(control.path), entry)
+		local list = Parse(ReadText(control), entry)
 		list[#list + 1] = value
-		-- Parse again to drop a repeat the same way a typed list would.
+		-- Parse again to drop a repeat the same way a typed list would. An item
+		-- already listed keeps its place and takes the new amount.
 		Store(Parse(Join(list), entry))
 		edit:SetText("")
 		ShowPreview("")
@@ -472,13 +583,46 @@ local function BuildPage(parent, control, onChanged)
 
 	local function AddTyped()
 		local text = strmatch(edit:GetText() or "", "^%s*(.-)%s*$")
-		Add(numeric and tonumber(text) or text)
+		if entry == "item" then
+			local id, count = tonumber(text), tonumber(amount:GetText())
+			if not (count and count > 0) then
+				ShowPreview(L["Enter how many to keep."], nil, true)
+				return
+			end
+			Add(id and (id .. ":" .. math.min(count, MAX_ITEM_COUNT)))
+		else
+			Add(numeric and tonumber(text) or text)
+		end
 		edit:ClearFocus()
+		if amount then
+			amount:ClearFocus()
+		end
 	end
 
 	add:SetScript("OnClick", AddTyped)
 	edit:SetScript("OnEnterPressed", AddTyped)
 	edit:SetScript("OnEscapePressed", edit.ClearFocus)
+	if amount then
+		amount:SetScript("OnEnterPressed", AddTyped)
+		amount:SetScript("OnEscapePressed", amount.ClearFocus)
+		edit:SetScript("OnTabPressed", function()
+			amount:SetFocus()
+		end)
+		amount:SetScript("OnTabPressed", function()
+			edit:SetFocus()
+		end)
+		-- An item dropped on the entry box fills in its ID.
+		local function TakeCursorItem()
+			local kind, itemID = GetCursorInfo()
+			if kind == "item" and itemID then
+				ClearCursor()
+				edit:SetText(tostring(itemID))
+				amount:SetFocus()
+			end
+		end
+		edit:SetScript("OnReceiveDrag", TakeCursorItem)
+		edit:HookScript("OnMouseDown", TakeCursorItem)
+	end
 	edit:HookScript("OnTextChanged", UpdatePreview)
 	if target then
 		target:SetScript("OnClick", function()
@@ -612,7 +756,11 @@ function GUI.CreateListButton(parent, control)
 		end
 	end)
 
-	row:SetScript("OnClick", function()
+	row:SetScript("OnClick", function(_, button)
+		-- Right click is the reset, hooked on by AttachTooltip below.
+		if button ~= "LeftButton" then
+			return
+		end
 		local extra = GUI.CreateExtraGUI(control.name, control.label, function(child)
 			BuildPage(child, control, UpdateText)
 		end)

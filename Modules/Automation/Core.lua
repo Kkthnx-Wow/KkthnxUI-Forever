@@ -16,9 +16,28 @@
 		without a reload.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("Automation")
+
+local GetTime = GetTime
+local IsShiftKeyDown = IsShiftKeyDown
+
+-- Holding Shift while a merchant opens leaves selling and repairing to you for
+-- that visit. Both merchant automations ask here, in either order, and the
+-- note in chat is printed once per opening.
+local skipNotedAt
+function Module:MerchantSkipped()
+	if not (C.Automation.ShiftSkipsMerchant and IsShiftKeyDown()) then
+		return false
+	end
+	local now = GetTime()
+	if skipNotedAt ~= now then
+		skipNotedAt = now
+		K.Print(L["Shift held, nothing sold or repaired this visit."])
+	end
+	return true
+end
 
 function Module:OnEnable()
 	-- The small quality-of-life automations share one toggle.
@@ -34,6 +53,9 @@ function Module:OnEnable()
 		end
 		if self.SetupSellJunk then
 			self:SetupSellJunk()
+		end
+		if self.SetupRestock then
+			self:SetupRestock()
 		end
 		if self.SetupAutoAccept then
 			self:SetupAutoAccept()
