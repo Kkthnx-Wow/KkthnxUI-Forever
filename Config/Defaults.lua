@@ -505,9 +505,6 @@ K.ConfigDefaults = {
 		FinderRows = true, -- leader level, level colours, friends, guild and age on group finder rows
 		FinderWhisper = false, -- fill in a request when you whisper a group from the group finder
 		FinderWhisperText = "Hi, level {level} {class} {role} here. Room for me in {activity}?",
-		BoardEnable = true, -- collect group posts from chat for the group board (/kk lfg)
-		BoardSharedChannels = true, -- also read General, Trade and a World channel, not only LookingForGroup
-		BoardMinutes = 15, -- how long a post stays on the board
 		PlayerNotes = true, -- private notes on players, set from their right-click menu
 	},
 
@@ -614,6 +611,8 @@ K.ConfigDefaults = {
 		BlockInvites = false, -- turn away group invites from strangers
 		BlockRequests = false, -- also turn away requests to join your group
 		BlockSharedQuests = false, -- also turn away quests a stranger in your group shares
+		BlockGuildInvites = false, -- turn away guild invites from strangers
+		BlockWhispers = false, -- hide whispers from strangers, /kk whispers lists them
 		QuickDelete = false, -- fill in the typed word on the delete good item dialog
 		LootSparkle = false, -- keep the sparkle on lootable quest items through graphics presets
 		InteractIcons = false, -- the game's interact icons on herbs, ore and objects (Show All)

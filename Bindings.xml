@@ -5,10 +5,6 @@
 	<Binding name="KKUI_SELLJUNK" category="ADDONS">
 		KkthnxUI[1].SellJunkKey()
 	</Binding>
-	<!-- Opens and closes the group board. -->
-	<Binding name="KKUI_LFGBOARD" category="ADDONS">
-		KkthnxUI[1].ToggleLFGBoard()
-	</Binding>
 	<!-- Hunter aspects, one per aspect in the aspect bar's order (AspectBar.lua). -->
 	<Binding name="CLICK KKUI_AspectButton1:LeftButton" category="ADDONS" />
 	<Binding name="CLICK KKUI_AspectButton2:LeftButton" category="ADDONS" />

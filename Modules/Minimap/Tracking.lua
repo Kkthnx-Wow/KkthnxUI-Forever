@@ -7,7 +7,7 @@
 		descriptor API. Left-click still pings the map.
 -----------------------------------------------------------------------------]]
 
-local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
+local K = KkthnxUI[1]
 
 local Module = K:GetModule("Minimap")
 
@@ -60,9 +60,6 @@ local function BuildMenu(_, root)
 			ToggleTimeManager()
 		end
 	end)
-	if C.GroupTools.BoardEnable and K.ToggleLFGBoard then
-		root:CreateButton(L["Group Board"], K.ToggleLFGBoard)
-	end
 end
 
 -- Right-click opens our context menu, left-click pings as normal.

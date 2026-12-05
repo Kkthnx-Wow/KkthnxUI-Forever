@@ -12,6 +12,13 @@
 		or listing, since those invites come from strangers on purpose.
 
 		Quests a stranger in your group shares can be turned away as well.
+
+		Guild invites and whispers from strangers can be stopped too, each on its
+		own option. A guild invite carries only the inviter's name, so it is
+		matched by first name against your friends, your Battle.net friends'
+		characters and anyone you whispered this session. A whisper carries a
+		GUID and gets the same check as a group invite, plus group members and
+		anyone you whispered first. Hidden whispers are kept for /kk whispers.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -23,7 +30,17 @@ local UnitGUID = UnitGUID
 local UnitIsPlayer = UnitIsPlayer
 local UnitName = UnitName
 local DeclineQuest = _G.DeclineQuest
+local Ambiguate = Ambiguate
+local C_Timer = C_Timer
+local date = date
 local format = string.format
+local lower = string.lower
+local match = string.match
+local select = select
+local time = time
+local tremove = table.remove
+local type = type
+local wipe = wipe
 
 -- A group finder invite comes from a stranger by design, so while you have an
 -- application out or a listing of your own, nothing is turned away.
@@ -91,4 +108,240 @@ function Module:SetupBlockInvites()
 	self:RegisterEvent("PARTY_INVITE_REQUEST", OnInvite)
 	self:RegisterEvent("GROUP_INVITE_CONFIRMATION", OnRequest)
 	self:RegisterEvent("QUEST_DETAIL", OnQuestDetail)
+end
+
+-- ---------------------------------------------------------------------------
+-- Guild invites and whispers from strangers
+-- ---------------------------------------------------------------------------
+
+-- First name only, in lower case. A Forever name can carry a surname and a
+-- realm, and the formats differ between events, so names are compared on the
+-- part they all share. A stranger with a friend's first name gets through, a
+-- friend is never turned away.
+local function FirstName(name)
+	if type(name) ~= "string" or IsSecret(name) then
+		return nil
+	end
+	local first = match(name, "^[^%s%-]+")
+	return first and lower(first)
+end
+
+-- People you whispered this session, so their answers and their guild invites
+-- come through. Bounded by the number of people you write to.
+local whisperedName, whisperedFirst, whisperedGUID = {}, {}, {}
+
+local function OnWhisperSent(_, _, ...)
+	local target, guid = select(2, ...), select(12, ...)
+	if type(target) == "string" and not IsSecret(target) then
+		whisperedName[lower(target)] = true
+		local first = FirstName(target)
+		if first then
+			whisperedFirst[first] = true
+		end
+	end
+	if type(guid) == "string" and not IsSecret(guid) and guid ~= "" then
+		whisperedGUID[guid] = true
+	end
+end
+
+local watchingOutgoing = false
+local function WatchOutgoing(module)
+	if not watchingOutgoing then
+		watchingOutgoing = true
+		module:RegisterEvent("CHAT_MSG_WHISPER_INFORM", OnWhisperSent)
+	end
+end
+
+-- Someone you whispered, a friend, or a Battle.net friend playing WoW right now,
+-- with this first name.
+local function IsKnownFirstName(first)
+	if whisperedFirst[first] then
+		return true
+	end
+	local friends = C_FriendList
+	for i = 1, friends.GetNumFriends() or 0 do
+		local info = friends.GetFriendInfoByIndex(i)
+		if info and FirstName(info.name) == first then
+			return true
+		end
+	end
+	local battleNet = C_BattleNet
+	for i = 1, BNGetNumFriends() or 0 do
+		for j = 1, battleNet.GetFriendNumGameAccounts(i) or 0 do
+			local game = battleNet.GetFriendGameAccountInfo(i, j)
+			if game and game.clientProgram == _G.BNET_CLIENT_WOW and FirstName(game.characterName) == first then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- The game's invite window declines when it hides without an accept, so hiding
+-- it turns the invite away through the game's own path. This runs a frame after
+-- the invite, so the window has seen the event whichever of us heard it first.
+-- With no window up, the invite is declined directly.
+local function DeclineGuildInvite()
+	local frame = _G.GuildInviteFrame
+	if frame and frame:IsShown() then
+		frame:Hide()
+	else
+		_G.DeclineGuild()
+	end
+end
+
+-- The invite gives only the inviter's name. A name that cannot be read is left
+-- for you to decide.
+local function OnGuildInvite(_, _, inviter, guildName)
+	if not C.QoL.BlockGuildInvites then
+		return
+	end
+	local first = FirstName(inviter)
+	if not first or IsKnownFirstName(first) then
+		return
+	end
+	C_Timer.After(0, DeclineGuildInvite)
+	if type(guildName) ~= "string" or IsSecret(guildName) or guildName == "" then
+		guildName = UNKNOWN
+	end
+	K.Print(format(L["Declined a guild invite from %s to %s."], Ambiguate(inviter, "none"), guildName))
+end
+
+local whisperBlocking = false
+
+-- Friends, Battle.net friends, guild members, group members and anyone you
+-- whispered get through. So does everyone while you have a group finder
+-- application or listing, since its leaders and applicants are strangers on
+-- purpose. A GM, and a sender that cannot be read, always get through.
+local function IsStrangerWhisper(sender, flags, guid)
+	if flags == "GM" or flags == "DEV" then
+		return false
+	end
+	if type(sender) ~= "string" or IsSecret(sender) or type(guid) ~= "string" or IsSecret(guid) or guid == "" then
+		return false
+	end
+	if guid == UnitGUID("player") or whisperedGUID[guid] or whisperedName[lower(sender)] then
+		return false
+	end
+	if K.IsKnownPlayer(guid) then
+		return false
+	end
+	-- Your home group and a group the game made are asked apart. With no category
+	-- only the active one is checked, which in a dungeon finder group would miss
+	-- your own party.
+	local party = C_PartyInfo
+	local inGroup = party and party.IsGUIDInGroup
+	if inGroup and (inGroup(guid, _G.LE_PARTY_CATEGORY_HOME) or inGroup(guid, _G.LE_PARTY_CATEGORY_INSTANCE)) then
+		return false
+	end
+	return not UsingGroupFinder()
+end
+
+-- Every chat window that shows whispers runs the filter and our own listeners
+-- ask as well, so the answer is kept per line and every caller gets the same.
+local VERDICT_MAX = 50
+local verdicts, verdictCount = {}, 0
+
+-- True when this whisper is from a stranger and is being hidden. Takes the
+-- event and its payload as the game sends them, so any whisper listener can
+-- stay quiet for a line the chat never shows.
+function K.HidesWhisper(event, ...)
+	if not (whisperBlocking and C.QoL.BlockWhispers) or event ~= "CHAT_MSG_WHISPER" then
+		return false
+	end
+	local lineID = select(11, ...)
+	if lineID ~= nil and IsSecret(lineID) then
+		lineID = nil
+	end
+	if lineID and verdicts[lineID] ~= nil then
+		return verdicts[lineID]
+	end
+	local verdict = IsStrangerWhisper(select(2, ...), select(6, ...), select(12, ...))
+	if lineID then
+		if verdictCount >= VERDICT_MAX then
+			wipe(verdicts)
+			verdictCount = 0
+		end
+		verdicts[lineID] = verdict
+		verdictCount = verdictCount + 1
+	end
+	return verdict
+end
+
+local HIDDEN_MAX = 20 -- newest hidden whispers kept for /kk whispers
+local NOTICE_QUIET = 60 -- seconds between notices, so a wave of spam is one line
+local hidden = {}
+local noticeOpen, noticeCount = false, 0
+
+local function FlushNotice()
+	if noticeCount == 0 then
+		noticeOpen = false
+		return
+	end
+	if noticeCount == 1 then
+		K.Print(format(L["Hid 1 more whisper from a stranger. Type %s to read it."], "/kk whispers"))
+	else
+		K.Print(format(L["Hid %d more whispers from strangers. Type %s to read them."], noticeCount, "/kk whispers"))
+	end
+	noticeCount = 0
+	C_Timer.After(NOTICE_QUIET, FlushNotice)
+end
+
+-- The first hidden whisper is named at once. Any more within the quiet time
+-- are counted into one line when it ends.
+local function RememberHidden(sender, text)
+	if type(text) ~= "string" or IsSecret(text) then
+		text = ""
+	end
+	hidden[#hidden + 1] = { when = time(), sender = sender, text = text }
+	if #hidden > HIDDEN_MAX then
+		tremove(hidden, 1)
+	end
+	if noticeOpen then
+		noticeCount = noticeCount + 1
+		return
+	end
+	noticeOpen = true
+	K.Print(format(L["Hid a whisper from %s, who is not a friend. Type %s to read hidden whispers."], Ambiguate(sender, "none"), "/kk whispers"))
+	C_Timer.After(NOTICE_QUIET, FlushNotice)
+end
+
+-- Once per whisper, unlike the filter, which runs once per chat window.
+local function OnWhisper(_, event, ...)
+	if K.HidesWhisper(event, ...) then
+		RememberHidden(select(2, ...), (...))
+	end
+end
+
+local function WhisperFilter(_, event, ...)
+	return K.HidesWhisper(event, ...)
+end
+
+-- /kk whispers lists what was hidden this session, oldest first. Names are
+-- player links, so you can whisper back, and a reply lets that player through.
+function Module:ShowHiddenWhispers()
+	if #hidden == 0 then
+		K.Print(L["No whispers have been hidden this session."])
+		return
+	end
+	K.Print(L["Whispers hidden this session, oldest first."])
+	local GetPlayerLink = _G.GetPlayerLink
+	for i = 1, #hidden do
+		local entry = hidden[i]
+		local display = "[" .. Ambiguate(entry.sender, "none") .. "]"
+		local name = GetPlayerLink and GetPlayerLink(entry.sender, display) or display
+		K.PrintRaw(format("%s %s %s", K.ColorText("muted", date("%H:%M", entry.when)), name, entry.text))
+	end
+end
+
+function Module:SetupBlockGuildInvites()
+	WatchOutgoing(self)
+	self:RegisterEvent("GUILD_INVITE_REQUEST", OnGuildInvite)
+end
+
+function Module:SetupBlockWhispers()
+	WatchOutgoing(self)
+	whisperBlocking = true
+	self:RegisterEvent("CHAT_MSG_WHISPER", OnWhisper)
+	ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_WHISPER", WhisperFilter)
 end

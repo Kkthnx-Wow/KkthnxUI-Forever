@@ -53,9 +53,13 @@ local function CanInvite()
 	return IsInRaid() and UnitIsGroupAssistant("player")
 end
 
-local function OnWhisper(_, _, message, sender)
+local function OnWhisper(_, event, message, sender, ...)
 	local db = C.Automation
 	if not db.WhisperInvite or not message or not sender then
+		return
+	end
+	-- A whisper hidden as a stranger's is ignored, keyword or not.
+	if K.HidesWhisper(event, message, sender, ...) then
 		return
 	end
 	if IsSecret(message) or IsSecret(sender) then

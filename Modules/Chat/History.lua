@@ -24,8 +24,6 @@ local next = next
 local type = type
 local wipe = wipe
 local tremove = table.remove
-local UnitName = UnitName
-local GetRealmName = GetRealmName
 local GetServerTime = GetServerTime
 local GetCVarBool = GetCVarBool
 local IsSecret = K.IsSecret
@@ -41,15 +39,7 @@ local restoring = false -- replayed lines must not be captured again
 -- Saved under the character key. The old "FirstName - Realm" key was shared by
 -- every character with that first name on Forever, so one saw the other's chat.
 -- An entry still under it is dropped, since it may belong to another character.
-local function CharKey(db)
-	local key = K.GetCharKey()
-	local name = UnitName("player")
-	local old = name and (name .. " - " .. (GetRealmName() or ""))
-	if old and old ~= key then
-		db[old] = nil
-	end
-	return key
-end
+local CharKey = K.DropLegacyCharEntry
 
 -- Only keep genuine player chat. Those lines carry a player or Battle.net link.
 -- System, loot, and combat text do not, so this keeps the log clean on its own.

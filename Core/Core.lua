@@ -58,6 +58,14 @@ SlashCmdList.KKTHNXUI = function(msg)
 		return
 	end
 
+	if word == "whispers" then
+		local qol = K:GetModule("QoL", true)
+		if qol and qol.ShowHiddenWhispers then
+			qol:ShowHiddenWhispers()
+		end
+		return
+	end
+
 	if word == "note" then
 		if K.PlayerNotes then
 			K.PlayerNotes:Command(rest)
@@ -166,11 +174,6 @@ SlashCmdList.KKTHNXUI = function(msg)
 		local afk = K:GetModule("AFKScreen", true)
 		if afk and afk.ToggleTest then
 			afk:ToggleTest()
-		end
-		return
-	elseif msg == "lfg" or msg == "board" then
-		if K.ToggleLFGBoard then
-			K.ToggleLFGBoard()
 		end
 		return
 	elseif msg == "buffs" then

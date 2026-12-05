@@ -818,6 +818,9 @@ function Module:CreateCopyWindow()
 	K.CreateBackground(frame, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.95)
 	K.CreateBorder(frame)
 	frame:Hide()
+	-- Escape closes it while the text box is not focused. The box handles Escape
+	-- itself while it is.
+	_G.tinsert(_G.UISpecialFrames, "KKUI_ChatCopy")
 
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -4, -4)
@@ -1446,7 +1449,10 @@ function Module:OnEnable()
 		local constants = _G.ChatFrameConstants
 		local gameQuiet = constants and constants.WhisperSoundAlertCooldown or 300
 		local lastPlay, lastWhisper = 0, nil
-		local function OnWhisper()
+		local function OnWhisper(_, event, ...)
+			if K.HidesWhisper(event, ...) then
+				return
+			end
 			local now = GetTime()
 			local gameChimes = (not lastWhisper or now > lastWhisper + gameQuiet) and GetCVarBool("Sound_EnableSFX")
 			lastWhisper = now

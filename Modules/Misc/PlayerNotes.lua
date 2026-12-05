@@ -4,14 +4,12 @@
 	Purpose:
 		A private note on any player, kept for every character on the account.
 
-		Setting one. Right-click a player on a unit frame, a name in chat, the
-		friends or guild list, or a post on the group board, then Set Note.
-		/kk note does the same for your target, /kk note Name Surname for anyone.
-		Saving an empty note removes it.
+		Setting one. Right-click a player on a unit frame, a name in chat, or the
+		friends or guild list, then Set Note. /kk note does the same for your
+		target, /kk note Name Surname for anyone. Saving an empty note removes it.
 
-		Seeing one. A Note line on the player's tooltip, a Note tag and line on
-		the group board, and a Note tag on a group finder row whose leader has
-		one.
+		Seeing one. A Note line on the player's tooltip, and a Note tag on a
+		group finder row whose leader has one.
 
 		Names. Forever has no realms. A player is "Firstname Surname", and chat
 		links hand the same name over as "Firstname-Surname". Both are stored
@@ -171,9 +169,6 @@ function Module.Set(name, text)
 		end
 	else
 		Store(true)[key] = { name = name, text = text, time = time() }
-	end
-	if K.RefreshLFGBoard then
-		K.RefreshLFGBoard()
 	end
 	return true
 end

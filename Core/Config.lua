@@ -181,6 +181,19 @@ function K.MigrateCharEntry(tbl)
 	tbl[legacy] = nil
 end
 
+-- Drops an entry still saved under the old "FirstName - Realm" key and returns
+-- the character key. For data that may belong to another character with the
+-- same first name, so it is removed rather than moved over.
+function K.DropLegacyCharEntry(tbl)
+	local key = GetCharKey()
+	local name = UnitName("player")
+	local old = name and (name .. " - " .. (GetRealmName() or ""))
+	if old and old ~= key then
+		tbl[old] = nil
+	end
+	return key
+end
+
 local activeProfileName
 
 function K:GetActiveProfileName()
@@ -459,6 +472,59 @@ function K:ImportProfile(text, name)
 end
 
 -- ---------------------------------------------------------------------------
+-- Removed features
+-- ---------------------------------------------------------------------------
+
+-- Saved data left by features that were taken out. An option with no default is
+-- kept as it is (see Overlay below) and logout only strips values that match a
+-- default, so without this the old keys would stay in the saved file for good.
+local RETIRED_OPTIONS = {
+	GroupTools = { "BoardEnable", "BoardSharedChannels", "BoardMinutes" },
+}
+local RETIRED_DATA = { "lfgBoard", "lfgBoardWatch", "lfgBoardFilters" }
+local RETIRED_WINDOWS = { "LFGBoard" }
+-- The options window's NEW marks, keyed by path or "label:" plus the label.
+local RETIRED_SEEN = {
+	"GroupTools.BoardEnable",
+	"GroupTools.BoardSharedChannels",
+	"GroupTools.BoardMinutes",
+	"label:Open Group Board",
+}
+
+local function DropRetired(db)
+	for _, key in ipairs(RETIRED_DATA) do
+		db[key] = nil
+	end
+	for _, settings in pairs(db.profiles) do
+		if type(settings) == "table" then
+			for group, keys in pairs(RETIRED_OPTIONS) do
+				local section = settings[group]
+				if type(section) == "table" then
+					for _, key in ipairs(keys) do
+						section[key] = nil
+					end
+				end
+			end
+		end
+	end
+	if type(db.movers) == "table" then
+		for _, store in pairs(db.movers) do
+			if type(store) == "table" then
+				for _, key in ipairs(RETIRED_WINDOWS) do
+					store[key] = nil
+				end
+			end
+		end
+	end
+	local seen = type(db.gui) == "table" and db.gui.seen
+	if type(seen) == "table" then
+		for _, key in ipairs(RETIRED_SEEN) do
+			seen[key] = nil
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------
 -- Setup, called by the engine before any module OnInitialize.
 -- ---------------------------------------------------------------------------
 
@@ -469,6 +535,7 @@ function K:SetupConfig()
 
 	K.MigrateCharEntry(KkthnxUIDB.profileKeys)
 	K.MigrateCharEntry(KkthnxUIDB.installedChars)
+	DropRetired(KkthnxUIDB)
 	for _, saved in pairs(KkthnxUIDB.profiles) do
 		MigrateClassLists(saved)
 	end

@@ -139,6 +139,10 @@ local function Filter(_, event, message, ...)
 	if not C.Chat.KeywordHighlight or type(message) ~= "string" or IsSecret(message) then
 		return false
 	end
+	-- A hidden whisper is never seen, so it neither chimes nor counts.
+	if K.HidesWhisper(event, message, ...) then
+		return false
+	end
 
 	-- Payload after the text. Author is 1, line ID is 10 (see CHAT_MSG_SAY).
 	local author, lineID = select(1, ...), select(10, ...)

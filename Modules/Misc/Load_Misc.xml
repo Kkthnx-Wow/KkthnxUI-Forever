@@ -6,8 +6,6 @@
 	<Script file="GroupTools.lua" />
 	<Script file="PlayerNotes.lua" />
 	<Script file="GroupFinder.lua" />
-	<Script file="LFGBoardParse.lua" />
-	<Script file="LFGBoard.lua" />
 	<Script file="Loot.lua" />
 	<Script file="LootRoll.lua" />
 	<Script file="BugReport.lua" />

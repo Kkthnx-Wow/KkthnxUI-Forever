@@ -14,7 +14,7 @@
 			BossBanner.lua       hide the boss kill banner
 			SecondaryStats.lua   class combat stats readout
 			RareAlert.lua        announce rares that appear on the minimap
-			BlockInvites.lua     turn away group invites from strangers
+			BlockInvites.lua     turn away group and guild invites and whispers from strangers
 			Crosshair.lua        a small crosshair in the middle of the screen
 			QuestAnnounce.lua    tell the group about accepted and finished quests
 			AchievementShot.lua  take a screenshot when an achievement is earned
@@ -178,6 +178,8 @@ local FEATURES = {
 	{ "SecondaryStats", "SetupSecondaryStats" },
 	{ "RareAlert", "SetupRareAlert" },
 	{ "BlockInvites", "SetupBlockInvites" },
+	{ "BlockGuildInvites", "SetupBlockGuildInvites" },
+	{ "BlockWhispers", "SetupBlockWhispers" },
 	{ "Crosshair", "SetupCrosshair" },
 	{ "QuestAnnounce", "SetupQuestAnnounce" },
 	{ "AchievementShot", "SetupAchievementShot" },

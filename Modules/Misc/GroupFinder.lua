@@ -283,7 +283,7 @@ function Module.BuildWhisper(template, level, class, role, activity)
 end
 
 -- The filled in request for an activity name, or nil when the option is off or
--- the text is empty. Also used by the group board's Ask button.
+-- the text is empty.
 function Module.RequestText(activity)
 	local template = C.GroupTools.FinderWhisper and C.GroupTools.FinderWhisperText
 	if not template or template == "" then

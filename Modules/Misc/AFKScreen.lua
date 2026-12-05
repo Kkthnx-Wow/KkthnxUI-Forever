@@ -1071,7 +1071,13 @@ function Module:OnModelChanged()
 	ui.model:RefreshUnit()
 end
 
-function Module:OnChatEvent(event, text, sender, _, _, _, _, _, _, _, _, _, guid)
+function Module:OnChatEvent(event, ...)
+	-- A hidden whisper stays off the away screen too.
+	if K.HidesWhisper(event, ...) then
+		return
+	end
+	local text, sender = ...
+	local guid = select(12, ...)
 	local kind = CHAT_EVENTS[event]
 	if not kind or IsSecret(text) or IsSecret(sender) then
 		return

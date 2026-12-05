@@ -218,13 +218,14 @@ local function BarButton(title, key, tooltip)
 end
 
 -- Generic flyout button. Opens a panel laid out from a fixed control list.
-local function ExtraButton(title, name, controls, tooltip)
+local function ExtraButton(title, name, controls, tooltip, since)
 	return {
 		kind = "extra",
 		label = title,
 		name = name,
 		title = title,
 		tooltip = tooltip,
+		since = since,
 		-- Exposed so the category search can see the settings inside this flyout.
 		searchControls = controls,
 		build = function(child)
@@ -677,7 +678,7 @@ GUI.schema = {
 			{ kind = "header", label = L["Extra Bars"] },
 			ExtraButton(L["Pet Bar"], "ActionBar_PetBar", AuxBarControls("PetBar"), L["The bar for your pet's abilities, shown while you have a controllable pet."]),
 			ExtraButton(L["Stance Bar"], "ActionBar_StanceBar", AuxBarControls("StanceBar"), L["The bar for your stances and forms, shown for classes that have them."]),
-			ExtraButton(L["Aspect Bar"], "ActionBar_AspectBar", AuxBarControls("AspectBar", L["Your hunter aspects on a bar of their own, with the one on you marked. Only the aspects you know are shown. Each aspect has its own key binding, set with /kk bind or the game's key bindings."]), L["Your hunter aspects on a bar of their own, with the one on you marked. Only the aspects you know are shown."]),
+			ExtraButton(L["Aspect Bar"], "ActionBar_AspectBar", AuxBarControls("AspectBar", L["Your hunter aspects on a bar of their own, with the one on you marked. Only the aspects you know are shown. Each aspect has its own key binding, set with /kk bind or the game's key bindings."]), L["Your hunter aspects on a bar of their own, with the one on you marked. Only the aspects you know are shown."], "1.1.6"),
 			ExtraButton(L["Possess Bar"], "ActionBar_PossessBar", AuxBarControls("PossessBar", L["The small bar that appears while you are controlling another unit, such as a mind control or a vehicle eject."]), L["The small bar that appears while you are controlling another unit, such as a mind control or a vehicle eject."]),
 			{ kind = "check", label = L["Enable Extra Buttons"], path = { "ActionBar", "ExtraBar", "Enable" }, reload = true },
 			{ kind = "check", label = L["Quest Item Button"], path = { "ActionBar", "QuestButton", "Enable" }, since = "1.1.2", reload = true, tooltip = L["A button that holds the usable item of the nearest quest in your zone. Set its key under Key Bindings, AddOns, KkthnxUI. Move it in Move UI, and type /kk questtest to preview it."] },
@@ -927,7 +928,7 @@ GUI.schema = {
 		title = L["Cooldowns"],
 		controls = {
 			{ kind = "header", label = L["Cooldown Text"] },
-			{ kind = "check", label = L["Enable Cooldown Text"], path = { "Cooldown", "Enable" }, reload = true, tooltip = L["Show Blizzard's countdown numbers on cooldowns. The game hides cooldown durations from addons, so these native numbers are the only ones that can show it."] },
+			{ kind = "check", label = L["Enable Cooldown Text"], path = { "Cooldown", "Enable" }, reload = true, tooltip = L["Show Blizzard's countdown numbers on cooldowns. The game hides cooldown durations from addons, so these native numbers are the only ones that can show it. Turning this off undoes the change this option made to the game's Show Numbers for Cooldowns setting. If the numbers stay, turn that setting off in the game's Action Bars options."] },
 
 			{ kind = "header", label = L["GCD Bar"] },
 			{ kind = "check", label = L["Enable GCD Bar"], path = { "Misc", "GCDBar" }, reload = true, tooltip = L["A bar tracking the global cooldown, with the icon of the spell that started it."] },
@@ -1196,20 +1197,12 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Group Finder"] },
 			{ kind = "check", label = L["Group Finder Details"], path = { "GroupTools", "FinderRows" }, since = "1.1.6", reload = true, tooltip = L["Show the leader's level on group rows and color every level by how it compares to yours. Groups with your friends or guild members say so, each row shows how long ago it was listed, and a five player group that still needs a role you picked in the group finder says Room for you."] },
-			{ kind = "check", label = L["Whisper Request"], path = { "GroupTools", "FinderWhisper" }, since = "1.1.6", reload = true, tooltip = L["When you press Send Message on a group, or Ask on the group board, fill in the text below. It is only typed into the chat box, you still press Enter to send it."] },
-			{ kind = "check", label = L["Group Board"], path = { "GroupTools", "BoardEnable" }, since = "1.1.6", reload = true, tooltip = L["Gather group posts from chat into a window sorted by dungeon. Open it with /kk lfg, a key binding, or the minimap right-click menu. It collects while closed."] },
-			{ kind = "check", label = L["Read General and Trade"], path = { "GroupTools", "BoardSharedChannels" }, since = "1.1.6", dependsOn = { "GroupTools", "BoardEnable" }, tooltip = L["Also take posts from General, Trade and a channel named World. Off reads only the LookingForGroup channel."] },
-			{ kind = "slider", label = L["Keep Posts For"], path = { "GroupTools", "BoardMinutes" }, min = 5, max = 30, step = 1, since = "1.1.6", dependsOn = { "GroupTools", "BoardEnable" }, tooltip = L["Minutes a post stays on the board. A new post from the same player starts the clock again."] },
-			{ kind = "button", label = L["Open Group Board"], since = "1.1.6", tooltip = L["Also /kk lfg."], onClick = function()
-				if K.ToggleLFGBoard then
-					K.ToggleLFGBoard()
-				end
-			end },
-			{ kind = "check", label = L["Player Notes"], path = { "GroupTools", "PlayerNotes" }, since = "1.1.6", reload = true, tooltip = L["Keep a private note on any player. Right-click them on a unit frame, in chat, in the friends or guild list, or on the group board and pick Set Note, or type /kk note. The note shows on their tooltip, on the group board, and on group finder rows they lead."] },
+			{ kind = "check", label = L["Whisper Request"], path = { "GroupTools", "FinderWhisper" }, since = "1.1.6", reload = true, tooltip = L["When you press Send Message on a group, fill in the text below. It is only typed into the chat box, you still press Enter to send it."] },
 			{ kind = "editbox", label = L["Request Text"], path = { "GroupTools", "FinderWhisperText" }, since = "1.1.6", dependsOn = { "GroupTools", "FinderWhisper" }, tooltip = L["{level}, {class}, {role} and {activity} are filled in for you. Your role comes from the roles picked in the group finder."] },
+			{ kind = "check", label = L["Player Notes"], path = { "GroupTools", "PlayerNotes" }, since = "1.1.6", reload = true, tooltip = L["Keep a private note on any player. Right-click them on a unit frame, in chat, or in the friends or guild list and pick Set Note, or type /kk note. The note shows on their tooltip and on group finder rows they lead."] },
 
 			{ kind = "header", label = L["Pull Command"] },
-			{ kind = "check", label = L["Enable Pull Countdown"], path = { "PullCountdown", "Enable" }, tooltip = L["Announce a pull timer in party/raid chat with /pull [seconds] (alias /pc). A second /pull cancels. Needs a group and no combat."] },
+			{ kind = "check", label = L["Enable Pull Countdown"], path = { "PullCountdown", "Enable" }, reload = true, tooltip = L["Announce a pull timer in party/raid chat with /pull [seconds] (alias /pc). A second /pull cancels. Needs a group and no combat. Off leaves /pull and /pc to the game or another addon."] },
 			{ kind = "slider", label = L["Default Seconds"], path = { "PullCountdown", "Seconds" }, min = 3, max = 30, step = 1, dependsOn = { "PullCountdown", "Enable" }, tooltip = L["Seconds used when you type /pull with no number."] },
 		},
 	},
@@ -1461,6 +1454,8 @@ GUI.schema = {
 			{ kind = "check", label = L["Block Stranger Invites"], path = { "QoL", "BlockInvites" }, reload = true, tooltip = L["Turn away group invites from anyone who is not a friend, Battle.net friend or guild member. Not used while you have a group finder application or listing."] },
 			{ kind = "check", label = L["Block Join Requests"], path = { "QoL", "BlockRequests" }, dependsOn = { "QoL", "BlockInvites" }, tooltip = L["Also turn away requests from strangers to join your group."] },
 			{ kind = "check", label = L["Block Shared Quests"], path = { "QoL", "BlockSharedQuests" }, since = "1.1.2", dependsOn = { "QoL", "BlockInvites" }, tooltip = L["Also turn away quests that a stranger in your group shares with you. Auto quest leaves them alone too."] },
+			{ kind = "check", label = L["Block Stranger Guild Invites"], path = { "QoL", "BlockGuildInvites" }, since = "1.1.6", reload = true, tooltip = L["Turn away guild invites unless the inviter is a friend, a Battle.net friend playing WoW or someone you whispered this session. The invite only names the inviter, so a stranger who shares a friend's first name still gets through."] },
+			{ kind = "check", label = L["Hide Stranger Whispers"], path = { "QoL", "BlockWhispers" }, since = "1.1.6", reload = true, tooltip = L["Hide whispers from anyone who is not a friend, Battle.net friend, guild member, group member or someone you whispered first. GMs always get through, and so does everyone while you have a group finder application or listing. A line in chat says when one was hidden, and /kk whispers shows them. Whisper Invite ignores hidden whispers."] },
 			{ kind = "check", label = L["Trade Partner Info"], path = { "QoL", "TradeInfo" }, since = "1.0.0-beta6", reload = true, tooltip = L["Show under the trade partner's name whether they are a friend, a Battle.net friend, a guild member or a stranger."] },
 
 			{ kind = "header", label = L["Buffs and Reminders"], tab = L["Alerts"] },

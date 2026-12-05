@@ -40,7 +40,6 @@ local tonumber = tonumber
 local CreateFrame = CreateFrame
 local C_Timer = C_Timer
 local hooksecurefunc = hooksecurefunc
-local UnitName = UnitName
 local UnitGUID = UnitGUID
 local UnitLevel = UnitLevel
 local UnitIsPlayer = UnitIsPlayer
@@ -55,7 +54,6 @@ local C_ChatInfo = C_ChatInfo
 local pcall = pcall
 local tostring = tostring
 local wipe = wipe
-local GetRealmName = GetRealmName
 local GetPlayerInfoByGUID = GetPlayerInfoByGUID
 local C_Texture = C_Texture
 local IsSecret = K.IsSecret
@@ -68,15 +66,7 @@ local SENT_LIMIT = 32
 -- Saved under the character key. The old "FirstName - Realm" key was shared by
 -- every character with that first name on Forever. An entry still under it is
 -- dropped, since it may belong to another character.
-local function CharKey(store)
-	local key = K.GetCharKey()
-	local name = UnitName("player")
-	local old = name and (name .. " - " .. (GetRealmName() or ""))
-	if old and old ~= key then
-		store[old] = nil
-	end
-	return key
-end
+local CharKey = K.DropLegacyCharEntry
 
 -- ---------------------------------------------------------------------------
 -- Sent line memory
