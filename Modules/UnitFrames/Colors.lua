@@ -57,6 +57,11 @@ local POWER_INDEX = {
 	ENERGY = Enum.PowerType.Energy,
 }
 
+-- The options have no Hated, Honored or Revered picker. Hated follows Hostile
+-- and the two between follow Friendly, so a changed colour is not left at the
+-- default on those standings. Readers of C.Unitframe.ReactionColors use this too.
+K.ReactionColorFrom = { [1] = 2, [6] = 5, [7] = 5 }
+
 function K.ApplyUnitColors()
 	local db = C.Unitframe
 	if not db then
@@ -77,6 +82,9 @@ function K.ApplyUnitColors()
 	if db.ReactionColors then
 		for i, c in pairs(db.ReactionColors) do
 			colors.reaction[i] = oUF:CreateColor(c[1], c[2], c[3])
+		end
+		for i, from in pairs(K.ReactionColorFrom) do
+			colors.reaction[i] = colors.reaction[from] or colors.reaction[i]
 		end
 	end
 

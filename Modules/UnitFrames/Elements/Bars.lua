@@ -359,6 +359,12 @@ end
 -- Config mode recolours bars by hand, so it needs the same backdrop shading.
 Module.ShadeBar = ShadeBar
 
+local function ThreatChanged(frame, _, unit)
+	if unit == frame.unit and frame.Health then
+		frame.Health:ForceUpdate()
+	end
+end
+
 function Build.Health(self, height)
 	local health = CreateBox(self, height)
 	health:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
@@ -384,6 +390,12 @@ function Build.Health(self, height)
 	end
 
 	self.Health = health
+
+	-- oUF only recolours on health, faction and connection events, so a mob at
+	-- full health that changes aggro would keep its old threat colour.
+	if C.Unitframe.ThreatHealthColor then
+		self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", ThreatChanged)
+	end
 
 	-- Mouseover and target-select highlights framing the health border.
 	if Build.Highlight then

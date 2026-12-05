@@ -39,11 +39,15 @@ local function Update(self)
 	end
 	for i = 1, #element do
 		local container = element[i]
-		pcall(container.SetUnit, container, unit)
-		-- SetUnit to the same token (e.g. "target") is a no-op, so the container
-		-- keeps the previous unit's auras when you retarget. UpdateAllAuras forces
-		-- it to re-read the token's current unit.
-		pcall(container.UpdateAllAuras, container)
+		-- SetUnit to a new token already refreshes everything. SetUnit to the same
+		-- token (e.g. "target") is a no-op, so the container would keep the previous
+		-- unit's auras when you retarget, and UpdateAllAuras forces that re-read.
+		-- Doing both every time read every plate's auras twice on each plate add.
+		if container.GetUnit and container:GetUnit() == unit then
+			pcall(container.UpdateAllAuras, container)
+		else
+			pcall(container.SetUnit, container, unit)
+		end
 	end
 end
 
@@ -123,6 +127,9 @@ function Build.Auras(self, cfg)
 			anchorPoint = "TOPLEFT",
 			growthH = "Right",
 			growthV = "Down",
+			-- The container reads cancel at the top level when it wires the buttons,
+			-- so it has to be here as well as on the slot.
+			cancel = self.unit == "player",
 			slots = { { key = "buffs", filter = "HELPFUL", max = db.NumBuffs, cancel = self.unit == "player" } },
 		})
 		self.KKUI_Buffs = container
@@ -150,8 +157,9 @@ local function GroupDebuffSlots(count)
 end
 
 -- Compact debuff row beside a group frame's health bar. side "right" clears the
--- party portrait, "left" is the default for the raid.
-function Build.GroupDebuffs(self, count, size, side)
+-- party portrait, "left" is the default for the raid. slots replaces the group
+-- filters for frames on enemies, such as the boss frames.
+function Build.GroupDebuffs(self, count, size, side, slots)
 	local spacing = Module.GAP
 	-- The container is a 1 px point the icons flow up from, so it sits on the bar's
 	-- bottom corner. Pinned to the bar's middle, the first row started halfway up
@@ -174,7 +182,7 @@ function Build.GroupDebuffs(self, count, size, side)
 		growthH = growthH,
 		growthV = "Up",
 		dispelBorder = true,
-		slots = GroupDebuffSlots(count),
+		slots = slots or GroupDebuffSlots(count),
 	})
 	self.KKUI_Debuffs = container
 	Track(self, container)

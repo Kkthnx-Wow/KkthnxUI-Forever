@@ -38,7 +38,12 @@ Module.Styles.Boss = function(self)
 	Build.Range(self)
 
 	if cfg.Debuffs then
-		Build.GroupDebuffs(self, 4, cfg.Height - 2)
+		-- A boss is an enemy, so the group row's dispellable and raid-flagged
+		-- filters would leave it empty. It follows the target frame's filter.
+		local onlyMine = C.Unitframe.Auras.OnlyPlayerDebuffs
+		Build.GroupDebuffs(self, 4, cfg.Height - 2, nil, {
+			{ key = "bdebuffs", filter = onlyMine and "HARMFUL|PLAYER" or "HARMFUL", max = 4 },
+		})
 	end
 
 	-- The same top castbar the party uses, with its icon slot on the portrait side.

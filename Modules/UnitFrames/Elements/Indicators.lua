@@ -21,10 +21,6 @@ local oUF = K.oUF
 
 local IsSecret = K.IsSecret
 
--- Enum.LFGRole values, pulled out once. UnitGroupRolesAssignedEnum returns these
--- numbers and oUF passes them straight through to the role PostUpdate.
-local LFG_TANK = Enum.LFGRole and Enum.LFGRole.Tank
-local LFG_HEALER = Enum.LFGRole and Enum.LFGRole.Healer
 local CreateColor = CreateColor
 local DebuffTypeColor = DebuffTypeColor
 local UnitExists = UnitExists
@@ -189,7 +185,7 @@ local UNKNOWN_SCHOOL = CreateColor(1, 1, 1)
 -- reads as a plain string. Implemented as a real oUF element so oUF drives it on
 -- UNIT_AURA and, crucially, re-runs it when a header child is handed a new unit
 -- (otherwise a recycled raid frame keeps the previous member's border colour).
-local function Update(self, _, unit)
+local function Update(self, event, unit)
 	if unit and unit ~= self.unit then
 		return
 	end
@@ -211,6 +207,11 @@ local function Update(self, _, unit)
 		color = color or UNKNOWN_SCHOOL
 	end
 
+	-- Most aura changes on a raid member leave the colour as it was, so only a
+	-- real change, or a forced pass for a frame handed a new unit, repaints.
+	if color == self.__dispelColor and event == "UNIT_AURA" then
+		return
+	end
 	self.__dispelColor = color
 	Module.RefreshHealthBorder(self)
 end
@@ -416,29 +417,14 @@ function Build.GroupIndicators(self, cfg)
 	-- showing, a DPS icon on every damage dealer is pure noise, so that role gets a
 	-- blank atlas.
 	--
-	-- On 12.1.5 and later the role is chosen by the game's own unit frame helper,
-	-- which stays correct when a unit's role is hidden from addons, and it is told
-	-- which art to use per role. The older path hands PostUpdate an Enum.LFGRole
-	-- number from UnitGroupRolesAssignedEnum instead, so that callback is only kept
-	-- for clients without the helper.
+	-- The role is chosen by the game's own unit frame helper, which stays correct
+	-- when a unit's role is hidden from addons, and it is told which art to use
+	-- per role.
 	if not cfg or cfg.RoleIcon ~= false then
 		self.GroupRoleIndicator = Icon(health, 12, "BOTTOMLEFT", health, "BOTTOMLEFT", 1, 1)
 		self.GroupRoleIndicator.tankAtlas = "icons_16x16_tank"
 		self.GroupRoleIndicator.healerAtlas = "icons_16x16_heal"
 		self.GroupRoleIndicator.damageAtlas = ""
-		if not _G.UnitFrameUtil then
-			self.GroupRoleIndicator.PostUpdate = function(element, role)
-				if role == LFG_TANK then
-					element:SetAtlas("icons_16x16_tank")
-					element:Show()
-				elseif role == LFG_HEALER then
-					element:SetAtlas("icons_16x16_heal")
-					element:Show()
-				else
-					element:Hide()
-				end
-			end
-		end
 	end
 	self.RaidRoleIndicator = Icon(health, 11, "BOTTOMRIGHT", health, "BOTTOMRIGHT", -1, 1)
 

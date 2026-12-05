@@ -198,7 +198,8 @@ local ticker
 local function Poll()
 	local any = false
 	for frame in next, frames do
-		if frame:IsShown() and frame.unit then
+		-- IsVisible, not IsShown. A hidden group header leaves its children shown.
+		if frame:IsVisible() and frame.unit then
 			any = true
 			Override(frame)
 		end

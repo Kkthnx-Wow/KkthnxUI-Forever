@@ -355,7 +355,6 @@ function Build.DetachedCastbar(self, key, label, width, height, point, iconSide)
 	holder:SetSize(totalWidth, height)
 
 	local cast = CreateBar(self, {
-		width = width,
 		height = height,
 		iconSide = iconSide or "left",
 		latency = self.unit == "player",

@@ -24,8 +24,12 @@ local oUF = K.oUF
 local CreateFrame = CreateFrame
 local ipairs = ipairs
 local pairs = pairs
+local max = math.max
 local min = math.min
 local ceil = math.ceil
+local floor = math.floor
+local tostring = tostring
+local wipe = wipe
 local IsSecret = K.IsSecret
 
 local MAX_BOSS_FRAMES = MAX_BOSS_FRAMES or 8
@@ -213,13 +217,12 @@ function Module:SpawnUnit(def)
 
 	local point = def.point
 	-- The key is one word (FocusTarget). Spaced out it reads as a name on the mover.
-	local mover = K.CreateMover(frame, def.mover, (def.key:gsub("(%l)(%u)", "%1 %2")), {
+	K.CreateMover(frame, def.mover, (def.key:gsub("(%l)(%u)", "%1 %2")), {
 		point[1], self:ResolveAnchor(point[2]), point[3], point[4], point[5],
 	}, frame:GetWidth(), frame:GetHeight())
 
 	self.frames[def.key] = frame
 	self[def.key] = frame
-	frame.__mover = mover
 
 	-- The portrait box spans the full frame height and wants to be square, which
 	-- we can only do once the real height is known.
@@ -254,7 +257,6 @@ function Module:SpawnBoss()
 		end
 		self.Boss[i] = frame
 	end
-	self.BossHolder = holder
 end
 
 -- Group headers. The child size has to be baked into the secure init snippet
@@ -360,6 +362,43 @@ function Module:SpawnParty()
 	-- Config mode shows five phantom frames from this starting index (player + four).
 	header.__testStart = -4
 	self.Party = header
+
+	if cfg.ShowPets then
+		self:SpawnPartyPets(cfg, width, visibility, header.KKUI_Mover or header)
+	end
+end
+
+-- Pet frames for the party, one column below the party block with their own
+-- mover. The pet header walks the same roster as the party header, so the same
+-- visibility keeps the two in step.
+local PET_HEIGHT = 18
+
+function Module:SpawnPartyPets(cfg, partyWidth, visibility, partyBlock)
+	oUF:SetActiveStyle("KkthnxUI_PartyPet")
+
+	local width = max(60, floor(partyWidth * 0.6))
+	local gap = Module.GAP
+	local header = oUF:SpawnHeader("KKUI_PartyPets", "SecurePartyPetHeaderTemplate",
+		"showPlayer", cfg.ShowPlayer ~= false,
+		"showSolo", cfg.ShowSolo,
+		"showParty", true,
+		"showRaid", false,
+		"xOffset", 0,
+		"yOffset", -gap,
+		"point", "TOP",
+		"sortMethod", "INDEX",
+		"maxColumns", 1,
+		"unitsPerColumn", 5,
+		"columnSpacing", gap,
+		"columnAnchorPoint", "LEFT",
+		"oUF-initialConfigFunction", InitialConfig(width, PET_HEIGHT))
+
+	header:SetSize(width, PET_HEIGHT * 5 + gap * 4)
+	K.CreateMover(header, "PartyPetFrames", "Party Pets", { "TOPLEFT", partyBlock, "BOTTOMLEFT", 0, -24 }, width, header:GetHeight())
+	RegisterStateDriver(header, "visibility", visibility)
+
+	header.__testStart = -4
+	self.PartyPets = header
 end
 
 function Module:SpawnRaid()
@@ -376,8 +415,6 @@ function Module:SpawnRaid()
 	local powerHeight = (mode ~= "None") and (cfg.PowerHeight or 0) or 0
 	local gap = powerHeight > 0 and (cfg.PowerGap or 6) or 0
 	local height = cfg.Height + gap + powerHeight
-	-- A single header lays out every group into columns via maxColumns/groupBy,
-	-- which is simpler and more reliable than anchoring eight separate headers.
 	local cols = min(cfg.GroupsPerRow, 8)
 
 	-- How the columns are keyed. GROUP keeps raid groups together (the classic
@@ -397,9 +434,6 @@ function Module:SpawnRaid()
 	-- sorted list. Off keeps each raid group as its own column of five. Class and
 	-- role grouping have no per-group meaning, so they force raid-wide on.
 	local raidWide = cfg.RaidWide or groupByCfg ~= "GROUP"
-	local perColumn = raidWide and ceil(40 / cols) or 5
-	local maxColumns = raidWide and cols or 8
-	local rows = raidWide and perColumn or 5
 
 	-- Growth. Which corner the grid builds from. All four keep vertical columns, so
 	-- only the anchor point, the column direction, and the vertical step change.
@@ -415,10 +449,20 @@ function Module:SpawnRaid()
 
 	-- Order within a column. Ascending (index order) or descending (reversed).
 	local sortDir = cfg.SortDirection == "DESC" and "DESC" or "ASC"
+	local sortMethod = cfg.SortBy == "NAME" and "NAME" or "INDEX"
 
-	-- Single header, all groups. Vertical layout, units stack along a column, so the
-	-- per-unit offset is vertical only (xOffset 0) and columnSpacing opens the gap
-	-- between columns. A non-zero xOffset here staggers every frame sideways.
+	if not raidWide then
+		self:SpawnRaidGroups(cfg, cols, height, spacing, yOffset, orient, sortMethod, sortDir)
+		return
+	end
+
+	local perColumn = ceil(40 / cols)
+	local rows = perColumn
+
+	-- Single header, the whole raid as one sorted list. Vertical layout, units
+	-- stack along a column, so the per-unit offset is vertical only (xOffset 0) and
+	-- columnSpacing opens the gap between columns. A non-zero xOffset here
+	-- staggers every frame sideways.
 	local header = oUF:SpawnHeader("KKUI_Raid", nil,
 		"showPlayer", true,
 		"showParty", true,
@@ -429,9 +473,9 @@ function Module:SpawnRaid()
 		"point", orient.point,
 		"groupBy", groupBy,
 		"groupingOrder", groupingOrder,
-		"sortMethod", cfg.SortBy == "NAME" and "NAME" or "INDEX",
+		"sortMethod", sortMethod,
 		"sortDir", sortDir,
-		"maxColumns", maxColumns,
+		"maxColumns", cols,
 		"unitsPerColumn", perColumn,
 		"columnSpacing", spacing,
 		"columnAnchorPoint", orient.column,
@@ -444,30 +488,107 @@ function Module:SpawnRaid()
 	RegisterStateDriver(header, "visibility", "[group:raid] show; hide")
 
 	-- Config mode shows the full configured grid as phantom frames.
-	header.__testStart = -(min(40, maxColumns * perColumn) + 1)
-	self.Raid = header
+	header.__testStart = -(min(40, cols * perColumn) + 1)
+	self.RaidHeaders = { header }
+end
 
-	-- Column labels only make sense keyed by group. Under class or role grouping a
-	-- column no longer maps to a raid group, so the numbers would lie.
-	if cfg.ShowGroupNumber and groupByCfg == "GROUP" and not raidWide then
-		self:BuildRaidGroupLabels(header, cols, cfg.Width, spacing)
+-- Room a group number takes beside its group, the label plus its gap.
+local LABEL_ROOM = 16
+
+-- Where group g sits in the grid of groups. Groups fill a row of `cols` group
+-- columns, then start the next row. Returns the slot's left edge and its start
+-- edge measured from the holder's top (growing down) or bottom (growing up).
+function Module.RaidGroupSlot(g, cols, width, spacing, groupHeight, rowGap, leftToRight)
+	local index = g - 1
+	local col = index % cols
+	local row = floor(index / cols)
+	if not leftToRight then
+		col = cols - 1 - col
+	end
+	return col * (width + spacing), row * (groupHeight + rowGap)
+end
+
+-- One secure header per raid group. A single header fills its columns five at a
+-- time in roster order and never starts a new column where a group ends, so with
+-- part-full groups players from two groups shared a column and the numbers above
+-- them were wrong. A header per group keeps every group in its own column, in a
+-- fixed spot, with open slots left open.
+function Module:SpawnRaidGroups(cfg, cols, height, spacing, yOffset, orient, sortMethod, sortDir)
+	local width = cfg.Width
+	local labels = cfg.ShowGroupNumber
+	local groupHeight = height * 5 + spacing * 4
+	local labelRoom = labels and LABEL_ROOM or 0
+	local rowGap = spacing + labelRoom
+	local groupRows = ceil(8 / cols)
+	local holderWidth = cols * width + (cols - 1) * spacing
+	-- The first row's numbers get room inside the holder too, so the mover box
+	-- covers them and dragging it places the whole block.
+	local holderHeight = labelRoom + groupRows * groupHeight + (groupRows - 1) * rowGap
+	local down = orient.point == "TOP"
+	local leftToRight = orient.column == "LEFT"
+	local edge = down and "TOPLEFT" or "BOTTOMLEFT"
+
+	-- A plain frame the mover places. The headers hang inside it in a fixed grid.
+	local holder = CreateFrame("Frame", "KKUI_RaidHolder", UIParent)
+	holder:SetSize(holderWidth, holderHeight)
+	K.CreateMover(holder, "RaidFrames", "Raid", { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, holderWidth, holderHeight)
+
+	local headers = {}
+	for g = 1, 8 do
+		local header = oUF:SpawnHeader("KKUI_RaidGroup" .. g, nil,
+			"showPlayer", true,
+			"showParty", true,
+			"showRaid", true,
+			"showSolo", false,
+			"groupFilter", tostring(g),
+			"xOffset", 0,
+			"yOffset", yOffset,
+			"point", orient.point,
+			"sortMethod", sortMethod,
+			"sortDir", sortDir,
+			"maxColumns", 1,
+			"unitsPerColumn", 5,
+			"columnSpacing", spacing,
+			"columnAnchorPoint", orient.column,
+			"oUF-initialConfigFunction", InitialConfig(width, height))
+		header:SetSize(width, groupHeight)
+
+		local x, offset = Module.RaidGroupSlot(g, cols, width, spacing, groupHeight, rowGap, leftToRight)
+		offset = offset + labelRoom
+		header:ClearAllPoints()
+		header:SetPoint(edge, holder, edge, x, down and -offset or offset)
+		RegisterStateDriver(header, "visibility", "[group:raid] show; hide")
+		-- Config mode shows the group's full five as phantom frames.
+		header.__testStart = -4
+		header.__raidGroup = g
+		headers[g] = header
+	end
+	self.RaidHeaders = headers
+
+	if labels then
+		self:BuildRaidGroupLabels(holder, cols, width, spacing, groupHeight, rowGap, labelRoom, down, leftToRight)
 	end
 end
 
--- A small numbered label above each column, since with one combined header every
--- raid group lands in its own column. Labels only show for groups that actually
--- have members, refreshed on roster changes.
-function Module:BuildRaidGroupLabels(header, cols, width, spacing)
+-- The group number beside the start of each group, on the side its frames grow
+-- from. Shown only for groups that have members, refreshed on roster changes.
+function Module:BuildRaidGroupLabels(holder, cols, width, spacing, groupHeight, rowGap, top, down, leftToRight)
 	local labels = {}
-	for i = 1, cols do
-		local fs = header:CreateFontString(nil, "OVERLAY")
+	for g = 1, 8 do
+		local fs = holder:CreateFontString(nil, "OVERLAY")
 		K.SetFont(fs, 12, K.FontOutlineStyle())
 		fs:SetTextColor(K.Colors.info[1], K.Colors.info[2], K.Colors.info[3])
-		fs:SetText(i)
-		local x = (i - 1) * (width + spacing) + width * 0.5
-		fs:SetPoint("BOTTOM", header, "TOPLEFT", x, 3)
+		fs:SetText(g)
+		local x, offset = Module.RaidGroupSlot(g, cols, width, spacing, groupHeight, rowGap, leftToRight)
+		x = x + width * 0.5
+		offset = offset + top
+		if down then
+			fs:SetPoint("BOTTOM", holder, "TOPLEFT", x, -offset + 3)
+		else
+			fs:SetPoint("TOP", holder, "BOTTOMLEFT", x, offset - 3)
+		end
 		fs:Hide()
-		labels[i] = fs
+		labels[g] = fs
 	end
 	self.raidGroupLabels = labels
 
@@ -476,24 +597,27 @@ function Module:BuildRaidGroupLabels(header, cols, width, spacing)
 	self:UpdateRaidGroupLabels()
 end
 
+local occupied = {}
+
 function Module:UpdateRaidGroupLabels()
 	local labels = self.raidGroupLabels
 	if not labels then
 		return
 	end
 
-	-- Find the highest occupied raid subgroup so empty trailing labels stay hidden.
-	local used = 0
+	wipe(occupied)
 	local members = IsInRaid() and GetNumGroupMembers() or 0
 	for i = 1, members do
 		local _, _, subgroup = GetRaidRosterInfo(i)
-		if subgroup and subgroup > used then
-			used = subgroup
+		if subgroup and not IsSecret(subgroup) then
+			occupied[subgroup] = true
 		end
 	end
 
-	for i, fs in ipairs(labels) do
-		fs:SetShown(i <= used)
+	-- Test mode fills every group, so every number shows with it.
+	local all = self.testMode
+	for g, fs in ipairs(labels) do
+		fs:SetShown(all or occupied[g] == true)
 	end
 end
 
@@ -501,8 +625,11 @@ end
 -- Disable the Blizzard raid / party compact frames
 -- ---------------------------------------------------------------------------
 -- oUF:DisableBlizzard only handles the party unit frames, not the compact raid
--- container. Turn the raid profile off through its own setting (the sanctioned,
--- taint-safe path) and park the manager offscreen. Out of combat only.
+-- container. Its events are cut and it is parked on a hidden parent, both
+-- widget calls, so nothing of Blizzard's runs from here. Out of combat only.
+-- Each stock frame goes only when ours replaces it, so party frames alone leave
+-- Blizzard's raid frames working in a raid, and raid frames alone leave its
+-- party frames.
 
 function Module:DisableBlizzardRaid()
 	if InCombatLockdown() then
@@ -511,16 +638,19 @@ function Module:DisableBlizzardRaid()
 
 	local hidden = K.HiddenParent
 
-	if CompactPartyFrame then
+	if C.Unitframe.Party.Enable and CompactPartyFrame then
 		CompactPartyFrame:UnregisterAllEvents()
 	end
-
-	-- Ask the raid profile to stay hidden (harmless if the API is gone), then
-	-- reparent the actual container and manager to a hidden frame. A hidden
-	-- parent keeps them invisible even when Blizzard calls Show on them later.
-	if CompactRaidFrameManager_SetSetting then
-		CompactRaidFrameManager_SetSetting("IsShown", "0")
+	if not C.Unitframe.Raid.Enable then
+		return
 	end
+
+	-- Reparent the container and manager to a hidden frame, which keeps them
+	-- invisible even when Blizzard calls Show on them later. The raid profile's
+	-- IsShown setting is not used: CompactRaidFrameManager_SetSetting run from
+	-- here wrote container.enabled under our taint, and Blizzard reads that on
+	-- every roster change before showing or hiding the protected container,
+	-- which a raid roster change in combat would block.
 	if CompactRaidFrameContainer then
 		CompactRaidFrameContainer:UnregisterAllEvents()
 		CompactRaidFrameContainer:SetParent(hidden)

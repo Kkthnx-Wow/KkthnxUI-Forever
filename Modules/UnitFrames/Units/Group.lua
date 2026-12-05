@@ -16,6 +16,7 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
 
+local UnitGroupRolesAssigned = UnitGroupRolesAssigned
 local UnitPowerType = UnitPowerType
 local IsSecret = K.IsSecret
 
@@ -37,6 +38,18 @@ local function RaidHealthFill(self, powerShown)
 	end
 end
 
+-- Show or hide the raid power bar and refit health around it. Power PostUpdate
+-- runs on every power event, and the refit re-anchors health, so it only does
+-- that work when the answer actually changes.
+local function SetRaidPowerShown(self, power, shown)
+	if power.__shown == shown then
+		return
+	end
+	power.__shown = shown
+	power:SetShown(shown)
+	RaidHealthFill(self, shown)
+end
+
 -- Mana-only mode. Show the power bar for mana users and let health fill for the
 -- rest. Fires from oUF's power PostUpdate, so it tracks form and unit changes.
 -- Enum.PowerType.Mana is 0, the type is guarded in case it ever reads secret.
@@ -50,14 +63,27 @@ local function ManaPowerPostUpdate(power, unit)
 	-- before ever reaching the check. Matches the nameplate caster test.
 	local ptype = unit and UnitPowerType(unit)
 	local isMana = ptype ~= nil and not IsSecret(ptype) and ptype == 0
-	-- This runs on every power event, and the layout below re-anchors health, so it
-	-- only does that work when the answer actually changes.
-	if power.__isMana == isMana then
+	SetRaidPowerShown(self, power, isMana)
+end
+
+-- Healers-only mode. Same idea keyed on the assigned role, so healers keep their
+-- mana bar and everyone else gets the full height for health. The role can read
+-- secret when the unit's identity is restricted, which counts as not a healer.
+local function HealerPowerPostUpdate(power, unit)
+	local self = power.__owner
+	if not self then
 		return
 	end
-	power.__isMana = isMana
-	power:SetShown(isMana)
-	RaidHealthFill(self, isMana)
+	local role = unit and UnitGroupRolesAssigned(unit)
+	local isHealer = role ~= nil and not IsSecret(role) and role == "HEALER"
+	SetRaidPowerShown(self, power, isHealer)
+end
+
+-- A role change fires no power event, so ask the power bar to run again.
+local function HealerRoleRefresh(self)
+	if self.Power and self.unit then
+		self.Power:ForceUpdate()
+	end
 end
 
 Module.Styles.Party = function(self)
@@ -122,6 +148,10 @@ Module.Styles.Raid = function(self)
 		RaidHealthFill(self, true)
 		if mode == "Mana" then
 			self.Power.PostUpdate = ManaPowerPostUpdate
+		elseif mode == "Healer" then
+			self.Power.PostUpdate = HealerPowerPostUpdate
+			self:RegisterEvent("PLAYER_ROLES_ASSIGNED", HealerRoleRefresh, true)
+			self:RegisterEvent("GROUP_ROSTER_UPDATE", HealerRoleRefresh, true)
 		end
 	else
 		RaidHealthFill(self, false)
@@ -143,4 +173,16 @@ Module.Styles.Raid = function(self)
 	if cfg.Debuffs then
 		Build.RaidDebuffs(self, 3, cfg.DebuffSize or 16)
 	end
+end
+
+-- Party pets. A thin bar with the name on it, no power and no auras, since the
+-- point is seeing at a glance which pet is in trouble.
+Module.Styles.PartyPet = function(self)
+	Module.EnableInteraction(self, "partypet")
+
+	Build.Health(self)
+	RaidHealthFill(self, false)
+	Build.NameCenter(self, 9, 0, "[kkui:namecolor][kkui:nameshort]")
+	Build.Indicators(self, 10)
+	Build.Range(self)
 end

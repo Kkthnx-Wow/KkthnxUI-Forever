@@ -65,7 +65,7 @@ oUF.Tags.Methods["kkui:namecolor"] = function(unit)
 		-- The class token can be a Midnight secret value, which cannot be used as
 		-- a table key. Fall back to the client's own class color lookup.
 		local _, class = UnitClass(unit)
-		if issecretvalue(class) then
+		if IsSecret(class) then
 			color = C_ClassColor.GetClassColor(class)
 		elseif class then
 			color = oUF.colors.class[class]
