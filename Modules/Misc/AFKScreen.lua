@@ -236,10 +236,10 @@ local ticker, retryTimer
 local messageCount = 0
 local lastClock
 
--- This session's numbers (see the header). lastXP, lastMax and lastLevel are
--- the experience as last seen, to count what each update adds.
+-- This session's numbers (see the header). countXP turns each experience
+-- update into what it added (K.NewXPCounter).
 local session
-local lastXP, lastMax, lastLevel = 0, 1, 0
+local countXP
 
 -- ---------------------------------------------------------------------------
 -- Helpers
@@ -356,7 +356,9 @@ local function LoginMoment()
 end
 
 local function StartSession()
-	lastXP, lastMax, lastLevel = UnitXP("player") or 0, UnitXPMax("player") or 1, UnitLevel("player")
+	local level = UnitLevel("player")
+	countXP = K.NewXPCounter()
+	countXP(level, UnitXP("player") or 0, UnitXPMax("player") or 1)
 	local db = _G.KkthnxUIDB
 	local guid = UnitGUID("player")
 	local moment = LoginMoment()
@@ -369,7 +371,7 @@ local function StartSession()
 		guid = guid,
 		moment = moment,
 		money = GetMoney(),
-		level = lastLevel,
+		level = level,
 		xp = 0,
 		quests = 0,
 		deaths = 0,
@@ -1100,21 +1102,13 @@ function Module:OnChatEvent(event, text, sender, _, _, _, _, _, _, _, _, _, guid
 	AddLine(prefix, name, text, r, g, b)
 end
 
--- Counts what each update adds. On a level up the rest of the old level is
--- added, then the new level's progress. Two levels from one reward would miss
--- the level between, which the game does not report.
+-- Counts what each update adds, right across a level up. Two levels from one
+-- reward would miss the level between, which the game does not report.
 function Module:OnXPUpdate(_, unit)
-	if unit ~= "player" then
+	if unit ~= "player" or not (countXP and session) then
 		return
 	end
-	local level, current, maximum = UnitLevel("player"), UnitXP("player") or 0, UnitXPMax("player") or 1
-	if level > lastLevel then
-		local rest = lastMax - lastXP
-		session.xp = session.xp + (rest > 0 and rest or 0) + current
-	elseif current > lastXP then
-		session.xp = session.xp + (current - lastXP)
-	end
-	lastXP, lastMax, lastLevel = current, maximum, level
+	session.xp = session.xp + countXP(UnitLevel("player"), UnitXP("player") or 0, UnitXPMax("player") or 1)
 end
 
 function Module:OnQuestTurnedIn()

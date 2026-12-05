@@ -213,15 +213,15 @@ local function IsTracking()
 	return true
 end
 
+local Stop
+
 local function OnUpdate(_, elapsed)
 	if not navFrame then
 		return
 	end
 	if not IsTracking() then
-		if marker then
-			marker:Hide()
-		end
-		ResetSpeed()
+		-- Sleep until the next target. SUPER_TRACKING_CHANGED wakes it again.
+		Stop()
 		return
 	end
 	if marker then
@@ -250,7 +250,7 @@ local function Start()
 	driver:SetScript("OnUpdate", navFrame and OnUpdate or nil)
 end
 
-local function Stop()
+function Stop()
 	navFrame = nil
 	driver:SetScript("OnUpdate", nil)
 	ResetSpeed()

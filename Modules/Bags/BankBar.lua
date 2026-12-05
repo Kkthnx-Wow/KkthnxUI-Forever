@@ -28,10 +28,8 @@ local max = math.max
 local CreateFrame = CreateFrame
 local C_Bank = C_Bank
 local C_Container = C_Container
-local C_Item = C_Item
 local GameTooltip = GameTooltip
 local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
-local IsSecret = K.IsSecret
 
 local SLOT = 28
 local PAD = 6
@@ -157,13 +155,7 @@ local function UpdateSlot(button, slot, bought)
 	if texture then
 		button.hasBag = true
 		icon:SetTexture(texture)
-		local quality = info.quality
-		if quality and not IsSecret(quality) and quality > 1 then
-			local r, g, b = C_Item.GetItemQualityColor(quality)
-			if r then
-				K.SetBorderColor(button.KKUI_Border, r, g, b, 1)
-			end
-		end
+		K.SetQualityBorder(button.KKUI_Border, info.quality)
 	else
 		-- Bought, nothing in it yet.
 		icon:SetTexture(EMPTY_BAG_ICON)

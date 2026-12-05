@@ -49,8 +49,8 @@ local CursorUpdate = CursorUpdate
 local ResetCursor = ResetCursor
 local GetItemQualityColor = C_Item and C_Item.GetItemQualityColor
 local GetDetailedItemLevelInfo = C_Item and C_Item.GetDetailedItemLevelInfo
-local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
-local IsEquippableItem = C_Item and C_Item.IsEquippableItem or IsEquippableItem
+local GetItemInfo = C_Item.GetItemInfo
+local IsEquippableItem = C_Item.IsEquippableItem
 local Item = Item
 local C_Loot = C_Loot
 
@@ -527,7 +527,8 @@ end
 local function TopFrameAt(x, y)
 	local best, bestStrata, bestLevel
 	local unreadable = 0
-	local frame = EnumerateFrames()
+	-- The frame walk is not documented for this client, so it may be missing.
+	local frame = EnumerateFrames and EnumerateFrames()
 	while frame do
 		local visible, mouse = false, false
 		if frame ~= overlay and not frame:IsForbidden() then

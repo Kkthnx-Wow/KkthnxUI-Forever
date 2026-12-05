@@ -23,23 +23,30 @@ local find = string.find
 -- Messages that stay. Built when the feature starts so the globals are read once.
 local keep = {}
 
+-- Listed by name, since a missing string would end an ipairs walk early and
+-- drop every message after it.
+local KEEP_NAMES = {
+	"ERR_INV_FULL",
+	"ERR_QUEST_LOG_FULL",
+	"ERR_RAID_GROUP_ONLY",
+	"ERR_PET_SPELL_DEAD",
+	"ERR_PLAYER_DEAD",
+	"ERR_PARTY_LFG_BOOT_LIMIT",
+	"ERR_PARTY_LFG_BOOT_DUNGEON_COMPLETE",
+	"ERR_PARTY_LFG_BOOT_IN_COMBAT",
+	"ERR_PARTY_LFG_BOOT_IN_PROGRESS",
+	"ERR_PARTY_LFG_BOOT_LOOT_ROLLS",
+	"ERR_PARTY_LFG_TELEPORT_IN_COMBAT",
+	"SPELL_FAILED_TARGET_NO_POCKETS",
+	"ERR_ALREADY_PICKPOCKETED",
+}
+
 local function BuildKeepList()
-	for _, message in ipairs({
-		_G.ERR_INV_FULL,
-		_G.ERR_QUEST_LOG_FULL,
-		_G.ERR_RAID_GROUP_ONLY,
-		_G.ERR_PET_SPELL_DEAD,
-		_G.ERR_PLAYER_DEAD,
-		_G.ERR_PARTY_LFG_BOOT_LIMIT,
-		_G.ERR_PARTY_LFG_BOOT_DUNGEON_COMPLETE,
-		_G.ERR_PARTY_LFG_BOOT_IN_COMBAT,
-		_G.ERR_PARTY_LFG_BOOT_IN_PROGRESS,
-		_G.ERR_PARTY_LFG_BOOT_LOOT_ROLLS,
-		_G.ERR_PARTY_LFG_TELEPORT_IN_COMBAT,
-		_G.SPELL_FAILED_TARGET_NO_POCKETS,
-		_G.ERR_ALREADY_PICKPOCKETED,
-	}) do
-		keep[message] = true
+	for _, name in ipairs(KEEP_NAMES) do
+		local message = _G[name]
+		if message then
+			keep[message] = true
+		end
 	end
 end
 
@@ -54,12 +61,18 @@ local function IsKept(message)
 	return notEligible and find(message, notEligible) ~= nil
 end
 
-local function OnError(_, _, _, message)
+local function OnError(_, _, messageType, message)
 	if not message or IsSecret(message) then
 		return
 	end
 	if IsKept(message) then
-		UIErrorsFrame:AddMessage(message, 1, 0.1, 0.1, 1)
+		-- The frame's own path keeps the message type, so a repeat flashes the
+		-- line already up instead of stacking, and the error sound still plays.
+		if UIErrorsFrame.TryDisplayMessage and _G.RED_FONT_COLOR and messageType and not IsSecret(messageType) then
+			UIErrorsFrame:TryDisplayMessage(messageType, message, _G.RED_FONT_COLOR:GetRGB())
+		else
+			UIErrorsFrame:AddMessage(message, 1, 0.1, 0.1, 1)
+		end
 	end
 end
 

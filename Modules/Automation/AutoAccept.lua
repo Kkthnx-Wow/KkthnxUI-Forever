@@ -19,15 +19,13 @@ local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("Automation")
 
-local C_BattleNet = C_BattleNet
-local C_FriendList = C_FriendList
 local C_SummonInfo = C_SummonInfo
 local C_Timer = C_Timer
 local AcceptGroup = AcceptGroup
 local AcceptResurrect = AcceptResurrect
 local InCombatLockdown = InCombatLockdown
-local IsGuildMember = IsGuildMember
 local IsInGroup = IsInGroup
+local StaticPopup_FindVisible = StaticPopup_FindVisible
 local StaticPopup_Hide = StaticPopup_Hide
 local format = string.format
 local IsSecret = K.IsSecret
@@ -81,8 +79,18 @@ end
 -- ---------------------------------------------------------------------------
 local lastInviter
 
-local function KnowsPlayer(guid)
-	return C_FriendList.IsFriend(guid) or C_BattleNet.GetAccountInfoByGUID(guid) ~= nil or IsGuildMember(guid)
+-- Accept through the dialog's own button when it is up. Its OnAccept accepts and
+-- marks the dialog, and its OnHide declines any invite that was not marked, so
+-- accepting and then hiding it ourselves sent a decline straight after. Run a
+-- frame later, since the dialog is shown from the same event.
+local function AcceptInvite()
+	local dialog = StaticPopup_FindVisible("PARTY_INVITE")
+	local button = dialog and dialog.GetButton1 and dialog:GetButton1()
+	if button and button:IsEnabled() then
+		button:Click()
+	else
+		AcceptGroup()
+	end
 end
 
 local function OnInvite(_, _, _, _, _, _, _, _, guid)
@@ -94,10 +102,9 @@ local function OnInvite(_, _, _, _, _, _, _, _, guid)
 	if IsInGroup() or (queue and queue:IsShown()) or guid == lastInviter then
 		return
 	end
-	if KnowsPlayer(guid) then
+	if K.IsKnownPlayer(guid) then
 		lastInviter = guid
-		AcceptGroup()
-		StaticPopup_Hide("PARTY_INVITE")
+		C_Timer.After(0, AcceptInvite)
 	end
 end
 

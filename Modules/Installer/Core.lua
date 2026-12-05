@@ -91,6 +91,9 @@ local function Button(parent, width, text, onClick)
 	K.SetFont(b.Text, 13, K.FontOutlineStyle())
 	b.Text:SetPoint("CENTER")
 	b.Text:SetText(text)
+	-- Handed to the button so the skin finds it and colours it for rest, hover
+	-- and disabled like every other skinned button.
+	b:SetFontString(b.Text)
 	b:SetScript("OnClick", onClick)
 	K.SkinButton(b)
 	return b

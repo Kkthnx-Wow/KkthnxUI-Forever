@@ -34,8 +34,10 @@ local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
 local format = string.format
 local CreateFrame = CreateFrame
 local ipairs = ipairs
+local select = select
 local tconcat = table.concat
 local tremove = table.remove
+local type = type
 local wipe = wipe
 
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
@@ -61,23 +63,35 @@ local sellQueue, selling = {}, false
 -- while MERCHANT_SHOW is being handled, which stopped the automatic sell.
 local merchantOpen = false
 local soldThisVisit = 0
--- What the current run has sold, for the line in chat at the end.
-local report = { items = 0, held = 0, money = 0, byQuality = {} }
+-- What the current run has sold, for the line in chat at the end. value adds up
+-- the vendor price of each sale, since the change in gold also takes in a repair
+-- the merchant made at the same visit.
+local report = { items = 0, held = 0, money = 0, value = 0, byQuality = {} }
 
 local function ResetReport()
-	report.items, report.held, report.money = 0, 0, GetMoney()
+	report.items, report.held, report.money, report.value = 0, 0, GetMoney(), 0
 	wipe(report.byQuality)
 end
 
-local function Count(quality, stack)
+local function SellPrice(itemID)
+	local price = select(11, C_Item.GetItemInfo(itemID))
+	return (type(price) == "number" and not IsSecret(price)) and price or 0
+end
+
+local function Count(quality, stack, itemID)
 	report.items = report.items + stack
+	report.value = report.value + SellPrice(itemID) * stack
 	if quality then
 		report.byQuality[quality] = (report.byQuality[quality] or 0) + stack
 	end
 end
 
 local function PrintReport()
-	local gained = GetMoney() - report.money
+	-- The gold change stands in only when no price was known.
+	local gained = report.value
+	if gained <= 0 then
+		gained = GetMoney() - report.money
+	end
 	if gained > 0 and report.items > 0 then
 		local parts = {}
 		for quality = POOR, RARE do
@@ -124,7 +138,7 @@ local function SellNext(done)
 	if info and info.itemID and not IsSecret(info.itemID) and info.itemID == entry.itemID and not info.hasNoValue and not info.isLocked then
 		C_Container.UseContainerItem(entry.bag, entry.slot)
 		soldThisVisit = soldThisVisit + 1
-		Count(entry.quality, info.stackCount or 1)
+		Count(entry.quality, info.stackCount or 1, entry.itemID)
 	end
 	if #sellQueue > 0 then
 		C_Timer.After(SELL_GAP, function()
@@ -195,7 +209,6 @@ end
 function K.SellJunkItems(includeFlagged, done, oneByOne)
 	local safe = C.Automation.SellSafe
 	local greys, others, keptSome = {}, {}, false
-	local greyCount = 0
 	for bag = 0, LAST_BAG do
 		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -208,8 +221,8 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 					if not flagged and K.IsUncollectedAppearance(info.hyperlink) then
 						keptSome = true
 					else
+						entry.stack = info.stackCount or 1
 						greys[#greys + 1] = entry
-						greyCount = greyCount + (info.stackCount or 1)
 					end
 				elseif (flagged and includeFlagged) or IsOutgrownGear(bag, slot, info) then
 					others[#others + 1] = entry
@@ -230,10 +243,11 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 		end
 	-- While a run is going its own bulk sale already took the greys, so a second
 	-- call would sell nothing and only count them twice.
-	elseif #greys > 0 and not selling and C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
+	elseif #greys > 0 and not selling and merchantOpen and not InCombatLockdown() and C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
 		C_MerchantFrame.SellAllJunkItems()
-		report.items = report.items + greyCount
-		report.byQuality[POOR] = (report.byQuality[POOR] or 0) + greyCount
+		for _, entry in ipairs(greys) do
+			Count(POOR, entry.stack, entry.itemID)
+		end
 	end
 	for _, entry in ipairs(others) do
 		queue[#queue + 1] = entry
@@ -300,6 +314,9 @@ function Module:MERCHANT_SHOW_SELLJUNK()
 		return
 	end
 	StartVisit()
+	if self:MerchantSkipped() then
+		return
+	end
 	K.SellGreyItems()
 end
 

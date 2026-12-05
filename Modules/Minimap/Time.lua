@@ -7,7 +7,7 @@
 		summary on hover. Left-click opens the calendar, right-click the stopwatch.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("Minimap")
 
@@ -58,8 +58,6 @@ local function TimeText()
 	return format("%d:%02d %s", h, minute, suffix), pending
 end
 
--- The data bar shows the same clock text.
-Module.TimeText = TimeText
 
 -- Hover tooltip. Date, both clocks, and this character's saved instance lockouts.
 -- point is where the tooltip opens, left of the map unless the caller says.
@@ -102,7 +100,7 @@ function Module:TimeTooltip(anchor, point)
 	end
 
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(K.ColorText("info", "Left Click") .. " Calendar   " .. K.ColorText("info", "Right Click") .. " Stopwatch", K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
+	GameTooltip:AddLine(K.ColorText("info", L["Left Click"]) .. " " .. L["Calendar"] .. "   " .. K.ColorText("info", L["Right Click"]) .. " " .. L["Stopwatch"], K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	GameTooltip:Show()
 end
 
@@ -114,7 +112,6 @@ function Module:CreateClock()
 	local clock = CreateFrame("Button", nil, Minimap)
 	clock:SetSize(64, 16)
 	clock:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 4)
-	clock:RegisterForClicks("AnyUp")
 
 	local text = clock:CreateFontString(nil, "OVERLAY")
 	K.SetFont(text, C.Minimap.ClockFontSize or 12, K.FontOutlineStyle())

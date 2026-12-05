@@ -19,9 +19,6 @@ local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 local Module = K:GetModule("QoL")
 
 local IsSecret = K.IsSecret
-local C_FriendList = C_FriendList
-local C_BattleNet = C_BattleNet
-local IsGuildMember = IsGuildMember
 local UnitGUID = UnitGUID
 local UnitIsPlayer = UnitIsPlayer
 local UnitName = UnitName
@@ -41,13 +38,9 @@ local function UsingGroupFinder()
 	return applications ~= nil and #applications > 0
 end
 
-local function KnowsPlayer(guid)
-	return C_FriendList.IsFriend(guid) or C_BattleNet.GetAccountInfoByGUID(guid) ~= nil or IsGuildMember(guid)
-end
-
 -- Someone invites you.
 local function OnInvite(_, _, name, _, _, _, _, _, guid)
-	if not guid or IsSecret(guid) or UsingGroupFinder() or KnowsPlayer(guid) then
+	if not guid or IsSecret(guid) or UsingGroupFinder() or K.IsKnownPlayer(guid) then
 		return
 	end
 	DeclineGroup()
@@ -67,7 +60,7 @@ local function OnRequest()
 		return
 	end
 	local _, _, guid = GetInviteConfirmationInfo(invite)
-	if not guid or IsSecret(guid) or UsingGroupFinder() or KnowsPlayer(guid) then
+	if not guid or IsSecret(guid) or UsingGroupFinder() or K.IsKnownPlayer(guid) then
 		return
 	end
 	RespondToInviteConfirmation(invite, false)

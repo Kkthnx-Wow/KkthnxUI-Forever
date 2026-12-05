@@ -52,7 +52,6 @@ Module.BagIDs = { 0, 1, 2, 3, 4, 5 }
 local MARGIN = 12
 local TOP_BAND = 40
 local BOTTOM_BAND = 44 -- money / free slots on one line, currencies above them
-Module.BOTTOM_BAND = BOTTOM_BAND -- exposed so the bag strip can sit above it
 local HEADER_H = 16
 local GROUP_GAP = 6
 
@@ -1087,15 +1086,18 @@ function Module:GetJunkValue()
 	return total
 end
 
+-- Set from the merchant events. MerchantFrame:IsShown() can still be false
+-- while MERCHANT_SHOW is being handled, so it cannot be asked then.
+local merchantOpen = false
+
 -- Show the sell button with its value while a merchant is open and there is
 -- something to sell, otherwise keep it hidden.
 function Module:UpdateSellButton(f)
 	if not f or not f.SellButton then
 		return
 	end
-	local open = _G.MerchantFrame and _G.MerchantFrame:IsShown()
-	local value = open and self:GetJunkValue() or 0
-	if not open or value <= 0 then
+	local value = merchantOpen and self:GetJunkValue() or 0
+	if value <= 0 then
 		f.SellButton:Hide()
 		return
 	end
@@ -1414,9 +1416,11 @@ function Module:OnEnable()
 	-- Auto-sell on merchant open lives in Automation now (SellJunk.lua) so it works
 	-- with the bags disabled. This only updates the manual Sell Junk button.
 	self:RegisterEvent("MERCHANT_SHOW", function()
+		merchantOpen = true
 		self:UpdateSellButton(self.BagFrame)
 	end)
 	self:RegisterEvent("MERCHANT_CLOSED", function()
+		merchantOpen = false
 		self:UpdateSellButton(self.BagFrame)
 	end)
 	-- Build the pools up front while safely out of combat.

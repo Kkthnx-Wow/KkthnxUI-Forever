@@ -10,8 +10,9 @@
 			the quest list in a quest giver's greeting
 			the title at the top of a quest's text
 
-		It uses the game's own format, with a + for elite quests, and colours the
-		number by how hard the quest is for you. Every change is a post hook on
+		It uses the game's own format, with a + for elite quests. The number takes
+		the title's own colour. These windows are parchment, where every
+		difficulty colour is too faint to read. Every change is a post hook on
 		text the game has just set, so nothing it does or reads is altered.
 -----------------------------------------------------------------------------]]
 
@@ -25,7 +26,7 @@ local hooksecurefunc = hooksecurefunc
 
 local C_QuestLog = C_QuestLog
 
--- "[12] " or "[12+] ", with the number in the difficulty colour.
+-- "[12] " or "[12+] ".
 local function Prefix(questID, level)
 	if not level or level <= 0 then
 		level = questID and C_QuestLog.GetQuestDifficultyLevel(questID)
@@ -34,15 +35,7 @@ local function Prefix(questID, level)
 		return nil
 	end
 	local elite = questID and C_QuestLog.IsEliteQuest and C_QuestLog.IsEliteQuest(questID) and "+" or ""
-	local text = format("[%d%s]", level, elite)
-	local difficulty = questID and C_PlayerInfo and C_PlayerInfo.GetContentDifficultyQuestForPlayer
-	if difficulty and GetDifficultyColor then
-		local color = GetDifficultyColor(difficulty(questID))
-		if color and color.r then
-			text = K.RGBToHex(color) .. text .. "|r"
-		end
-	end
-	return text .. " "
+	return format("[%d%s] ", level, elite)
 end
 
 -- ---------------------------------------------------------------------------

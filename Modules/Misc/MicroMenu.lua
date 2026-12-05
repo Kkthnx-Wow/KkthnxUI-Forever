@@ -289,7 +289,11 @@ function Module:Setup()
 	if _G.UpdateMicroButtons then
 		hooksecurefunc("UpdateMicroButtons", function()
 			ReapplyIcons()
-			if not InCombatLockdown() then
+			-- A button shown or hidden mid fight would leave a gap or an overlap
+			-- until the next refresh, so the layout runs once the fight ends.
+			if InCombatLockdown() then
+				K.DeferCombat("MicroMenuLayout", Layout)
+			else
 				Layout()
 			end
 		end)

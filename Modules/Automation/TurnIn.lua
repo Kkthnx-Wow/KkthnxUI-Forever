@@ -167,8 +167,11 @@ local function UpgradeGain(index)
 		return nil
 	end
 
+	-- Pawn errors when asked before it is ready, so until then our own
+	-- comparison below answers.
 	local pawn = _G.PawnShouldItemLinkHaveUpgradeArrowUnbudgeted
-	if pawn then
+	local ready = _G.PawnIsReady
+	if pawn and ready and ready() then
 		return pawn(link, true) and 1 or nil
 	end
 

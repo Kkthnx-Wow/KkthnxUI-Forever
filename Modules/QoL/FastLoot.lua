@@ -49,9 +49,10 @@ local REPEAT_GAP = 0.3
 local lastRun = 0
 
 local SLOT_ITEM = Enum.LootSlotType and Enum.LootSlotType.Item or 1
--- Backpack and the four bags. The reagent bag only takes reagents and the
--- keyring only keys, so neither is counted as room for any item.
-local LAST_BAG = 4
+-- Backpack, the four bags and the reagent slot. Forever puts profession bags
+-- (herb, enchanting) in the reagent slot, so it counts only when it reports a
+-- family the item belongs to. The keyring only takes keys and is never counted.
+local LAST_BAG = Enum.BagIndex and Enum.BagIndex.ReagentBag or 5
 
 -- Loot methods where items at or above the threshold go to a roll or to the
 -- loot master, not to whoever opens the corpse.
@@ -94,7 +95,8 @@ local function HasRoom(link, quantity)
 	local itemFamily = C_Item.GetItemFamily(link) or 0
 	for bag = 0, LAST_BAG do
 		local free, bagFamily = C_Container.GetContainerNumFreeSlots(bag)
-		if free and free > 0 and (not bagFamily or bagFamily == 0 or band(itemFamily, bagFamily) > 0) then
+		local general = (not bagFamily or bagFamily == 0) and bag < LAST_BAG
+		if free and free > 0 and (general or band(itemFamily, bagFamily or 0) > 0) then
 			return true
 		end
 	end

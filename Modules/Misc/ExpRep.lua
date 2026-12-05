@@ -205,7 +205,8 @@ end
 -- shade on the bar as on an NPC of that faction. Blizzard's table covers any
 -- standing ours does not list.
 local function ReactionColor(reaction)
-	local ours = C.Unitframe and C.Unitframe.ReactionColors and C.Unitframe.ReactionColors[reaction]
+	local index = K.ReactionColorFrom and K.ReactionColorFrom[reaction] or reaction
+	local ours = C.Unitframe and C.Unitframe.ReactionColors and C.Unitframe.ReactionColors[index]
 	if ours then
 		return ours[1], ours[2], ours[3]
 	end
@@ -249,19 +250,21 @@ local function FadeForced()
 	return false
 end
 
+-- Blizzard's fade calls Show on the frame, so fading a bar that has nothing to
+-- show would bring it back empty on a target change or a fight.
 local function FadeBarIn()
 	if hideTimer then
 		hideTimer:Cancel()
 	end
 	hideTimer = nil
-	if bar then
+	if bar and bar:IsShown() then
 		UIFrameFadeIn(bar, FADE_DURATION, bar:GetAlpha(), 1)
 	end
 end
 
 local function FadeBarOut()
 	hideTimer = nil
-	if bar then
+	if bar and bar:IsShown() then
 		UIFrameFadeOut(bar, FADE_DURATION, bar:GetAlpha(), (C.ExpRep.FadeOpacity or 0) / 100)
 	end
 end
@@ -516,31 +519,11 @@ end
 -- line the game prints, using its own text, so it works in every language.
 local MIN_RATE_TIME = 300
 local session = { start = GetTime(), xp = 0, quest = 0 }
-local lastXP, lastMax, lastLevel
+local countXP = K.NewXPCounter()
 local killPatterns
 
 local function TrackXP()
-	local cur, maxV, level = UnitXP("player"), UnitXPMax("player"), UnitLevel("player")
-	if IsSecret(cur) or IsSecret(maxV) then
-		return
-	end
-	-- XP only ever drops when a level goes by, so that is the level-up signal.
-	-- The new level and the reset XP can arrive in separate updates in either
-	-- order, so the old level's cap is kept until the drop has been counted.
-	if not lastXP then
-		lastMax = maxV
-	elseif cur < lastXP then
-		session.xp = session.xp + (lastMax - lastXP) + cur
-		lastMax = maxV
-	else
-		if cur > lastXP then
-			session.xp = session.xp + (cur - lastXP)
-		end
-		if level == lastLevel then
-			lastMax = maxV
-		end
-	end
-	lastXP, lastLevel = cur, level
+	session.xp = session.xp + countXP(UnitLevel("player"), UnitXP("player"), UnitXPMax("player"))
 end
 
 local function OnTrackerEvent(_, event, ...)
@@ -876,19 +859,16 @@ end
 
 -- Replace Blizzard's status tracker. The frame is not protected, so unregistering
 -- and hiding it avoids a duplicate bar without tainting secure gameplay frames.
+local blizzardHidden = false
 local function HideBlizzard()
 	local mgr = _G.StatusTrackingBarManager
-	if not mgr or mgr.kkuiHidden then
+	if not mgr or blizzardHidden then
 		return
 	end
-	mgr.kkuiHidden = true
+	blizzardHidden = true
 	mgr:UnregisterAllEvents()
 	mgr:Hide()
-	hooksecurefunc(mgr, "Show", function(self)
-		if self.kkuiHidden then
-			self:Hide()
-		end
-	end)
+	hooksecurefunc(mgr, "Show", mgr.Hide)
 end
 
 -- ---------------------------------------------------------------------------

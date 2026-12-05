@@ -49,7 +49,6 @@ local function HideBlizzardBits()
 
 	local cluster = _G.MinimapCluster
 	if cluster then
-		Banish(cluster.BorderTop)
 		Banish(cluster.ZoneTextButton)
 		-- WoW Forever adds a day and night cycle badge (a sun or moon in a round frame)
 		-- on the map corner. It sits on top of our border, so it goes with the rest.
@@ -63,18 +62,6 @@ local function HideBlizzardBits()
 			cluster.Tracking:EnableMouse(false)
 		end
 	end
-	if _G.MinimapCompassTexture then
-		_G.MinimapCompassTexture:SetAlpha(0)
-	end
-
-	if Minimap.ZoomIn then
-		Minimap.ZoomIn:SetAlpha(0)
-	end
-
-	if Minimap.ZoomOut then
-		Minimap.ZoomOut:SetAlpha(0)
-	end
-
 	-- Kill the archaeology and quest "blob" rings Blizzard paints over the map.
 	if Minimap.SetArchBlobRingScalar then
 		Minimap:SetArchBlobRingScalar(0)
@@ -351,12 +338,17 @@ function Module:OnEnable()
 	end
 
 	-- Fade the map out until you hover it, so it sits quietly when you are not
-	-- reading it. The shared hover poll (Core/HoverWatch.lua) covers the map and
-	-- its children, and the alpha is only written when hover flips.
+	-- reading it. The shared hover poll (Core/HoverWatch.lua) asks the map and the
+	-- button flyout, which sits outside the map and fades with it as a child, and
+	-- the alpha is only written when hover flips.
 	if db.MouseoverFade then
 		local faded = db.FadeAlpha or 0.25
 		K.WatchHover(function()
-			return Minimap:IsMouseOver()
+			if Minimap:IsMouseOver() then
+				return true
+			end
+			local panel = Module.buttonPanel
+			return panel and panel:IsShown() and panel:IsMouseOver() or false
 		end, function(over)
 			Minimap:SetAlpha(over and 1 or faded)
 		end)

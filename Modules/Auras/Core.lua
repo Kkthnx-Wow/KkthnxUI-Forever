@@ -51,12 +51,31 @@ end
 -- Enable
 -- ---------------------------------------------------------------------------
 
+-- The Sort Order option, mapped to Blizzard's own aura comparators so the
+-- container sorts in its own secure code. Default puts your own auras first,
+-- then keeps the order they were gained. Time and Name drop the "yours first"
+-- step and sort purely by time left (untimed last) or by name.
+local SORT_METHODS = {
+	Default = "Default",
+	Time = "ExpirationOnly",
+	Name = "NameOnly",
+}
+
+local function SortFor(db)
+	local methods = _G.AuraContainerSortMethod
+	local directions = _G.AuraContainerSortDirection
+	local method = methods and methods[SORT_METHODS[db.SortMethod] or "Default"]
+	local direction = directions and (db.SortReverse and directions.Reverse or directions.Normal)
+	return method, direction
+end
+
 -- One movable aura block. A fixed-size holder carries the mover grab box, and the
 -- (dynamically sized) container hangs off the holder's top-right corner, growing
 -- left then down.
 local function BuildBlock(key, label, filter, size, point, cancel)
 	local db = C.Auras
 	local step = size + db.Spacing
+	local sortMethod, sortDirection = SortFor(db)
 	local holder = CreateFrame("Frame", "KKUI_" .. key .. "Anchor", UIParent)
 	holder:SetSize(db.PerRow * step, 2 * step)
 	K.CreateMover(holder, key, label, point, db.PerRow * step, 2 * step, "TOPRIGHT")
@@ -77,7 +96,7 @@ local function BuildBlock(key, label, filter, size, point, cancel)
 		-- only on the slot, or right-click cancel is never wired onto the buttons.
 		cancel = cancel,
 		slots = {
-			{ key = filter == "HELPFUL" and "buffs" or "debuffs", filter = filter, max = 40, cancel = cancel },
+			{ key = filter == "HELPFUL" and "buffs" or "debuffs", filter = filter, max = 40, cancel = cancel, sortMethod = sortMethod, sortDirection = sortDirection },
 		},
 	})
 end

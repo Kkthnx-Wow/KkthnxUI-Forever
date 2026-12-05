@@ -39,8 +39,10 @@ local DISPEL_ATLASES = {
 
 -- Fill a holder with count placeholder icons laid out the way the real container
 -- grows, from the top-right, leftwards, wrapping down after perRow. When tints is
--- given, each icon's border cycles through those colours.
-local function FillBlock(store, holder, count, size, perRow, spacing, tints)
+-- given, each icon's border cycles through those colours. shift moves the whole
+-- block left by that many cells, the way the real buff block makes room for
+-- weapon enchants (MakeRoomForEnchants).
+local function FillBlock(store, holder, count, size, perRow, spacing, tints, shift)
 	if not holder then
 		return
 	end
@@ -66,7 +68,7 @@ local function FillBlock(store, holder, count, size, perRow, spacing, tints)
 		local col = (i - 1) % perRow
 		local row = math.floor((i - 1) / perRow)
 		icon:ClearAllPoints()
-		icon:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -col * step, -row * step)
+		icon:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -((shift or 0) + col) * step, -row * step)
 
 		if tints and icon.KKUI_Border then
 			local slot = ((i - 1) % #tints) + 1
@@ -103,7 +105,10 @@ function Module:ToggleTest()
 
 	if self.PreviewOn then
 		-- Two full rows of each so wrapping and the down-growth are visible.
-		FillBlock(self.PreviewBuffs, _G.KKUI_PlayerBuffsAnchor, db.PerRow + 4, db.BuffSize, db.PerRow, db.Spacing)
+		-- The enchant stand-ins below take the start of the buff row when they hang
+		-- off the buff block, so the buff stand-ins start after them.
+		local enchantShift = (self.EnchantButtons and self.enchantAnchor) and #self.EnchantButtons or 0
+		FillBlock(self.PreviewBuffs, _G.KKUI_PlayerBuffsAnchor, db.PerRow + 4, db.BuffSize, db.PerRow, db.Spacing, nil, enchantShift)
 		FillBlock(self.PreviewDebuffs, _G.KKUI_PlayerDebuffsAnchor, db.PerRow + 4, db.DebuffSize, db.PerRow, db.Spacing, DISPEL_TINTS)
 
 		-- Force both weapon-enchant buttons to show with a fake five-minute timer.

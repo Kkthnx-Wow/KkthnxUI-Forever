@@ -211,8 +211,12 @@ local function CollectBuffs()
 	end
 end
 
+-- A fishing pole takes no poison, oil, stone or imbue.
+local FISHING_POLE = Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Fishingpole or 20
+
 local function CollectWeapons()
-	if not WeaponClass(MAIN_HAND) then
+	local mainClass = WeaponClass(MAIN_HAND)
+	if not mainClass or mainClass == FISHING_POLE then
 		return
 	end
 	local mainBare = not Enchanted(MAIN_HAND)
@@ -236,8 +240,7 @@ local function CollectWeapons()
 			AddSpell(imbue, L["Main hand has no imbue"])
 		end
 	elseif mainBare then
-		local class = WeaponClass(MAIN_HAND)
-		local item = FirstCarried(OILS) or FirstCarried(BLUNT[class] and WEIGHT or SHARPENING)
+		local item = FirstCarried(OILS) or FirstCarried(BLUNT[mainClass] and WEIGHT or SHARPENING)
 		if item then
 			AddItem(item, MAIN_HAND, L["Main hand has no oil or stone"])
 		end

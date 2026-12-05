@@ -231,9 +231,7 @@ function Module:SetupReveal()
 	else
 		check:SetPoint("TOPRIGHT", WorldMapFrame, "TOPRIGHT", -60, -4)
 	end
-	if K.SkinCheckBox then
-		K.SkinCheckBox(check)
-	end
+	K.SkinCheckBox(check)
 	check:SetChecked(C.WorldMap.Reveal)
 
 	local label = check:CreateFontString(nil, "OVERLAY")

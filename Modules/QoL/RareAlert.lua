@@ -158,7 +158,12 @@ local function FromUnit(unit, source)
 	if not Readable(name) then
 		return nil
 	end
-	local level, dead, attackable = UnitLevel(unit), UnitIsDead(unit), UnitCanAttack("player", unit)
+	local level, dead, canAttack = UnitLevel(unit), UnitIsDead(unit), UnitCanAttack("player", unit)
+	-- Kept as a real false for a friendly unit, so the decision can skip it.
+	local attackable
+	if Readable(canAttack) then
+		attackable = canAttack and true or false
+	end
 	local mapID, x, y = PlayerSpot()
 	return {
 		source = source,
@@ -169,7 +174,7 @@ local function FromUnit(unit, source)
 		classification = classification,
 		level = Readable(level) and level or nil,
 		dead = Readable(dead) and dead or false,
-		attackable = Readable(attackable) and attackable or nil,
+		attackable = attackable,
 		mapID = mapID,
 		x = x,
 		y = y,

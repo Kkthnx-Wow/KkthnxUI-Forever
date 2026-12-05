@@ -256,6 +256,10 @@ function Module:OnEnable()
 
 	Scan()
 	self:RegisterEvent("ADDON_LOADED", "ADDON_LOADED")
+	-- Lockdown starts after this event, so a drag still running is dropped while
+	-- the window can still be let go. Ended in combat, StopMovingOrSizing on a
+	-- protected window would be a blocked action.
+	self:RegisterEvent("PLAYER_REGEN_DISABLED", StopDrag)
 end
 
 -- Exposed for testing from the chat box. Names in the list that resolve to a

@@ -25,6 +25,9 @@ local Module = K:GetModule("QoL")
 local format = string.format
 local ipairs = ipairs
 local type = type
+local tonumber = tonumber
+local strsplit = strsplit
+local GetLocale = GetLocale
 local IsSecret = K.IsSecret
 local IsInGroup, IsInRaid = IsInGroup, IsInRaid
 local C_QuestLog = C_QuestLog
@@ -84,6 +87,42 @@ local function Title(questID)
 	return _G.GetQuestLink(questID) or C_QuestLog.GetTitleForQuestID(questID) or ""
 end
 
+-- French and Portuguese count 0 as singular, the other two-form locales do not.
+local ZERO_IS_ONE = { frFR = true, ptBR = true }
+local locale = GetLocale()
+
+-- Which form of a |4one:many; or |4one:few:many; escape a count takes.
+local function PluralForm(n, forms)
+	if #forms >= 3 then
+		local tens, hundreds = n % 10, n % 100
+		if tens == 1 and hundreds ~= 11 then
+			return forms[1]
+		elseif tens >= 2 and tens <= 4 and (hundreds < 12 or hundreds > 14) then
+			return forms[2]
+		end
+		return forms[3]
+	end
+	if n == 1 or (n == 0 and ZERO_IS_ONE[locale]) then
+		return forms[1]
+	end
+	return forms[2] or forms[1]
+end
+
+-- Some locales put a plural escape in objective text (frFR kill objectives read
+-- "2/5 |4personnage tue:personnages tues;"). The chat frame resolves it when it
+-- draws, but the server refuses it in a sent message, so it is resolved here
+-- against the last number before it.
+local function ResolvePlurals(text)
+	if not text:find("|4", 1, true) then
+		return text
+	end
+	return (text:gsub("()|4([^;]*);", function(pos, body)
+		local forms = { strsplit(":", body) }
+		local n = tonumber(text:sub(1, pos - 1):match("(%d+)%D*$")) or 0
+		return PluralForm(n, forms)
+	end))
+end
+
 local function OnAccepted(_, _, questID)
 	if not questID or C_QuestLog.IsWorldQuest(questID) then
 		return
@@ -120,7 +159,7 @@ local function CheckObjectives(questID, settled)
 			local text = objective.text
 			if settled and not first and before and count > before and type(text) == "string" and not IsSecret(text) and text ~= "" then
 				if mode == "EVERY" or (mode == "DONE" and objective.finished) then
-					Say(format("%s: %s", Title(questID), text), true)
+					Say(format("%s: %s", Title(questID), ResolvePlurals(text)), true)
 				end
 			end
 		end

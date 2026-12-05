@@ -232,7 +232,7 @@ function Attempt(cost, useGuild, guildShare)
 end
 
 function Module:MERCHANT_SHOW_REPAIR()
-	if not C.Automation.AutoRepair or pending or not CanMerchantRepair() then
+	if not C.Automation.AutoRepair or pending or not CanMerchantRepair() or self:MerchantSkipped() then
 		return
 	end
 	guildRefused = false
@@ -259,8 +259,15 @@ function Module:UI_ERROR_MESSAGE_REPAIR(_, _, message)
 	if message == _G.ERR_GUILD_NOT_ENOUGH_MONEY and pending.guild then
 		FallBack()
 	elseif message == _G.ERR_NOT_ENOUGH_MONEY then
+		-- A guild attempt the player could not top up is not tried again, or the
+		-- same request would repeat on every reply until the merchant closed. A
+		-- refused personal repair is left alone for the same reason.
+		local guild = pending.guild
 		StopWatching()
-		Decide()
+		if guild then
+			guildRefused = true
+			Decide()
+		end
 	end
 end
 

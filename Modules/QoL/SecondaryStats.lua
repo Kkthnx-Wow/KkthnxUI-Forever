@@ -123,14 +123,28 @@ local function Collect()
 	end
 end
 
+-- Aura changes refresh this several times a second in combat, so the line table
+-- is reused and the text is only set when it reads differently.
+local lines = {}
+local lastText
+
 local function Render()
-	local lines = {}
 	for index, key in ipairs(shown) do
 		local stat = STATS[key]
-		local c = stat.color
-		lines[index] = K.RGBToHex(c) .. stat.label .. "|r  " .. format(stat.fmt, values[key] or 0)
+		if not stat.prefix then
+			stat.prefix = K.RGBToHex(stat.color) .. stat.label .. "|r  "
+		end
+		lines[index] = stat.prefix .. format(stat.fmt, values[key] or 0)
 	end
-	frame.Text:SetText(concat(lines, "\n"))
+	for index = #shown + 1, #lines do
+		lines[index] = nil
+	end
+	local text = concat(lines, "\n")
+	if text == lastText then
+		return
+	end
+	lastText = text
+	frame.Text:SetText(text)
 	frame:SetSize(frame.Text:GetStringWidth() + 4, frame.Text:GetStringHeight() + 4)
 end
 
@@ -150,6 +164,8 @@ end
 function Module:RestyleStats()
 	if frame then
 		K.SetFont(frame.Text, C.QoL.StatsSize or 13, K.FontOutlineStyle())
+		-- Same text in a new font still needs a new frame size.
+		lastText = nil
 		Render()
 	end
 end

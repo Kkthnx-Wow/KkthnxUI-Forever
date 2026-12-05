@@ -48,12 +48,6 @@ local REAGENT_BAG = Enum.BagIndex and Enum.BagIndex.ReagentBag or 5
 -- fontstring so it lines up on our button size.
 local QUEST_COLOR = { 1, 0.82, 0 }
 
--- Border colour for an item quality, falling back to our own border colour for
--- common or unknown items so the grid never shows a black edge.
-local function QualityColor(quality)
-	return K.ItemQualityColor(quality)
-end
-
 -- Colour a button border. A quality tint marks itself custom so the GUI colour
 -- refresh leaves it alone, while common items track the configured border.
 local function SetBorder(button, r, g, b, custom)
@@ -249,26 +243,42 @@ end
 
 -- Pawn's own verdict on whether an item is an upgrade. Blizzard has no equivalent
 -- API, so this only lights up when Pawn is installed. Pawn can answer nil while it
--- is still loading the item's data, so we retry once shortly after until it
--- returns a real yes or no.
+-- is still loading the item's data, so we ask again shortly after, a few times
+-- per item. An item Pawn never settles on would otherwise keep a timer running
+-- for the whole session.
+local PAWN_TRIES = 10
+
 function Module:UpdatePawn(button, link)
 	local arrow = button.KKUI_Pawn
 	if not arrow then
 		return
 	end
 	link = link or button.__pawnLink
-	button.__pawnLink = link
+	if link ~= button.__pawnLink then
+		button.__pawnLink = link
+		button.__pawnTries = 0
+	end
 
 	if not C.Bags.PawnArrows or not link or not _G.PawnShouldItemLinkHaveUpgradeArrowUnbudgeted then
 		arrow:Hide()
 		return
 	end
 
-	local isUpgrade = _G.PawnShouldItemLinkHaveUpgradeArrowUnbudgeted(link, true)
+	-- Pawn raises its own error when asked before it has initialized, so until
+	-- then this counts as not ready yet. PawnIsReady is its public check, the
+	-- flag behind it is local to Pawn.
+	local isUpgrade
+	local ready = _G.PawnIsReady
+	if ready and ready() then
+		isUpgrade = _G.PawnShouldItemLinkHaveUpgradeArrowUnbudgeted(link, true)
+	end
 	if isUpgrade == nil then
-		-- Data not ready yet, so ask again in a moment (guarded so a burst of
+		arrow:Hide()
+		-- Not ready yet, so ask again in a moment (guarded so a burst of
 		-- relayouts does not stack timers on the same button).
-		if not button.__pawnPending then
+		local tries = button.__pawnTries or 0
+		if not button.__pawnPending and tries < PAWN_TRIES then
+			button.__pawnTries = tries + 1
 			button.__pawnPending = true
 			C_Timer.After(0.5, function()
 				button.__pawnPending = nil
@@ -292,11 +302,8 @@ function Module:ToggleFavorite(button)
 	self:UpdateAll()
 end
 
--- Pull the next free button from a container's own pool, creating one the first
--- time it is needed. Each container keeps its own pool so the bag and bank grids
--- do not fight over the same buttons while both are open. Buttons keep a stable
--- name so their template sub-frames resolve.
--- Each item button lives inside its own plain holder frame. The holder carries the
+-- Build one pooled item button. Buttons keep a stable name so their template
+-- sub-frames resolve. Each item button lives inside its own plain holder frame. The holder carries the
 -- bag id through SetID, so the secure template reads the bag as GetParent():GetID()
 -- and we never write a field on the button itself. Writing the bag onto the button
 -- taints the secure click and the client then forbids the protected UseContainerItem.
@@ -309,6 +316,9 @@ local function BuildSlot(container, index)
 	return button
 end
 
+-- Pull the next free button from a container's own pool, creating one the first
+-- time it is needed. Each container keeps its own pool so the bag and bank grids
+-- do not fight over the same buttons while both are open.
 function Module:AcquireSlot(container)
 	container.pool = container.pool or {}
 	container.poolUsed = (container.poolUsed or 0) + 1
@@ -539,7 +549,7 @@ function Module:UpdateSlot(button, bag, slot)
 		SetItemButtonTextureVertexColor(button, 1, 1, 1)
 	end
 
-	SetBorder(button, QualityColor(quality))
+	K.SetQualityBorder(button.KKUI_Border, quality)
 
 	-- Favourite star.
 	if button.KKUI_Fav then
@@ -590,7 +600,7 @@ function Module:UpdateSlot(button, bag, slot)
 				if C_Item.DoesItemExist(loc) then
 					local level = C_Item.GetCurrentItemLevel(loc)
 					if level and level > 1 then
-						local r, g, b = QualityColor(quality)
+						local r, g, b = K.ItemQualityColor(quality)
 						text = level
 						button.KKUI_ItemLevel:SetTextColor(r, g, b)
 					end

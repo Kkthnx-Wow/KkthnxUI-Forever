@@ -234,9 +234,7 @@ function Module:CreateRareCard()
 	-- The close button sits inside the padding, level with the icon top.
 	local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
 	close:SetScript("OnClick", Close)
-	if K.SkinCloseButton then
-		K.SkinCloseButton(close)
-	end
+	K.SkinCloseButton(close)
 	-- The skin forces its own size, so this comes after it.
 	close:SetSize(CLOSE, CLOSE)
 	close:ClearAllPoints()

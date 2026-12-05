@@ -51,12 +51,6 @@ local BAG_ICON = 136511 -- Interface\PaperDoll\UI-PaperDoll-Slot-Bag, used for a
 
 local frame
 
--- Border and text colour for an item quality. Common and unknown fall back to our
--- own border colour so a row never shows a bare black edge.
-local function QualityColor(quality)
-	return K.ItemQualityColor(quality)
-end
-
 -- Name colour for an item quality. Unlike the border every quality keeps its own
 -- colour, grey junk included, and a missing one reads as common like the game's.
 local function NameColor(quality)
@@ -228,7 +222,7 @@ local function ShowLoot(autoLoot)
 			-- A slot that was already taken has nothing left in it.
 			if texture or item then
 				local slot = frame.slots[i] or CreateSlot(i)
-				local r, g, b = QualityColor(quality)
+				local r, g, b = K.ItemQualityColor(quality)
 
 				-- Coin loot arrives as multi-line text, flatten it to one row.
 				if isCoin and type(item) == "string" then
@@ -266,7 +260,7 @@ local function ShowLoot(autoLoot)
 	if rows == 0 then
 		-- Nothing to take (a full bag, or an empty pile). Show one disabled row.
 		local slot = frame.slots[1] or CreateSlot(1)
-		local r, g, b = QualityColor(0)
+		local r, g, b = K.ItemQualityColor(0)
 		slot.icon:SetTexture(BAG_ICON)
 		K.SetBorderColor(slot.iconFrame.KKUI_Border, r, g, b)
 		slot.name:SetText(L["Nothing to loot"] or "Nothing to loot")
@@ -283,7 +277,7 @@ local function ShowLoot(autoLoot)
 
 	-- Light the window edge to the best quality in the pile.
 	if frame.KKUI_Border then
-		local r, g, b = QualityColor(best)
+		local r, g, b = K.ItemQualityColor(best)
 		K.SetBorderColor(frame.KKUI_Border, r, g, b)
 	end
 end

@@ -163,8 +163,6 @@ local function BuildText()
 	return format("%s%d|r%sfps|r %s%s %s%d|r%sms|r", Hex(FPSColor(fps)), fps, label, label, sep, Hex(MSColor(ms)), ms, label)
 end
 
--- The data bar shows the same readout.
-Module.PerformanceText = BuildText
 
 -- ---------------------------------------------------------------------------
 -- Tooltip

@@ -323,13 +323,26 @@ local function BuildButtons()
 	end
 end
 
+local function StopTakeAll()
+	local takeAll = Module.TakeAllButton
+	if takeAll then
+		takeAll:SetScript("OnUpdate", nil)
+		takeAll.wait = nil
+	end
+end
+
 function Module:MAIL_CLOSED()
 	if collecting then
 		StopCollecting()
 	end
-	if Module.TakeAllButton then
-		Module.TakeAllButton:SetScript("OnUpdate", nil)
-	end
+	StopTakeAll()
+end
+
+-- A take the server refused (full bags, a unique item already owned) leaves the
+-- attachment in place, and the loop would ask for it again every step until the
+-- mailbox closed. The run stops at the first refusal, the rest stays in the mail.
+function Module:MAIL_FAILED()
+	StopTakeAll()
 end
 
 function Module:OnEnable()
@@ -348,6 +361,7 @@ function Module:OnEnable()
 	end
 
 	self:RegisterEvent("MAIL_CLOSED", "MAIL_CLOSED")
+	self:RegisterEvent("MAIL_FAILED", "MAIL_FAILED")
 	-- The inbox fills in after the frame opens and changes as mail is taken, so
 	-- the gold button follows it.
 	self:RegisterEvent("MAIL_INBOX_UPDATE", UpdateGoldButton)

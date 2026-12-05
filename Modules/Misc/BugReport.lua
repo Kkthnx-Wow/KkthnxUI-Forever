@@ -181,9 +181,7 @@ function Module:BuildReport()
 	local clean = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
 	clean:SetSize(22, 22)
 	clean:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y)
-	if K.SkinCheckBox then
-		K.SkinCheckBox(clean)
-	end
+	K.SkinCheckBox(clean)
 	local cleanLabel = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(cleanLabel, 12, K.FontOutlineStyle())
 	cleanLabel:SetPoint("LEFT", clean, "RIGHT", 4, 0)
@@ -291,7 +289,7 @@ function Module:Compose(happened, steps, expected, errorText, extra, cleanOnly)
 		return (text and text ~= "") and text or "_(not provided)_"
 	end
 
-	local version, _, _, tocversion = GetBuildInfo()
+	local version, build, _, tocversion = GetBuildInfo()
 	local flavor = "WoW Forever"
 
 	local lines = {
@@ -312,7 +310,9 @@ function Module:Compose(happened, steps, expected, errorText, extra, cleanOnly)
 		"",
 		"**Your setup**",
 		format("- KkthnxUI: %s (build %s)", K.Version or "?", K.Build or "?"),
-		format("- Game: %s (patch %s) %s", version or "?", tocversion or "?", flavor),
+		-- The client build number, since a game patch can change behaviour while the
+		-- version and interface number stay the same.
+		format("- Game: %s %s build %s (interface %s)", flavor, version or "?", build or "?", tocversion or "?"),
 		format("- Locale: %s", GetLocale() or "?"),
 		format("- Bug still happens with only KkthnxUI enabled: %s", cleanOnly and "yes" or "no"),
 		"",
