@@ -136,7 +136,15 @@ local function UpdateDistance(clamped)
 		text:Hide()
 		return
 	end
-	local distance = floor((C_Navigation.GetDistance() or 0) + 0.5)
+	-- Since build 71309 this returns nothing while the player's position is
+	-- hidden, and Blizzard hides its own distance then. Reading 0 yds would lie.
+	local distance = C_Navigation.GetDistance()
+	if not distance then
+		shownDistance = nil
+		text:Hide()
+		return
+	end
+	distance = floor(distance + 0.5)
 	if distance ~= shownDistance then
 		shownDistance = distance
 		local range = _G.IN_GAME_NAVIGATION_RANGE or "%s yds"

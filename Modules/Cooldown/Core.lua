@@ -17,14 +17,34 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 
 local Module = K:NewModule("Cooldown")
 
+local GetCVar = GetCVar
 local SetCVar = SetCVar
 
+-- The game's Show Numbers for Cooldowns setting. Kept per account, the same as
+-- KkthnxUIDB, so one saved value covers every character.
+local CVAR = "countdownForCooldowns"
+
 function Module:OnEnable()
-	if not C.Cooldown.Enable then
+	local db = K.DB
+	if C.Cooldown.Enable then
+		-- Blizzard's own countdown numbers, the only ones that can read the
+		-- (secret) cooldown duration. The setting as it was is kept, so turning
+		-- the option off later puts it back.
+		if GetCVar(CVAR) ~= "1" then
+			if db and db.cooldownNumbersRestore == nil then
+				db.cooldownNumbersRestore = GetCVar(CVAR)
+			end
+			SetCVar(CVAR, 1)
+		end
 		return
 	end
 
-	-- Blizzard's own countdown numbers, the only ones that can read the (secret)
-	-- cooldown duration on Midnight.
-	SetCVar("countdownForCooldowns", 1)
+	-- Only undo our own write. A value changed since then is the player's.
+	local restore = db and db.cooldownNumbersRestore
+	if restore ~= nil then
+		db.cooldownNumbersRestore = nil
+		if GetCVar(CVAR) == "1" then
+			SetCVar(CVAR, restore)
+		end
+	end
 end
