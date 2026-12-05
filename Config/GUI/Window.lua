@@ -18,6 +18,7 @@ local K, L = KkthnxUI[1], KkthnxUI[3]
 
 local tinsert = table.insert
 local max, min = math.max, math.min
+local format = string.format
 local ipairs, pairs = ipairs, pairs
 local C_Timer = C_Timer
 local InCombatLockdown = InCombatLockdown
@@ -33,6 +34,9 @@ local NAV_WIDTH = 170
 -- movers use, so two borders never read as one thick line.
 local GAP = 6
 local NAV_BUTTON_HEIGHT = 30
+-- Search and Changed rows shown at most. Rows are pooled, so this only bounds
+-- how many are made.
+local MAX_RESULTS = 60
 -- The footer row: the reload button's bottom offset and height. The hint and the
 -- legend centre on its middle.
 local FOOTER_Y, FOOTER_H = 12, 26
@@ -1281,6 +1285,8 @@ local function BuildWindow()
 	K.SetFont(noResults, 11)
 	noResults:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	noResults:SetPoint("TOP", navChild, "TOP", 0, -14)
+	-- The nav column is narrow, so longer notes wrap inside it.
+	noResults:SetWidth(NAV_WIDTH - 24)
 	noResults:SetText(L["No settings found."])
 	noResults:Hide()
 
@@ -1330,7 +1336,7 @@ local function BuildWindow()
 		noResults:Hide()
 		backRow:Hide()
 		if searching then
-			local results = forced or GUI.Search(query, 30)
+			local results = forced or GUI.Search(query, MAX_RESULTS + 1)
 			-- Rows start below the back row when the Changed list is showing.
 			local top = 0
 			if forced then
@@ -1344,7 +1350,7 @@ local function BuildWindow()
 			noResults:SetText(forced and L["Nothing has been changed."] or L["No settings found."])
 			noResults:SetShown(#results == 0)
 			for i, entry in ipairs(results) do
-				if i > 60 then
+				if i > MAX_RESULTS then
 					break
 				end
 				local row = ResultRow(i)
@@ -1356,7 +1362,16 @@ local function BuildWindow()
 				row:SetPoint("TOP", navChild, "TOP", 0, -8 - top - (i - 1) * 42)
 				row:Show()
 			end
-			y = -8 - top - min(#results, 60) * 42
+			y = -8 - top - min(#results, MAX_RESULTS) * 42
+			-- Say so when the list is cut, rather than leaving later matches out
+			-- with no hint that they exist.
+			if #results > MAX_RESULTS then
+				noResults:ClearAllPoints()
+				noResults:SetPoint("TOP", navChild, "TOP", 0, y - 6)
+				noResults:SetText(forced and format(L["Showing %d of %d."], MAX_RESULTS, #results) or format(L["Showing the first %d. Type more to narrow it."], MAX_RESULTS))
+				noResults:Show()
+				y = y - 30
+			end
 		end
 		navChild:SetHeight(-y + 10)
 		navScroll:SetVerticalScroll(0)
@@ -1414,7 +1429,8 @@ local function BuildWindow()
 	-- right uses. Pinned by its bottom edge it rode high, because the inline
 	-- reload icon makes the line taller than the text.
 	reloadHint:SetPoint("LEFT", window, "BOTTOMLEFT", 16, FOOTER_Y + FOOTER_H / 2)
-	reloadHint:SetText(string.format(L["Changes marked %s take effect after /reload."], GUI.ReloadIconMarkup()))
+	reloadHint:SetText(format(L["Changes marked %s take effect after /reload."], GUI.ReloadIconMarkup()))
+	reloadHint.KKUI_RestColor = { reloadHint:GetTextColor() }
 
 	-- Key to the mark beside a changed setting, drawn the same way as on the rows.
 	local legendDot = window:CreateTexture(nil, "OVERLAY")
@@ -1452,7 +1468,7 @@ local function BuildWindow()
 
 	local function UpdateLegend()
 		local count = #GUI.ChangedEntries()
-		legend:SetText(count > 0 and string.format(L["Changed from the default (%d)"], count) or L["Changed from the default"])
+		legend:SetText(count > 0 and format(L["Changed from the default (%d)"], count) or L["Changed from the default"])
 	end
 	UpdateLegend()
 	local baseRefresh = GUI.RefreshModified
@@ -1501,10 +1517,25 @@ end
 -- Light the reload hint and the reload button when a reload-flagged setting
 -- changes.
 function GUI.MarkReload()
+	-- Every change was set back, so the footer goes back to its resting hint.
+	if GUI.pendingCount <= 0 then
+		if reloadHint then
+			local c = reloadHint.KKUI_RestColor
+			if c then
+				reloadHint:SetTextColor(c[1], c[2], c[3])
+			end
+			reloadHint:SetText(format(L["Changes marked %s take effect after /reload."], GUI.ReloadIconMarkup()))
+		end
+		if reloadGlow and reloadGlow:IsShown() then
+			reloadGlow.pulse:Stop()
+			reloadGlow:Hide()
+		end
+		return
+	end
 	if reloadHint then
 		reloadHint:SetTextColor(K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
 		local count = GUI.pendingCount
-		reloadHint:SetText(count == 1 and L["1 change needs a reload to apply."] or string.format(L["%d changes need a reload to apply."], count))
+		reloadHint:SetText(count == 1 and L["1 change needs a reload to apply."] or format(L["%d changes need a reload to apply."], count))
 	end
 	if reloadGlow and not reloadGlow:IsShown() then
 		reloadGlow:Show()

@@ -105,6 +105,9 @@ function K.SetTrailArt(region, entry)
 		region:SetAtlas(entry.atlas, false)
 	else
 		region:SetTexture(entry.file)
+		-- SetAtlas leaves its crop behind and SetTexture keeps it, so a region that
+		-- showed an atlas before would draw only that corner of the new file.
+		region:SetTexCoord(0, 1, 0, 1)
 	end
 end
 

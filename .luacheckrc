@@ -39,7 +39,7 @@ stds.wow = {
 		"GameTooltip_SetDefaultAnchor", "SharedTooltip_SetBackdropStyle",
 		"PVP_ENABLED", "TARGET", "YOU", "UnitIsUnit",
 		"NUM_PET_ACTION_SLOTS", "GetNumShapeshiftForms",
-		"Constants", "ChatFrameUtil", "GetTitleText", "GetNumQuestRewards", "UnitAttackSpeed", "C_DurationUtil", "C_SwingTimer", "LinkUtil", "LinkProcessorResponse", "LoggingCombat", "GetShapeshiftFormInfo", "GetShapeshiftFormCooldown", "GetComboPoints", "GetScreenHeight", "GetScreenWidth", "GetProfessions", "GetProfessionInfo", "C_SpellBook", "GetLFGDungeonInfo", "GetQuestLink", "ToggleAllBags", "ToggleCharacter", "BNGetNumFriends", "LOCALIZED_CLASS_NAMES_MALE", "ToggleFriendsFrame", "GetNumGuildMembers", "C_GuildInfo", "ToggleGuildFrame", "GetLootSpecialization", "PlayerSpellsUtil", "GetFramerate", "GetNetStats", "GetSpecializationInfoByID", "GetSpellCritChance", "GetRangedCritChance", "IsGuildMember", "C_LFGList", "DeclineGroup", "GetNextPendingInviteConfirmation", "C_TradeSkillUI", "TextureKitConstants", "UnitHealthMissing", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "GetInviteConfirmationInfo", "RespondToInviteConfirmation", "Menu", "C_VignetteInfo", "UnitIsFeignDeath", "Screenshot", "GetInventoryItemDurability", "UIErrorsFrame", "SetCVarBitfield", "C_ChallengeMode", "NUM_CONTAINER_FRAMES", "IsAnyBagOpen", "DEFAULT_CHAT_FRAME", "GameTooltip_AddInstructionLine", "GameTooltip_AddBlankLineToTooltip", "UNIT_POPUP_RIGHT_CLICK", "GetNumSubgroupMembers", "C_SpecializationInfo", "IsShiftKeyDown", "ChatFontNormal", "IsSwimming", "UnitDetailedThreatSituation", "C_SuperTrack", "C_Navigation", "UiMapPoint",
+		"Constants", "ChatFrameUtil", "GetTitleText", "GetNumQuestRewards", "UnitAttackSpeed", "C_DurationUtil", "C_SwingTimer", "LinkUtil", "LinkProcessorResponse", "LoggingCombat", "GetShapeshiftFormInfo", "GetShapeshiftFormCooldown", "GetComboPoints", "GetScreenHeight", "GetScreenWidth", "GetProfessions", "GetProfessionInfo", "C_SpellBook", "GetLFGDungeonInfo", "GetQuestLink", "ToggleAllBags", "ToggleCharacter", "BNGetNumFriends", "LOCALIZED_CLASS_NAMES_MALE", "ToggleFriendsFrame", "GetNumGuildMembers", "C_GuildInfo", "ToggleGuildFrame", "GetLootSpecialization", "PlayerSpellsUtil", "GetFramerate", "GetNetStats", "GetSpecializationInfoByID", "GetSpellCritChance", "GetRangedCritChance", "IsGuildMember", "C_LFGList", "DeclineGroup", "GetNextPendingInviteConfirmation", "C_TradeSkillUI", "TextureKitConstants", "UnitHealthMissing", "GetBindingAction", "SetBinding", "C_LevelLink", "C_SpellActivationOverlay", "C_Flyout", "GetNumFlyouts", "GetFlyoutID", "GetFlyoutInfo", "GetFlyoutSlotInfo", "GetSpellTexture", "SecureCmdOptionParse", "SecureHandlerWrapScript", "SecureHandlerSetFrameRef", "UnitCastingInfo", "UnitCastingDuration", "UnitChannelDuration", "SaveBindings", "LoadBindings", "EnumerateFrames", "IsMetaKeyDown", "GetCurrentBindingSet", "GetInviteConfirmationInfo", "RespondToInviteConfirmation", "Menu", "C_VignetteInfo", "UnitIsFeignDeath", "Screenshot", "GetInventoryItemDurability", "GetMirrorTimerInfo", "GetMirrorTimerProgress", "BuyMerchantItem", "GetMerchantItemID", "GetMerchantItemMaxStack", "UIErrorsFrame", "SetCVarBitfield", "C_ChallengeMode", "NUM_CONTAINER_FRAMES", "IsAnyBagOpen", "DEFAULT_CHAT_FRAME", "GameTooltip_AddInstructionLine", "GameTooltip_AddBlankLineToTooltip", "UNIT_POPUP_RIGHT_CLICK", "GetNumSubgroupMembers", "C_SpecializationInfo", "IsShiftKeyDown", "ChatFontNormal", "IsSwimming", "UnitDetailedThreatSituation", "C_SuperTrack", "C_Navigation", "UiMapPoint",
 		"FCF_OpenTemporaryWindow", "ChatFrame_AddMessageEventFilter",
 		"UnitClassification", "C_TooltipInfo", "GetGuildInfo",
 		"CanInspect", "NotifyInspect", "ClearInspectPlayer", "GetInspectSpecialization",
@@ -147,7 +147,13 @@ ignore = {
 	"122/GroupLootContainer", -- opting the loot container out of the position manager
 }
 
+-- Third-party libraries are left as shipped. Our own Lib*Kit libraries are
+-- checked like the rest of the addon.
 exclude_files = {
-	"Libraries",
+	"Libraries/CallbackHandler-1.0",
+	"Libraries/LibSharedMedia-3.0",
+	"Libraries/LibStub",
+	"Libraries/UTF8",
+	"Libraries/oUF",
 	"Media",
 }

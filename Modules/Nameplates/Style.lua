@@ -1087,8 +1087,10 @@ local function CustomHealthColor(health, unit)
 	if threat and IsSecret(threat) then
 		threat = nil
 	end
-	local threatWins = C.Nameplate.RoleColors and threat ~= nil and threat ~= false
-	if C.Nameplate.RoleColors and not threatWins then
+	-- Only a threat state that has a colour wins. Status 0 on a non-tank has none,
+	-- so the role colour still shows there.
+	local threatColor = threat and K.ThreatFillColor(threat, K.PlayerIsTank())
+	if C.Nameplate.RoleColors and not threatColor then
 		local reaction = UnitReaction(unit, "player")
 		if reaction and not IsSecret(reaction) and reaction <= 4 then
 			local c = PlateIsCaster(unit) and C.Nameplate.CasterColor or C.Nameplate.MeleeColor
@@ -1099,12 +1101,9 @@ local function CustomHealthColor(health, unit)
 		end
 	end
 
-	if threat then
-		local color = K.ThreatFillColor(threat, K.PlayerIsTank())
-		if color then
-			health:SetStatusBarColor(color[1], color[2], color[3])
-			return
-		end
+	if threatColor then
+		health:SetStatusBarColor(threatColor[1], threatColor[2], threatColor[3])
+		return
 	end
 
 	local reaction = K.UnitReactionIndex(unit)
@@ -1429,11 +1428,19 @@ end
 -- follow your own. Each has its own cap, so the row is sized for all three.
 local CC_MAX, SHARED_MAX = 2, 3
 
+-- The debuff lists are kept per class token.
+local function ClassList(lists)
+	if type(lists) == "table" then
+		return lists[K.Class] or ""
+	end
+	return lists or ""
+end
+
 local function ExtraDebuffGroups(db)
 	if not db.OnlyMyDebuffs then
 		return false, false
 	end
-	return db.CrowdControl == true, db.SharedDebuffs ~= nil
+	return db.CrowdControl == true, true
 end
 
 local function DebuffSlotCount(db)
@@ -1464,9 +1471,9 @@ end
 -- empty, because a group with no include list would admit every debuff.
 local function DebuffGroupFilters(key)
 	local db = C.Nameplate
-	local hidden = SpellSet(db.HiddenDebuffs)
+	local hidden = SpellSet(ClassList(db.HiddenDebuffs))
 	if key == "npshared" then
-		local include = SpellSet(db.SharedDebuffs) or {}
+		local include = SpellSet(ClassList(db.SharedDebuffs)) or {}
 		if hidden then
 			for id in pairs(hidden) do
 				include[id] = nil

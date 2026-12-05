@@ -132,7 +132,6 @@ end
 
 -- The anchor points a mover can be pinned by, in the order the popup cycles them.
 local ANCHOR_POINTS = { "CENTER", "TOP", "BOTTOM", "LEFT", "RIGHT", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
-K.MoverAnchorPoints = ANCHOR_POINTS
 
 -- Screen coordinates of one named point on a frame.
 local function PointCoords(frame, point)
@@ -210,7 +209,6 @@ local function CurrentPoint(mover)
 	end
 	return (default and default[1]) or "CENTER"
 end
-K.GetMoverPoint = CurrentPoint
 
 -- A frame can ask to hear when its mover has been put somewhere new, by setting
 -- mover.OnMoved. It is called a frame later, once the frame has followed the

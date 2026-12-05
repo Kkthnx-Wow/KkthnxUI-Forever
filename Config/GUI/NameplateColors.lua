@@ -11,6 +11,7 @@ local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local GUI = K.GUI
 
+local max = math.max
 local pairs = pairs
 local tonumber = tonumber
 local tsort = table.sort
@@ -153,6 +154,9 @@ function GUI.CustomPanels.NameplateColors(parent)
 			rows[i]:Hide()
 		end
 		empty:SetShown(#ids == 0)
+		-- Grow with the list. A fixed height cut off rows past about twenty, and
+		-- the scroll frame could not reach them.
+		parent:SetHeight(max(520, 110 + #ids * 22))
 	end
 
 	local function Add()
@@ -175,5 +179,4 @@ function GUI.CustomPanels.NameplateColors(parent)
 	end)
 
 	Refresh()
-	parent:SetHeight(520)
 end

@@ -57,11 +57,9 @@ local InCombatLockdown = InCombatLockdown
 -- Client build
 -- ---------------------------------------------------------------------------
 -- This addon only runs on WoW Forever, so there is no client flavor to detect.
--- The build numbers are kept for the bug report and the debug header.
+-- The interface number is kept for the bug report and the debug header.
 
-local wowVersion, wowBuild, _, wowTOC = GetBuildInfo()
-K.WoWVersion = wowVersion
-K.WoWBuild = wowBuild
+local _, _, _, wowTOC = GetBuildInfo()
 K.TOCVersion = wowTOC
 
 -- ---------------------------------------------------------------------------

@@ -19,6 +19,10 @@ local pairs = pairs
 local type = type
 local UnitGUID = UnitGUID
 local next = next
+local ipairs = ipairs
+local gmatch = string.gmatch
+local sort = table.sort
+local tonumber = tonumber
 local wipe = wipe
 
 -- ---------------------------------------------------------------------------
@@ -37,32 +41,101 @@ local function DeepCopy(src)
 end
 K.DeepCopy = DeepCopy
 
--- Fill missing keys in dest from src without overwriting existing values.
-local function MergeDefaults(dest, src)
-	for k, v in pairs(src) do
-		if type(v) == "table" then
-			if type(dest[k]) ~= "table" then
-				dest[k] = {}
-			end
-			MergeDefaults(dest[k], v)
-		elseif dest[k] == nil then
-			dest[k] = v
+-- Remove values from db that match defaults, so overrides only keep real diffs.
+-- A colour is one value. It is kept whole or dropped whole: stripping it per
+-- channel saved {[1] = 1} for a changed red, which would blend with a later
+-- default colour. A colour already saved in part is filled from the default
+-- here, which is the colour the player sees now.
+local function SameArray(db, defaults)
+	for i = 1, #defaults do
+		if db[i] == nil then
+			db[i] = defaults[i]
 		end
 	end
-	return dest
+	-- The picker saves an alpha, so a three part default can meet a four part
+	-- colour. Any part the default lacks counts as a change.
+	for key, value in pairs(db) do
+		if defaults[key] ~= value then
+			return false
+		end
+	end
+	return true
 end
-K.MergeDefaults = MergeDefaults
 
--- Remove values from db that match defaults, so overrides only keep real diffs.
 local function StripDefaults(db, defaults)
 	for k, v in pairs(defaults) do
-		if type(v) == "table" and type(db[k]) == "table" then
+		if type(v) == "table" and type(v[1]) == "number" and type(db[k]) == "table" then
+			if SameArray(db[k], v) then
+				db[k] = nil
+			end
+		elseif type(v) == "table" and type(db[k]) == "table" then
 			StripDefaults(db[k], v)
 			if not next(db[k]) then
 				db[k] = nil
 			end
 		elseif db[k] == v then
 			db[k] = nil
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Per class lists
+-- ---------------------------------------------------------------------------
+
+-- The nameplate Hidden and Shared Debuffs lists were once one string per profile,
+-- so the class that saved it decided the list for every class on the profile.
+-- They are kept per class now. An old string goes to the class whose own default
+-- IDs it holds the most of, the class that most likely saved it, else to the
+-- class loading now.
+local CLASS_LISTS = { "HiddenDebuffs", "SharedDebuffs" }
+
+local function IDSet(text)
+	local set = {}
+	for id in gmatch(text, "%d+") do
+		set[tonumber(id)] = true
+	end
+	return set
+end
+
+local function ListOwner(text, perClass)
+	local held = IDSet(text)
+	local classes, inClasses = {}, {}
+	for class, list in pairs(perClass) do
+		classes[#classes + 1] = class
+		for id in pairs(IDSet(list)) do
+			inClasses[id] = (inClasses[id] or 0) + 1
+		end
+	end
+	-- Sorted so a tie always goes the same way.
+	sort(classes)
+	local best, bestCount = nil, 0
+	for _, class in ipairs(classes) do
+		local count = 0
+		for id in pairs(IDSet(perClass[class])) do
+			-- An ID every class starts with says nothing about who saved it.
+			if held[id] and inClasses[id] < #classes then
+				count = count + 1
+			end
+		end
+		if count > bestCount then
+			best, bestCount = class, count
+		end
+	end
+	return best
+end
+
+local function MigrateClassLists(settings)
+	local plates = type(settings) == "table" and settings.Nameplate
+	if type(plates) ~= "table" then
+		return
+	end
+	local defaults = K.ConfigDefaults.Nameplate
+	for _, key in ipairs(CLASS_LISTS) do
+		local old = plates[key]
+		if type(old) == "string" then
+			local owner = ListOwner(old, defaults[key]) or K.Class
+			plates[key] = owner and { [owner] = old } or nil
 		end
 	end
 end
@@ -270,6 +343,12 @@ local function Sanitize(data, defaults)
 	return out
 end
 
+-- A NaN or infinite offset from an edited string would put a frame nowhere, with
+-- no box left on screen to drag it back.
+local function Finite(value)
+	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
 local function SanitizeMovers(data)
 	local out = {}
 	if type(data) ~= "table" then
@@ -277,16 +356,15 @@ local function SanitizeMovers(data)
 	end
 	for key, entry in pairs(data) do
 		if type(key) == "string" and type(entry) == "table" then
-			if type(entry.point) == "string" and ANCHORS[entry.point] and type(entry.x) == "number" and type(entry.y) == "number" then
+			if type(entry.point) == "string" and ANCHORS[entry.point] and Finite(entry.x) and Finite(entry.y) then
 				out[key] = { point = entry.point, x = entry.x, y = entry.y }
-			elseif type(entry[1]) == "number" and type(entry[2]) == "number" then
+			elseif Finite(entry[1]) and Finite(entry[2]) then
 				out[key] = { entry[1], entry[2] }
 			end
 		end
 	end
 	return out
 end
-K.SanitizeProfileData = Sanitize
 
 -- Returns the export line for a profile, or nil and a reason.
 function K:ExportProfile(name)
@@ -372,6 +450,8 @@ function K:ImportProfile(text, name)
 		return nil, err
 	end
 
+	-- An export from before the lists were per class carries them as one string.
+	MigrateClassLists(payload.settings)
 	KkthnxUIDB.profiles[name] = Sanitize(payload.settings, K.ConfigDefaults)
 	KkthnxUIDB.movers = KkthnxUIDB.movers or {}
 	KkthnxUIDB.movers[name] = SanitizeMovers(payload.movers)
@@ -389,6 +469,9 @@ function K:SetupConfig()
 
 	K.MigrateCharEntry(KkthnxUIDB.profileKeys)
 	K.MigrateCharEntry(KkthnxUIDB.installedChars)
+	for _, saved in pairs(KkthnxUIDB.profiles) do
+		MigrateClassLists(saved)
+	end
 	local key = GetCharKey()
 	activeProfileName = KkthnxUIDB.profileKeys[key]
 	if not activeProfileName then

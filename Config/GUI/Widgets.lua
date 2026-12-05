@@ -89,8 +89,45 @@ end
 GUI.pendingReload = {}
 GUI.pendingCount = 0
 
+-- The value each reload setting had when this session started, taken just before
+-- its first change. Setting it back clears the reload mark, so turning an option
+-- on and off again no longer leaves "1 change needs a reload".
+GUI.loadedValues = {}
+
+function GUI.RememberLoaded(control)
+	if not (control.reload and control.path) or GUI.loadedValues[control] then
+		return
+	end
+	local value = GUI.GetValue(control.path)
+	GUI.loadedValues[control] = { value = type(value) == "table" and K.DeepCopy(value) or value }
+end
+
+local function PlaceMarks(control)
+	local holder = GUI.controlWidgets and GUI.controlWidgets[control]
+	if holder and holder.widget and GUI.PlaceRowMarks then
+		GUI.PlaceRowMarks(holder.widget)
+	end
+end
+
 function GUI.FlagReload(control)
 	if not control.reload then
+		return
+	end
+	local loaded = GUI.loadedValues[control]
+	if loaded and GUI.SameValue and GUI.SameValue(GUI.GetValue(control.path), loaded.value) then
+		if GUI.pendingReload[control] then
+			GUI.pendingReload[control] = nil
+			GUI.pendingCount = GUI.pendingCount - 1
+			local mark = GUI.reloadMarks[control]
+			if mark then
+				mark:Hide()
+			end
+			-- RefreshModified brings the changed dot back where it applies.
+			PlaceMarks(control)
+			if GUI.MarkReload then
+				GUI.MarkReload()
+			end
+		end
 		return
 	end
 	if not GUI.pendingReload[control] then
@@ -106,10 +143,7 @@ function GUI.FlagReload(control)
 	if dot then
 		dot:Hide()
 	end
-	local holder = GUI.controlWidgets and GUI.controlWidgets[control]
-	if holder and holder.widget and GUI.PlaceRowMarks then
-		GUI.PlaceRowMarks(holder.widget)
-	end
+	PlaceMarks(control)
 	if GUI.MarkReload then
 		GUI.MarkReload()
 	end
@@ -182,30 +216,61 @@ end
 -- Attach the shared hover tooltip, and wire right-click to put the setting back
 -- to its default. refresh redraws the widget after a reset, since the control
 -- holds its own display state.
--- The label of the setting a control depends on, so a greyed row can say what to
--- switch on. Built once from the schema, keyed by config path.
-local labelByPath
-local function DependencyLabel(path)
-	if not labelByPath then
-		labelByPath = {}
-		local function Walk(node, depth)
-			if type(node) ~= "table" or depth > 8 then
-				return
-			end
-			if type(node.path) == "table" and type(node.label) == "string" then
-				local key = table.concat(node.path, ".")
+-- The label and the own dependency of every setting, keyed by config path, so a
+-- greyed row can say what to switch on and a dependency can be followed up its
+-- chain. Built once from the schema.
+local labelByPath, dependsByPath
+local function IndexSchema()
+	if labelByPath then
+		return
+	end
+	labelByPath, dependsByPath = {}, {}
+	local function Walk(node, depth)
+		if type(node) ~= "table" or depth > 8 then
+			return
+		end
+		if type(node.path) == "table" then
+			local key = table.concat(node.path, ".")
+			if type(node.label) == "string" then
 				labelByPath[key] = labelByPath[key] or node.label
 			end
-			for _, child in pairs(node) do
-				if type(child) == "table" and child ~= node.path then
-					Walk(child, depth + 1)
-				end
+			if type(node.dependsOn) == "table" then
+				dependsByPath[key] = dependsByPath[key] or node.dependsOn
 			end
 		end
-		Walk(GUI.schema, 0)
+		for _, child in pairs(node) do
+			if type(child) == "table" and child ~= node.path then
+				Walk(child, depth + 1)
+			end
+		end
 	end
+	Walk(GUI.schema, 0)
+end
+
+local function DependencyLabel(path)
+	IndexSchema()
 	return labelByPath[table.concat(path, ".")]
 end
+
+-- The setting that keeps this dependency from counting as on, or nil when the
+-- whole chain is on. A dependency only counts while its own dependency is on,
+-- so Castbar Height greys with Enable Nameplates even when Show Castbar is on.
+-- The one furthest up the chain is returned, since every setting below it is
+-- greyed too and cannot be switched on first.
+local function OffInChain(path)
+	IndexSchema()
+	local off
+	local depth = 0
+	while path and depth < 8 do
+		if not GUI.GetValue(path) then
+			off = path
+		end
+		path = dependsByPath[table.concat(path, ".")]
+		depth = depth + 1
+	end
+	return off
+end
+GUI.OffInChain = OffInChain
 
 -- The options window (or whichever window) a control sits in.
 local function TopWindow(frame)
@@ -271,8 +336,9 @@ function GUI.AttachTooltip(frame, control, refresh)
 			end
 		end
 		-- Say why a greyed row is greyed.
-		if control.dependsOn and not GUI.GetValue(control.dependsOn) then
-			local dependency = DependencyLabel(control.dependsOn)
+		local blocker = control.dependsOn and OffInChain(control.dependsOn)
+		if blocker then
+			local dependency = DependencyLabel(blocker)
 			GameTooltip:AddLine(" ")
 			GameTooltip:AddLine(dependency and format(L["Turn on %s first to use this."], dependency) or L["Another setting has to be on first."], 1, 0.5, 0.25, true)
 		end
@@ -347,6 +413,7 @@ local function ResetControls(controls, count)
 			-- Only settings that differ count, so a page already at its defaults
 			-- reports nothing and flags no reload.
 			if default ~= nil and not GUI.SameValue(GUI.GetValue(control.path), default) then
+				GUI.RememberLoaded(control)
 				K:SetConfig(control.path, CopyDefault(default))
 				local refresh = GUI.refreshers[control]
 				if refresh then
@@ -384,6 +451,7 @@ end
 -- Apply a changed value. Persist it, run any live callback, flag reload need,
 -- then refresh any controls whose enabled state depends on other settings.
 function GUI.ApplyChange(control, value)
+	GUI.RememberLoaded(control)
 	K:SetConfig(control.path, value)
 	if control.apply then
 		control.apply(value)
@@ -476,21 +544,12 @@ function GUI.PlaceRowMarks(widget)
 end
 GUI.PlaceNewBadge = GUI.PlaceRowMarks
 
--- The row marks follow the label, so a setting whose mark changed is placed
--- again.
-local function ReplaceMarks(control)
-	local holder = GUI.controlWidgets and GUI.controlWidgets[control]
-	if holder and holder.widget then
-		GUI.PlaceRowMarks(holder.widget)
-	end
-end
-
 function GUI.RefreshDependencies()
 	for _, entry in ipairs(GUI.dependents) do
 		if entry.widget.KKUI_SetEnabled then
 			local enabled = true
 			if entry.path then
-				enabled = GUI.GetValue(entry.path) and true or false
+				enabled = OffInChain(entry.path) == nil
 			end
 			if enabled and entry.off and GUI.GetValue(entry.off) then
 				enabled = false
@@ -514,7 +573,9 @@ function GUI.RefreshModified()
 		local shown = GUI.IsModified(control) and not GUI.pendingReload[control]
 		if dot:IsShown() ~= shown then
 			dot:SetShown(shown)
-			ReplaceMarks(control)
+			-- The row marks follow the label, so a setting whose mark changed is
+			-- placed again.
+			PlaceMarks(control)
 		end
 	end
 end
@@ -1153,15 +1214,31 @@ function GUI.CreateColor(parent, control)
 		local c = GUI.GetValue(control.path) or { 1, 1, 1, 1 }
 		-- Modern ColorPickerFrame. Alpha comes from GetColorAlpha (1 = opaque),
 		-- and info.opacity is that same alpha. The old OpacitySliderFrame is gone.
+		-- Only colours that carry alpha by default get the alpha slider. The others
+		-- stay three channels, so Okay with no change does not read as changed.
+		local hasAlpha = (GUI.GetDefault(control.path) or c)[4] ~= nil
+		-- The picker calls both callbacks on every move, so a value already
+		-- applied is skipped.
+		local last
 		local function apply()
 			local r, g, b = ColorPickerFrame:GetColorRGB()
-			local a = ColorPickerFrame.GetColorAlpha and ColorPickerFrame:GetColorAlpha() or (c[4] or 1)
-			GUI.ApplyChange(control, { r, g, b, a })
+			local value
+			if hasAlpha then
+				local a = ColorPickerFrame.GetColorAlpha and ColorPickerFrame:GetColorAlpha() or (c[4] or 1)
+				value = { r, g, b, a }
+			else
+				value = { r, g, b }
+			end
+			if last and GUI.SameValue(value, last) then
+				return
+			end
+			last = value
+			GUI.ApplyChange(control, value)
 			Refresh()
 		end
 		local info = {
-			r = c[1], g = c[2], b = c[3], opacity = c[4] or 1, hasOpacity = true,
-			swatchFunc = apply, opacityFunc = apply,
+			r = c[1], g = c[2], b = c[3], opacity = c[4] or 1, hasOpacity = hasAlpha,
+			swatchFunc = apply, opacityFunc = hasAlpha and apply or nil,
 			cancelFunc = function()
 				GUI.ApplyChange(control, c)
 				Refresh()

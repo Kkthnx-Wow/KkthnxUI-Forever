@@ -21,7 +21,7 @@
 			growthH      - "Right" | "Left"
 			growthV      - "Down" | "Up"
 			unit         - unit token to watch
-			slots        - list of { key, filter (string), sortMethod, cancel }
+			slots        - list of { key, filter (string), sortMethod, sortDirection, cancel }
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -213,11 +213,9 @@ local function MakeInitializer(opts)
 
 		-- Dispel-type border. The engine shows and tints this only on debuffs the
 		-- player can act on, coloured by dispel school, so purgeable auras stand
-		-- out. It rides over our static border and Blizzard drives it, so it works
-		-- even though we cannot read the aura's dispel type from tainted code.
-		-- We cannot read an aura's dispel type from tainted code, but the engine can
-		-- tint textures we register (PreserveAsset keeps the art, tints the vertex
-		-- colour by dispel school).
+		-- out. We cannot read an aura's dispel type from tainted code, but the engine
+		-- can tint textures we register (PreserveAsset keeps the art, tints the
+		-- vertex colour by dispel school).
 		if opts.dispelBorder and button.AddDispelTypeTexture and Enum and Enum.CustomAuraButtonDispelTypeTextureStyle then
 			local border = skin.KKUI_Border
 			if border then
@@ -323,10 +321,9 @@ local function MakeInitializer(opts)
 		-- Hooked on the instance rather than the template, since only our own
 		-- cooldowns should behave this way. Everything is pcalled because the
 		-- cooldown carries the Cooldown secret aspect and writes are denied while
-		-- auras are secret.
-		-- Flagged so a pooled button that comes back through this setup is hooked once.
-		if cooldown.SetCooldownFromDurationObject and not cooldown.KKUI_ZeroHook then
-			cooldown.KKUI_ZeroHook = true
+		-- auras are secret. The engine runs this setup once per button it creates,
+		-- so each hook is added once.
+		if cooldown.SetCooldownFromDurationObject then
 			hooksecurefunc(cooldown, "SetCooldownFromDurationObject", function(self, auraDuration)
 				if not auraDuration then
 					return
@@ -341,8 +338,7 @@ local function MakeInitializer(opts)
 		local fmt = GetDurationFormatter()
 		pcall(button.SetDurationText, button, duration, fmt and { textFormatter = fmt } or {})
 
-		if opts.cancel and button.UpdateAuraDisplay and not button.KKUI_ClickHook then
-			button.KKUI_ClickHook = true
+		if opts.cancel and button.UpdateAuraDisplay then
 			-- The engine runs UpdateAuraDisplay right after this callback and on each
 			-- aura change, which resets the button's click state and wipes a one-time
 			-- setup. Re-assert the clicks after every update so it sticks.
@@ -406,7 +402,7 @@ function K.CreateAuraContainer(parent, opts)
 		Guarded(container.AddAuraGroup, container, slot.key, slot.filter, {
 			maxFrameCount = slot.max or 40,
 			sortMethod = slot.sortMethod or AuraContainerSortMethod.Default,
-			sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or nil,
+			sortDirection = slot.sortDirection or (AuraContainerSortDirection and AuraContainerSortDirection.Normal) or nil,
 			initializeFrame = init,
 			candidateFilters = slot.candidateFilters,
 			layout = {

@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Core/Border.lua
 	Purpose:
-		The signature KkthnxUI 8 section border. Ported from the original addon
-		and wired into the new engine. A border is stored directly on its parent
-		frame under a private key so there is no global weak table to manage.
+		The signature KkthnxUI 8 section border. A border is stored on its parent
+		frame under a private key, or in a weak side table for frames Blizzard
+		owns. Also the quality, highlight and checked marks that ride on it.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -12,6 +12,8 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local type = type
 local unpack = unpack
 local error = error
+local setmetatable = setmetatable
+local hooksecurefunc = hooksecurefunc
 local IsSecret = K.IsSecret
 
 local BORDER_KEY = "KKUI_Border"
@@ -33,8 +35,8 @@ end
 --   Highlight.tga        laid out like Border.tga, its band in white with a
 --                        soft halo, drawn ADD over the border on hover
 --   ButtonHighlight.tga  single squares laid over a square button's icon as
---   ButtonPushed.tga     its own highlight, pushed and checked textures
---   ButtonChecked.tga
+--   ButtonPushed.tga     its own highlight and pushed textures
+--   ButtonChecked.tga    no longer drawn, see LightWhenChecked
 --
 -- gold is Forever's own window trim (about RGB 130, 96, 52 in game) divided
 -- by how bright that style's band reads on average, so the tinted band lands
@@ -331,12 +333,13 @@ function K.CreateHighlightBorder(frame, r, g, b, a)
 end
 
 -- The square button states from the border set, put on a button as its own
--- highlight, pushed and checked textures. The game shows and hides those
+-- highlight and pushed textures. The game shows and hides those
 -- itself, so this is safe on secure action buttons in combat. They sit on
 -- the icon (inset by the same amount) and the rail draws over their edge, so
--- each glow comes out from under the border. Checked is tinted gold. At a
--- border size of 12 every style's band ends within about a pixel of the
--- frame edge, so one inset fits them all.
+-- each glow comes out from under the border. Checked is a gold tint and a
+-- gold lit border, see LightWhenChecked. At a border size of 12 every
+-- style's band ends within about a pixel of the frame edge, so one inset fits
+-- them all.
 local function StateTexture(texture, file, blend, inset, r, g, b, a)
 	texture:SetTexture(file)
 	texture:SetTexCoord(0, 1, 0, 1)
@@ -364,6 +367,47 @@ local function GetState(button, kind, file)
 	return texture
 end
 
+local CHECKED = { 0.965, 0.769, 0.259 }
+local CHECKED_WASH = 0.25
+
+-- A checked button gets a light gold wash over its icon and a gold lit border,
+-- drawn from the style's own highlight art the way hover lights it, so it
+-- matches whichever border is in use. The client's own checked texture is
+-- left empty. It drew at full strength whatever alpha its colour had (a solid
+-- gold square in game), and the game sets its alpha itself on pet buttons.
+-- Both are shown and hidden here, in combat too, like the hover glow, and are
+-- kept in this file rather than on the button, since some of these are the
+-- game's own pet and stance buttons.
+local checkedGlow = setmetatable({}, { __mode = "k" })
+local checkedWash = setmetatable({}, { __mode = "k" })
+
+local function SyncChecked(button)
+	local glow = checkedGlow[button]
+	if glow then
+		local on = button:GetChecked() and true or false
+		glow:SetShown(on)
+		checkedWash[button]:SetShown(on)
+	end
+end
+
+local function LightWhenChecked(button, inset)
+	if checkedGlow[button] then
+		return
+	end
+	local wash = button:CreateTexture(nil, "ARTWORK", nil, 7)
+	wash:SetColorTexture(CHECKED[1], CHECKED[2], CHECKED[3], CHECKED_WASH)
+	wash:SetPoint("TOPLEFT", button, "TOPLEFT", inset, -inset)
+	wash:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset)
+	wash:Hide()
+	checkedWash[button] = wash
+	checkedGlow[button] = K.CreateHighlightBorder(button, CHECKED[1], CHECKED[2], CHECKED[3], 1)
+	-- Code sets the state through SetChecked. A click flips it in the client
+	-- without that call, so the click is watched too.
+	hooksecurefunc(button, "SetChecked", SyncChecked)
+	button:HookScript("OnClick", SyncChecked)
+	SyncChecked(button)
+end
+
 function K.StyleButtonStates(button, inset)
 	inset = inset or 1
 	-- The border itself lights on hover too. The inner glow alone is only a
@@ -374,19 +418,21 @@ function K.StyleButtonStates(button, inset)
 	if highlight then
 		StateTexture(highlight, file, "ADD", inset, 1, 1, 1, 0.5)
 	end
-	-- Pushed and checked go just above the icon (icons sit at ARTWORK or below)
-	-- and under the border and text on OVERLAY. Highlight has its own layer.
+	-- Pushed goes just above the icon (icons sit at ARTWORK or below), as does
+	-- the checked wash, under the border and text on OVERLAY. Highlight has its
+	-- own layer.
 	file = K.GetBorderMedia("ButtonPushed")
 	local pushed = GetState(button, "Pushed", file)
 	if pushed then
 		StateTexture(pushed, file, "BLEND", inset, 1, 1, 1, 1)
 		pushed:SetDrawLayer("ARTWORK", 7)
 	end
-	file = K.GetBorderMedia("ButtonChecked")
-	local checked = GetState(button, "Checked", file)
-	if checked then
-		StateTexture(checked, file, "ADD", inset, 0.965, 0.769, 0.259, 0.9)
-		checked:SetDrawLayer("ARTWORK", 7)
+	if button.GetCheckedTexture then
+		local checked = button:GetCheckedTexture()
+		if checked then
+			checked:SetTexture(nil)
+		end
+		LightWhenChecked(button, inset)
 	end
 end
 

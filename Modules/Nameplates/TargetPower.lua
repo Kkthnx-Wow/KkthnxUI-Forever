@@ -146,7 +146,9 @@ end
 -- and those only matter when they move the target onto a different plate.
 local currentPlate
 
-local function Reanchor(force)
+-- leaving is a plate on its way back to the pool. The game can still hand it out
+-- for the target during its own removed event, and the row must not stay on it.
+local function Reanchor(force, leaving)
 	if not holder then
 		return
 	end
@@ -157,6 +159,9 @@ local function Reanchor(force)
 		attackable = false
 	end
 	local plate = attackable and PowerActive() and C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+	if leaving and plate == leaving then
+		plate = nil
+	end
 	if not force and plate == currentPlate then
 		return
 	end
@@ -213,7 +218,7 @@ function Module:SetupTargetPower()
 	watcher:RegisterEvent("COMBO_TARGET_CHANGED")
 	watcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 	watcher:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
-	watcher:SetScript("OnEvent", function(_, event, _, powerToken)
+	watcher:SetScript("OnEvent", function(_, event, unit, powerToken)
 		if event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" then
 			-- Both events carry the power token. One for another power is skipped.
 			if holder:IsShown() and (not powerToken or not eventToken or powerToken == eventToken) then
@@ -223,6 +228,8 @@ function Module:SetupTargetPower()
 			if holder:IsShown() then
 				Update()
 			end
+		elseif event == "NAME_PLATE_UNIT_REMOVED" then
+			Reanchor(false, unit and C_NamePlate.GetNamePlateForUnit(unit))
 		else
 			Reanchor(event == "PLAYER_TARGET_CHANGED" or event == "UNIT_DISPLAYPOWER")
 		end

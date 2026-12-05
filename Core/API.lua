@@ -46,9 +46,6 @@ K.Realm = realm
 K.Class = class
 K.Race = race
 K.Faction = faction
-K.Level = UnitLevel("player")
-K.Locale = GetLocale()
-K.GUID = UnitGUID("player")
 
 -- K.ClassColor, the player's class colour, is set in Core/Palette.lua with the
 -- rest of the theme's class colours.
@@ -215,6 +212,46 @@ function K.ShortValue(value)
 	return tostring(value)
 end
 
+-- A counter of the XP gained between updates, kept right across a level up.
+-- Call it with the player's level, XP and XP to level on every update and it
+-- returns what was gained since the last call (the first call only starts it).
+-- A level going by counts what was left of the old level plus the new XP,
+-- once. The new level and the reset XP can arrive in separate updates in
+-- either order, and one big turn-in can cross a level and still leave more XP
+-- than before, so a new level and a drop in XP both mark it. The old level's
+-- cap is kept until it has been counted.
+function K.NewXPCounter()
+	local lastXP, lastMax, lastLevel, rolledTo
+	return function(level, cur, maxV)
+		if K.IsSecret(level) or K.IsSecret(cur) or K.IsSecret(maxV) then
+			return 0
+		end
+		local gained = 0
+		if not lastXP then
+			lastMax = maxV
+		elseif level > lastLevel and cur == lastXP and rolledTo ~= level then
+			-- The level came first. Wait for the XP.
+			return 0
+		elseif level > lastLevel and rolledTo ~= level then
+			gained = (lastMax - lastXP) + cur
+		elseif level == lastLevel and cur < lastXP and not rolledTo then
+			-- The XP came first, so the new level is still to arrive.
+			gained = (lastMax - lastXP) + cur
+			rolledTo = level + 1
+		elseif cur > lastXP then
+			gained = cur - lastXP
+		end
+		if rolledTo and level >= rolledTo then
+			rolledTo = nil
+		end
+		if not rolledTo then
+			lastMax = maxV
+		end
+		lastXP, lastLevel = cur, level
+		return gained
+	end
+end
+
 -- ---------------------------------------------------------------------------
 -- Colors
 -- ---------------------------------------------------------------------------
@@ -244,14 +281,12 @@ Pixel.mult = Pixel.perfect / (UIParent and UIParent:GetScale() or 1)
 
 -- Mirror onto the engine for older call sites and the border system.
 K.ScreenWidth, K.ScreenHeight = Pixel.physicalWidth, Pixel.physicalHeight
-K.Resolution = format("%dx%d", K.ScreenWidth, K.ScreenHeight)
 K.Mult = Pixel.mult
 
 -- Ideal pixel perfect scale, clamped to WoW's valid range.
 function Pixel.BestScale()
 	return K.Clamp(Pixel.perfect, 0.4, 1.15)
 end
-K.GetPerfectScale = Pixel.BestScale
 
 -- Recalculate mult after a scale or resolution change.
 function Pixel.UpdateMult()
@@ -261,10 +296,8 @@ function Pixel.UpdateMult()
 	Pixel.mult = Pixel.perfect / (uiScale ~= 0 and uiScale or 1)
 
 	K.ScreenWidth, K.ScreenHeight = Pixel.physicalWidth, Pixel.physicalHeight
-	K.Resolution = format("%dx%d", K.ScreenWidth, K.ScreenHeight)
 	K.Mult = Pixel.mult
 end
-K.UpdatePixelMult = Pixel.UpdateMult
 
 -- Snap a value onto the physical pixel grid, rounding magnitude toward zero
 -- so opposite edges stay symmetric.
@@ -556,9 +589,13 @@ do
 	local TANK_AURAS = { 71, 5487, 9634, 25780 }
 
 	-- Are we tanking right now? Assigned group role first, then the stance, form
-	-- or aura, so it still reads correctly while solo.
+	-- or aura, so it still reads correctly while solo. Nil means a read came back
+	-- secret and nothing else settled it, so the caller keeps its last answer.
 	local function ReadIsTank()
 		local role = _G.UnitGroupRolesAssigned and _G.UnitGroupRolesAssigned("player")
+		if K.IsSecret(role) then
+			return nil
+		end
 		if role == "TANK" then
 			return true
 		end
@@ -566,15 +603,21 @@ do
 		-- doing, such as a warrior in Defensive Stance, a druid in a bear form, or a paladin
 		-- with Righteous Fury up.
 		local getAura = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+		local unreadable = false
 		if getAura then
 			for _, spellID in ipairs(TANK_AURAS) do
 				-- The aura can come back secret while auras are restricted, and a
 				-- secret value cannot be tested for truth.
 				local aura = getAura(spellID)
-				if aura ~= nil and not K.IsSecret(aura) then
+				if K.IsSecret(aura) then
+					unreadable = true
+				elseif aura ~= nil then
 					return true
 				end
 			end
+		end
+		if unreadable then
+			return nil
 		end
 		return false
 	end
@@ -582,6 +625,7 @@ do
 	-- Every nameplate asks on each colour update, so the answer is kept until the
 	-- player's auras or group role change.
 	local tankCached
+	local lastTank = false
 	local tankWatch = CreateFrame("Frame")
 	tankWatch:RegisterUnitEvent("UNIT_AURA", "player")
 	tankWatch:RegisterEvent("PLAYER_ROLES_ASSIGNED")
@@ -593,7 +637,13 @@ do
 
 	function K.PlayerIsTank()
 		if tankCached == nil then
-			tankCached = ReadIsTank()
+			local isTank = ReadIsTank()
+			if isTank == nil then
+				isTank = lastTank
+			else
+				lastTank = isTank
+			end
+			tankCached = isTank
 		end
 		return tankCached
 	end

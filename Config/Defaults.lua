@@ -44,9 +44,30 @@ local SHARED_DEBUFFS = {
 	PALADIN = "21183, 20188, 20300, 20301, 20302, 20303, 20185, 20344, 20345, 20346, 20186, 20354, 20355, 20184",
 }
 
-local function DefaultHiddenDebuffs()
-	local own = HIDDEN_DEBUFFS_CLASS[K.Class]
+local function HiddenDebuffsFor(class)
+	local own = HIDDEN_DEBUFFS_CLASS[class]
 	return own and (HIDDEN_DEBUFFS_SHARED .. ", " .. own) or HIDDEN_DEBUFFS_SHARED
+end
+
+local function SharedDebuffsFor(class)
+	return SHARED_DEBUFFS[class] or ""
+end
+
+-- Both lists are kept per class, keyed by class token. A profile is shared by
+-- every character on it, and one string for all of them showed a warrior's
+-- Sunder list on a mage. Every class has its default here, so a list only
+-- saves when that class changed it.
+local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+
+local function PerClass(build)
+	local lists = {}
+	for _, class in ipairs(CLASSES) do
+		lists[class] = build(class)
+	end
+	if K.Class and not lists[K.Class] then
+		lists[K.Class] = build(K.Class)
+	end
+	return lists
 end
 
 K.ConfigDefaults = {
@@ -92,6 +113,7 @@ K.ConfigDefaults = {
 		-- Pet, stance, and the extra/zone ability button.
 		PetBar = { Enable = true, PerRow = 10, Size = 30, Space = 6, Alpha = 1, Mouseover = false, FadeCombat = false, HotKey = true },
 		StanceBar = { Enable = true, PerRow = 10, Size = 30, Space = 6, Alpha = 1, Mouseover = false, FadeCombat = false, HotKey = true },
+		AspectBar = { Enable = true, PerRow = 10, Size = 30, Space = 6, Alpha = 1, Mouseover = false, FadeCombat = false, HotKey = true },
 		PossessBar = { Enable = true, PerRow = 2, Size = 30, Space = 6, Alpha = 1, Mouseover = false, FadeCombat = false, HotKey = true },
 		ExtraBar = { Enable = true, Size = 46 },
 		-- One bindable button for the usable item of the nearest quest in your zone.
@@ -156,9 +178,9 @@ K.ConfigDefaults = {
 		Pet = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true, Debuffs = false, Happiness = true, FeedMenu = true },
 		Focus = { Enable = true, Width = 204, Height = 34, PowerHeight = 14, ShowPower = true, Debuffs = true },
 		FocusTarget = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true },
-		Party = { Enable = true, Width = 150, Height = 26, PowerHeight = 10, ShowPower = true, ShowSolo = false, ShowPlayer = true, SortByRole = false, Debuffs = true, DispelHighlight = true, Portrait = true, PortraitStyle = "Default", Castbar = true, RaidStyle = false, Spacing = 24, RoleIcon = true, HealthText = "Default", NameLength = 0 },
+		Party = { Enable = true, Width = 150, Height = 26, PowerHeight = 10, ShowPower = true, ShowSolo = false, ShowPlayer = true, SortByRole = false, Debuffs = true, DispelHighlight = true, Portrait = true, PortraitStyle = "Default", Castbar = true, RaidStyle = false, Spacing = 24, RoleIcon = true, HealthText = "Default", NameLength = 0, ShowPets = false },
 		-- Height is the health bar, the power bar (PowerHeight) sits below it with a
-		-- PowerGap so the two read as separate bars. PowerMode: All, Mana, or None.
+		-- PowerGap so the two read as separate bars. PowerMode: All, Mana, Healer, or None.
 		Raid = { Enable = true, Width = 80, Height = 30, PowerHeight = 6, PowerGap = 6, PowerMode = "All", GroupsPerRow = 5, GroupBy = "GROUP", RaidWide = false, SortDirection = "ASC", Orientation = "DOWN_RIGHT", DispelHighlight = true, ShowGroupNumber = true, Debuffs = false, DebuffSize = 16, HealthText = "None", NameLength = 5, SortBy = "INDEX", Spacing = 6, RoleIcon = true },
 		-- Spacing has to clear the frame plus its attached castbar, otherwise the
 		-- bar for boss1 lands on top of boss2's name.
@@ -326,8 +348,8 @@ K.ConfigDefaults = {
 		InterruptName = true, -- "Interrupted: Name" on a kicked cast, held a moment so it can be read
 		ShowDebuffs = true,
 		OnlyMyDebuffs = true,
-		HiddenDebuffs = DefaultHiddenDebuffs(), -- spell IDs kept off the debuff row, enemy plates only
-		SharedDebuffs = SHARED_DEBUFFS[K.Class] or "", -- group debuffs shown from any caster, with Only My Debuffs
+		HiddenDebuffs = PerClass(HiddenDebuffsFor), -- per class, spell IDs kept off the debuff row, enemy plates only
+		SharedDebuffs = PerClass(SharedDebuffsFor), -- per class, group debuffs shown from any caster, with Only My Debuffs
 		CrowdControl = true, -- other players' crowd control on the plate, with Only My Debuffs
 		EnemyBuffs = true, -- enemy buffs your class can remove, in a row above the debuffs
 		TargetHighlight = true,
@@ -361,6 +383,8 @@ K.ConfigDefaults = {
 		PerRow = 14,
 		Spacing = 6,
 		WeaponEnchant = true,
+		SortMethod = "Default", -- Default (yours first, then order gained), Time or Name
+		SortReverse = false,
 	},
 
 	Cooldown = {
@@ -478,6 +502,13 @@ K.ConfigDefaults = {
 	GroupTools = {
 		Enable = true,
 		PullTime = 8, -- default pull-timer countdown in seconds
+		FinderRows = true, -- leader level, level colours, friends, guild and age on group finder rows
+		FinderWhisper = false, -- fill in a request when you whisper a group from the group finder
+		FinderWhisperText = "Hi, level {level} {class} {role} here. Room for me in {activity}?",
+		BoardEnable = true, -- collect group posts from chat for the group board (/kk lfg)
+		BoardSharedChannels = true, -- also read General, Trade and a World channel, not only LookingForGroup
+		BoardMinutes = 15, -- how long a post stays on the board
+		PlayerNotes = true, -- private notes on players, set from their right-click menu
 	},
 
 	-- Our own compact loot window, replacing the stock pick-up list.
@@ -554,6 +585,8 @@ K.ConfigDefaults = {
 		SellSafe = false, -- sell at most what the buyback list holds per merchant visit
 		SellOldGear = false, -- also sell soulbound gear far below what is equipped
 		SellOldGearPercent = 50, -- outgrown below this percent of the equipped item level
+		ShiftSkipsMerchant = true, -- holding Shift as a merchant opens skips auto sell and auto repair
+		Restock = true, -- Restock button under the merchant window, amounts kept per character in KkthnxUIDB.restock
 		AutoSummon = false, -- accept a summon after a short delay, out of combat
 		AutoResurrect = false, -- accept a resurrection request, out of combat
 		AutoInvite = false, -- accept group invites from friends and guild members
@@ -568,6 +601,8 @@ K.ConfigDefaults = {
 		CombatAlert = false, -- +Combat and -Combat text
 		LowDurability = false, -- pulsing warning when gear is badly worn
 		DurabilityThreshold = 25, -- warn below this percentage
+		BreathWarning = false, -- countdown and sound before drowning or fatigue runs out
+		BreathWarningSeconds = 15, -- warn with this many seconds left
 		GroupDeath = false, -- "name DIED" when a group member dies
 		SecondaryStats = false, -- attack power, spell power, crit, hit and dodge readout, picked by class
 		StatsSize = 13, -- text size of the stats readout
