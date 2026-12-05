@@ -149,6 +149,12 @@ local function ButtonOnLeave(self)
 	end
 end
 
+-- A check button flips its own checked mark on every click. A flyout spell is
+-- never checked, so the mark is cleared again or it shows on the next open.
+local function ButtonOnPostClick(self)
+	self:SetChecked(false)
+end
+
 -- The snippet sets "spell", this draws it. Only reads.
 local function ButtonOnAttributeChanged(self, name, value)
 	if name == "spell" then
@@ -174,6 +180,7 @@ local function NewButton(index)
 
 	button:SetScript("OnEnter", ButtonOnEnter)
 	button:SetScript("OnLeave", ButtonOnLeave)
+	button:SetScript("PostClick", ButtonOnPostClick)
 	button:HookScript("OnAttributeChanged", ButtonOnAttributeChanged)
 
 	SecureHandlerSetFrameRef(frame, "b" .. index, button)

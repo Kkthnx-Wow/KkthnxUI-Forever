@@ -142,6 +142,9 @@ local function Shorten(text)
 	return short
 end
 
+-- Keybind mode labels its buttons with the same short text the hotkeys use.
+Module.ShortKey = Shorten
+
 -- Abbreviate the given hotkey font string. Called as a SetText hook, so it
 -- guards against recursion with a flag.
 local function Abbreviate(hotkey)

@@ -17,7 +17,8 @@ if not Kit then
 end
 
 local _G = _G
-local pairs, pcall = pairs, pcall
+local pairs, pcall, xpcall = pairs, pcall, xpcall
+local geterrorhandler = geterrorhandler
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local C_ActionBar = C_ActionBar
@@ -131,9 +132,10 @@ Kit.pending = Kit.pending or {}
 queueFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 queueFrame:SetScript("OnEvent", function()
 	local pending = Kit.pending
+	-- Each job runs on its own, so one that errors does not hold back the rest.
 	for key, fn in pairs(pending) do
 		pending[key] = nil
-		fn()
+		xpcall(fn, geterrorhandler())
 	end
 end)
 

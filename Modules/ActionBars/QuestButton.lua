@@ -20,6 +20,10 @@ local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("QuestItemButton")
 
+-- Build makes a secure button and sets its point and visibility, which the
+-- client refuses during combat, so a /reload mid fight waits for it to end.
+Module.enableAfterCombat = true
+
 local _G = _G
 local math_huge = math.huge
 local string_match = string.match

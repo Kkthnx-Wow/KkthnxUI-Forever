@@ -247,6 +247,14 @@ local function OnLeave(self)
 	end
 end
 
+-- A check button flips its own checked mark on every click. A bound key is one
+-- click per press, so the mark stayed on until the next bar state event, while
+-- a mouse press and release flipped it twice and hid the fault. The game's own
+-- buttons read the real state back after each click, and so do these.
+local function OnPostClick(self)
+	Kit.Update.Checked(self)
+end
+
 -- ---------------------------------------------------------------------------
 -- Public
 -- ---------------------------------------------------------------------------
@@ -284,6 +292,7 @@ function Kit:CreateButton(bar, index, name, options)
 
 	button:SetScript("OnEnter", OnEnter)
 	button:SetScript("OnLeave", OnLeave)
+	button:SetScript("PostClick", OnPostClick)
 
 	Kit.data[button] = {
 		bar = bar,

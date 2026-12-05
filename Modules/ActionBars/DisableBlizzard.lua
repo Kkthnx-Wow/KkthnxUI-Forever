@@ -88,7 +88,6 @@ end
 
 function Module:DisableBlizzardBars()
 	local hidden = K.HiddenParent
-	self.hiddenParent = hidden
 
 	for _, name in ipairs(FRAMES_TO_HIDE) do
 		local frame = _G[name]
