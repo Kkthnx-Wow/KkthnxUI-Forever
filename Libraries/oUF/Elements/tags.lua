@@ -588,8 +588,11 @@ local eventFrame = CreateFrame('Frame')
 eventFrame:SetScript('OnEvent', function(self, event, unit)
 	local strings = eventFontStrings[event]
 	if(strings) then
+		-- KkthnxUI: the unit match runs before IsVisible. Every UNIT_HEALTH in the
+		-- game walks every health tag on every plate and frame, and the string test
+		-- rules out nearly all of them without a call into the client.
 		for fs in next, strings do
-			if(not stringsToUpdate[fs] and fs:IsVisible() and (unitlessEvents[event] or fs.__owner.__unit == unit or (fs.extraUnits and fs.extraUnits[unit]))) then
+			if(not stringsToUpdate[fs] and (unitlessEvents[event] or fs.__owner.__unit == unit or (fs.extraUnits and fs.extraUnits[unit])) and fs:IsVisible()) then
 				stringsToUpdate[fs] = true
 			end
 		end

@@ -170,8 +170,18 @@ end
 function Module.EnableInteraction(self, style)
 	self.mystyle = style
 	self:RegisterForClicks("AnyUp")
-	self:SetScript("OnEnter", SafeOnEnter)
-	self:SetScript("OnLeave", UnitFrame_OnLeave)
+	-- Group header buttons come with the secure enter and leave handlers that run
+	-- click casting hover snippets. Replacing them would drop those, so hook.
+	if self:GetScript("OnEnter") then
+		self:HookScript("OnEnter", SafeOnEnter)
+	else
+		self:SetScript("OnEnter", SafeOnEnter)
+	end
+	if self:GetScript("OnLeave") then
+		self:HookScript("OnLeave", UnitFrame_OnLeave)
+	else
+		self:SetScript("OnLeave", UnitFrame_OnLeave)
+	end
 
 	Module.all[#Module.all + 1] = self
 end
@@ -268,6 +278,31 @@ local function InitialConfig(width, height)
 	]]):format(width, height)
 end
 
+-- A header makes its buttons only when it first needs them, and a button made in
+-- combat runs the style with protected calls blocked. Build them all now from a
+-- negative starting index, then go back to the real one. The header only lays
+-- out while visible, so it is shown for the moment and its state put back.
+-- Call after the visibility driver and after any size was read for a mover.
+function Module.PrecreateButtons(header, count)
+	if InCombatLockdown() then
+		K.DeferCombat(header, function()
+			Module.PrecreateButtons(header, count)
+		end)
+		return
+	end
+	-- Test mode drives startingIndex itself and puts it back on exit.
+	if header.__cfgSaved then
+		return
+	end
+	local shown = header:IsShown()
+	header:Show()
+	header:SetAttribute("startingIndex", 1 - count)
+	header:SetAttribute("startingIndex", 1)
+	if not shown then
+		header:Hide()
+	end
+end
+
 function Module:SpawnParty()
 	local cfg = C.Unitframe.Party
 	if not cfg or not cfg.Enable then
@@ -362,6 +397,7 @@ function Module:SpawnParty()
 	-- Config mode shows five phantom frames from this starting index (player + four).
 	header.__testStart = -4
 	self.Party = header
+	Module.PrecreateButtons(header, 5)
 
 	if cfg.ShowPets then
 		self:SpawnPartyPets(cfg, width, visibility, header.KKUI_Mover or header)
@@ -399,6 +435,12 @@ function Module:SpawnPartyPets(cfg, partyWidth, visibility, partyBlock)
 
 	header.__testStart = -4
 	self.PartyPets = header
+	Module.PrecreateButtons(header, 5)
+end
+
+-- The corner a raid grid grows from, for its orientation entry.
+function Module.RaidAnchorCorner(orient)
+	return (orient.down and "TOP" or "BOTTOM") .. (orient.column == "LEFT" and "LEFT" or "RIGHT")
 end
 
 function Module:SpawnRaid()
@@ -465,7 +507,7 @@ function Module:SpawnRaid()
 	-- staggers every frame sideways.
 	local header = oUF:SpawnHeader("KKUI_Raid", nil,
 		"showPlayer", true,
-		"showParty", true,
+		"showParty", false,
 		"showRaid", true,
 		"showSolo", false,
 		"xOffset", 0,
@@ -482,7 +524,9 @@ function Module:SpawnRaid()
 		"oUF-initialConfigFunction", InitialConfig(cfg.Width, height))
 
 	header:SetSize(cols * cfg.Width + (cols - 1) * spacing, height * rows + spacing * (rows - 1))
-	K.CreateMover(header, "RaidFrames", "Raid", { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, header:GetWidth(), header:GetHeight())
+	-- The header shrinks to the members it shows, so pin it by the corner the grid
+	-- grows from, or an upward or right-to-left raid drifts as people join.
+	K.CreateMover(header, "RaidFrames", "Raid", { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, header:GetWidth(), header:GetHeight(), Module.RaidAnchorCorner(orient))
 
 	-- Only up inside a raid, the party header covers 5-man groups.
 	RegisterStateDriver(header, "visibility", "[group:raid] show; hide")
@@ -490,6 +534,7 @@ function Module:SpawnRaid()
 	-- Config mode shows the full configured grid as phantom frames.
 	header.__testStart = -(min(40, cols * perColumn) + 1)
 	self.RaidHeaders = { header }
+	Module.PrecreateButtons(header, min(40, cols * perColumn))
 end
 
 -- Room a group number takes beside its group, the label plus its gap.
@@ -537,7 +582,7 @@ function Module:SpawnRaidGroups(cfg, cols, height, spacing, yOffset, orient, sor
 	for g = 1, 8 do
 		local header = oUF:SpawnHeader("KKUI_RaidGroup" .. g, nil,
 			"showPlayer", true,
-			"showParty", true,
+			"showParty", false,
 			"showRaid", true,
 			"showSolo", false,
 			"groupFilter", tostring(g),
@@ -562,6 +607,7 @@ function Module:SpawnRaidGroups(cfg, cols, height, spacing, yOffset, orient, sor
 		header.__testStart = -4
 		header.__raidGroup = g
 		headers[g] = header
+		Module.PrecreateButtons(header, 5)
 	end
 	self.RaidHeaders = headers
 

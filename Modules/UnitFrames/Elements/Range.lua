@@ -17,7 +17,9 @@
 
 		Range has no event for most units, so the frames that use it are polled
 		together on one short ticker that only runs while at least one of them is
-		shown, and the alpha is only touched when the answer changes.
+		shown, and the alpha is only touched when the answer changes. A group
+		member whose answer comes back secret is left to the game's range event
+		until combat ends.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -177,10 +179,14 @@ local function Override(self)
 	StartPolling()
 	local inRange, secret = UnitRange(unit)
 	if secret then
+		-- The game's own answer, and it sends UNIT_IN_RANGE_UPDATE when that
+		-- changes, so the poll leaves this frame to the event until combat ends.
 		element.__state = nil
+		element.__byEvent = true
 		self:SetAlphaFromBoolean(inRange, element.insideAlpha, element.outsideAlpha)
 		return
 	end
+	element.__byEvent = nil
 	-- Only on a change. Setting the alpha every poll made 3D portraits flicker.
 	if element.__state ~= inRange then
 		element.__state = inRange
@@ -201,7 +207,9 @@ local function Poll()
 		-- IsVisible, not IsShown. A hidden group header leaves its children shown.
 		if frame:IsVisible() and frame.unit then
 			any = true
-			Override(frame)
+			if not frame.Range.__byEvent then
+				Override(frame)
+			end
 		end
 	end
 	if not any and ticker then
@@ -213,6 +221,14 @@ end
 function StartPolling()
 	if not ticker then
 		ticker = C_Timer_NewTicker(POLL, Poll)
+	end
+end
+
+-- Hand every frame back to the poll after combat, in case the answer stopped
+-- being secret without a range event to say so.
+local function ResumePolling()
+	for frame in next, frames do
+		frame.Range.__byEvent = nil
 	end
 end
 
@@ -229,7 +245,14 @@ function Build.Range(self)
 		probeWatcher = CreateFrame("Frame")
 		probeWatcher:RegisterEvent("PLAYER_LOGIN")
 		probeWatcher:RegisterEvent("SPELLS_CHANGED")
-		probeWatcher:SetScript("OnEvent", RefreshProbes)
+		probeWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+		probeWatcher:SetScript("OnEvent", function(_, event)
+			if event == "PLAYER_REGEN_ENABLED" then
+				ResumePolling()
+			else
+				RefreshProbes()
+			end
+		end)
 		RefreshProbes()
 	end
 

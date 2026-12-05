@@ -59,6 +59,12 @@ local function Update(self, event, unit)
 		end
 	end
 
+	-- KkthnxUI: the threat state can be secret, which cannot be compared, so
+	-- treat it as no threat. PostUpdate gets nil and leaves the border alone.
+	if(issecretvalue(status)) then
+		status = nil
+	end
+
 	local color
 	if(status and status > 0) then
 		color = self.colors.threat[status]

@@ -1124,12 +1124,16 @@ end
 
 -- The threat fill and the threat shadow only read threat when health or the
 -- target changed, so a tank losing a mob at full health saw nothing. The mob's
--- threat list event repaints both without a full health update.
+-- threat list event repaints both without a full health update. The fill only
+-- reads threat with the threat fill option on, so without it only the shadow
+-- needs the repaint.
 local function OnThreatChanged(self, _, unit)
 	if unit ~= self.unit or not self.Health then
 		return
 	end
-	CustomHealthColor(self.Health, unit)
+	if C.Nameplate.ThreatHealthColor then
+		CustomHealthColor(self.Health, unit)
+	end
 	UpdateTargetHighlight(self)
 end
 
