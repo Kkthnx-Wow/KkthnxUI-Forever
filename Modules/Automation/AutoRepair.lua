@@ -46,7 +46,6 @@ local IsInGuild = IsInGuild
 local RepairAllItems = RepairAllItems
 local C_Timer = C_Timer
 local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
-local IsSecret = K.IsSecret
 
 -- Seconds to wait for the server before an attempt counts as having done
 -- nothing, and for the durability events of one repair to settle.
@@ -64,9 +63,7 @@ local timeoutTimer, settleTimer
 
 local Attempt
 
-local function Readable(value)
-	return value ~= nil and not IsSecret(value)
-end
+local Readable = K.IsReadable
 
 local function Money(copper)
 	return GetCoinTextureString(copper)

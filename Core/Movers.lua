@@ -1270,13 +1270,7 @@ K.OpenMoverPopup = OpenPopup
 -- Edit mode
 -- ---------------------------------------------------------------------------
 
-local function MakeButton(parent, text, width)
-	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	button:SetSize(width, 22)
-	button:SetText(text)
-	K.SkinButton(button)
-	return button
-end
+local MakeButton = K.CreateButton
 
 local function MakeCheck(parent, text, onClick)
 	local check = CreateFrame("CheckButton", nil, parent, "InterfaceOptionsCheckButtonTemplate")

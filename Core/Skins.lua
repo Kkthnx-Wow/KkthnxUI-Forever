@@ -329,6 +329,14 @@ function K.SkinButton(button, emphasize)
 	return button
 end
 
+-- A plain skinned push button for our own windows.
+function K.CreateButton(parent, text, width)
+	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	button:SetSize(width or 90, 22)
+	button:SetText(text)
+	return K.SkinButton(button)
+end
+
 -- ---------------------------------------------------------------------------
 -- Checkbox
 -- ---------------------------------------------------------------------------

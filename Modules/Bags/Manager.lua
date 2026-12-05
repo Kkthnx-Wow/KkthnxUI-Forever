@@ -26,6 +26,7 @@ local tonumber = tonumber
 local max = math.max
 local min = math.min
 local strtrim = strtrim
+local tinsert = table.insert
 local CreateFrame = CreateFrame
 local MenuUtil = MenuUtil
 local GameTooltip = GameTooltip
@@ -403,6 +404,8 @@ function Module:BuildManager()
 	K.CreateGradientBackground(f, 0.95)
 	K.CreateBorder(f)
 	f:Hide()
+	-- Escape closes it, like the game's own windows.
+	tinsert(UISpecialFrames, "KKUI_BagManager")
 	f.folded = {} -- panel only, this session
 	f.offset = 0
 

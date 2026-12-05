@@ -432,15 +432,17 @@ end
 
 -- Aura and bag events come in bursts, so one refresh covers a whole burst.
 local queued = false
+local function RunQueued()
+	queued = false
+	Refresh()
+end
+
 local function QueueRefresh()
 	if queued then
 		return
 	end
 	queued = true
-	C_Timer_After(REFRESH_DELAY, function()
-		queued = false
-		Refresh()
-	end)
+	C_Timer_After(REFRESH_DELAY, RunQueued)
 end
 
 local function OnUnitEvent(_, _, unit)

@@ -29,7 +29,7 @@ local tonumber = tonumber
 local strsplit = strsplit
 local GetLocale = GetLocale
 local IsSecret = K.IsSecret
-local IsInGroup, IsInRaid = IsInGroup, IsInRaid
+local Channel = K.GroupChannel
 local C_QuestLog = C_QuestLog
 local SendChatMessage = C_ChatInfo.SendChatMessage
 
@@ -44,18 +44,6 @@ local startTime = GetTime()
 local SAY_GAP = 1.5
 local MAX_QUEUED = 4
 local outbox, draining = {}, false
-
-local function Channel()
-	-- A group finder group only has the instance channel. PARTY or RAID there
-	-- only gets "You aren't in a party" back.
-	if IsPartyLFG and IsPartyLFG() then
-		return "INSTANCE_CHAT"
-	elseif IsInRaid() then
-		return "RAID"
-	elseif IsInGroup() then
-		return "PARTY"
-	end
-end
 
 local function Drain()
 	local text = table.remove(outbox, 1)

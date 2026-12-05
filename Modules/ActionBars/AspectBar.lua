@@ -65,9 +65,7 @@ local ASPECTS = {
 -- is written by this file.
 local spellOf = {}
 
-local function Readable(value)
-	return value ~= nil and not IsSecret(value)
-end
+local Readable = K.IsReadable
 
 -- The binding each button answers to, and its name in the key bindings window.
 local function BindingCommand(index)

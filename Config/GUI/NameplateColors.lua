@@ -16,13 +16,7 @@ local pairs = pairs
 local tonumber = tonumber
 local tsort = table.sort
 
-local function MakeButton(parent, text, width)
-	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	button:SetSize(width or 90, 22)
-	button:SetText(text)
-	K.SkinButton(button)
-	return button
-end
+local MakeButton = K.CreateButton
 
 -- Rebuild the lookup and repaint any plate on its next health tick.
 local function ApplyColors()

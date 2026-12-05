@@ -20,7 +20,7 @@ local _G = _G
 local format = string.format
 local floor = math.floor
 local time = time
-local IsInGroup, IsInRaid, IsInGuild, IsPartyLFG = IsInGroup, IsInRaid, IsInGuild, IsPartyLFG
+local IsInGroup, IsInGuild = IsInGroup, IsInGuild
 local SendChatMessage = C_ChatInfo.SendChatMessage
 
 local function FormatDuration(seconds)
@@ -63,12 +63,8 @@ local function Send(text)
 	local channel = C.QoL.LevelChannel
 	if channel == "SAY" then
 		SendChatMessage(text, "SAY")
-	elseif channel == "PARTY" and IsPartyLFG() then
-		SendChatMessage(text, "INSTANCE_CHAT")
-	elseif channel == "PARTY" and IsInRaid() then
-		SendChatMessage(text, "RAID")
 	elseif channel == "PARTY" and IsInGroup() then
-		SendChatMessage(text, "PARTY")
+		SendChatMessage(text, K.GroupChannel())
 	elseif channel == "GUILD" and IsInGuild() then
 		SendChatMessage(text, "GUILD")
 	else

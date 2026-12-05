@@ -90,9 +90,7 @@ local function Key(kind, id)
 	return kind .. ":" .. id
 end
 
-local function Readable(value)
-	return value ~= nil and not IsSecret(value)
-end
+local Readable = K.IsReadable
 
 -- Where the player is now, for a sighting with no position of its own (a unit
 -- on a nameplate or under the cursor is close by).

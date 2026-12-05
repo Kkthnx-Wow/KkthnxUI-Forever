@@ -205,6 +205,18 @@ local function Layout()
 	return count
 end
 
+-- Icons right away, the layout once any fight is over. A button shown or hidden
+-- mid fight would otherwise leave a gap or an overlap, and a loading screen can
+-- end in combat.
+local function Refresh()
+	ReapplyIcons()
+	if InCombatLockdown() then
+		K.DeferCombat("MicroMenuLayout", Layout)
+	else
+		Layout()
+	end
+end
+
 local function Skin(btn, name)
 	if btn.__kkuiMicro then
 		return
@@ -287,29 +299,11 @@ function Module:Setup()
 	-- Blizzard relays out the micro menu on many events. Reparenting takes the
 	-- buttons out of that flow, but re-apply on its update just in case.
 	if _G.UpdateMicroButtons then
-		hooksecurefunc("UpdateMicroButtons", function()
-			ReapplyIcons()
-			-- A button shown or hidden mid fight would leave a gap or an overlap
-			-- until the next refresh, so the layout runs once the fight ends.
-			if InCombatLockdown() then
-				K.DeferCombat("MicroMenuLayout", Layout)
-			else
-				Layout()
-			end
-		end)
+		hooksecurefunc("UpdateMicroButtons", Refresh)
 	end
 
 	-- Late-set atlases (some buttons finish their art after login) get one more pass.
-	-- A loading screen can end in combat, so the layout waits for it like the hook
-	-- above does.
-	self:RegisterEvent("PLAYER_ENTERING_WORLD", function()
-		ReapplyIcons()
-		if InCombatLockdown() then
-			K.DeferCombat("MicroMenuLayout", Layout)
-		else
-			Layout()
-		end
-	end)
+	self:RegisterEvent("PLAYER_ENTERING_WORLD", Refresh)
 end
 
 function Module:OnEnable()

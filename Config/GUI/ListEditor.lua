@@ -294,13 +294,7 @@ end
 -- Small pieces
 -- ---------------------------------------------------------------------------
 
-local function MakeButton(parent, text, width)
-	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	button:SetSize(width, 22)
-	button:SetText(text)
-	K.SkinButton(button)
-	return button
-end
+local MakeButton = K.CreateButton
 
 local function MakeText(parent, size, color)
 	local text = parent:CreateFontString(nil, "OVERLAY")

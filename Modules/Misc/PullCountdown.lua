@@ -22,8 +22,7 @@ local floor = math.floor
 
 local IsSecret = K.IsSecret
 local IsInGroup = IsInGroup
-local IsInRaid = IsInRaid
-local IsPartyLFG = IsPartyLFG
+local GroupChannel = K.GroupChannel
 local UnitAffectingCombat = UnitAffectingCombat
 local UnitName = UnitName
 local C_ChatInfo = C_ChatInfo
@@ -31,17 +30,6 @@ local C_Timer = C_Timer
 
 local ticker
 local remaining
-
--- Route to whichever group channel is live, or nil when solo.
-local function GroupChannel()
-	if IsPartyLFG and IsPartyLFG() then
-		return "INSTANCE_CHAT"
-	elseif IsInRaid() then
-		return "RAID"
-	elseif IsInGroup() then
-		return "PARTY"
-	end
-end
 
 local function SendGroup(msg)
 	local channel = GroupChannel()
@@ -123,12 +111,20 @@ function Module:Start(input)
 	end)
 end
 
--- Registered at file load so /pull always answers, even before the module's
--- OnEnable runs, mirroring how the addon's own slash command is set up.
-SLASH_KKUI_PULL1 = "/pull"
-SLASH_KKUI_PULL2 = "/pc"
-SlashCmdList.KKUI_PULL = function(msg)
-	Module:Start(msg)
+-- Registered only while the option is on. With it off, /pull and /pc are left
+-- free for the game or another addon instead of being taken and ignored. Runs
+-- once the profile is loaded, before chat can be typed in. The chat box picks
+-- up a command added at any time, and turning the option on or off takes a
+-- reload.
+function Module:OnInitialize()
+	if not C.PullCountdown.Enable then
+		return
+	end
+	SLASH_KKUI_PULL1 = "/pull"
+	SLASH_KKUI_PULL2 = "/pc"
+	SlashCmdList.KKUI_PULL = function(msg)
+		Module:Start(msg)
+	end
 end
 
 function Module:OnDisable()

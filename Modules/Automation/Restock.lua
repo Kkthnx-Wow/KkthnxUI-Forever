@@ -50,7 +50,6 @@ local C_Item = C_Item
 local C_MerchantFrame = C_MerchantFrame
 local C_Timer = C_Timer
 local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
-local IsSecret = K.IsSecret
 
 -- Purchases are spaced out, since the server refuses a burst.
 local BUY_INTERVAL = 0.25
@@ -109,9 +108,7 @@ local settle = false
 local queue = {}
 local buyTicker
 
-local function Readable(value)
-	return value ~= nil and not IsSecret(value)
-end
+local Readable = K.IsReadable
 
 -- What a press would buy right now, as a list of
 -- { index, id, quantity, cost, name }, and the total cost.

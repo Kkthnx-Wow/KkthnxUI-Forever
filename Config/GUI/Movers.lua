@@ -10,13 +10,7 @@ local K, L = KkthnxUI[1], KkthnxUI[3]
 
 local GUI = K.GUI
 
-local function MakeButton(parent, text, width)
-	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	button:SetSize(width or 90, 22)
-	button:SetText(text)
-	K.SkinButton(button)
-	return button
-end
+local MakeButton = K.CreateButton
 
 GUI.CustomPanels = GUI.CustomPanels or {}
 

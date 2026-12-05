@@ -33,8 +33,7 @@ local strsplit = strsplit
 local random = math.random
 local GetTime = GetTime
 local IsInGuild = IsInGuild
-local IsInGroup = IsInGroup
-local IsInRaid = IsInRaid
+local GroupChannel = K.GroupChannel
 local InCombatLockdown = InCombatLockdown
 local C_ChatInfo = C_ChatInfo
 local C_Timer = C_Timer
@@ -119,18 +118,6 @@ local function CanSend()
 		return false
 	end
 	return true
-end
-
--- The group channel to use, or nil when not in a group. An instance group gets
--- its own channel, a raid or party the usual one.
-local function GroupChannel()
-	if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
-		return "INSTANCE_CHAT"
-	elseif IsInRaid() then
-		return "RAID"
-	elseif IsInGroup() then
-		return "PARTY"
-	end
 end
 
 -- Sent once combat ends, or after a short wait when the lock is not combat,

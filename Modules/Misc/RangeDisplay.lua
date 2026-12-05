@@ -70,9 +70,7 @@ local holder, status, text
 local inCombat = false
 local lastText, lastState
 
-local function Readable(value)
-	return value ~= nil and not IsSecret(value)
-end
+local Readable = K.IsReadable
 
 -- UnitIsUnit answers secret while unit comparison is restricted, and a secret
 -- cannot be tested. Unknown is taken as someone else, the range then decides.

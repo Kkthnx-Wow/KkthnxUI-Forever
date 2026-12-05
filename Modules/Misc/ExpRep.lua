@@ -705,8 +705,7 @@ local function OnMouseUp(_, button)
 	if SendChatMessage then
 		-- PARTY only reaches your own subgroup in a raid and fails in an instance
 		-- group, so pick the channel the group actually uses.
-		local channel = (IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT") or (IsInRaid() and "RAID") or "PARTY"
-		SendChatMessage(reportLabel .. ": " .. displayText, channel)
+		SendChatMessage(reportLabel .. ": " .. displayText, K.GroupChannel())
 	end
 end
 

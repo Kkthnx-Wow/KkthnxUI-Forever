@@ -354,6 +354,12 @@ K.IsSecret = _G.issecretvalue or function()
 	return false
 end
 
+-- True for a value that is there and can be read. Nil and secret both fail.
+local IsSecret = K.IsSecret
+function K.IsReadable(value)
+	return value ~= nil and not IsSecret(value)
+end
+
 -- A friend, a Battle.net friend or a guild member, going by GUID so a look-alike
 -- name cannot pass. False for a missing or secret GUID.
 function K.IsKnownPlayer(guid)
@@ -361,6 +367,20 @@ function K.IsKnownPlayer(guid)
 		return false
 	end
 	return _G.C_FriendList.IsFriend(guid) or _G.C_BattleNet.GetAccountInfoByGUID(guid) ~= nil or _G.IsGuildMember(guid) or false
+end
+
+-- The chat channel that reaches the whole group, or nil when solo. A group the
+-- game made (dungeon finder, battleground) only hears INSTANCE_CHAT. RAID or PARTY
+-- there reach a home group at most. The test is the one the chat box itself uses
+-- to decide whether INSTANCE_CHAT is open.
+function K.GroupChannel()
+	if _G.IsInGroup(_G.LE_PARTY_CATEGORY_INSTANCE) then
+		return "INSTANCE_CHAT"
+	elseif _G.IsInRaid() then
+		return "RAID"
+	elseif _G.IsInGroup() then
+		return "PARTY"
+	end
 end
 
 -- Difficulty colour for a unit's level, shared by the unit frames, nameplates and
