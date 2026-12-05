@@ -74,7 +74,6 @@ local CLASSIFICATION = {
 local function Labelled(label, value)
 	return ColorText("muted", label .. ":") .. " " .. value
 end
-Module.Labelled = Labelled
 
 -- Class names as the player reads them, for spotting the class line the client
 -- prints on its own (it is folded into the level line instead).
@@ -109,10 +108,10 @@ local function RGBText(r, g, b, text)
 end
 
 -- Find the first tooltip line (past the name) whose text matches a predicate.
-local function FindLine(tt, predicate)
+local function FindLine(tt, predicate, skip)
 	for i = 2, tt:NumLines() do
 		local fs = _G["GameTooltipTextLeft" .. i]
-		local text = fs and fs:GetText()
+		local text = fs and fs ~= skip and fs:GetText()
 		if text and not IsSecret(text) and predicate(text) then
 			return fs, i
 		end
@@ -161,6 +160,9 @@ local function UnitColor(unit)
 end
 
 function Module:OnUnitTooltip(tt)
+	-- Forget the last unit first, so a tooltip that bails below never shows the
+	-- health of the unit hovered before it.
+	Module.tooltipUnit = nil
 	local _, unit = tt:GetUnit()
 	-- The unit token itself can be a secret value in Midnight (world objects,
 	-- arena opponents). Unit APIs reject secret arguments while our code runs
@@ -244,10 +246,11 @@ function Module:OnUnitTooltip(tt)
 	-- we find that line (it holds the guild name, sometimes wrapped in <>) and
 	-- rewrite it as "<Guild> (Rank)", the guild in the positive colour and the
 	-- rank muted, rather than adding a duplicate.
+	local guildLine
 	if db.ShowGuild and isPlayer then
 		local guild, rank = GetGuildInfo(unit)
 		if guild and not IsSecret(guild) then
-			local guildLine = FindLine(tt, function(t)
+			guildLine = FindLine(tt, function(t)
 				return t:find(guild, 1, true) ~= nil
 			end)
 			if guildLine then
@@ -282,9 +285,11 @@ function Module:OnUnitTooltip(tt)
 	-- Battle pets and companions keep the client's own pet level line.
 	local level = UnitLevel(unit)
 	if level and not IsSecret(level) and LEVEL and not IsPetUnit(unit) then
+		-- The guild line comes first and a guild name can hold the word Level, so
+		-- the rewritten guild line is skipped here.
 		local levelLine = FindLine(tt, function(t)
 			return t:find(LEVEL, 1, true) ~= nil
-		end)
+		end, guildLine)
 		if levelLine then
 			-- One identity line. The level in its difficulty colour, then the rest.
 			-- The word "Level" goes, the number reads as a level on its own.
@@ -353,8 +358,11 @@ function Module:OnUnitTooltip(tt)
 		end
 	end
 
-	-- Mount the unit is riding, from their buff list.
-	if db.ShowMount and isPlayer and unit ~= "player" and C_MountJournal and C_MountJournal.GetMountFromSpell then
+	-- Mount the unit is riding, from their buff list. Hovering yourself comes as
+	-- "mouseover", so you are found by unit, and a secret answer counts as you.
+	local hoveringSelf = UnitIsUnit(unit, "player")
+	hoveringSelf = IsSecret(hoveringSelf) or hoveringSelf
+	if db.ShowMount and isPlayer and not hoveringSelf and C_MountJournal and C_MountJournal.GetMountFromSpell then
 		for i = 1, 40 do
 			local data, failed = K.GetAuraData(unit, i, "HELPFUL")
 			-- A read that threw skips that buff, only a clean nil ends the list.
@@ -471,6 +479,10 @@ function Module:SetupUnitInfo()
 			local text = lineData and lineData.leftText
 			if not text or IsSecret(text) then
 				return
+			end
+			-- The PvP flag line, dropped here so no blank row is left.
+			if C.Tooltip.HidePvP and text == PVP_ENABLED then
+				return true
 			end
 			-- The faction line goes only when the crest replaces it.
 			if C.Tooltip.ShowFactionIcon and (text == FACTION_HORDE or text == FACTION_ALLIANCE) then

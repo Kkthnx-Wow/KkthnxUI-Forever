@@ -38,7 +38,6 @@ local function SkinTooltip(tt)
 	K.CreateGradientBackground(tt, 0.92, true)
 	K.CreateBorder(tt, nil, nil, true)
 end
-Module.SkinTooltip = SkinTooltip
 
 local function BarTexture()
 	return K.GetTexture(C.Unitframe and C.Unitframe.Texture or "KkthnxUI")

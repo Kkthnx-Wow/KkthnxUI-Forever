@@ -156,7 +156,6 @@ function Module:SetupGatherSkill()
 						local color = SkillColor(skill, need)
 						line:SetTextColor(color[1], color[2], color[3])
 					end
-					tt:Show()
 				end
 				return
 			end

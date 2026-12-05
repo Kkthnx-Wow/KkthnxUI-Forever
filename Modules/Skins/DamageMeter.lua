@@ -113,7 +113,9 @@ local function AfterEntryStyle(entry)
 	-- dark line instead of leaving a gap.
 	if entry.GetIconAttachmentAnchor and entry.ShouldShowBarIcons and entry:ShouldShowBarIcons() then
 		local point, relativeTo, relativePoint = entry:GetIconAttachmentAnchor()
-		if relativeTo == entry.Icon then
+		-- The anchor is the icon texture (GetIcon returns Icon.Icon), not the
+		-- holder frame, so compare against that.
+		if relativeTo and relativeTo == (entry.GetIcon and entry:GetIcon()) then
 			bar:SetPoint(point, relativeTo, relativePoint, 0, 0)
 		end
 	end

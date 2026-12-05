@@ -13,12 +13,12 @@
 		a RightPaneHost and sizes itself in UpdateSize. The Inspect window is still
 		a button frame with an Inset and a PlayerModel.
 
-		Nothing here runs inside a Blizzard code path. The first character window
-		after login showed Blizzard's own status bar text failing on a secret value
-		because addon code had run in the panel show chain, so this file hooks no
-		Blizzard function and writes no field on a Blizzard table. The one job that
-		must follow Blizzard (the width that UpdateSize resets) runs from a watcher
-		frame parented to the window, which only ticks while the window is open.
+		The first character window after login once showed Blizzard's own status
+		bar text failing on a secret value because addon code had run in the panel
+		show chain, so this file writes no field on a Blizzard table. The width that
+		UpdateSize resets is put back by post hooks on UpdateSize and ShowSubFrame,
+		and the inspect tabs by a post hook on InspectSwitchTabs. Post hooks run
+		after Blizzard's own code, so its show chain finishes untouched.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -254,7 +254,6 @@ local function StyleCharacterFrame()
 		local art = scene:CreateTexture(nil, "BACKGROUND", nil, -8)
 		art:SetAllPoints()
 		SetClassArt(art, class)
-		Module.characterArt = art
 	end
 
 	if Wide() then
@@ -517,7 +516,6 @@ local function StyleInspectFrame()
 			RefreshInspectInfo(frame)
 		end
 	end)
-	Module.inspectWatcher = watcher
 end
 
 -- ---------------------------------------------------------------------------

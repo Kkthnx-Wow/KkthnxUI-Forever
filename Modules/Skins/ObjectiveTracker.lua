@@ -32,6 +32,7 @@ local Module = K:NewModule("ObjectiveTracker")
 local _G = _G
 local pairs = pairs
 local hooksecurefunc = hooksecurefunc
+local EnumerateFrames = EnumerateFrames
 local C_AddOns = C_AddOns
 local C_Timer_After = C_Timer.After
 
@@ -324,7 +325,8 @@ function Module:Style()
 	if itemMixin and itemMixin.SetUp then
 		local setUp = itemMixin.SetUp
 		hooksecurefunc(itemMixin, "SetUp", OnItemButtonSetUp)
-		local frame = EnumerateFrames()
+		-- The frame walk is not documented for this client, so it may be missing.
+		local frame = EnumerateFrames and EnumerateFrames()
 		while frame do
 			if frame.SetUp == setUp then
 				hooksecurefunc(frame, "SetUp", OnItemButtonSetUp)

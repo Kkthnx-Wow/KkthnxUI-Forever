@@ -44,20 +44,9 @@ local function StyleMenuButton(button)
 	if button.DisableDrawLayer then
 		button:DisableDrawLayer("BACKGROUND")
 	end
-	if K.SkinButton then
-		-- The button skin brings its own hover, so the highlight texture is left
-		-- alone. Tinting it as well made these buttons light up twice.
-		K.SkinButton(button)
-		return
-	end
-	K.CreateGradientBackground(button, 0.85)
-	K.CreateBorder(button)
-
-	local hl = button.GetHighlightTexture and button:GetHighlightTexture()
-	if hl then
-		local a = K.ClassColor or { r = 0.36, g = 0.55, b = 0.81 }
-		hl:SetColorTexture(a.r or a[1], a.g or a[2], a.b or a[3], 0.25)
-	end
+	-- The button skin brings its own hover, so the highlight texture is left
+	-- alone. Tinting it as well made these buttons light up twice.
+	K.SkinButton(button)
 end
 
 -- Strip the Blizzard window chrome and drop in ours plus a header divider.
@@ -73,17 +62,13 @@ local function SkinFrame(frame)
 	if frame.NineSlice then
 		frame.NineSlice:SetAlpha(0)
 	end
-	if K.StripTextures then
-		K.StripTextures(frame)
-	end
+	K.StripTextures(frame)
 	K.CreateGradientBackground(frame, 0.95)
 	K.CreateBorder(frame)
 
 	local header = frame.Header
 	if header then
-		if K.StripTextures then
-			K.StripTextures(header)
-		end
+		K.StripTextures(header)
 		if header.Text then
 			header.Text:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
 		end
@@ -92,8 +77,8 @@ local function SkinFrame(frame)
 		line:SetHeight(1)
 		line:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 4)
 		line:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 4)
-		local a = K.ClassColor or { r = 0.36, g = 0.55, b = 0.81 }
-		line:SetColorTexture(a.r or a[1], a.g or a[2], a.b or a[3], 0.5)
+		local a = K.ClassColor
+		line:SetColorTexture(a.r, a.g, a.b, 0.5)
 	end
 end
 

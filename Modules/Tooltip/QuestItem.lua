@@ -75,7 +75,6 @@ local function OnItemTooltip(tt, data)
 		tt:AddLine(title, name[1], name[2], name[3], true)
 	end
 	tt:AddLine(status, color[1], color[2], color[3])
-	tt:Show()
 end
 
 function Module:SetupQuestItem()

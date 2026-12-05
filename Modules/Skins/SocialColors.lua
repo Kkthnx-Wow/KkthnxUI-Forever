@@ -152,9 +152,13 @@ end
 -- ---------------------------------------------------------------------------
 -- /who results
 -- ---------------------------------------------------------------------------
-local whoColumns = { zone = "", guild = "", race = "" }
-local whoSortType = "zone"
-
+-- Forever draws /who results in the group finder's Who tab (LFGWhoListFrame,
+-- Blizzard_GroupFinder_VanillaStyle), not the retail WhoFrame, which this
+-- client never creates. Its rows have Name, Level and Variable texts, and the
+-- Variable column shows the zone, guild or race the player picked. That choice
+-- is kept inside Blizzard's file, so the column is compared by its text.
+-- Colours are set with SetTextColor, not escapes, so an Update with no new data
+-- cannot stack codes onto text the game did not rewrite.
 local function UpdateWhoList(self)
 	if not ShouldShow() then
 		return
@@ -172,29 +176,25 @@ local function UpdateWhoList(self)
 		if button and button.index then
 			local info = C_FriendList.GetWhoInfo(button.index)
 			if info then
-				local guild, level, race, zone, class = info.fullGuildName, info.level, info.raceStr, info.area, info.filename
-				if zone and zone == playerZone then
-					zone = JADE .. zone
-				end
-				if guild and guild == playerGuild then
-					guild = JADE .. guild
-				end
-				if race and race == playerRace then
-					race = JADE .. race
-				end
-
-				whoColumns.zone = zone or ""
-				whoColumns.guild = guild or ""
-				whoColumns.race = race or ""
-
 				if button.Name then
-					button.Name:SetTextColor(ClassColorRGB(class))
+					button.Name:SetTextColor(ClassColorRGB(info.filename))
 				end
-				if button.Level then
-					button.Level:SetText(DiffColor(level) .. level)
+				if button.Level and info.level then
+					local color = GetQuestDifficultyColor(info.level)
+					button.Level:SetTextColor(color.r, color.g, color.b)
 				end
-				if button.Variable then
-					button.Variable:SetText(whoColumns[whoSortType] or "")
+				local variable = button.Variable
+				if variable then
+					if not variable.KKUI_Color then
+						variable.KKUI_Color = { variable:GetTextColor() }
+					end
+					local text = variable:GetText()
+					if text and text ~= "" and (text == playerZone or text == playerGuild or text == playerRace) then
+						variable:SetTextColor(Colors.jade[1], Colors.jade[2], Colors.jade[3])
+					else
+						local c = variable.KKUI_Color
+						variable:SetTextColor(c[1], c[2], c[3])
+					end
 				end
 			end
 		end
@@ -211,20 +211,14 @@ local function HookFriends()
 	end
 end
 
+local whoHooked = false
 local function HookWho()
-	local frame = _G.WhoFrame
-	if frame and frame.ScrollBox then
-		hooksecurefunc(frame.ScrollBox, "Update", UpdateWhoList)
-		if C_FriendList and C_FriendList.SortWho then
-			hooksecurefunc(C_FriendList, "SortWho", function(sortType)
-				-- The Name, Level and Class headers sort too, but the variable
-				-- column keeps showing the zone, guild or race picked for it.
-				if whoColumns[sortType] then
-					whoSortType = sortType
-				end
-			end)
-		end
+	local frame = _G.LFGWhoListFrame
+	if whoHooked or not (frame and frame.ScrollBox) then
+		return
 	end
+	whoHooked = true
+	hooksecurefunc(frame.ScrollBox, "Update", UpdateWhoList)
 end
 
 function Module:OnEnable()
@@ -234,5 +228,10 @@ function Module:OnEnable()
 	self.hooksInstalled = true
 
 	HookFriends()
-	HookWho()
+	-- The Who tab is load on demand.
+	if _G.EventUtil and _G.EventUtil.ContinueOnAddOnLoaded then
+		_G.EventUtil.ContinueOnAddOnLoaded("Blizzard_GroupFinder_VanillaStyle", HookWho)
+	else
+		HookWho()
+	end
 end

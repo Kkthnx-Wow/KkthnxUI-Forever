@@ -119,6 +119,14 @@ local function PatchLine(guid, value, append)
 	if not tt:IsShown() or shownGUID ~= guid then
 		return
 	end
+	-- The tooltip can move on to a spell or item while the reply is pending, and
+	-- shownGUID still names the player, so check the tooltip still shows that unit
+	-- or the level would land on the spell or item.
+	local _, unit = tt:GetUnit()
+	local showing = unit and not IsSecret(unit) and UnitGUID(unit)
+	if not showing or IsSecret(showing) or showing ~= guid then
+		return
+	end
 	if line and lineGUID == guid then
 		local current = line:GetText()
 		stream:Log("patch %s value=%s current=%s ours=%s", guid, V(value), V(current), V(lineText))
@@ -375,7 +383,6 @@ function Module:SetupInspect()
 		pending, pendingUnit = nil, nil
 		Resolve(arg, unit, 0)
 	end)
-	self.inspectWatcher = watcher
 
 	-- Count inspects sent by anything else (the inspect window, other addons) so
 	-- ours never lands right behind one.

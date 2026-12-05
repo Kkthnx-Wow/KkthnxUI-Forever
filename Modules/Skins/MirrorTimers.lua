@@ -17,6 +17,7 @@ local Module = K:NewModule("MirrorTimers")
 
 local _G = _G
 local ipairs = ipairs
+local floor = math.floor
 local format = string.format
 local hooksecurefunc = hooksecurefunc
 
@@ -35,6 +36,9 @@ local FALLBACK = K.CastColors.noInterrupt
 
 local styled = {}
 local timeTexts = {}
+-- The last whole second shown per bar. Blizzard updates the value every frame,
+-- so the text is only rewritten when the second changes.
+local shownSecond = {}
 
 -- Our texture and the timer's colour, after Blizzard's Setup has put its own
 -- castbar art back.
@@ -55,11 +59,12 @@ local function UpdateTime(frame)
 		return
 	end
 	local value = bar:GetValue()
-	if value and value > 0 then
-		text:SetText(format("%d", value + 0.5))
-	else
-		text:SetText("")
+	local second = (value and value > 0) and floor(value + 0.5) or false
+	if shownSecond[frame] == second then
+		return
 	end
+	shownSecond[frame] = second
+	text:SetText(second and format("%d", second) or "")
 end
 
 local function Style(frame)

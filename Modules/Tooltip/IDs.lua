@@ -19,12 +19,17 @@ local IsSecret = K.IsSecret
 local ID_COLOR = { K.Colors.info[1], K.Colors.info[2], K.Colors.info[3] }
 
 -- Append "<label>: <id>" once. AddDoubleLine puts the id on the right, coloured.
-local function AddID(tt, label, id)
+-- A post call must not Show the tooltip: Blizzard shows it right after the post
+-- calls, and showing it from here runs its OnShow under our taint first. Only
+-- the aura hook, which runs after Blizzard's Show, resizes it with resize.
+local function AddID(tt, label, id, resize)
 	if not id or IsSecret(id) then
 		return
 	end
 	tt:AddDoubleLine(label, tostring(id), K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3], ID_COLOR[1], ID_COLOR[2], ID_COLOR[3])
-	tt:Show()
+	if resize then
+		tt:Show()
+	end
 end
 
 function Module:SetupIDs()
@@ -100,7 +105,7 @@ function Module:SetupIDs()
 			end
 			local aura = K.GetAuraData(unit, index, filter)
 			if aura and aura.spellId then
-				AddID(tt, "Spell ID", aura.spellId)
+				AddID(tt, "Spell ID", aura.spellId, true)
 			end
 		end)
 	end

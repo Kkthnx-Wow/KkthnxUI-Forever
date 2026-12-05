@@ -32,7 +32,6 @@ function Module:SetupAnchor()
 	-- anchor in the SetDefaultAnchor hook rather than attaching it once.
 	local anchor = CreateFrame("Frame", "KKUI_TooltipAnchor", UIParent)
 	anchor:SetSize(130, 34)
-	self.anchor = anchor
 
 	-- Pin the mover 6px left of the bag bar, whose bottom already sits 6px above
 	-- the micro menu, falling back to the corner when the bag bar is off.

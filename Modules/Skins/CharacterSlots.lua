@@ -50,6 +50,16 @@ local SLOT_NAMES = {
 	"Ammo",
 }
 
+-- The gear slots by frame name. The game's bag bar and profession gear buttons
+-- run the same PaperDollItemSlotButton_Update, so the hook has to skip them or
+-- they get this slot look and an item level on top of the bag bar's own skin.
+local OUR_SLOTS = {}
+for _, prefix in ipairs({ "Character", "Inspect" }) do
+	for _, name in ipairs(SLOT_NAMES) do
+		OUR_SLOTS[prefix .. name .. "Slot"] = true
+	end
+end
+
 -- Inventory ids where an item level means nothing (shirt and tabard).
 -- Ammo is id 0 and stacks, so it has no level either.
 local NO_LEVEL = { [0] = true, [4] = true, [19] = true }
@@ -144,7 +154,7 @@ local function SlotUnit(slot)
 end
 
 local function Refresh(slot)
-	if not slot or not Enabled() then
+	if not slot or not Enabled() or not OUR_SLOTS[slot:GetName() or ""] then
 		return
 	end
 	Style(slot)
