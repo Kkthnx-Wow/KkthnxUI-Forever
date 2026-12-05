@@ -15,7 +15,9 @@
 		the list over to copy, so it can be built into the data.
 
 		Each kind has its own switch in the map's filter menu and in the config.
-		Hovering a pin names it, a left click sets a waypoint there.
+		Hovering a pin names it, a left click sets a waypoint there. Dungeon and
+		raid pins show their level, and with the Dungeon Journal addon loaded a
+		right click opens that dungeon in it.
 
 		Nothing of Blizzard's map is written. The pins are frames of our own on
 		a frame of ours over the canvas, moved by hooks on the map's own
@@ -37,6 +39,11 @@ local concat = table.concat
 local format = string.format
 local hooksecurefunc = hooksecurefunc
 local ipairs = ipairs
+local math_max = math.max
+local math_min = math.min
+local tonumber = tonumber
+local tostring = tostring
+local type = type
 
 -- The four switches. Captured kinds fold into these: a boat, zeppelin, tram or
 -- portal is a transport.
@@ -103,6 +110,124 @@ local function PlayerFaction()
 end
 
 -- ---------------------------------------------------------------------------
+-- Instance levels and the Dungeon Journal addon
+-- ---------------------------------------------------------------------------
+
+-- The client's recommended level for each instance, by instance map ID, from
+-- its LFGDungeons and ContentTuning tables (build 1.60.1.71309). The client
+-- keeps one level, not a range, so this is only the fallback when the Dungeon
+-- Journal addon is not loaded or has no entry. Ahn'Qiraj has no row there.
+local INSTANCE_LEVEL = {
+	[389] = 13, [3065] = 13, [2999] = 15, [36] = 16, [43] = 17, [33] = 18,
+	[48] = 22, [34] = 23, [47] = 24, [90] = 25, [2998] = 26, [2959] = 28,
+	[189] = 30, [129] = 34, [70] = 35, [2970] = 35, [3039] = 40, [209] = 42,
+	[349] = 42, [109] = 45, [230] = 48, [2994] = 48, [229] = 53, [429] = 54,
+	[329] = 55, [2974] = 55, [289] = 57, [3001] = 60,
+	[309] = 60, [249] = 60, [409] = 60, [469] = 60,
+}
+
+-- Instances the journal splits into wings, by instance map ID. Its own
+-- instance table names none of these four, so they are listed here by the
+-- journal's entry names.
+local JOURNAL_WINGS = {
+	[189] = { "Scarlet Monastery: Graveyard", "Scarlet Monastery: Library", "Scarlet Monastery: Armory", "Scarlet Monastery: Cathedral" },
+	[229] = { "Lower Blackrock Spire", "Upper Blackrock Spire" },
+	[329] = { "Stratholme: Living", "Stratholme: Undead" },
+	[429] = { "Dire Maul: East", "Dire Maul: West", "Dire Maul: North" },
+}
+
+-- The journal's namespace, read when needed so its load order never matters
+-- and a missing or older journal simply means no journal features.
+local function Journal()
+	local ns = _G.ForeverDungeonJournal_NS
+	if type(ns) == "table" and type(ns.DB) == "table" and type(ns.OpenBossPage) == "function" and type(ns.ToggleJournal) == "function" then
+		return ns
+	end
+end
+
+-- The journal entry for an instance, a wing list, or nothing.
+local function JournalEntry(ns, id)
+	if not (ns and id) then
+		return
+	end
+	local wings = JOURNAL_WINGS[id]
+	if wings then
+		return nil, wings
+	end
+	local byID = ns.INSTANCE_ID_TO_DUNGEON
+	local key = type(byID) == "table" and byID[id]
+	if key and ns.DB[key] then
+		return key
+	end
+end
+
+-- "13-20" or a single number from a journal entry.
+local function EntryLevels(ns, key)
+	local entry = ns.DB[key]
+	local level = type(entry) == "table" and entry.level
+	if type(level) == "number" then
+		return level, level
+	elseif type(level) == "string" then
+		local low, high = level:match("^%s*(%d+)%s*%-%s*(%d+)%s*$")
+		if low then
+			return tonumber(low), tonumber(high)
+		end
+		local single = tonumber(level)
+		return single, single
+	end
+end
+
+-- The level text for an instance: the journal's range when it has one, a
+-- split instance spanning all its wings, else the client's own level.
+local function LevelText(id)
+	if not id or id <= 0 then
+		return
+	end
+	local ns = Journal()
+	local key, wings = JournalEntry(ns, id)
+	local low, high
+	if key then
+		low, high = EntryLevels(ns, key)
+	elseif wings then
+		for _, wing in ipairs(wings) do
+			if ns.DB[wing] then
+				local a, b = EntryLevels(ns, wing)
+				if a and b then
+					low = low and math_min(low, a) or a
+					high = high and math_max(high, b) or b
+				end
+			end
+		end
+	end
+	if not low then
+		low = INSTANCE_LEVEL[id]
+		high = low
+	end
+	if not low then
+		return
+	end
+	return low == high and tostring(low) or (low .. "-" .. high)
+end
+
+local function OpenInJournal(ns, key)
+	local frame = _G.ForeverDungeonJournalFrame
+	if not (frame and frame:IsShown()) then
+		ns.ToggleJournal()
+	end
+	ns.OpenBossPage(key)
+end
+
+local function JournalName(ns, key)
+	if type(ns.LocalizeDungeonName) == "function" then
+		local name = ns.LocalizeDungeonName(key)
+		if type(name) == "string" and name ~= "" then
+			return name
+		end
+	end
+	return key
+end
+
+-- ---------------------------------------------------------------------------
 -- Pins
 -- ---------------------------------------------------------------------------
 
@@ -118,6 +243,10 @@ local function OnEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:AddLine(info.name, 1, 1, 1)
 	GameTooltip:AddLine(info.label, 1, 0.82, 0)
+	local levels = LevelText(info.instanceID)
+	if levels then
+		GameTooltip:AddLine(format(L["Level %s"], levels), 1, 1, 1)
+	end
 	if info.detail then
 		local soft = K.Colors.secondary
 		GameTooltip:AddLine(info.detail, soft[1], soft[2], soft[3])
@@ -129,6 +258,10 @@ local function OnEnter(self)
 	end
 	local muted = K.Colors.muted
 	GameTooltip:AddLine(L["Click to set a waypoint here."], muted[1], muted[2], muted[3])
+	local key, wings = JournalEntry(Journal(), info.instanceID)
+	if key or wings then
+		GameTooltip:AddLine(L["Right-click to open it in the Dungeon Journal."], muted[1], muted[2], muted[3])
+	end
 	GameTooltip:Show()
 end
 
@@ -136,9 +269,32 @@ local function OnLeave()
 	GameTooltip:Hide()
 end
 
-local function OnClick(self)
+local function OnClick(self, button)
 	local info = self.info
-	if info and Module.SetWaypointAt then
+	if not info then
+		return
+	end
+	if button == "RightButton" then
+		local ns = Journal()
+		local key, wings = JournalEntry(ns, info.instanceID)
+		if key then
+			OpenInJournal(ns, key)
+		elseif wings and _G.MenuUtil and _G.MenuUtil.CreateContextMenu then
+			-- A split instance asks which wing to open.
+			_G.MenuUtil.CreateContextMenu(self, function(_, root)
+				root:CreateTitle(info.name)
+				for _, wing in ipairs(wings) do
+					if ns.DB[wing] then
+						root:CreateButton(JournalName(ns, wing), function()
+							OpenInJournal(ns, wing)
+						end)
+					end
+				end
+			end)
+		end
+		return
+	end
+	if Module.SetWaypointAt then
 		Module.SetWaypointAt(info.mapID, info.x, info.y)
 	end
 end
@@ -153,7 +309,7 @@ local function AcquirePin()
 		anchor:SetSize(1, 1)
 		pin = CreateFrame("Button", nil, anchor)
 		pin:SetPoint("CENTER")
-		pin:RegisterForClicks("LeftButtonUp")
+		pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		pin:SetScript("OnEnter", OnEnter)
 		pin:SetScript("OnLeave", OnLeave)
 		pin:SetScript("OnClick", OnClick)
@@ -177,7 +333,7 @@ local function Rescale()
 	end
 end
 
-local function Place(mapID, x, y, kind, name, faction, detail)
+local function Place(mapID, x, y, kind, name, faction, detail, instanceID)
 	local pin = AcquirePin()
 	local width, height = holder:GetSize()
 	pin.anchor:ClearAllPoints()
@@ -190,6 +346,7 @@ local function Place(mapID, x, y, kind, name, faction, detail)
 	local info = pin.info
 	info.mapID, info.x, info.y = mapID, x, y
 	info.name, info.label, info.faction, info.detail = name, KindLabel(kind), faction, detail
+	info.instanceID = instanceID
 	pin:Show()
 end
 
@@ -247,7 +404,8 @@ local function Refresh()
 		-- Like retail, flight points, boats and zeppelins of the other faction are hidden.
 		local sided = kind == "flight" or kind == "transport"
 		if Enabled(kind) and (not sided or entry[5] == "N" or entry[5] == faction) then
-			Place(mapID, entry[1], entry[2], kind, PinName(entry), sided and entry[5] or nil)
+			local instanceID = (kind == "dungeon" or kind == "raid") and entry[4] or nil
+			Place(mapID, entry[1], entry[2], kind, PinName(entry), sided and entry[5] or nil, nil, instanceID)
 		end
 	end
 
