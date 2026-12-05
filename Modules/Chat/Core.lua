@@ -26,6 +26,7 @@ local strlower = string.lower
 local concat = table.concat
 local IsSecret = K.IsSecret
 local GetCVar = GetCVar
+local GetCVarBool = GetCVarBool
 local SetCVar = SetCVar
 
 -- The chat timestamp format this module writes to the showTimestamps setting.
@@ -55,7 +56,7 @@ local function CreateGradient(frame)
 	if frame.KKUI_Gradient then
 		return frame.KKUI_Gradient
 	end
-	local color = K.ClassColor or { r = 0.4, g = 0.6, b = 1 }
+	local color = K.ClassColor
 
 	-- Anchor to the frame's own background region, not the frame. On the Combat Log
 	-- the frame's top is pushed down by the quick-filter bar, but Blizzard sizes the
@@ -629,8 +630,43 @@ end
 local URL_PATTERNS = {
 	"%f[%a]https?://%S+", -- scheme://...
 	"%f[%w]www%.[%w_.%-]+%.%a%a+%S*", -- www.something.tld
-	"%f[%d]%d%d?%d?%.%d%d?%d?%.%d%d?%d?%.%d%d?%d?:?%d*", -- ip[:port]
 }
+
+local IP_QUAD = "%f[%d](%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)%f[%D]"
+
+-- An address is four numbers up to 255 with an optional :port. A longer dotted
+-- run, like a game version or build (1.60.1.71139), is not one, and neither is
+-- a number joined to a word (v1.15.4.56), so those matches are passed over.
+local function FindIP(text, init)
+	while true do
+		local s, e, a, b, c, d = text:find(IP_QUAD, init)
+		if not s then
+			return nil
+		end
+		if (s == 1 or not text:sub(s - 1, s - 1):find("[%w%.]")) and not text:find("^%.%d", e + 1)
+			and tonumber(a) <= 255 and tonumber(b) <= 255 and tonumber(c) <= 255 and tonumber(d) <= 255 then
+			local _, portEnd = text:find("^:%d+", e + 1)
+			return s, portEnd or e
+		end
+		init = s + 1
+	end
+end
+
+-- The earliest link from pos, with its end.
+local function FindLink(text, pos)
+	local first, last
+	for _, pattern in ipairs(URL_PATTERNS) do
+		local s, e = text:find(pattern, pos)
+		if s and (not first or s < first) then
+			first, last = s, e
+		end
+	end
+	local s, e = FindIP(text, pos)
+	if s and (not first or s < first) then
+		first, last = s, e
+	end
+	return first, last
+end
 
 -- Cheap test so ordinary chat lines never reach the matching loop.
 local function MayHaveURL(text)
@@ -651,26 +687,12 @@ local function LinkURLs(text)
 	local info = K.ColorHex("info")
 	local out, pos = {}, 1
 	while true do
-		local first
-		for _, pattern in ipairs(URL_PATTERNS) do
-			local s = text:find(pattern, pos)
-			if s and (not first or s < first) then
-				first = s
-			end
-		end
+		local first, last = FindLink(text, pos)
 		if not first then
 			break
 		end
 
-		-- Re-match from the chosen start to get this pattern's own end.
-		local url
-		for _, pattern in ipairs(URL_PATTERNS) do
-			local s, e = text:find(pattern, first)
-			if s == first then
-				url = text:sub(s, e)
-				break
-			end
-		end
+		local url = text:sub(first, last)
 		url = url:match("^[^|]+") or ""
 		url = url:gsub("[%.,;:!%?%)%]]+$", "")
 
@@ -841,7 +863,6 @@ function Module:CreateCopyWindow()
 
 	self.copyFrame = frame
 	self.copyEdit = edit
-	self.copyScroll = scroll
 	return frame
 end
 
@@ -871,8 +892,10 @@ local function CleanMessage(msg, r, g, b)
 	if Module.RestoreEmojis then
 		msg = Module.RestoreEmojis(msg)
 	end
-	msg = gsub(msg, "|T(.-):.-|t", "")
-	msg = gsub(msg, "|A(.-):.-|a", "")
+	-- Matched to the nearest closing code, since a texture with no size has no
+	-- colon and would otherwise eat text up to a later one.
+	msg = gsub(msg, "|T.-|t", "")
+	msg = gsub(msg, "|A.-|a", "")
 	-- The link data holds a protected name too, so the link is reduced to its text.
 	msg = gsub(msg, "|HBNplayer:(.-)|h(.-)|h", UnprotectBNLink)
 	msg = gsub(msg, "|K[^|]*|k", "?")
@@ -892,7 +915,6 @@ local function PlainText(msg)
 	msg = gsub(msg, "|A.-|a", "")
 	return strlower(msg)
 end
-Module.PlainChatText = PlainText
 
 -- With a search word, only the lines that contain it are shown, and the window
 -- title says what was searched and how many lines matched.
@@ -1237,6 +1259,8 @@ function Module:StyleFrame(index, target)
 	SkinTab(_G[name .. "Tab"])
 	SkinEditBox(_G[name .. "EditBox"])
 
+	-- The scroll methods are in the frame's secure mixin, so they run untainted
+	-- when called from here.
 	if db.MouseWheelScroll then
 		frame:SetScript("OnMouseWheel", OnMouseWheel)
 		frame:EnableMouseWheel(true)
@@ -1415,13 +1439,22 @@ function Module:OnEnable()
 
 	-- A soft sound on an incoming whisper, throttled so a burst is one chime, and a
 	-- taskbar flash so a whisper still lands while the game is in the background.
+	-- The game chimes by itself, on the effects channel, for a whisper after five
+	-- quiet minutes. Ours stays out of that one, so the first whisper does not
+	-- chime twice, unless effects are muted and the game's chime would be silent.
 	if C.Chat.WhisperSound then
-		local lastPlay = 0
+		local constants = _G.ChatFrameConstants
+		local gameQuiet = constants and constants.WhisperSoundAlertCooldown or 300
+		local lastPlay, lastWhisper = 0, nil
 		local function OnWhisper()
 			local now = GetTime()
+			local gameChimes = (not lastWhisper or now > lastWhisper + gameQuiet) and GetCVarBool("Sound_EnableSFX")
+			lastWhisper = now
 			if now - lastPlay > 3 then
 				lastPlay = now
-				PlaySound(SOUNDKIT.TELL_MESSAGE, "Master")
+				if not gameChimes then
+					PlaySound(SOUNDKIT.TELL_MESSAGE, "Master")
+				end
 			end
 			if FlashClientIcon then
 				FlashClientIcon()

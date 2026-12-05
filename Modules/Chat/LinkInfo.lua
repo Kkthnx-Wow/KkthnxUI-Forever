@@ -49,7 +49,11 @@ local function LootIconFilter(_, _, msg, ...)
 	if type(msg) ~= "string" or IsSecret(msg) then
 		return false
 	end
-	return false, gsub(msg, ITEM_LINK, WithIcon), ...
+	local out = gsub(msg, ITEM_LINK, WithIcon)
+	if out == msg then
+		return false
+	end
+	return false, out, ...
 end
 
 local function WithLevel(head, name, tail)
@@ -71,7 +75,11 @@ local function ItemLevelFilter(_, _, msg, ...)
 	end
 	-- Rewrite only the text inside the brackets, the link data stays untouched so
 	-- hover tooltips and clicks behave as before.
-	return false, gsub(msg, "(|Hitem:[^|]+|h)%[([^%]]+)%](|h)", WithLevel), ...
+	local out = gsub(msg, "(|Hitem:[^|]+|h)%[([^%]]+)%](|h)", WithLevel)
+	if out == msg then
+		return false
+	end
+	return false, out, ...
 end
 
 function Module:SetupLinkInfo()

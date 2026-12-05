@@ -118,6 +118,7 @@ local function SpeakerPrefix(text)
 		local unit = UnitTokenFromGUID and UnitTokenFromGUID(guid)
 		local index = unit and not IsSecret(unit) and K.UnitReactionIndex and K.UnitReactionIndex(unit)
 		local palette = C.Unitframe and C.Unitframe.ReactionColors
+		index = index and K.ReactionColorFrom and K.ReactionColorFrom[index] or index
 		color = index and palette and palette[index]
 	end
 	color = color or K.Colors.accent
@@ -212,7 +213,8 @@ local function Follow(bubble, mirror)
 	end
 
 	local message = str:GetText()
-	if not message or message == "" or IsSecret(message) then
+	-- The secret test comes first, since comparing a secret value is an error.
+	if not message or IsSecret(message) or message == "" then
 		-- Nothing we may read, so hand the bubble back to the client.
 		Release(bubble, holder)
 		return false

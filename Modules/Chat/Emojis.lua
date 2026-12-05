@@ -192,10 +192,16 @@ local function MayHaveEmoji(message)
 end
 
 local function Filter(_, _, message, ...)
+	-- A plain false leaves the line as it was, without Blizzard copying the
+	-- payload again for the filters after this one.
 	if not C.Chat.Emojis or type(message) ~= "string" or IsSecret(message) or not MayHaveEmoji(message) then
-		return false, message, ...
+		return false
 	end
-	return false, Module.OutsideLinks(message, Replace), ...
+	local replaced = Module.OutsideLinks(message, Replace)
+	if replaced == message then
+		return false
+	end
+	return false, replaced, ...
 end
 
 -- Emoji icons for text shown outside the chat frame, such as our chat bubbles.

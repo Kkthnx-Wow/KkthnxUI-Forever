@@ -45,7 +45,7 @@ local function MakeButton(parent, texture, tooltip, onClick, texCoord, opts)
 	else
 		-- Same gradient skin as the chat, bar, and edit box, a horizontal fade with a
 		-- class-coloured hairline top and bottom, no border. Hover brightens the lines.
-		local color = K.ClassColor or { r = 0.4, g = 0.6, b = 1 }
+		local color = K.ClassColor
 		local grad = button:CreateTexture(nil, "BACKGROUND")
 		grad:SetAllPoints()
 		grad:SetColorTexture(1, 1, 1)
@@ -154,7 +154,6 @@ function Module:CreateSideButtons()
 		CurrentFrame():ScrollToBottom()
 	end)
 	buttons[#buttons + 1] = scroll
-	self.scrollButton = scroll
 
 	buttons[#buttons + 1] = MakeButton(bar, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L["Quick Roll"] or "Quick Roll", function()
 		-- Either button rolls, and the tooltip says only what the click does.
@@ -177,7 +176,6 @@ function Module:CreateSideButtons()
 	end
 	bar:SetHeight(math.max(SIZE, -y - GAP))
 	self.sideButtons = bar
-	self.sideButtonList = buttons
 
 	-- Fade on hover through the shared hover poll (Core/HoverWatch.lua) rather
 	-- than OnEnter/OnLeave events. Event-based fading could strand the strip fully

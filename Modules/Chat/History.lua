@@ -57,7 +57,7 @@ local function IsPlayerChat(text)
 	return text:find("|Hplayer:", 1, true) or text:find("|HBNplayer:", 1, true)
 end
 
-local function Capture(frame, text, _, _, _, _, _, _, event)
+local function Capture(frame, text, r, g, b, _, _, _, event)
 	if restoring or not C.Chat.HistoryPersist then
 		return
 	end
@@ -91,7 +91,12 @@ local function Capture(frame, text, _, _, _, _, _, _, event)
 		also[#also + 1] = id
 		return
 	end
-	buffer[#buffer + 1] = { text = text, t = now, f = id }
+	-- The channel colour comes beside the text, not inside it, so it is kept too.
+	local line = { text = text, t = now, f = id }
+	if type(r) == "number" and type(g) == "number" and type(b) == "number" and not (IsSecret(r) or IsSecret(g) or IsSecret(b)) then
+		line.r, line.g, line.b = r, g, b
+	end
+	buffer[#buffer + 1] = line
 	if #buffer > MAX_LINES then
 		tremove(buffer, 1)
 	end
@@ -140,7 +145,7 @@ local function Restore(saved)
 							local muted = K.Colors.muted
 							frame:AddMessage(K.ColorText("accent", (K.Title or "KkthnxUI") .. ":") .. " previous chat", muted[1], muted[2], muted[3])
 						end
-						frame:AddMessage(line.text)
+						frame:AddMessage(line.text, line.r, line.g, line.b)
 					end
 				end
 				if next(printed) then
@@ -171,10 +176,17 @@ function Module:HookHistoryFrame(frame)
 end
 
 function Module:SetupHistory()
-	if not C.Chat.HistoryPersist then
+	if type(_G.KkthnxUIDB) ~= "table" then
 		return
 	end
-	if type(_G.KkthnxUIDB) ~= "table" then
+	-- With the option off, the chat this character had saved is dropped, so
+	-- turning it off also forgets it.
+	if not C.Chat.HistoryPersist then
+		local saved = _G.KkthnxUIDB.chatHistory
+		local key = type(saved) == "table" and CharKey(saved)
+		if key then
+			saved[key] = nil
+		end
 		return
 	end
 	_G.KkthnxUIDB.chatHistory = _G.KkthnxUIDB.chatHistory or {}

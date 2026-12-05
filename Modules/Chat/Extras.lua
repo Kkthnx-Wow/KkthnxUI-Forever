@@ -37,7 +37,6 @@ local match = string.match
 local strupper = string.upper
 local tremove = table.remove
 local tonumber = tonumber
-local floor = math.floor
 local CreateFrame = CreateFrame
 local C_Timer = C_Timer
 local hooksecurefunc = hooksecurefunc
@@ -62,7 +61,9 @@ local C_Texture = C_Texture
 local IsSecret = K.IsSecret
 
 local NUM_FRAMES = Constants.ChatFrameConstants.MaxChatWindows
-local SENT_LIMIT = 100
+-- The chat edit boxes hold 32 lines of history, so keeping more only saved
+-- lines the arrow keys could never reach. Read from the box when it is there.
+local SENT_LIMIT = 32
 
 -- Saved under the character key. The old "FirstName - Realm" key was shared by
 -- every character with that first name on Forever. An entry still under it is
@@ -118,6 +119,16 @@ local function SetupSentMemory()
 	db.chatSent[key] = db.chatSent[key] or {}
 	sentLines = db.chatSent[key]
 
+	local mainBox = _G.ChatFrame1EditBox
+	local boxLines = mainBox and mainBox.GetHistoryLines and mainBox:GetHistoryLines()
+	if type(boxLines) == "number" and boxLines > 0 then
+		SENT_LIMIT = boxLines
+	end
+	-- Lists saved under the old, larger limit are trimmed to the newest lines.
+	while #sentLines > SENT_LIMIT do
+		tremove(sentLines, 1)
+	end
+
 	-- Each window has its own edit box and its own history, so every one gets the
 	-- saved lines, oldest first so the newest is one arrow press away.
 	restoringSent = true
@@ -133,6 +144,19 @@ local function SetupSentMemory()
 		end
 	end
 	restoringSent = false
+end
+
+-- With the option off, the lines this character had saved are dropped, so
+-- turning it off also forgets them.
+local function ForgetSentLines()
+	local db = _G.KkthnxUIDB
+	if type(db) ~= "table" or type(db.chatSent) ~= "table" then
+		return
+	end
+	local key = CharKey(db.chatSent)
+	if key then
+		db.chatSent[key] = nil
+	end
 end
 
 -- ---------------------------------------------------------------------------
@@ -427,7 +451,11 @@ local function ReadGroup()
 	end
 end
 
+-- The roster walk is not documented for this client, so it may be missing.
 local function ReadGuild()
+	if not GetGuildRosterInfo then
+		return
+	end
 	for i = 1, GetNumGuildMembers() do
 		local _, _, _, level, _, _, _, _, _, _, _, _, _, _, _, _, guid = GetGuildRosterInfo(i)
 		Remember(guid, level)
@@ -443,12 +471,23 @@ local function ReadFriends()
 	end
 end
 
+local guildQueued = false
+local function ReadGuildQueued()
+	guildQueued = false
+	ReadGuild()
+end
+
 local function OnLevelEvent(_, event, unit)
 	if event == "PLAYER_LEVEL_UP" then
 		-- The new level is in the event. UnitLevel can still give the old one here.
 		Remember(UnitGUID("player"), unit)
 	elseif event == "GUILD_ROSTER_UPDATE" then
-		ReadGuild()
+		-- Roster updates come in bursts and a big guild is a long walk, so a burst
+		-- is read once.
+		if not guildQueued then
+			guildQueued = true
+			C_Timer.After(2, ReadGuildQueued)
+		end
 	elseif event == "FRIENDLIST_UPDATE" then
 		ReadFriends()
 	elseif event == "PLAYER_TARGET_CHANGED" then
@@ -482,29 +521,9 @@ local function AtlasIcon(atlas)
 	return markup or nil
 end
 
--- The class picture from the game's class icon sheet, cut out with Blizzard's
--- own CLASS_ICON_TCOORDS. "0:0" sizes it to the line's text. A class with no
--- entry there falls back to the round group finder icon.
-local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
-local classMarkup = {}
-
--- A sheet coordinate as a whole pixel of the 256 wide sheet.
-local function px(v)
-	return floor(v * 256 + 0.5)
-end
-
+-- The class picture sized to the line's text (K.ClassIconMarkup, Core/Palette.lua).
 local function ClassIcon(class)
-	local markup = classMarkup[class]
-	if markup == nil then
-		local coords = _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[class]
-		if coords then
-			markup = format("|T%s:0:0:0:0:256:256:%d:%d:%d:%d|t", CLASS_SHEET, px(coords[1]), px(coords[2]), px(coords[3]), px(coords[4]))
-		else
-			markup = AtlasIcon("groupfinder-icon-class-" .. class:lower()) or false
-		end
-		classMarkup[class] = markup
-	end
-	return markup or nil
+	return K.ClassIconMarkup(class, 0)
 end
 
 -- Sex 3 is female, everything else uses the male art. GetRaceAtlas maps the
@@ -618,6 +637,8 @@ function Module:SetupExtras()
 	end
 	if C.Chat.RememberSent then
 		SetupSentMemory()
+	else
+		ForgetSentLines()
 	end
 	if C.Chat.ShortLines then
 		SetupShortLines()

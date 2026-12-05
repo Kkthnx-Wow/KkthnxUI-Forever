@@ -134,8 +134,10 @@ end
 local cacheLine, cacheIn, cacheOut
 
 local function Filter(_, event, message, ...)
+	-- A plain false leaves the line as it was. Handing it back unchanged would
+	-- make Blizzard copy the whole payload again for the filters after this one.
 	if not C.Chat.KeywordHighlight or type(message) ~= "string" or IsSecret(message) then
-		return false, message, ...
+		return false
 	end
 
 	-- Payload after the text. Author is 1, line ID is 10 (see CHAT_MSG_SAY).
@@ -149,7 +151,8 @@ local function Filter(_, event, message, ...)
 		highlighted = Module.OutsideLinks(message, Highlight)
 		cacheLine, cacheIn, cacheOut = lineID, message, highlighted
 	end
-	local hit = highlighted ~= message
+	local changed = highlighted ~= message
+	local hit = changed
 	message = highlighted
 
 	-- Blizzard runs this once per window showing the line, and the sound and the tally
@@ -188,6 +191,9 @@ local function Filter(_, event, message, ...)
 		end
 	end
 
+	if not changed then
+		return false
+	end
 	return false, message, ...
 end
 

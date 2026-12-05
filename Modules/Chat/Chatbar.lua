@@ -13,16 +13,22 @@ local Module = K:GetModule("Chat")
 
 local _G = _G
 
--- Open the main edit box on a given chat type.
+-- The window on show. Each window has its own edit box in the chat style the
+-- UI sets, so opening the first window's box under another tab put two boxes
+-- on screen.
+local function ShownChatFrame()
+	return _G.SELECTED_DOCK_FRAME or _G.ChatFrame1
+end
+
+-- Open the shown window's edit box on a given chat type, the way the game's own
+-- chat menu does, keeping anything already typed.
 local function OpenChat(chatType)
-	local edit = _G.ChatFrame1EditBox
+	local edit = ChatFrameUtil.OpenChat(nil, ShownChatFrame())
 	if not edit then
 		return
 	end
-	edit:SetAttribute("chatType", chatType)
+	edit:SetChatType(chatType)
 	edit:UpdateHeader()
-	edit:Show()
-	edit:SetFocus()
 end
 
 -- { r, g, b, label, onClick, chatType }. The colour is the channel's own from
@@ -34,7 +40,7 @@ local function BuildButtons()
 			OpenChat("SAY")
 		end, "SAY" },
 		{ 1, 0.5, 1, "Wsp", function()
-			ChatFrameUtil.ReplyTell(_G.ChatFrame1)
+			ChatFrameUtil.ReplyTell(ShownChatFrame())
 		end, "WHISPER" },
 		{ 0.667, 0.667, 1, "Party", function()
 			OpenChat("PARTY")
@@ -97,7 +103,7 @@ function Module:CreateChatBar()
 		-- right, with a class-coloured hairline along the top and bottom.
 		-- The chat gradient reaches about 4px left of the frame, so the bar gradient is
 		-- extended the same amount to sit flush under it.
-		local color = K.ClassColor or { r = 0.4, g = 0.6, b = 1 }
+		local color = K.ClassColor
 		local grad = bar:CreateTexture(nil, "BACKGROUND")
 		grad:SetPoint("TOPLEFT", bar, "TOPLEFT", -4, 0)
 		grad:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
@@ -214,6 +220,5 @@ function Module:CreateChatBar()
 		-- rather than wait for the first change.
 		Fit(region:GetWidth())
 	end
-	self.chatBar = bar
 	return bar
 end
