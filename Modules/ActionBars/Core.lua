@@ -12,6 +12,7 @@
 			BindMode.lua        hover a button and press a key to bind it
 			PetBar.lua          the pet bar
 			StanceBar.lua       the stance bar
+			AspectBar.lua       a hunter's aspects, which are not stance bar forms here
 			PossessBar.lua      the possess bar
 			ProcGlow.lua        the proc glow on our buttons
 			Extras.lua          extra action, zone ability and leave vehicle buttons
@@ -27,7 +28,6 @@ local Module = K:NewModule("ActionBars")
 Module.Kit = LibStub and LibStub("LibActionButtonKit-1.0", true)
 
 Module.bars = {}
-Module.buttons = {}
 Module.enableAfterCombat = true
 
 -- Static definition of each bar. Which config key it reads, its action page
@@ -180,9 +180,11 @@ function Module:OnEnable()
 		Module:HookFlyoutFade(button)
 	end)
 
-	-- Pet, stance, possess, and the extra/zone/vehicle buttons.
+	-- Pet, stance, aspect, possess, and the extra/zone/vehicle buttons. The aspect
+	-- bar sits above the pet bar, so it comes after it.
 	self:CreatePetBar()
 	self:CreateStanceBar()
+	self:CreateAspectBar()
 	self:CreatePossessBar()
 	self:CreateExtras()
 
@@ -195,10 +197,5 @@ function Module:OnEnable()
 	self:ReassignBindings()
 	self:RegisterEvent("UPDATE_BINDINGS", "ReassignBindings")
 
-	self:UpdateBorders()
-end
-
--- Refresh every button border colour, used by the config GUI.
-function Module:UpdateBorders()
 	K.RefreshBorderColors()
 end
