@@ -27,6 +27,9 @@ local UnitIsGroupAssistant = UnitIsGroupAssistant
 local UnitGroupRolesAssigned = UnitGroupRolesAssigned
 local GetNumGroupMembers = GetNumGroupMembers
 local InitiateRolePoll = InitiateRolePoll
+local UnitName = UnitName
+local UnitIsUnit = UnitIsUnit
+local UnitRealmRelationship = _G.UnitRealmRelationship
 local floor = math.floor
 local tostring = tostring
 local C_PartyInfo = C_PartyInfo
@@ -39,6 +42,38 @@ local function CanLead()
 	return IsInGroup() and (UnitIsGroupLeader("player") or (IsInRaid() and UnitIsGroupAssistant("player")))
 end
 
+local NAME_SEPARATORS = Constants and Constants.CharacterNameSeparatorConsts
+
+-- The name the uninvite needs, built the way the game's own Uninvite menu entry
+-- builds it. First names are not unique on Forever, so with unique names on the
+-- surname is joined on and the match is exact, or a first name alone could hit
+-- a different player. nil when the name can not be read.
+local function UninviteName(unit)
+	local name, surname = UnitName(unit)
+	if not name or IsSecret(name) or IsSecret(surname) then
+		return nil
+	end
+	if surname and surname ~= "" and NAME_SEPARATORS then
+		if _G.RegionalUniqueNamesEnabled and _G.RegionalUniqueNamesEnabled() then
+			return name .. NAME_SEPARATORS.CHARACTERNAME_SURNAME_SEPARATOR .. surname, true
+		elseif UnitRealmRelationship(unit) ~= _G.LE_REALM_RELATION_SAME then
+			return name .. NAME_SEPARATORS.CHARACTERNAME_REALMNAME_SEPARATOR .. surname, true
+		end
+	end
+	return name, false
+end
+
+local function Uninvite(unit)
+	local isPlayer = UnitIsUnit(unit, "player")
+	if IsSecret(isPlayer) or isPlayer then
+		return
+	end
+	local name, exact = UninviteName(unit)
+	if name then
+		C_PartyInfo.UninviteUnit(name, nil, exact)
+	end
+end
+
 -- Uninvite every other member, then leave, which ends the group.
 local function DisbandGroup()
 	if not (UnitIsGroupLeader("player") and C_PartyInfo) then
@@ -46,17 +81,11 @@ local function DisbandGroup()
 	end
 	if IsInRaid() then
 		for i = 1, GetNumGroupMembers() do
-			local name = GetRaidRosterInfo(i)
-			if name and name ~= UnitName("player") then
-				C_PartyInfo.UninviteUnit(name)
-			end
+			Uninvite("raid" .. i)
 		end
 	else
 		for i = GetNumGroupMembers() - 1, 1, -1 do
-			local name = UnitName("party" .. i)
-			if name then
-				C_PartyInfo.UninviteUnit(name)
-			end
+			Uninvite("party" .. i)
 		end
 	end
 	if C_PartyInfo.LeaveParty then
@@ -111,6 +140,9 @@ local function TextButton(parent, width, height, text, onClick)
 	K.SetFont(button.Text, 12, K.FontOutlineStyle())
 	button.Text:SetPoint("CENTER")
 	button.Text:SetText(text)
+	-- Handed to the button so the skin finds it and colours it for rest, hover
+	-- and disabled like every other skinned button.
+	button:SetFontString(button.Text)
 	K.SkinButton(button)
 	if onClick then
 		button:SetScript("OnClick", onClick)

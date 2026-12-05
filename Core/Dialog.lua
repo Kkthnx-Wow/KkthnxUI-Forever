@@ -24,6 +24,7 @@ local type = type
 
 local BASE_HEIGHT = 116
 local INPUT_HEIGHT = 150
+local MAX_LETTERS = 64
 
 local dialog
 
@@ -105,7 +106,7 @@ local function Build()
 	input:SetSize(280, 22)
 	input:SetPoint("BOTTOM", frame, "BOTTOM", 0, 48)
 	input:SetAutoFocus(false)
-	input:SetMaxLetters(64)
+	input:SetMaxLetters(MAX_LETTERS)
 	K.SetFont(input, 12, "")
 	K.SkinEditBox(input)
 	input:SetScript("OnEnterPressed", OnAccept)
@@ -135,7 +136,7 @@ local function Build()
 	return frame
 end
 
-local function Open(text, default, onAccept)
+local function Open(text, default, onAccept, maxLetters)
 	if not dialog then
 		dialog = Build()
 	end
@@ -145,6 +146,8 @@ local function Open(text, default, onAccept)
 	local input = dialog.Input
 	if default then
 		dialog:SetHeight(INPUT_HEIGHT)
+		-- The limit goes on before the text, or a longer default is cut to the old one.
+		input:SetMaxLetters(maxLetters or MAX_LETTERS)
 		input:SetText(default)
 		input:Show()
 		input:SetFocus()
@@ -165,9 +168,10 @@ function K.Confirm(text, onAccept)
 end
 
 -- Same, with a text field. Pass "" for an empty field, since nil is what marks a
--- plain confirmation. The callback receives the typed text.
-function K.Prompt(text, default, onAccept)
-	Open(text, default or "", onAccept)
+-- plain confirmation. The callback receives the typed text. maxLetters is
+-- optional and only lasts for this prompt.
+function K.Prompt(text, default, onAccept, maxLetters)
+	Open(text, default or "", onAccept, maxLetters)
 end
 
 -- ---------------------------------------------------------------------------

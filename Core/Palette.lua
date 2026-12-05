@@ -9,6 +9,7 @@
 
 local K = KkthnxUI[1]
 
+local floor = math.floor
 local format = string.format
 local type = type
 local pairs = pairs
@@ -158,6 +159,37 @@ end
 function K.ClassColorHex(class)
 	local c = class and not K.IsSecret(class) and K.ClassColors[class]
 	return c and K.ColorHex(c) or "|cffffffff"
+end
+
+-- An inline class picture for text built with markup, from the game's class
+-- icon sheet cut with Blizzard's own CLASS_ICON_TCOORDS. size 0 sizes it to the
+-- line's text. A class with no entry there falls back to the round group finder
+-- icon, and an unknown one gives nil. Cached per class and size.
+local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
+local classIconCache = {}
+
+local function SheetPixel(v)
+	return floor(v * 256 + 0.5)
+end
+
+function K.ClassIconMarkup(class, size)
+	if type(class) ~= "string" or K.IsSecret(class) then
+		return nil
+	end
+	size = size or 0
+	local key = class .. ":" .. size
+	local markup = classIconCache[key]
+	if markup == nil then
+		local coords = _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[class]
+		if coords then
+			markup = format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d|t", CLASS_SHEET, size, size, SheetPixel(coords[1]), SheetPixel(coords[2]), SheetPixel(coords[3]), SheetPixel(coords[4]))
+		else
+			local atlas = "groupfinder-icon-class-" .. class:lower()
+			markup = (_G.C_Texture and _G.C_Texture.GetAtlasInfo(atlas)) and format("|A:%s:%d:%d|a", atlas, size, size) or false
+		end
+		classIconCache[key] = markup
+	end
+	return markup or nil
 end
 
 -- Wrap text in a class colour.

@@ -19,14 +19,12 @@ function Module:OnEnable()
 	K.RefreshBorderColors()
 
 	-- Recompute pixel math when the screen scale or resolution changes.
-	self:RegisterEvent("UI_SCALE_CHANGED", function()
+	local function Rescale()
 		K.ScreenWidth, K.ScreenHeight = GetPhysicalScreenSize()
 		K:SetupUIScale()
-	end)
-	self:RegisterEvent("DISPLAY_SIZE_CHANGED", function()
-		K.ScreenWidth, K.ScreenHeight = GetPhysicalScreenSize()
-		K:SetupUIScale()
-	end)
+	end
+	self:RegisterEvent("UI_SCALE_CHANGED", Rescale)
+	self:RegisterEvent("DISPLAY_SIZE_CHANGED", Rescale)
 
 	if C.General.WelcomeMessage then
 		K.Print(L["Version %s (build %s) loaded. Type %s for options."], K.Version, K.Build, K.ColorText("accent", "/kk"))
@@ -60,6 +58,13 @@ SlashCmdList.KKTHNXUI = function(msg)
 		return
 	end
 
+	if word == "note" then
+		if K.PlayerNotes then
+			K.PlayerNotes:Command(rest)
+		end
+		return
+	end
+
 	msg = (msg or ""):lower():gsub("%s+", "")
 
 	if msg == "reset" then
@@ -70,6 +75,12 @@ SlashCmdList.KKTHNXUI = function(msg)
 		return
 	elseif msg == "move" or msg == "unlock" then
 		K.ToggleMovers()
+		return
+	elseif msg == "bind" or msg == "kb" then
+		local bars = K:GetModule("ActionBars", true)
+		if bars and bars.ToggleBindMode then
+			bars:ToggleBindMode()
+		end
 		return
 	elseif msg == "resetpos" then
 		K.ResetMovers()
@@ -155,6 +166,11 @@ SlashCmdList.KKTHNXUI = function(msg)
 		local afk = K:GetModule("AFKScreen", true)
 		if afk and afk.ToggleTest then
 			afk:ToggleTest()
+		end
+		return
+	elseif msg == "lfg" or msg == "board" then
+		if K.ToggleLFGBoard then
+			K.ToggleLFGBoard()
 		end
 		return
 	elseif msg == "buffs" then
