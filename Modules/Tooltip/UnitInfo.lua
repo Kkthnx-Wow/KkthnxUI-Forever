@@ -493,6 +493,15 @@ function Module:SetupUnitInfo()
 			if CLASS_NAMES[text] then
 				return true
 			end
+			-- The creature type on a line of its own, which the level rewrite folds
+			-- into the level line. Pets keep the client's lines untouched.
+			local _, unit = tt:GetUnit()
+			if unit and not IsSecret(unit) and not IsPetUnit(unit) then
+				local creature = UnitCreatureType(unit)
+				if creature and not IsSecret(creature) and text == creature then
+					return true
+				end
+			end
 		end)
 	end
 
