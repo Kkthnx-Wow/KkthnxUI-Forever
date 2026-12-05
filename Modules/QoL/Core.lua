@@ -30,6 +30,9 @@
 			QuickDelete.lua      fill in the word the game asks for before deleting a good item
 			TradeInfo.lua        say who you are trading with on the trade window
 			FlightTimes.lua      time each flight, show it on the flight map and count down in the air
+			FlightLengths.lua    the flown length of each route, used to estimate unflown ones
+			RareCard.lua         the card RareAlert shows, with waypoint and target buttons
+			BreathWarning.lua    a countdown before drowning or fatigue kills you
 			CancelBuffs.lua      take off listed buffs such as costumes as soon as they land
 
 		A feature only registers its events when its toggle is on, so a switched
@@ -167,6 +170,7 @@ end
 local FEATURES = {
 	{ "CombatAlert", "SetupCombatAlert" },
 	{ "LowDurability", "SetupDurability" },
+	{ "BreathWarning", "SetupBreathWarning" },
 	{ "GroupDeath", "SetupGroupDeath" },
 	{ "HideErrors", "SetupHideErrors" },
 	{ "HideTips", "SetupHideTips" },
