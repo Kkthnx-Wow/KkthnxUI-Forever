@@ -418,26 +418,12 @@ function Module:WaitForItemData(itemID, callback)
 	Item:CreateFromItemID(itemID):ContinueOnItemLoad(callback)
 end
 
--- Pick Best Reward used to be a plain on and off. Carry an "off" over to the
--- reward mode so nobody gets a choice made for them they had turned off.
-local function MigrateRewardSetting()
-	local stored = K.ActiveProfile and K.ActiveProfile.AutoQuest
-	if stored and stored.SelectReward ~= nil then
-		if stored.SelectReward == false and stored.RewardMode == nil then
-			K:SetConfig({ "AutoQuest", "RewardMode" }, "OFF")
-		end
-		stored.SelectReward = nil
-	end
-end
-
 -- Wired from the Automation module's OnEnable. Gated on its own toggle so the
 -- rest of the module still runs when auto-quest is off.
 function Module:SetupQuests()
 	if not C.AutoQuest.Enable then
 		return
 	end
-
-	MigrateRewardSetting()
 
 	-- A short delay after login lets the quest APIs settle before we hook in.
 	C_Timer.After(1, function()

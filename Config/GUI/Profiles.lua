@@ -18,7 +18,32 @@ local MakeButton = K.CreateButton
 
 GUI.CustomPanels = GUI.CustomPanels or {}
 
-local function AskReload()
+-- A reset or copy swaps the stored profile while the live settings stay as they
+-- were, so a declined reload still leaves the footer asking for one. A switch
+-- is tracked apart, so picking the active profile again clears it.
+local function SetProfileFlag(key, on)
+	local flags = GUI.pendingReload
+	if on and not flags[key] then
+		flags[key] = true
+		GUI.pendingCount = GUI.pendingCount + 1
+	elseif not on and flags[key] then
+		flags[key] = nil
+		GUI.pendingCount = GUI.pendingCount - 1
+	end
+end
+
+local function AskReload(isSwitch)
+	if isSwitch then
+		local switched = K:GetPendingProfileName() ~= K:GetActiveProfileName()
+		SetProfileFlag("profileSwitch", switched)
+		GUI.MarkReload()
+		if not switched then
+			return
+		end
+	else
+		SetProfileFlag("profileEdit", true)
+		GUI.MarkReload()
+	end
 	K.Confirm(L["Reload the UI now to apply this?"], ReloadUI)
 end
 
@@ -100,7 +125,7 @@ function GUI.CustomPanels.Profiles(parent)
 		use:SetScript("OnClick", function()
 			K:SetProfile(row.name)
 			Refresh()
-			AskReload()
+			AskReload(true)
 		end)
 		row.Use = use
 

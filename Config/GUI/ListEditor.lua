@@ -337,6 +337,10 @@ local function BuildPage(parent, control, onChanged)
 	local edit = MakeEdit((entry == "npc" or entry == "item") and (entry == "npc" and 98 or 118) or 190)
 	edit:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -12)
 	edit:SetNumeric(numeric)
+	-- Long numbers save as 1.2e+14 and split into bogus IDs when read back.
+	if numeric then
+		edit:SetMaxLetters(10)
+	end
 
 	-- Items take an amount beside the ID.
 	local amount

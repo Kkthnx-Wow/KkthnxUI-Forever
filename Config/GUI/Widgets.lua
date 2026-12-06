@@ -195,7 +195,7 @@ local function DescribeValue(control, value)
 	end
 	if type(value) == "table" then
 		if control.kind == "color" and value[1] then
-			return K.RGBToHex(value[1] or 0, value[2] or 0, value[3] or 0) .. L["this colour"] .. "|r"
+			return K.RGBToHex(value[1] or 0, value[2] or 0, value[3] or 0) .. L["this color"] .. "|r"
 		end
 		return nil
 	end
@@ -419,9 +419,8 @@ local function ResetControls(controls, count)
 				if refresh then
 					refresh(default)
 				end
-				-- Only the slider refresh fires a change that runs apply. Checks,
-				-- dropdowns, colours and edit boxes just redraw, so a live setting
-				-- would keep its old look until a reload.
+				-- Refreshers only redraw (the slider one included), so the live
+				-- setting is applied here, once.
 				if control.apply then
 					control.apply(GUI.GetValue(control.path))
 				end
@@ -772,14 +771,21 @@ function GUI.CreateSlider(parent, control)
 		self:SetText(Round(slider:GetValue()))
 	end)
 
-	local value = GUI.GetValue(control.path) or control.min
-	slider:SetValue(value)
-	valueBox:SetText(Round(value))
+	-- The box shows the slider's own value, which is snapped to the step, so an
+	-- imported off-step value reads the same in the box and on the thumb.
+	slider:SetValue(GUI.GetValue(control.path) or control.min)
+	valueBox:SetText(Round(slider:GetValue()))
 
+	-- Set while a reset redraws the thumb. The reset already stored and applied
+	-- the value, and a second apply would run every live hook twice.
+	local syncing
 	slider:SetScript("OnValueChanged", function(_, v)
 		v = Round(v)
 		if not valueBox:HasFocus() then
 			valueBox:SetText(v)
+		end
+		if syncing then
+			return
 		end
 		GUI.ApplyChange(control, v)
 	end)
@@ -806,8 +812,10 @@ function GUI.CreateSlider(parent, control)
 		label:SetTextColor(c[1], c[2], c[3])
 	end
 	GUI.AttachTooltip(holder, control, function(reset)
+		syncing = true
 		slider:SetValue(K.Clamp(Round(reset), control.min, control.max))
-		valueBox:SetText(Round(reset))
+		syncing = false
+		valueBox:SetText(Round(slider:GetValue()))
 	end)
 	GUI.RegisterDependent(holder, control)
 
@@ -1240,6 +1248,10 @@ function GUI.CreateColor(parent, control)
 			r = c[1], g = c[2], b = c[3], opacity = c[4] or 1, hasOpacity = hasAlpha,
 			swatchFunc = apply, opacityFunc = hasAlpha and apply or nil,
 			cancelFunc = function()
+				-- Nothing was applied yet, so there is nothing to put back.
+				if not last then
+					return
+				end
 				GUI.ApplyChange(control, c)
 				Refresh()
 			end,

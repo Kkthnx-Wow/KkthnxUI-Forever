@@ -23,6 +23,7 @@ local ipairs = ipairs
 local gmatch = string.gmatch
 local sort = table.sort
 local tonumber = tonumber
+local abs = math.abs
 local wipe = wipe
 
 -- ---------------------------------------------------------------------------
@@ -254,9 +255,12 @@ function K:DeleteProfile(name)
 		KkthnxUIDB.movers[name] = nil
 	end
 	-- Drop any character keys that pointed at it.
+	-- This character's pick goes back to the profile it is running, so deleting a
+	-- profile chosen for the next reload does not land it on Default.
+	local me = GetCharKey()
 	for charKey, profileName in pairs(KkthnxUIDB.profileKeys) do
 		if profileName == name then
-			KkthnxUIDB.profileKeys[charKey] = "Default"
+			KkthnxUIDB.profileKeys[charKey] = (charKey == me and activeProfileName) or "Default"
 		end
 	end
 	return true
@@ -369,9 +373,10 @@ local function SanitizeMovers(data)
 	end
 	for key, entry in pairs(data) do
 		if type(key) == "string" and type(entry) == "table" then
-			if type(entry.point) == "string" and ANCHORS[entry.point] and Finite(entry.x) and Finite(entry.y) then
+			-- Offsets beyond any real screen are dropped, the default comes back.
+			if type(entry.point) == "string" and ANCHORS[entry.point] and Finite(entry.x) and Finite(entry.y) and abs(entry.x) < 10000 and abs(entry.y) < 10000 then
 				out[key] = { point = entry.point, x = entry.x, y = entry.y }
-			elseif Finite(entry[1]) and Finite(entry[2]) then
+			elseif Finite(entry[1]) and Finite(entry[2]) and abs(entry[1]) < 10000 and abs(entry[2]) < 10000 then
 				out[key] = { entry[1], entry[2] }
 			end
 		end
@@ -452,6 +457,122 @@ function K:ProfileExists(name)
 	return KkthnxUIDB.profiles[name] ~= nil
 end
 
+-- Pick Best Reward used to be a plain on and off. An "off" becomes the OFF
+-- reward mode so nobody gets a choice made for them they had turned off. Run on
+-- every saved profile and on imports, since the old key has no default and so
+-- would otherwise sit in an unused profile until it was picked.
+local function MigrateRewardMode(settings)
+	local quest = type(settings) == "table" and settings.AutoQuest
+	if type(quest) ~= "table" or quest.SelectReward == nil then
+		return
+	end
+	if quest.SelectReward == false and quest.RewardMode == nil then
+		quest.RewardMode = "OFF"
+	end
+	quest.SelectReward = nil
+end
+
+-- An import string can be edited by hand. Sanitize only checks types, so a
+-- slider value is held to the range the options window allows (a buttons per
+-- row of 0 laid a bar out at NaN), and a custom colour must be an npcID with
+-- three numbers, or the colour list and the plates index into a boolean.
+local function ClampImport(profile)
+	local schema = K.GUI and K.GUI.schema
+	if type(schema) == "table" then
+		local function Walk(node, depth)
+			if depth > 8 then
+				return
+			end
+			local path = node.path
+			-- A dropdown value the list does not offer goes back to the default.
+			-- Lists built at runtime (fonts, textures) are not a plain table here
+			-- and are left alone.
+			if node.kind == "dropdown" and type(path) == "table" and type(node.options) == "table" and #node.options > 0 then
+				local parent = profile
+				for i = 1, #path - 1 do
+					parent = type(parent) == "table" and parent[path[i]] or nil
+				end
+				local key = path[#path]
+				local value = type(parent) == "table" and key ~= nil and parent[key]
+				if value ~= nil and value ~= false then
+					local known = false
+					for _, option in ipairs(node.options) do
+						if type(option) == "table" and option.value == value then
+							known = true
+							break
+						end
+					end
+					if not known then
+						parent[key] = nil
+					end
+				end
+			end
+			if node.kind == "color" and type(path) == "table" then
+				local parent = profile
+				for i = 1, #path - 1 do
+					parent = type(parent) == "table" and parent[path[i]] or nil
+				end
+				local key = path[#path]
+				local value = type(parent) == "table" and key ~= nil and parent[key]
+				-- Three or four channels from 0 to 1 and nothing else, or the
+				-- default comes back. A junk entry kept the changed mark on forever.
+				if type(value) == "table" then
+					local count = #value
+					local ok = count == 3 or count == 4
+					for i = 1, count do
+						local channel = value[i]
+						if not Finite(channel) or channel < 0 or channel > 1 then
+							ok = false
+						end
+					end
+					for k in pairs(value) do
+						if type(k) ~= "number" or k < 1 or k > count or k % 1 ~= 0 then
+							ok = false
+						end
+					end
+					if not ok then
+						parent[key] = nil
+					end
+				end
+			end
+			if node.kind == "slider" and type(path) == "table" and type(node.min) == "number" and type(node.max) == "number" then
+				local parent = profile
+				for i = 1, #path - 1 do
+					parent = type(parent) == "table" and parent[path[i]] or nil
+				end
+				local key = path[#path]
+				local value = type(parent) == "table" and key ~= nil and parent[key]
+				if type(value) == "number" then
+					-- NaN fails both bounds tests, so it is dropped and the
+					-- default comes back instead.
+					if not Finite(value) then
+						parent[key] = nil
+					elseif value < node.min then
+						parent[key] = node.min
+					elseif value > node.max then
+						parent[key] = node.max
+					end
+				end
+			end
+			for k, child in pairs(node) do
+				if k ~= "path" and type(child) == "table" then
+					Walk(child, depth + 1)
+				end
+			end
+		end
+		Walk(schema, 0)
+	end
+
+	local custom = type(profile.Nameplate) == "table" and profile.Nameplate.CustomColors
+	if type(custom) == "table" then
+		for id, color in pairs(custom) do
+			if type(id) ~= "number" or type(color) ~= "table" or type(color[1]) ~= "number" or type(color[2]) ~= "number" or type(color[3]) ~= "number" then
+				custom[id] = nil
+			end
+		end
+	end
+end
+
 -- Make a new profile from an export line. Returns the profile name, or nil and a
 -- reason. The new profile is not activated, so nothing changes until it is used.
 function K:ImportProfile(text, name)
@@ -465,7 +586,10 @@ function K:ImportProfile(text, name)
 
 	-- An export from before the lists were per class carries them as one string.
 	MigrateClassLists(payload.settings)
-	KkthnxUIDB.profiles[name] = Sanitize(payload.settings, K.ConfigDefaults)
+	MigrateRewardMode(payload.settings)
+	local profile = Sanitize(payload.settings, K.ConfigDefaults)
+	ClampImport(profile)
+	KkthnxUIDB.profiles[name] = profile
 	KkthnxUIDB.movers = KkthnxUIDB.movers or {}
 	KkthnxUIDB.movers[name] = SanitizeMovers(payload.movers)
 	return name
@@ -480,6 +604,27 @@ end
 -- default, so without this the old keys would stay in the saved file for good.
 local RETIRED_OPTIONS = {
 	GroupTools = { "BoardEnable", "BoardSharedChannels", "BoardMinutes" },
+	Automation = { "DeclinePetDuels" },
+	-- Whispers are already sticky in the stock chat, so the option did nothing.
+	Chat = { "StickyWhisper" },
+	QoL = {
+		"HideBossBanner",
+		"Crosshair",
+		"CrosshairSize",
+		"CrosshairColor",
+		"CrosshairCombatOnly",
+		"CrosshairOffset",
+		-- Forever has no Heroic or Raid Finder difficulty, so every raid is logged.
+		"AutoLogRaidNormal",
+		"AutoLogRaidHeroic",
+		"AutoLogRaidFinder",
+		"AutoLogDungeon",
+	},
+}
+-- Choices taken out of a dropdown. A saved one goes back to the default.
+-- Say was refused outside instances, since a level up is no key press.
+local RETIRED_VALUES = {
+	{ "QoL", "LevelChannel", "SAY" },
 }
 local RETIRED_DATA = { "lfgBoard", "lfgBoardWatch", "lfgBoardFilters" }
 local RETIRED_WINDOWS = { "LFGBoard" }
@@ -497,12 +642,19 @@ local function DropRetired(db)
 	end
 	for _, settings in pairs(db.profiles) do
 		if type(settings) == "table" then
+			MigrateRewardMode(settings)
 			for group, keys in pairs(RETIRED_OPTIONS) do
 				local section = settings[group]
 				if type(section) == "table" then
 					for _, key in ipairs(keys) do
 						section[key] = nil
 					end
+				end
+			end
+			for _, entry in ipairs(RETIRED_VALUES) do
+				local section = settings[entry[1]]
+				if type(section) == "table" and section[entry[2]] == entry[3] then
+					section[entry[2]] = nil
 				end
 			end
 		end
@@ -600,10 +752,15 @@ function K:SetConfig(path, value)
 	end
 	node[path[#path]] = value
 
-	-- Mirror into the live C table.
+	-- Mirror into the live C table, building missing parents the same way, so a
+	-- path the defaults lack cannot throw.
 	local live = C
 	for i = 1, #path - 1 do
-		live = live[path[i]]
+		local key = path[i]
+		if type(live[key]) ~= "table" then
+			live[key] = {}
+		end
+		live = live[key]
 	end
 	live[path[#path]] = value
 end

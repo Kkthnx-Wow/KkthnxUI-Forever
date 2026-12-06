@@ -58,7 +58,6 @@ local CATEGORY_ICON = {
 	Nameplate = "Ability_Hunter_MarkedForDeath",
 	Tooltip = "INV_Misc_Note_01",
 	ExperienceBar = "Achievement_Level_10",
-	AlertFrames = "INV_Misc_Bell_01",
 	GroupTools = "INV_Misc_GroupLooking",
 	Loot = "INV_Box_01",
 	MicroMenu = "INV_Misc_Book_09",
@@ -76,7 +75,7 @@ local CATEGORY_ICON = {
 local TOP_PAGES = { "WhatsNew", "General" }
 local GROUPS = {
 	{ title = L["Combat"], pages = { "Unitframe", "Nameplate", "ActionBar", "Auras", "Cooldown" } },
-	{ title = L["Interface"], pages = { "Minimap", "WorldMap", "Chat", "Tooltip", "Bags", "MicroMenu", "ExperienceBar", "AlertFrames", "Loot", "Skins" } },
+	{ title = L["Interface"], pages = { "Minimap", "WorldMap", "Chat", "Tooltip", "Bags", "MicroMenu", "ExperienceBar", "Loot", "Skins" } },
 	{ title = L["Gameplay"], pages = { "Automation", "QoL", "GroupTools", "Misc" } },
 	{ title = L["Setup"], pages = { "Movers", "Profiles" } },
 }

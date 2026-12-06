@@ -43,6 +43,8 @@ function GUI.CustomPanels.NameplateColors(parent)
 	edit:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 6, -12)
 	edit:SetAutoFocus(false)
 	edit:SetNumeric(true)
+	-- NPC IDs are short. A long number would save in exponent form.
+	edit:SetMaxLetters(10)
 	K.SkinEditBox(edit)
 
 	-- Colour swatch that opens the picker and stores the chosen colour.
@@ -93,7 +95,7 @@ function GUI.CustomPanels.NameplateColors(parent)
 	K.SetFont(empty, 12)
 	empty:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	empty:SetPoint("TOPLEFT", edit, "TOPLEFT", 0, -48)
-	empty:SetText(L["No custom colours yet. Type an npcID above, pick a colour and press Add."])
+	empty:SetText(L["No custom colors yet. Type an npcID above, pick a color and press Add."])
 
 	-- Rows are made once and reused, so adding and removing colours does not
 	-- leave hidden frames behind.
@@ -127,8 +129,12 @@ function GUI.CustomPanels.NameplateColors(parent)
 	Refresh = function()
 		local list = C.Nameplate.CustomColors or {}
 		local ids = {}
+		-- Only spell ID keys, a stray string key from a hand edited save would
+		-- break the sort and with it the whole panel.
 		for id in pairs(list) do
-			ids[#ids + 1] = id
+			if type(id) == "number" then
+				ids[#ids + 1] = id
+			end
 		end
 		tsort(ids)
 
