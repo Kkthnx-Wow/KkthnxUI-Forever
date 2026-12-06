@@ -19,7 +19,7 @@ local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
 
 local IsSecret = K.IsSecret
-local AbbreviateNumbers = AbbreviateNumbers
+local AbbreviateNumbers = K.AbbreviateNumbers
 local UnitHealthPercent = UnitHealthPercent
 local UnitPowerPercent = UnitPowerPercent
 local UnitIsConnected = UnitIsConnected

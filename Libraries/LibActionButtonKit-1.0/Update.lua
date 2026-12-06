@@ -442,10 +442,28 @@ local function FlashTick()
 	end
 end
 
+-- Whether auto attack and auto repeat are running, as the last start or stop
+-- event said. The action API can still report the old state while those events
+-- are dispatched, which left the flash running after a stop. The game's own
+-- buttons trust the events the same way. nil means no event yet, so the API is
+-- asked instead.
+Kit.attackOn = nil
+Kit.repeatOn = nil
+
 function Update.Flash(button)
 	local slot = SlotOf(button)
-	local should = HasActionAt(slot)
-		and ((api.IsAttackAction(slot) and api.IsCurrentAction(slot)) or api.IsAutoRepeatAction(slot))
+	local should = false
+	if HasActionAt(slot) then
+		local attacking = Kit.attackOn
+		if attacking == nil then
+			attacking = api.IsCurrentAction(slot)
+		end
+		local repeating = api.IsAutoRepeatAction(slot)
+		if Kit.repeatOn == false then
+			repeating = false
+		end
+		should = (api.IsAttackAction(slot) and attacking) or repeating
+	end
 	if should then
 		flashing[button] = true
 		if not flashTicker then
@@ -465,7 +483,7 @@ end
 -- Proc glow
 -- ---------------------------------------------------------------------------
 
-local IsSpellOverlayed = (C_SpellActivationOverlay and C_SpellActivationOverlay.IsSpellOverlayed) or _G.IsSpellOverlayed
+local IsSpellOverlayed = C_SpellActivationOverlay.IsSpellOverlayed
 
 local FlyoutHasSpell = (C_Flyout and C_Flyout.FlyoutHasSpell) or _G.FlyoutHasSpell
 

@@ -437,9 +437,13 @@ function Build.TopCastbar(self, height, side)
 	K.CreateGradientBackground(cast, 0.9)
 	K.CreateBorder(cast)
 
+	-- Same hold and red interrupt as the other bars. Without a hold oUF hid the
+	-- bar the frame after a kick, so the fail colour was never seen.
+	cast.timeToHold = db.TimeToHold
 	cast.PostCastStart = OnCastStart
 	cast.PostCastInterruptible = OnCastInterruptible
 	cast.PostCastFail = OnCastFail
+	cast.PostCastInterrupted = OnCastFail
 
 	-- Square spell icon in its own slot beside the bar. Parented to the bar so it
 	-- hides with it when no cast is running.

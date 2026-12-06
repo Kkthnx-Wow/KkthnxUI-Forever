@@ -94,6 +94,10 @@ local function ActiveButton(bar)
 			if not ok or IsSecret(aura) or (type(aura) == "table" and canaccesstable and not canaccesstable(aura)) then
 				return nil, true
 			end
+			-- A withheld aura gives no answer at all, which is not the same as down.
+			if aura == nil and K.AuraMayBeWithheld(spell.id) then
+				return nil, true
+			end
 			if aura then
 				local source = aura.sourceUnit
 				if Readable(source) and source == "player" then
@@ -351,6 +355,13 @@ function Module:CreateAspectBar()
 	self:RegisterUnitEvent("UNIT_AURA", function()
 		UpdateChecked(bar)
 	end, "player")
+	-- Marks left alone while auras were withheld are set again once they are not.
+	self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
+		UpdateChecked(bar)
+	end)
+	self:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+		UpdateChecked(bar)
+	end)
 	self:RegisterEvent("SPELL_UPDATE_USABLE", function()
 		UpdateUsable(bar)
 	end)

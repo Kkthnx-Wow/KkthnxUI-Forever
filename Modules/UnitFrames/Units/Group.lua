@@ -38,15 +38,15 @@ local function RaidHealthFill(self, powerShown)
 	end
 end
 
--- Show or hide the raid power bar and refit health around it. Power PostUpdate
--- runs on every power event, and the refit re-anchors health, so it only does
--- that work when the answer actually changes.
+-- Show or hide the raid power bar and refit health around it. oUF shows the bar
+-- on every power update before PostUpdate runs, so the hide is applied every
+-- time. Only the health refit, which re-anchors, waits for a real change.
 local function SetRaidPowerShown(self, power, shown)
+	power:SetShown(shown)
 	if power.__shown == shown then
 		return
 	end
 	power.__shown = shown
-	power:SetShown(shown)
 	RaidHealthFill(self, shown)
 end
 

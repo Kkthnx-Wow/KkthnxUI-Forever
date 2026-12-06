@@ -42,9 +42,8 @@ local UnregisterStateDriver = UnregisterStateDriver
 local SecureCmdOptionParse = SecureCmdOptionParse
 local SecureHandlerWrapScript = SecureHandlerWrapScript
 local SecureHandlerSetFrameRef = SecureHandlerSetFrameRef
--- The native API where the client has it. The global of the same name is a Lua
--- wrapper around it on newer clients and the native call on older ones.
-local GetCVarBool = (C_CVar and C_CVar.GetCVarBool) or GetCVarBool
+-- The native call. The global of the same name is only a Lua wrapper around it.
+local GetCVarBool = C_CVar.GetCVarBool
 
 local Secure = {}
 Kit.Secure = Secure

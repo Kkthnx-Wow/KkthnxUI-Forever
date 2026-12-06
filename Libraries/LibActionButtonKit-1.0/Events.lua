@@ -111,6 +111,16 @@ function Events.Resolve(button)
 		buttonData.inRange = nil
 		if slot then
 			Index(button, slot)
+			-- The range event only reports changes, so a button that takes over a
+			-- slot already being watched (a bar paging onto another bar's slots)
+			-- would wait for the next crossing. Ask once now. A secret answer is
+			-- left as unknown, like the event handler does.
+			if features.rangeEvent and api.IsActionInRange then
+				local answer = api.IsActionInRange(slot)
+				if answer ~= nil and not issecretvalue(answer) then
+					buttonData.inRange = answer and true or false
+				end
+			end
 		end
 	end
 	Update.Refresh(button)
@@ -155,12 +165,33 @@ function handlers.PLAYER_ENTERING_WORLD()
 	ForAll(Update.Refresh)
 end
 
+-- The range event only reports crossings, so a new action dropped on a slot
+-- that read out of range kept that answer. It is asked again here.
+local function SeedRange(button)
+	local buttonData = data[button]
+	local slot = buttonData and buttonData.slot
+	if not (slot and features.rangeEvent and api.IsActionInRange) then
+		return
+	end
+	local answer = api.IsActionInRange(slot)
+	if answer ~= nil and not issecretvalue(answer) then
+		buttonData.inRange = answer and true or false
+	else
+		buttonData.inRange = nil
+	end
+end
+
+local function RefreshChanged(button)
+	SeedRange(button)
+	Update.Refresh(button)
+end
+
 -- slot is 0 when the whole action table changed.
 function handlers.ACTIONBAR_SLOT_CHANGED(slot)
 	if not slot or slot == 0 then
-		ForAll(Update.Refresh)
+		ForAll(RefreshChanged)
 	else
-		ForSlot(slot, Update.Refresh)
+		ForSlot(slot, RefreshChanged)
 	end
 end
 
@@ -182,10 +213,23 @@ function handlers.ACTIONBAR_UPDATE_STATE()
 end
 handlers.TRADE_SKILL_SHOW = handlers.ACTIONBAR_UPDATE_STATE
 handlers.TRADE_SKILL_CLOSE = handlers.ACTIONBAR_UPDATE_STATE
-handlers.PLAYER_ENTER_COMBAT = handlers.ACTIONBAR_UPDATE_STATE
-handlers.PLAYER_LEAVE_COMBAT = handlers.ACTIONBAR_UPDATE_STATE
-handlers.START_AUTOREPEAT_SPELL = handlers.ACTIONBAR_UPDATE_STATE
-handlers.STOP_AUTOREPEAT_SPELL = handlers.ACTIONBAR_UPDATE_STATE
+-- The start and stop events set the state the flash trusts, see Update.Flash.
+function handlers.PLAYER_ENTER_COMBAT()
+	Kit.attackOn = true
+	handlers.ACTIONBAR_UPDATE_STATE()
+end
+function handlers.PLAYER_LEAVE_COMBAT()
+	Kit.attackOn = false
+	handlers.ACTIONBAR_UPDATE_STATE()
+end
+function handlers.START_AUTOREPEAT_SPELL()
+	Kit.repeatOn = true
+	handlers.ACTIONBAR_UPDATE_STATE()
+end
+function handlers.STOP_AUTOREPEAT_SPELL()
+	Kit.repeatOn = false
+	handlers.ACTIONBAR_UPDATE_STATE()
+end
 -- Entering or leaving a vehicle and mounting change what reads as checked, as on
 -- the game's own buttons. The vehicle events are registered for the player only.
 handlers.UNIT_ENTERED_VEHICLE = handlers.ACTIONBAR_UPDATE_STATE

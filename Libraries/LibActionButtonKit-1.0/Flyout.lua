@@ -35,7 +35,7 @@ local SecureHandlerWrapScript = SecureHandlerWrapScript
 local SecureHandlerSetFrameRef = SecureHandlerSetFrameRef
 local GetNumFlyouts, GetFlyoutID = GetNumFlyouts, GetFlyoutID
 local GetFlyoutInfo, GetFlyoutSlotInfo = GetFlyoutInfo, GetFlyoutSlotInfo
-local GetSpellTexture = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+local GetSpellTexture = C_Spell.GetSpellTexture
 local GameTooltip = GameTooltip
 
 local Flyout = {}

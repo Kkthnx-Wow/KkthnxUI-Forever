@@ -224,6 +224,13 @@ function Module:SpawnUnit(def)
 
 	local frame = oUF:Spawn(def.unit, "KKUI_" .. def.key)
 	frame:SetSize(cfg.Width, Module.TotalHeight(cfg))
+	-- oUF only polls these units twice a second, so a new target or focus would
+	-- show the old one's target for up to half a second.
+	if def.unit == "targettarget" then
+		frame:RegisterEvent("PLAYER_TARGET_CHANGED", frame.UpdateAllElements, true)
+	elseif def.unit == "focustarget" then
+		frame:RegisterEvent("PLAYER_FOCUS_CHANGED", frame.UpdateAllElements, true)
+	end
 
 	local point = def.point
 	-- The key is one word (FocusTarget). Spaced out it reads as a name on the mover.

@@ -488,6 +488,11 @@ function Build.AdditionalPower(self)
 	bar:SetPoint("BOTTOMRIGHT", self.Health, "BOTTOMRIGHT", 0, 0)
 	bar.colorPower = true
 	bar.smoothing = Smoothing()
+	-- oUF falls back to the game's pair table, which on this client only pairs a
+	-- druid's mana with Lunar Power. Cat and bear form are the forms that hide
+	-- mana here, so the strip shows for those.
+	local power = Enum.PowerType
+	bar.displayPairs = { DRUID = { [power.Energy] = true, [power.Rage] = true } }
 
 	local bg = bar:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
