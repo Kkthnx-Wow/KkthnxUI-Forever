@@ -34,8 +34,7 @@ local floor = math.floor
 local tostring = tostring
 local C_PartyInfo = C_PartyInfo
 
--- Ready check moved to C_PartyInfo on retail, with the old global as a fallback.
-local DoReadyCheck = (C_PartyInfo and C_PartyInfo.DoReadyCheck) or _G.DoReadyCheck
+local DoReadyCheck = C_PartyInfo.DoReadyCheck
 
 -- Can the player run leader-only tools (leader anywhere, or an assist in a raid)?
 local function CanLead()

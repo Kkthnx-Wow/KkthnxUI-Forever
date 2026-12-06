@@ -293,16 +293,19 @@ local STEPS = {
 				end
 				-- SetCVar reports whether the game took the value, so a refused
 				-- setting is not shown as applied.
-				local refused = 0
+				local refused, picked = 0, 0
 				for _, cb in ipairs(panel.checks) do
 					if cb:GetChecked() then
+						picked = picked + 1
 						local ok, success = pcall(SetCVar, cb.tweak.cvar, cb.tweak.value)
 						if not ok or not success then
 							refused = refused + 1
 						end
 					end
 				end
-				if refused > 0 then
+				if picked == 0 then
+					done:SetText(K.ColorText("warning", L["Nothing selected"]))
+				elseif refused > 0 then
 					done:SetText(K.ColorText("warning", format(L["%d not applied"], refused)))
 				else
 					done:SetText(CHECK .. " " .. K.ColorText("positive", L["Applied"]))

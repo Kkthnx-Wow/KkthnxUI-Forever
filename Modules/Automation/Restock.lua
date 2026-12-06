@@ -166,6 +166,12 @@ end
 -- Buying
 -- ---------------------------------------------------------------------------
 
+-- When the last purchase went out. The ticker is already gone by the time the
+-- server refuses that last one (full bags, no gold), so the refusal is matched
+-- to it by time instead.
+local lastBuyAt = 0
+local BUY_ERROR_WINDOW = 2
+
 local function StopBuying()
 	if buyTicker then
 		buyTicker:Cancel()
@@ -186,6 +192,7 @@ local function BuyNext()
 	-- out), so the slot must still hold the same item.
 	if GetMerchantItemID(job.index) == job.id then
 		BuyMerchantItem(job.index, job.quantity)
+		lastBuyAt = GetTime()
 	end
 	if #queue == 0 then
 		StopBuying()
@@ -324,7 +331,7 @@ local function OnEvent(_, event, ...)
 		wipe(expected)
 	elseif event == "UI_ERROR_MESSAGE" then
 		local _, message = ...
-		if buyTicker and Readable(message) then
+		if (buyTicker or GetTime() - lastBuyAt < BUY_ERROR_WINDOW) and Readable(message) then
 			for key in pairs(STOP_ERRORS) do
 				if _G[key] and message == _G[key] then
 					StopBuying()

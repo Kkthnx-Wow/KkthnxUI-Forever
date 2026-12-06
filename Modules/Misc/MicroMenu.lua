@@ -202,6 +202,12 @@ local function Layout()
 	else
 		bar:SetSize(length, h)
 	end
+	-- A button that turns up later (guild, group finder) grows the bar, so the
+	-- mover box follows it like the action bar movers do.
+	local mover = bar.KKUI_Mover
+	if mover then
+		mover:SetSize(bar:GetWidth(), bar:GetHeight())
+	end
 	return count
 end
 

@@ -11,14 +11,12 @@
 			GroupDeath.lua       "name DIED" text when a group member dies
 			HideErrors.lua       quiet the red error spam, keep the useful ones
 			HideTips.lua         turn off tutorial pop ups and help tips
-			BossBanner.lua       hide the boss kill banner
 			SecondaryStats.lua   class combat stats readout
 			RareAlert.lua        announce rares that appear on the minimap
 			BlockInvites.lua     turn away group and guild invites and whispers from strangers
-			Crosshair.lua        a small crosshair in the middle of the screen
 			QuestAnnounce.lua    tell the group about accepted and finished quests
 			AchievementShot.lua  take a screenshot when an achievement is earned
-			AutoLog.lua          turn combat logging on in raids and heroic dungeons
+			AutoLog.lua          turn combat logging on in raids
 			LevelAnnouncer.lua   say how long each level took when you ding
 			LootSparkle.lua      keep the sparkle on lootable quest items
 			CameraDistance.lua   let the camera pull back to the game's farthest setting
@@ -174,13 +172,11 @@ local FEATURES = {
 	{ "GroupDeath", "SetupGroupDeath" },
 	{ "HideErrors", "SetupHideErrors" },
 	{ "HideTips", "SetupHideTips" },
-	{ "HideBossBanner", "SetupBossBanner" },
 	{ "SecondaryStats", "SetupSecondaryStats" },
 	{ "RareAlert", "SetupRareAlert" },
 	{ "BlockInvites", "SetupBlockInvites" },
 	{ "BlockGuildInvites", "SetupBlockGuildInvites" },
 	{ "BlockWhispers", "SetupBlockWhispers" },
-	{ "Crosshair", "SetupCrosshair" },
 	{ "QuestAnnounce", "SetupQuestAnnounce" },
 	{ "AchievementShot", "SetupAchievementShot" },
 	{ "AutoLog", "SetupAutoLog" },

@@ -37,7 +37,6 @@ local UnitLevel = UnitLevel
 local UnitXP = UnitXP
 local UnitXPMax = UnitXPMax
 local GetXPExhaustion = GetXPExhaustion
-local IsLevelAtEffectiveMaxLevel = IsLevelAtEffectiveMaxLevel
 local GetMaxLevelForPlayerExpansion = GetMaxLevelForPlayerExpansion
 local IsXPUserDisabled = IsXPUserDisabled
 local IsRestrictedAccount = IsRestrictedAccount
@@ -134,20 +133,13 @@ end
 -- ---------------------------------------------------------------------------
 local function IsMaxLevel()
 	local level = UnitLevel("player")
-	-- Modern retail dropped IsLevelAtEffectiveMaxLevel for GameRulesUtil. Without
-	-- this the max-level check silently failed and the XP bar kept showing a stale
-	-- 0 / 100m at the cap.
+	-- GameRulesUtil knows the effective cap. Without it the XP bar kept showing
+	-- a stale 0 / 100m at max level.
 	local rules = _G.GameRulesUtil
 	if rules and rules.IsPlayerAtEffectiveMaxLevel and rules.IsPlayerAtEffectiveMaxLevel() then
 		return true
 	end
-	if GetMaxLevelForPlayerExpansion and level >= GetMaxLevelForPlayerExpansion() then
-		return true
-	end
-	if IsLevelAtEffectiveMaxLevel and IsLevelAtEffectiveMaxLevel(level) then
-		return true
-	end
-	if IsXPUserDisabled and IsXPUserDisabled() then
+	if level >= GetMaxLevelForPlayerExpansion() or IsXPUserDisabled() then
 		return true
 	end
 	if (IsRestrictedAccount() or IsTrialAccount() or IsVeteranTrialAccount()) and level == 20 then
@@ -550,8 +542,19 @@ end
 
 local function SetupLevelingStats()
 	killPatterns = {}
-	-- Group and rested forms first, the plain form would match their start.
-	for _, name in ipairs({ "COMBATLOG_XPGAIN_EXHAUSTION1_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION1", "COMBATLOG_XPGAIN_FIRSTPERSON_GROUP", "COMBATLOG_XPGAIN_FIRSTPERSON" }) do
+	-- Every kill form with the mob name first, rested (bonus) and tired (penalty),
+	-- solo, group and raid. Each pattern is anchored at both ends.
+	for _, name in ipairs({
+		"COMBATLOG_XPGAIN_EXHAUSTION1_GROUP",
+		"COMBATLOG_XPGAIN_EXHAUSTION1_RAID",
+		"COMBATLOG_XPGAIN_EXHAUSTION1",
+		"COMBATLOG_XPGAIN_EXHAUSTION4_GROUP",
+		"COMBATLOG_XPGAIN_EXHAUSTION4_RAID",
+		"COMBATLOG_XPGAIN_EXHAUSTION4",
+		"COMBATLOG_XPGAIN_FIRSTPERSON_GROUP",
+		"COMBATLOG_XPGAIN_FIRSTPERSON_RAID",
+		"COMBATLOG_XPGAIN_FIRSTPERSON",
+	}) do
 		local pattern = K.FormatToPattern(_G[name])
 		if pattern then
 			killPatterns[#killPatterns + 1] = pattern
@@ -699,6 +702,10 @@ local function OnMouseUp(_, button)
 	end
 	if not IsInGroup() then
 		K.Print(_G.ERR_QUEST_PUSH_NOT_IN_PARTY_S or "Not in a party.")
+		return
+	end
+	if K.ChatLocked() then
+		K.Print(L["Group chat is locked right now, so nothing was sent."])
 		return
 	end
 	lastReport = GetTime()

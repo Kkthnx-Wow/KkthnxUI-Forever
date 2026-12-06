@@ -48,7 +48,7 @@ local outbox, draining = {}, false
 local function Drain()
 	local text = table.remove(outbox, 1)
 	local channel = Channel()
-	if text and channel then
+	if text and channel and not K.ChatLocked() then
 		SendChatMessage(text, channel)
 	end
 	if #outbox > 0 then

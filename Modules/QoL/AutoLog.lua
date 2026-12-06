@@ -5,18 +5,17 @@
 		Turn combat logging on when you zone into content worth logging and off
 		again after you leave, so a raid night is recorded without a macro.
 
-		Chosen by the difficulty of the instance, not by a list of instances, so it
-		keeps working as new content ships:
-			Raids           Normal (10, 20 and 40 player), Heroic, and Looking For Raid
-			Dungeons        Heroic
-		Timewalking, follower and scenario content is left alone.
+		Chosen by the instance type, not by a list of instances or difficulty IDs,
+		so it keeps working as new content ships. Forever raids use their own
+		difficulty IDs (20 Player, 40 Player and seasonal ones) and there is no
+		Heroic, Mythic or Raid Finder, so every raid is logged and dungeons are not.
 
 		Logging stops half a minute after leaving, so a quick trip out and back in
 		keeps one unbroken log. A log you started yourself outside logged content is
 		never stopped.
 -----------------------------------------------------------------------------]]
 
-local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
+local K, _, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("QoL")
 
@@ -25,39 +24,21 @@ local LoggingCombat = LoggingCombat
 
 local STOP_DELAY = 30
 
--- Raid difficulty IDs by the setting that controls them. WoW Forever's raids are
--- the 10, 20 and 40 player sizes (the client's own difficulty tooltip lists those
--- three), so the legacy IDs lead and the flexible 14, 15 and 17 stay as a
--- fallback. There is no Mythic raid.
-local RAID_SETTING = {
-	[3] = "AutoLogRaidNormal", -- 10 player
-	[4] = "AutoLogRaidNormal", -- 25 player
-	[9] = "AutoLogRaidNormal", -- 40 player
-	[242] = "AutoLogRaidNormal", -- 20 player
-	[243] = "AutoLogRaidNormal", -- 10 player
-	[14] = "AutoLogRaidNormal",
-	[5] = "AutoLogRaidHeroic",
-	[6] = "AutoLogRaidHeroic",
-	[15] = "AutoLogRaidHeroic",
-	[7] = "AutoLogRaidFinder",
-	[17] = "AutoLogRaidFinder",
-}
-
--- Heroic dungeons. There is no Mythic or Mythic Plus.
-local DUNGEON_DIFFICULTY = { [2] = true }
-
+-- Saved, because a /reload inside the instance would otherwise forget that we
+-- turned logging on, and it would then run for the rest of the session.
 local weStarted = false
+
+local function SetStarted(value)
+	weStarted = value
+	if K.DB then
+		K.DB.autoLogStarted = value or nil
+	end
+end
 local stopTimer
 
 local function ShouldLog()
-	local _, instanceType, difficultyID = GetInstanceInfo()
-	if instanceType == "raid" then
-		local setting = RAID_SETTING[difficultyID]
-		return setting ~= nil and C.QoL[setting] == true
-	elseif instanceType == "party" then
-		return C.QoL.AutoLogDungeon == true and DUNGEON_DIFFICULTY[difficultyID] == true
-	end
-	return false
+	local _, instanceType = GetInstanceInfo()
+	return instanceType == "raid"
 end
 
 local function CancelStop()
@@ -75,15 +56,19 @@ local function Apply()
 			if GetCVar("advancedCombatLogging") ~= "1" then
 				SetCVar("advancedCombatLogging", "1")
 			end
+			-- The call is rate limited across every addon and /combatlog, so it can
+			-- be refused. Only claim the log once it is really running.
 			LoggingCombat(true)
-			weStarted = true
-			K.Print(L["Combat logging started."])
+			if LoggingCombat() then
+				SetStarted(true)
+				K.Print(L["Combat logging started."])
+			end
 		end
 	elseif weStarted and not stopTimer then
 		stopTimer = C_Timer.NewTimer(STOP_DELAY, function()
 			stopTimer = nil
 			if weStarted and not ShouldLog() then
-				weStarted = false
+				SetStarted(false)
 				if LoggingCombat() then
 					LoggingCombat(false)
 					K.Print(L["Combat logging stopped."])
@@ -99,6 +84,8 @@ local function OnZone()
 end
 
 function Module:SetupAutoLog()
+	-- Only trust the saved flag while logging is still on.
+	SetStarted(K.DB and K.DB.autoLogStarted and LoggingCombat() and true or false)
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", OnZone)
 	self:RegisterEvent("ZONE_CHANGED_NEW_AREA", OnZone)
 end

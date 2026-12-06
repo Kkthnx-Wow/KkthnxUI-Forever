@@ -19,6 +19,7 @@ local Module = K:GetModule("QoL")
 local pcall = pcall
 local select = select
 local hooksecurefunc = hooksecurefunc
+local InCombatLockdown = InCombatLockdown
 local setmetatable = setmetatable
 
 local hidden = setmetatable({}, { __mode = "k" })
@@ -92,7 +93,13 @@ local function Drain()
 		queuedPanels[index] = nil
 		Scan(frame)
 	end
-	CloseHelpTips()
+	-- Hiding a tip runs Blizzard's close callbacks and pool release from our
+	-- code, so in a fight the tips wait for the end of it.
+	if InCombatLockdown() then
+		K.DeferCombat(CloseHelpTips, CloseHelpTips)
+	else
+		CloseHelpTips()
+	end
 end
 
 local function Schedule(frame)

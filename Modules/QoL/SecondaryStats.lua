@@ -7,8 +7,10 @@
 
 		Forever runs Classic Era content, where mastery and versatility do not
 		exist and haste barely appears on gear. The readout shows attack power,
-		spell power, healing, crit, hit and dodge instead, picked by class: a
-		warrior sees no spell power and a mage sees no attack power.
+		spell power, healing, crit, hit, dodge and mana regen instead, picked by
+		class: a warrior sees no spell power and a mage sees no attack power. Hit
+		adds the rating bonus the way the game's own sheet does, and a hunter sees
+		ranged hit.
 
 		The game can hide stats from addons while unit stats are restricted. A
 		hidden value keeps its last reading and catches up once readable again.
@@ -30,7 +32,13 @@ local UnitAttackPower = UnitAttackPower
 local UnitRangedAttackPower = UnitRangedAttackPower
 local GetCritChance, GetSpellCritChance, GetRangedCritChance = GetCritChance, GetSpellCritChance, GetRangedCritChance
 local GetSpellBonusDamage, GetSpellBonusHealing = GetSpellBonusDamage, GetSpellBonusHealing
-local GetHitModifier, GetSpellHitModifier = GetHitModifier, GetSpellHitModifier
+local GetHitModifier, GetRangedHitModifier, GetSpellHitModifier = GetHitModifier, GetRangedHitModifier, GetSpellHitModifier
+local GetCombatRatingBonus = GetCombatRatingBonus
+local GetManaRegen = GetManaRegen
+-- Combat rating ids from the game's own character sheet code.
+local CR_HIT_MELEE = _G.CR_HIT_MELEE or 6
+local CR_HIT_RANGED = _G.CR_HIT_RANGED or 7
+local CR_HIT_SPELL = _G.CR_HIT_SPELL or 8
 local GetDodgeChance = GetDodgeChance
 
 -- Spell schools from holy (2) to arcane (7). Physical (1) has no spell bonus.
@@ -82,6 +90,30 @@ local function BestSchool(fn)
 	return best
 end
 
+-- Hit as the game's own sheet adds it up, the talent and gear modifier plus
+-- any bonus from hit rating. The rating ids are the sheet's own CR_ globals.
+local function Hit(modifier, rating)
+	local value = Read(modifier)
+	if value == nil then
+		return nil
+	end
+	local bonus = rating and Read(GetCombatRatingBonus, rating)
+	return value + (bonus or 0)
+end
+
+-- Mana per 5 seconds, outside and inside the five second rule. Both come back
+-- in one call, so they share a line.
+local function ManaRegen()
+	if not GetManaRegen then
+		return nil
+	end
+	local base, casting = GetManaRegen()
+	if base == nil or casting == nil or IsSecret(base) or IsSecret(casting) then
+		return nil
+	end
+	return format("%d / %d", base * 5 + 0.5, casting * 5 + 0.5)
+end
+
 -- Each stat. How to read it, its label, its colour and how to print it.
 local STATS = {
 	ap = { read = function() return TotalPower(UnitAttackPower) end, label = L["Attack Power"], color = K.Colors.warning, fmt = "%d" },
@@ -91,21 +123,23 @@ local STATS = {
 	crit = { read = function() return Read(GetCritChance) end, label = L["Crit"], color = K.Colors.highlight, fmt = "%.2f%%" },
 	rcrit = { read = function() return Read(GetRangedCritChance) end, label = L["Crit"], color = K.Colors.highlight, fmt = "%.2f%%" },
 	spellcrit = { read = function() return BestSchool(GetSpellCritChance) end, label = L["Spell Crit"], color = K.Colors.highlight, fmt = "%.2f%%" },
-	hit = { read = function() return Read(GetHitModifier) end, label = L["Hit"], color = K.Colors.info, fmt = "%.2f%%" },
-	spellhit = { read = function() return Read(GetSpellHitModifier) end, label = L["Spell Hit"], color = K.Colors.info, fmt = "%.2f%%" },
+	hit = { read = function() return Hit(GetHitModifier, CR_HIT_MELEE) end, label = L["Hit"], color = K.Colors.info, fmt = "%.2f%%" },
+	rhit = { read = function() return Hit(GetRangedHitModifier, CR_HIT_RANGED) end, label = L["Hit"], color = K.Colors.info, fmt = "%.2f%%" },
+	spellhit = { read = function() return Hit(GetSpellHitModifier, CR_HIT_SPELL) end, label = L["Spell Hit"], color = K.Colors.info, fmt = "%.2f%%" },
 	dodge = { read = function() return Read(GetDodgeChance) end, label = L["Dodge"], color = K.Colors.secondary, fmt = "%.2f%%" },
+	mp5 = { read = ManaRegen, label = L["Mana Regen"], color = K.Colors.positive, fmt = "%s" },
 }
 
 -- Which stats each class sees, in display order. Hybrids get both sides, since a
 -- druid or paladin may be either depending on gear and talents.
 local PHYSICAL = { "ap", "crit", "hit", "dodge" }
-local CASTER = { "sp", "spellcrit", "spellhit" }
-local HEALER_CASTER = { "sp", "heal", "spellcrit", "spellhit" }
-local HYBRID = { "ap", "crit", "hit", "sp", "heal", "spellcrit" }
+local CASTER = { "sp", "spellcrit", "spellhit", "mp5" }
+local HEALER_CASTER = { "sp", "heal", "spellcrit", "spellhit", "mp5" }
+local HYBRID = { "ap", "crit", "hit", "sp", "heal", "spellcrit", "spellhit" }
 local BY_CLASS = {
 	WARRIOR = PHYSICAL,
 	ROGUE = PHYSICAL,
-	HUNTER = { "rap", "rcrit", "hit", "dodge" },
+	HUNTER = { "rap", "rcrit", "rhit", "dodge" },
 	MAGE = CASTER,
 	WARLOCK = CASTER,
 	PRIEST = HEALER_CASTER,
@@ -195,7 +229,7 @@ function Module:SetupSecondaryStats()
 	frame.Text:SetPoint("TOPLEFT", 2, -2)
 	frame.Text:SetJustifyH("LEFT")
 	frame.Text:SetSpacing(2)
-	K.CreateMover(frame, "SecondaryStats", L["Character Stats"], { "TOPLEFT", UIParent, "TOPLEFT", 12, -240 })
+	K.CreateMover(frame, "SecondaryStats", L["On-Screen Stats"], { "TOPLEFT", UIParent, "TOPLEFT", 12, -240 })
 	self:RestyleStats()
 
 	local watcher = CreateFrame("Frame")

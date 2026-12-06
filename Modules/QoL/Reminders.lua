@@ -79,10 +79,10 @@ local BUFFS = {
 	PALADIN = {
 		-- An aura, and any blessing at all.
 		{ have = { 465, 7294, 19746, 19876, 19888, 19891, 20218 }, cast = { 465 } },
-		{ have = { 19740, 19742, 20217, 1038, 19977, 20911 }, cast = { 20217, 19742, 19740 } },
+		{ have = { 19740, 19742, 20217, 1038, 19977, 20911, 25782, 25894, 25898 }, cast = { 20217, 19742, 19740 } },
 	},
 	HUNTER = {
-		{ have = { 13165, 5118, 13159, 20043, 13163 }, cast = { 13165, 13163 } }, -- an aspect
+		{ have = { 13165, 13161, 5118, 13159, 20043, 13163 }, cast = { 13165, 13163 } }, -- an aspect
 	},
 	SHAMAN = {
 		{ have = { 324 }, cast = { 324 } }, -- Lightning Shield
@@ -166,7 +166,21 @@ end
 
 -- Unlearned spells the player is already high enough for. They sit in the
 -- spellbook as future spells until a trainer teaches them.
+-- Kept until the spellbook or level changes, a refresh runs on every aura and
+-- bag change and the book only changes at a trainer or on a level up.
+local trainable = {}
+local trainableDirty = true
+
+local function MarkTrainableDirty()
+	trainableDirty = true
+end
+
 local function TrainableSpells(names)
+	if not trainableDirty then
+		return names
+	end
+	trainableDirty = false
+	wipe(names)
 	local bank = Enum.SpellBookSpellBank.Player
 	local level = UnitLevel("player")
 	for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
@@ -280,7 +294,7 @@ local function CollectTalents()
 			}
 		end
 	end
-	local names = TrainableSpells({})
+	local names = TrainableSpells(trainable)
 	if #names > 0 then
 		wanted[#wanted + 1] = {
 			kind = "click",
@@ -437,8 +451,10 @@ local function RunQueued()
 	Refresh()
 end
 
+-- Refresh does nothing in combat and PLAYER_REGEN_ENABLED queues one after, so
+-- pet health and aura ticks in a fight start no timers.
 local function QueueRefresh()
-	if queued then
+	if queued or InCombatLockdown() then
 		return
 	end
 	queued = true
@@ -479,6 +495,12 @@ function Module:SetupReminders()
 	holder:SetSize(size, size)
 	holder:Hide()
 	K.CreateMover(holder, "Reminders", L["Reminders"], { "BOTTOM", UIParent, "BOTTOM", 0, 320 }, size * 4 + SPACING * 3, size)
+
+	-- Registered before the refresh handlers so the cache is marked stale first.
+	for _, event in ipairs({ "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "TRAIT_CONFIG_UPDATED", "LEARNED_SPELL_IN_SKILL_LINE" }) do
+		self:RegisterEvent(event, MarkTrainableDirty)
+	end
+	self:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE", QueueRefresh)
 
 	local refresh = function()
 		QueueRefresh()

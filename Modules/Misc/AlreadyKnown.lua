@@ -288,9 +288,15 @@ end
 -- ---------------------------------------------------------------------------
 function RefreshVisibleItems()
 	local MerchantFrame = _G.MerchantFrame
+	-- Both tabs share the same item buttons, so only the open tab is painted, as
+	-- Blizzard's own update does. Painting both tinted vendor items with what
+	-- the buyback slot at the same index held.
 	if MerchantFrame and MerchantFrame:IsShown() then
-		UpdateMerchantInfo()
-		UpdateBuybackInfo()
+		if MerchantFrame.selectedTab == 1 then
+			UpdateMerchantInfo()
+		else
+			UpdateBuybackInfo()
+		end
 	end
 
 	local ah = _G.AuctionHouseFrame

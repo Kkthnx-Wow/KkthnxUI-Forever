@@ -8,12 +8,10 @@
 	<Script file="GroupDeath.lua" />
 	<Script file="HideErrors.lua" />
 	<Script file="HideTips.lua" />
-	<Script file="BossBanner.lua" />
 	<Script file="SecondaryStats.lua" />
 	<Script file="RareCard.lua" />
 	<Script file="RareAlert.lua" />
 	<Script file="BlockInvites.lua" />
-	<Script file="Crosshair.lua" />
 	<Script file="QuestAnnounce.lua" />
 	<Script file="AchievementShot.lua" />
 	<Script file="AutoLog.lua" />

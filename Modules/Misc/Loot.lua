@@ -187,6 +187,8 @@ end
 -- Events
 -- ---------------------------------------------------------------------------
 
+local Populate
+
 local function ShowLoot(autoLoot)
 	frame:Show()
 	if not frame:IsShown() then
@@ -195,7 +197,7 @@ local function ShowLoot(autoLoot)
 	end
 
 	if IsFishingLoot() then
-		frame.title:SetText(L["Fishy Loot"] or "Fishy Loot")
+		frame.title:SetText(L["Fishy Loot"])
 	elseif UnitName("target") and not UnitIsFriend("player", "target") and UnitIsDead("target") then
 		frame.title:SetText(UnitName("target"))
 	else
@@ -214,6 +216,12 @@ local function ShowLoot(autoLoot)
 		frame:SetPoint("TOPLEFT", frame.KKUI_Mover, "TOPLEFT")
 	end
 
+	Populate()
+end
+
+-- Fill the rows from the pile, size the window and light its edge. Run on open,
+-- and again when the game changes a slot while the window is up.
+function Populate()
 	local widest, best, rows = 0, 0, 0
 	local numItems = GetNumLootItems()
 	if numItems > 0 then
@@ -263,7 +271,7 @@ local function ShowLoot(autoLoot)
 		local r, g, b = K.ItemQualityColor(0)
 		slot.icon:SetTexture(BAG_ICON)
 		K.SetBorderColor(slot.iconFrame.KKUI_Border, r, g, b)
-		slot.name:SetText(L["Nothing to loot"] or "Nothing to loot")
+		slot.name:SetText(L["Nothing to loot"])
 		slot.name:SetTextColor(r, g, b)
 		slot.count:Hide()
 		slot.quest:Hide()
@@ -313,6 +321,14 @@ function Module:LOOT_OPENED(_, autoLoot)
 		return
 	end
 	ShowLoot(autoLoot)
+end
+
+-- A slot's contents or state changed with the window open (a partial pickup,
+-- a coin amount). Blizzard's window redraws the row, so ours does too.
+function Module:LOOT_SLOT_CHANGED()
+	if frame:IsShown() then
+		Populate()
+	end
 end
 
 function Module:LOOT_SLOT_CLEARED(_, id)
@@ -370,7 +386,7 @@ function Module:OnEnable()
 	end)
 
 	-- Placed from the Move UI panel, so the spot survives a reload.
-	K.CreateMover(frame, "LootFrame", L["Loot Frame"] or "Loot Frame", { "TOPLEFT", UIParent, "TOPLEFT", 420, -240 }, C.Loot.Width, C.Loot.IconSize + 8)
+	K.CreateMover(frame, "LootFrame", L["Loot Frame"], { "TOPLEFT", UIParent, "TOPLEFT", 420, -240 }, C.Loot.Width, C.Loot.IconSize + 8)
 
 	-- Take the loot events off the stock window and onto ours. Escape still closes
 	-- our window because it is registered as a special frame.
@@ -379,6 +395,7 @@ function Module:OnEnable()
 	end
 	self:RegisterEvent("LOOT_OPENED")
 	self:RegisterEvent("LOOT_SLOT_CLEARED")
+	self:RegisterEvent("LOOT_SLOT_CHANGED")
 	self:RegisterEvent("LOOT_CLOSED")
 
 	tinsert(_G.UISpecialFrames, "KKUI_LootFrame")

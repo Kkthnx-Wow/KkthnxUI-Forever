@@ -142,13 +142,13 @@ function Module:BuildReport()
 	K.SetFont(title, 15, K.FontOutlineStyle())
 	title:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
 	title:SetPoint("TOP", 0, -12)
-	title:SetText(L["Bug Report"] or "Bug Report")
+	title:SetText(L["Bug Report"])
 
 	local sub = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(sub, 11, K.FontOutlineStyle())
 	sub:SetPoint("TOP", title, "BOTTOM", 0, -2)
 	sub:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
-	sub:SetText(L["Fill in what you can, Generate, copy with Ctrl+C, paste into a new GitHub issue."] or "Fill in what you can, Generate, copy with Ctrl+C, paste into a new GitHub issue.")
+	sub:SetText(L["Fill in what you can, Generate, copy with Ctrl+C, paste into a new GitHub issue."])
 
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -4, -4)
@@ -156,16 +156,16 @@ function Module:BuildReport()
 
 	-- The fields, named to match the GitHub bug template headings exactly, each with
 	-- a plain example so people know the kind of detail that helps.
-	local happened = CreateField(frame, L["What happened"] or "What happened",
-		L["Describe the problem in a sentence or two. Example: the minimap clock sits on top of the tracking button."] or "Describe the problem in a sentence or two. Example: the minimap clock sits on top of the tracking button.", true, 60)
-	local steps = CreateField(frame, L["Steps to reproduce"] or "Steps to reproduce",
-		L["List the steps that lead to it, one per line. Example:\n1. Log in\n2. Open the world map\n3. Hover a quest pin"] or "List the steps that lead to it, one per line. Example:\n1. Log in\n2. Open the world map\n3. Hover a quest pin", true, 70)
-	local expected = CreateField(frame, L["What you expected"] or "What you expected",
-		L["What should have happened instead."] or "What should have happened instead.", true, 46)
-	local errorText = CreateField(frame, L["Error text (turn on with /console scriptErrors 1)"] or "Error text (turn on with /console scriptErrors 1)",
-		L["Paste any red Lua error here. Turn errors on first with /console scriptErrors 1, then reproduce the bug."] or "Paste any red Lua error here. Turn errors on first with /console scriptErrors 1, then reproduce the bug.", true, 60)
-	local extra = CreateField(frame, L["Anything else"] or "Anything else",
-		L["Other addons involved, when it started, anything unusual. Optional."] or "Other addons involved, when it started, anything unusual. Optional.", true, 46)
+	local happened = CreateField(frame, L["What happened"],
+		L["Describe the problem in a sentence or two. Example: the minimap clock sits on top of the tracking button."], true, 60)
+	local steps = CreateField(frame, L["Steps to reproduce"],
+		L["List the steps that lead to it, one per line. Example:\n1. Log in\n2. Open the world map\n3. Hover a quest pin"], true, 70)
+	local expected = CreateField(frame, L["What you expected"],
+		L["What should have happened instead."], true, 46)
+	local errorText = CreateField(frame, L["Error text (turn on with /console scriptErrors 1)"],
+		L["Paste any red Lua error here. Turn errors on first with /console scriptErrors 1, then reproduce the bug."], true, 60)
+	local extra = CreateField(frame, L["Anything else"],
+		L["Other addons involved, when it started, anything unusual. Optional."], true, 46)
 
 	frame.fields = { happened, steps, expected, errorText, extra }
 
@@ -185,7 +185,7 @@ function Module:BuildReport()
 	local cleanLabel = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(cleanLabel, 12, K.FontOutlineStyle())
 	cleanLabel:SetPoint("LEFT", clean, "RIGHT", 4, 0)
-	cleanLabel:SetText(L["Bug still happens with only KkthnxUI enabled"] or "Bug still happens with only KkthnxUI enabled")
+	cleanLabel:SetText(L["Bug still happens with only KkthnxUI enabled"])
 	frame.cleanCheck = clean
 	y = y - 28
 
@@ -194,7 +194,7 @@ function Module:BuildReport()
 	K.SetFont(outLabel, 12, K.FontOutlineStyle())
 	outLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y)
 	outLabel:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
-	outLabel:SetText(L["Generated report (copy this)"] or "Generated report (copy this)")
+	outLabel:SetText(L["Generated report (copy this)"])
 
 	local outBox = CreateFrame("Frame", nil, frame)
 	outBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y - 16)
@@ -224,7 +224,7 @@ function Module:BuildReport()
 	K.SetFont(outHint, 12, K.FontOutlineStyle())
 	outHint:SetPoint("TOPLEFT", 10, -8)
 	outHint:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
-	outHint:SetText(L["Your report appears here after you press Generate."] or "Your report appears here after you press Generate.")
+	outHint:SetText(L["Your report appears here after you press Generate."])
 	out:HookScript("OnTextChanged", function(self)
 		outHint:SetShown(self:GetText() == "")
 	end)
@@ -233,13 +233,13 @@ function Module:BuildReport()
 	local generate = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	generate:SetSize(140, 24)
 	generate:SetPoint("BOTTOMLEFT", 14, 14)
-	generate:SetText(L["Generate"] or "Generate")
+	generate:SetText(L["Generate"])
 	K.SkinButton(generate)
 
 	local link = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	link:SetSize(180, 24)
 	link:SetPoint("BOTTOMRIGHT", -14, 14)
-	link:SetText(L["Show GitHub link"] or "Show GitHub link")
+	link:SetText(L["Show GitHub link"])
 	K.SkinButton(link)
 
 	generate:SetScript("OnClick", function()
@@ -247,7 +247,7 @@ function Module:BuildReport()
 		out:SetHeight(240)
 		out:HighlightText()
 		out:SetFocus()
-		outLabel:SetText(L["Report ready. Press Ctrl+C to copy, then Show GitHub link to open a new issue."] or "Report ready. Press Ctrl+C to copy, then Show GitHub link to open a new issue.")
+		outLabel:SetText(L["Report ready. Press Ctrl+C to copy, then Show GitHub link to open a new issue."])
 		outLabel:SetTextColor(K.Colors.jade[1], K.Colors.jade[2], K.Colors.jade[3])
 	end)
 
@@ -255,7 +255,7 @@ function Module:BuildReport()
 		out:SetText(ISSUES_URL)
 		out:HighlightText()
 		out:SetFocus()
-		outLabel:SetText(L["Link ready. Press Ctrl+C to copy it, then open it in your browser."] or "Link ready. Press Ctrl+C to copy it, then open it in your browser.")
+		outLabel:SetText(L["Link ready. Press Ctrl+C to copy it, then open it in your browser."])
 		outLabel:SetTextColor(K.Colors.jade[1], K.Colors.jade[2], K.Colors.jade[3])
 	end)
 

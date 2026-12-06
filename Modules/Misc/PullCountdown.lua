@@ -33,7 +33,7 @@ local remaining
 
 local function SendGroup(msg)
 	local channel = GroupChannel()
-	if channel then
+	if channel and not K.ChatLocked() then
 		C_ChatInfo.SendChatMessage(msg, channel)
 	end
 end

@@ -239,7 +239,9 @@ local function MenuName(contextData)
 end
 
 local function OnUnitMenu(_, root, contextData)
-	if not C.GroupTools.PlayerNotes then
+	-- The unit menu is Blizzard's and still opens in combat, just without the
+	-- note entry, see K.MenuBlocked.
+	if not C.GroupTools.PlayerNotes or K.MenuBlocked(true) then
 		return
 	end
 	local name = MenuName(contextData)

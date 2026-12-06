@@ -114,7 +114,7 @@ local function CanSend()
 	if InCombatLockdown() then
 		return false
 	end
-	if C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+	if K.ChatLocked() then
 		return false
 	end
 	return true

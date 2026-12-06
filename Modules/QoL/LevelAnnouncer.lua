@@ -2,8 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/LevelAnnouncer.lua
 	Purpose:
-		Say how long each level took when you ding, locally or in /say, party or
-		guild chat. The clock for the current level is saved per character with
+		Say how long each level took when you ding, locally or in party or guild
+		chat. /say is not offered, the game refuses it outside instances unless a
+		key press sends it. The clock for the current level is saved per character with
 		time(), so it survives a reload, a relog and zone changes. Only a level up
 		resets it, and time spent logged out counts. Switched on after a level has
 		started, the first ding shows no time because there is nothing to measure.
@@ -61,8 +62,10 @@ end
 
 local function Send(text)
 	local channel = C.QoL.LevelChannel
-	if channel == "SAY" then
-		SendChatMessage(text, "SAY")
+	-- A level up is no key press, so guild chat can still be refused when the
+	-- guild has a linked Discord channel. Group chat goes out from events.
+	if K.ChatLocked() then
+		K.Print(text)
 	elseif channel == "PARTY" and IsInGroup() then
 		SendChatMessage(text, K.GroupChannel())
 	elseif channel == "GUILD" and IsInGuild() then
