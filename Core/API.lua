@@ -199,17 +199,67 @@ function K.FitCountText(fontString, width)
 	end
 end
 
+-- The client's own shortening starts at 1000, so 1234 health reads 1.2K. Forever
+-- values are small, so numbers stay whole below 10,000, then 12.3K up to 100K,
+-- then whole thousands, and the same for millions and billions. Health is a
+-- secret number on this client, so this goes through the game's AbbreviateNumbers,
+-- which accepts secrets, with our own breakpoints. Built and checked once, and
+-- if the client turns the options down the plain call is used instead.
+local abbreviateOptions
+local function BuildAbbreviateOptions()
+	local thousand = _G.FIRST_NUMBER_CAP_NO_SPACE or "K"
+	local million = _G.SECOND_NUMBER_CAP_NO_SPACE or "M"
+	local billion = _G.THIRD_NUMBER_CAP_NO_SPACE or "B"
+	-- Largest first, as the API asks.
+	local data = {
+		{ breakpoint = 1e10, abbreviation = billion, significandDivisor = 1e9, fractionDivisor = 1, abbreviationIsGlobal = false },
+		{ breakpoint = 1e9, abbreviation = billion, significandDivisor = 1e8, fractionDivisor = 10, abbreviationIsGlobal = false },
+		{ breakpoint = 1e7, abbreviation = million, significandDivisor = 1e6, fractionDivisor = 1, abbreviationIsGlobal = false },
+		{ breakpoint = 1e6, abbreviation = million, significandDivisor = 1e5, fractionDivisor = 10, abbreviationIsGlobal = false },
+		{ breakpoint = 1e5, abbreviation = thousand, significandDivisor = 1e3, fractionDivisor = 1, abbreviationIsGlobal = false },
+		{ breakpoint = 1e4, abbreviation = thousand, significandDivisor = 1e2, fractionDivisor = 10, abbreviationIsGlobal = false },
+	}
+	local options = { breakpointData = data }
+	local create = _G.CreateAbbreviateConfig
+	if create then
+		local ok, config = pcall(create, data)
+		if ok and config then
+			options = { config = config }
+		end
+	end
+	-- Used only if it really leaves 1234 whole and shortens 12345.
+	local okSmall, small = pcall(AbbreviateNumbers, 1234, options)
+	local okLarge, large = pcall(AbbreviateNumbers, 12345, options)
+	if okSmall and okLarge and small == "1234" and large ~= "12345" then
+		return options
+	end
+	return false
+end
+
+function K.AbbreviateNumbers(value)
+	if abbreviateOptions == nil then
+		abbreviateOptions = BuildAbbreviateOptions()
+	end
+	if abbreviateOptions then
+		return AbbreviateNumbers(value, abbreviateOptions)
+	end
+	return AbbreviateNumbers(value)
+end
+
 -- Short numeric formatting (12.3k, 4.5m, ...)
 function K.ShortValue(value)
 	local absValue = value < 0 and -value or value
-	if absValue >= 1e9 then
+	-- Each unit starts where the one below would round up to 1000.0, so
+	-- 999960 reads 1.0m and not 1000.0k.
+	if absValue >= 999950000 then
 		return format("%.1fb", value / 1e9)
-	elseif absValue >= 1e6 then
+	elseif absValue >= 999950 then
 		return format("%.1fm", value / 1e6)
-	elseif absValue >= 1e3 then
+	elseif absValue >= 999.5 then
 		return format("%.1fk", value / 1e3)
 	end
-	return tostring(value)
+	-- Rates such as XP per hour arrive as fractions.
+	return format("%d", floor(value + 0.5))
 end
 
 -- A counter of the XP gained between updates, kept right across a level up.
@@ -290,7 +340,12 @@ end
 
 -- Recalculate mult after a scale or resolution change.
 function Pixel.UpdateMult()
-	Pixel.physicalWidth, Pixel.physicalHeight = GetPhysicalScreenSize()
+	-- Keep the last size if the client reports none mid display change, a zero
+	-- height would turn every snap below into inf or NaN.
+	local width, height = GetPhysicalScreenSize()
+	if height and height > 0 then
+		Pixel.physicalWidth, Pixel.physicalHeight = width, height
+	end
 	Pixel.perfect = 768 / Pixel.physicalHeight
 	local uiScale = (C.General and C.General.UIScale) or Pixel.BestScale()
 	Pixel.mult = Pixel.perfect / (uiScale ~= 0 and uiScale or 1)
@@ -310,7 +365,9 @@ function Pixel.Scale(value)
 		return value
 	end
 	local pixels = value / m
-	pixels = value > 0 and floor(pixels) or ceil(pixels)
+	-- The nudge keeps an exact multiple such as 24.999999999999996 at 25,
+	-- about 2 percent of whole multiples otherwise lose a pixel.
+	pixels = value > 0 and floor(pixels + 1e-6) or ceil(pixels - 1e-6)
 	local snapped = pixels * m
 	return snapped == 0 and (value > 0 and m or -m) or snapped
 end
@@ -367,6 +424,14 @@ function K.IsKnownPlayer(guid)
 		return false
 	end
 	return _G.C_FriendList.IsFriend(guid) or _G.C_BattleNet.GetAccountInfoByGUID(guid) ~= nil or _G.IsGuildMember(guid) or false
+end
+
+-- True while the game holds addon chat back (encounters, challenge modes, PvP
+-- matches and restricted maps). A send then is blocked with an error the caller
+-- cannot see, so automatic messages check this first.
+function K.ChatLocked()
+	local locked = _G.C_ChatInfo and _G.C_ChatInfo.InChatMessagingLockdown
+	return locked and locked() and true or false
 end
 
 -- The chat channel that reaches the whole group, or nil when solo. A group the
@@ -477,12 +542,78 @@ end
 -- that list tainted the chat focus path (SELECTED_CHAT_FRAME and the active edit
 -- box globals in the taint log). This is the game's own opt out, and it is safe
 -- to call from addon code because it writes the flag through a secure handler.
--- Children of the frame are ignored with it. Does nothing without the Gamepad UI.
+-- Children of the frame are ignored with it. The flag is harmless while the
+-- Gamepad UI is off, so it is set either way and is right if it is switched on.
+-- The secure handler refuses addon writes in combat and shows the "Interface
+-- action failed" message, so a frame made in combat (a whisper tab, a reload)
+-- is marked once combat ends.
+-- Whether the game's combat restriction on addon code is active. This is the
+-- test Blizzard's secure helpers make before they accept a value from addon
+-- code, with the plain combat check as a fallback.
+function K.CombatRestricted()
+	local restricted = _G.C_RestrictedActions and _G.C_RestrictedActions.IsAddOnRestrictionActive
+	local combatType = _G.Enum and _G.Enum.AddOnRestrictionType and _G.Enum.AddOnRestrictionType.Combat
+	if restricted and combatType then
+		return restricted(combatType) and true or false
+	end
+	return InCombatLockdown() and true or false
+end
+
+-- Whether aura reads can come back withheld right now. The aura APIs go secret
+-- under the combat, encounter, challenge mode and PvP match restrictions.
+local AURA_RESTRICTIONS = { "Combat", "Encounter", "ChallengeMode", "PvPMatch" }
+function K.AurasRestricted()
+	local restricted = _G.C_RestrictedActions and _G.C_RestrictedActions.IsAddOnRestrictionActive
+	local types = _G.Enum and _G.Enum.AddOnRestrictionType
+	if not (restricted and types) then
+		return InCombatLockdown() and true or false
+	end
+	for _, kind in ipairs(AURA_RESTRICTIONS) do
+		local value = types[kind]
+		if value and restricted(value) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a missing aura may only be withheld rather than down. Asked only while
+-- auras are restricted, so a spell the game would hide then does not read as
+-- unknown the rest of the time.
+function K.AuraMayBeWithheld(spell)
+	local check = _G.C_Secrets and _G.C_Secrets.ShouldSpellAuraBeSecret
+	return check and K.AurasRestricted() and check(spell) and true or false
+end
+
+-- Menus built or extended from addon code are kept out of combat. A title,
+-- divider or spacer row marks itself through the gamepad secure helper, which
+-- refuses addon code in combat and shows "Interface action failed", and an
+-- addon menu opened in combat can leave later secure menu actions such as Set
+-- Focus failing until a reload. Opening one of ours says why it did nothing.
+function K.MenuBlocked(quiet)
+	if not K.CombatRestricted() then
+		return false
+	end
+	if not quiet and _G.UIErrorsFrame and _G.ERR_NOT_IN_COMBAT then
+		_G.UIErrorsFrame:AddMessage(_G.ERR_NOT_IN_COMBAT, 1, 0.1, 0.1)
+	end
+	return true
+end
+
 function K.IgnoreGamepadNav(frame)
 	local mark = _G.SmartNavigation_MarkFrameIgnored
-	if mark and frame then
-		mark(frame)
+	if not (mark and frame) then
+		return
 	end
+	if K.CombatRestricted() then
+		-- Goes through the test again, so a restriction that outlasts combat
+		-- queues it once more instead of being refused.
+		K.DeferCombat(frame, function()
+			K.IgnoreGamepadNav(frame)
+		end)
+		return
+	end
+	mark(frame)
 end
 
 -- Whether the game's Gamepad UI is on. Modules that hand a job back to the
@@ -626,13 +757,17 @@ do
 		local unreadable = false
 		if getAura then
 			for _, spellID in ipairs(TANK_AURAS) do
-				-- The aura can come back secret while auras are restricted, and a
-				-- secret value cannot be tested for truth.
+				-- While auras are restricted the lookup returns nothing for an aura
+				-- that would be secret, so no answer only means "not up" when the
+				-- aura is not one the game withholds. A secret result cannot be
+				-- tested for truth either.
 				local aura = getAura(spellID)
 				if K.IsSecret(aura) then
 					unreadable = true
 				elseif aura ~= nil then
 					return true
+				elseif K.AuraMayBeWithheld(spellID) then
+					unreadable = true
 				end
 			end
 		end
@@ -651,6 +786,9 @@ do
 	tankWatch:RegisterEvent("PLAYER_ROLES_ASSIGNED")
 	tankWatch:RegisterEvent("GROUP_ROSTER_UPDATE")
 	tankWatch:RegisterEvent("PLAYER_ENTERING_WORLD")
+	-- An answer kept while auras were withheld is read again once they are not.
+	tankWatch:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	tankWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
 	tankWatch:SetScript("OnEvent", function()
 		tankCached = nil
 	end)

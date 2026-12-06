@@ -6,6 +6,7 @@
 ## IconTexture: Interface\AddOns\KkthnxUI\Media\KkthnxUI_Forever_Icon
 ## SavedVariables: KkthnxUIDB
 ## X-Curse-Project-ID: 1818563
+## Category: Kkthnx's AddOns
 ## Category-enUS: Kkthnx's AddOns
 
 KkthnxUI.xml

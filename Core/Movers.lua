@@ -281,10 +281,45 @@ end
 -- Put a mover at an offset, then pull its bottom left corner onto a whole
 -- physical pixel. A typed number, a centre anchor on an odd sized box, or a UI
 -- scale that is not pixel perfect would otherwise leave the edges between pixels.
+-- A position saved on a bigger screen or a smaller UI scale, or a typed 99999,
+-- would leave the box off screen with nothing to drag it back by. The box is
+-- pulled inside the screen, left and bottom edges first when it is bigger.
+local function OnScreenShift(left, bottom, right, top)
+	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+	if not (width and height and width > 0 and height > 0) then
+		return 0, 0
+	end
+	local dx, dy = 0, 0
+	if right > width then
+		dx = width - right
+	end
+	if left + dx < 0 then
+		dx = -left
+	end
+	if top > height then
+		dy = height - top
+	end
+	if bottom + dy < 0 then
+		dy = -bottom
+	end
+	return dx, dy
+end
+
 local function Place(mover, point, offsetX, offsetY)
 	mover:ClearAllPoints()
 	mover:SetPoint(point, UIParent, point, offsetX, offsetY)
 	local left, bottom = mover:GetLeft(), mover:GetBottom()
+	local right, top = mover:GetRight(), mover:GetTop()
+	-- Edges and the screen size share units only when the box has UIParent's scale.
+	if left and bottom and right and top and abs(mover:GetEffectiveScale() - UIParent:GetEffectiveScale()) < 0.001 then
+		local sx, sy = OnScreenShift(left, bottom, right, top)
+		if sx ~= 0 or sy ~= 0 then
+			offsetX, offsetY = offsetX + sx, offsetY + sy
+			left, bottom = left + sx, bottom + sy
+			mover:ClearAllPoints()
+			mover:SetPoint(point, UIParent, point, offsetX, offsetY)
+		end
+	end
 	if left and bottom then
 		local dx, dy = PixelRound(left) - left, PixelRound(bottom) - bottom
 		if abs(dx) > 0.001 or abs(dy) > 0.001 then
@@ -543,6 +578,31 @@ end
 
 local INF = 1e9
 
+-- A mover with no saved spot whose default hangs off the dragged one, directly or
+-- down a chain, follows it during the drag. Its edges taken at drag start would
+-- be stale, so it gives no snap lines.
+local function RidesOn(mover, dragged)
+	local current = mover
+	for _ = 1, 8 do
+		if SavedFor(current) then
+			return false
+		end
+		local anchor = current.moverDefault and current.moverDefault[2]
+		if not anchor or anchor == UIParent then
+			return false
+		end
+		local anchorMover = anchor.KKUI_Mover or anchor
+		if anchorMover == dragged or anchor == dragged then
+			return true
+		end
+		if not anchorMover.moverDefault then
+			return false
+		end
+		current = anchorMover
+	end
+	return false
+end
+
 local function GatherLines(self)
 	lineX.n, lineY.n = 0, 0
 	local w, h = UIParent:GetWidth(), UIParent:GetHeight()
@@ -555,7 +615,7 @@ local function GatherLines(self)
 	AddLine(lineY, h, -INF, INF, 0, false)
 
 	for _, mover in ipairs(moverOrder) do
-		if mover ~= self and mover:IsShown() then
+		if mover ~= self and mover:IsShown() and not RidesOn(mover, self) then
 			local left, right = mover:GetLeft(), mover:GetRight()
 			local bottom, top = mover:GetBottom(), mover:GetTop()
 			if left and bottom then

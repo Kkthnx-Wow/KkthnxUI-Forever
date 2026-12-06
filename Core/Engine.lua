@@ -148,6 +148,11 @@ dispatch:SetScript("OnEvent", function(_, event, ...)
 				-- One handler throwing must not stop the rest of the addon
 				-- hearing the event. The error still goes to the error handler.
 				xpcall(CallHandler, errorHandler, module, handler, event, ...)
+				-- The module dropped the whole event, so its other handlers stop
+				-- here too rather than running once more from this local list.
+				if handlers[module] ~= list then
+					break
+				end
 				if list[i] == handler then
 					i = i + 1
 				else
