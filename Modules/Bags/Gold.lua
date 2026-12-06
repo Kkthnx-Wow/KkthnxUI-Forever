@@ -20,12 +20,13 @@ local tsort = table.sort
 local time = time
 
 local GetMoney = GetMoney
-local GetRealmName = GetRealmName
 local UnitName = UnitName
 local UnitClass = UnitClass
 local UnitFactionGroup = UnitFactionGroup
 local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
 local CreateFrame = CreateFrame
+local CreateAtlasMarkup = CreateAtlasMarkup
+local GetAtlasInfo = C_Texture.GetAtlasInfo
 
 -- Account wide store, kept on the saved variable so every character sees the same
 -- ledger. { chars = { [key] = { gold, class, faction, updated } } }
@@ -42,9 +43,6 @@ end
 -- Entries were once keyed "FirstName - Realm". Forever first names are not unique,
 -- so two characters sharing one overwrote each other's gold. They are keyed by the
 -- character key now and carry their full name for the tooltip.
-local function OldCharKey()
-	return UnitName("player") .. " - " .. GetRealmName()
-end
 
 -- First name and surname, the way the game shows a Forever name.
 local function FullName()
@@ -71,10 +69,7 @@ function Module:CaptureGold()
 	-- The old entry may hold another character's gold under the same first name,
 	-- so it is dropped rather than moved. That character is written again under its
 	-- own key at its next login.
-	local key, old = K.GetCharKey(), OldCharKey()
-	if old ~= key then
-		db.chars[old] = nil
-	end
+	local key = K.DropLegacyCharEntry(db.chars)
 	db.chars[key] = {
 		name = FullName(),
 		gold = GetMoney(),
@@ -88,6 +83,20 @@ end
 -- Tooltip
 -- ---------------------------------------------------------------------------
 
+-- The green dot the friends list uses, in front of the character you are on.
+-- The atlas is checked once, with the friends list's own file as the fallback.
+local onlineMark
+local function OnlineMark()
+	if not onlineMark then
+		if GetAtlasInfo("friends-status-online") then
+			onlineMark = CreateAtlasMarkup("friends-status-online", 14, 14) .. " "
+		else
+			onlineMark = "|TInterface\\FriendsFrame\\StatusIcon-Online:14:14|t "
+		end
+	end
+	return onlineMark
+end
+
 local function ShowGoldTooltip(anchor, point)
 	local db = DB()
 	if not db then
@@ -100,8 +109,9 @@ local function ShowGoldTooltip(anchor, point)
 
 	-- Sort characters by gold, richest first.
 	local list, total = {}, 0
+	local current = K.GetCharKey()
 	for key, data in pairs(db.chars) do
-		list[#list + 1] = { name = DisplayName(key, data), gold = data.gold or 0, class = data.class }
+		list[#list + 1] = { name = DisplayName(key, data), gold = data.gold or 0, class = data.class, online = key == current }
 		total = total + (data.gold or 0)
 	end
 	tsort(list, function(a, b)
@@ -109,8 +119,9 @@ local function ShowGoldTooltip(anchor, point)
 	end)
 
 	for _, entry in ipairs(list) do
+		local name = K.ClassColorText(entry.class, entry.name)
 		GameTooltip:AddDoubleLine(
-			K.ClassColorText(entry.class, entry.name),
+			entry.online and (OnlineMark() .. name) or name,
 			GetCoinTextureString(entry.gold), 1, 1, 1, 1, 1, 1
 		)
 	end

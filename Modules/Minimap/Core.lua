@@ -86,15 +86,17 @@ local function TidyQueueStatus()
 		return
 	end
 	button:SetParent(Minimap)
+	-- The re-entry guard is a local, nothing is written onto Blizzard's frame.
+	local anchoring = false
 	local function reanchor()
-		if button.__kkuiAnchoring then
+		if anchoring then
 			return
 		end
-		button.__kkuiAnchoring = true
+		anchoring = true
 		button:ClearAllPoints()
 		button:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", -4, 4)
 		button:SetScale(0.55)
-		button.__kkuiAnchoring = false
+		anchoring = false
 	end
 	reanchor()
 	hooksecurefunc(button, "SetPoint", reanchor)
@@ -138,14 +140,15 @@ function Module:TidyIndicators()
 	-- Difficulty flag, top right of the map.
 	local difficulty = cluster.InstanceDifficulty
 	if difficulty then
+		local anchoring = false
 		local function PinDifficulty()
-			if difficulty.__kkuiAnchoring then
+			if anchoring then
 				return
 			end
-			difficulty.__kkuiAnchoring = true
+			anchoring = true
 			difficulty:ClearAllPoints()
 			difficulty:SetPoint("TOPRIGHT", Minimap, "TOPRIGHT", 2, 2)
-			difficulty.__kkuiAnchoring = false
+			anchoring = false
 		end
 		PinDifficulty()
 		hooksecurefunc(difficulty, "SetPoint", PinDifficulty)
@@ -156,11 +159,12 @@ function Module:TidyIndicators()
 	-- falling back to the bottom of the map when the clock is switched off.
 	local indicator = cluster.IndicatorFrame
 	if indicator then
+		local anchoring = false
 		local function PinIndicator()
-			if indicator.__kkuiAnchoring then
+			if anchoring then
 				return
 			end
-			indicator.__kkuiAnchoring = true
+			anchoring = true
 			indicator:ClearAllPoints()
 			local clock = Module.clock
 			if clock then
@@ -168,7 +172,7 @@ function Module:TidyIndicators()
 			else
 				indicator:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 6)
 			end
-			indicator.__kkuiAnchoring = false
+			anchoring = false
 		end
 		PinIndicator()
 		hooksecurefunc(indicator, "SetPoint", PinIndicator)
@@ -378,6 +382,12 @@ function Module:OnEnable()
 	-- Corral stray addon minimap buttons into a tidy hover panel.
 	if db.CollectButtons and self.CollectButtons then
 		self:CollectButtons()
+	end
+
+	-- Everything clickable on the map now exists, so keep it above the overlay
+	-- that takes the right click (Tracking.lua).
+	if self.RaiseOverClicker then
+		self:RaiseOverClicker()
 	end
 
 	-- Match the hybrid (digsite) minimap to ours. It is load-on-demand, so style it

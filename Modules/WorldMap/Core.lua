@@ -132,7 +132,8 @@ function Module:UpdateCoords()
 	local sc = map.ScrollContainer
 	if sc and sc:IsMouseOver() then
 		local mx, my = sc:GetNormalizedCursorPosition()
-		if mx and my and mx >= 0 and my >= 0 then
+		-- Past the map art the position runs over 1, which is off the map.
+		if mx and my and mx >= 0 and my >= 0 and mx <= 1 and my <= 1 then
 			coords.mouse:SetFormattedText("%s:  %s", MOUSE_LABEL, K.FormatCoords(mx * 100, my * 100))
 		else
 			coords.mouse:SetText("")

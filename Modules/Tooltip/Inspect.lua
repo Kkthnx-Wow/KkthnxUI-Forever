@@ -271,6 +271,9 @@ local function Resolve(guid, unit, tries)
 	local current = UnitGUID(unit)
 	if not current or IsSecret(current) or current ~= guid then
 		Release()
+		-- The server did answer, only the mouseover moved on. Without this the
+		-- player was barred from a new try for 30 seconds.
+		ClearFailed(guid)
 		GiveUp(guid)
 		return
 	end

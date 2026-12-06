@@ -78,7 +78,7 @@ end
 
 -- Middle-click assign menu, driven off whatever item is under the button.
 function Module:ShowAssignMenu(button)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+	if not (MenuUtil and MenuUtil.CreateContextMenu) or K.MenuBlocked() then
 		return
 	end
 	local bag = button:GetParent():GetID()

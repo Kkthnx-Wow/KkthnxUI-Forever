@@ -328,7 +328,7 @@ end
 -- ---------------------------------------------------------------------------
 
 function Module:ShowGroupMenu(header)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+	if not (MenuUtil and MenuUtil.CreateContextMenu) or K.MenuBlocked() then
 		return
 	end
 	local groupName = header.groupName

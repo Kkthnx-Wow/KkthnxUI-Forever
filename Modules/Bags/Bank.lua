@@ -78,7 +78,7 @@ local function UpdateDepositButton(f)
 end
 
 function Module:SetupBank()
-	local f = self:CreateContainer("KKUI_BankFrame", L["Bank"], {}, C.Bags.BankPerRow)
+	local f = self:CreateContainer("KKUI_BankFrame", L["Bank"], {})
 	f.isBank = true
 	f.extraTop = 0
 	self.BankFrame = f
@@ -160,7 +160,9 @@ function Module:OpenBank()
 	f.bags = self:GetBankBags()
 	f:Show()
 	self:RefreshBankBags()
-	-- Show the bags alongside the bank, the way the default UI does.
+	-- Show the bags alongside the bank, the way the default UI does. Bags that
+	-- were already open stay open when the bank closes.
+	self.bankOpenedBags = not (self.BagFrame and self.BagFrame:IsShown())
 	self:OpenBags()
 
 	if canDeposit and C.Bags.AutoDepositReagents then
@@ -172,5 +174,8 @@ function Module:CloseBank()
 	if self.BankFrame then
 		self.BankFrame:Hide()
 	end
-	self:CloseBags()
+	if self.bankOpenedBags ~= false then
+		self:CloseBags()
+	end
+	self.bankOpenedBags = nil
 end

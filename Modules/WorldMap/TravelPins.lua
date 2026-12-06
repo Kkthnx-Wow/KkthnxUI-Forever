@@ -279,7 +279,7 @@ local function OnClick(self, button)
 		local key, wings = JournalEntry(ns, info.instanceID)
 		if key then
 			OpenInJournal(ns, key)
-		elseif wings and _G.MenuUtil and _G.MenuUtil.CreateContextMenu then
+		elseif wings and _G.MenuUtil and _G.MenuUtil.CreateContextMenu and not K.MenuBlocked() then
 			-- A split instance asks which wing to open.
 			_G.MenuUtil.CreateContextMenu(self, function(_, root)
 				root:CreateTitle(info.name)
@@ -511,6 +511,10 @@ local function AddFilterMenu()
 		return
 	end
 	_G.Menu.ModifyMenu("MENU_WORLD_MAP_TRACKING", function(_, root)
+		-- Blizzard's own filter menu still opens in combat, just without ours.
+		if K.MenuBlocked(true) then
+			return
+		end
 		root:CreateDivider()
 		root:CreateTitle(L["Travel Pins"])
 		for _, kind in ipairs(KIND_ORDER) do

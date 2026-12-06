@@ -137,7 +137,7 @@ function Module:CreateSideButtons()
 	local buttons = {}
 
 	-- Toggle the channel quick-bar when it exists, otherwise open the edit box.
-	buttons[#buttons + 1] = MakeButton(bar, "Interface\\GossipFrame\\ChatBubbleGossipIcon", L["Channels"] or "Channels", function()
+	buttons[#buttons + 1] = MakeButton(bar, "Interface\\GossipFrame\\ChatBubbleGossipIcon", L["Channels"], function()
 		local channelBar = _G.KKUI_ChatBar
 		if channelBar then
 			channelBar:SetShown(not channelBar:IsShown())
@@ -146,23 +146,23 @@ function Module:CreateSideButtons()
 		end
 	end)
 
-	buttons[#buttons + 1] = MakeButton(bar, C.Media.Textures.Copy or "Interface\\BUTTONS\\UI-GuildButton-PublicNote-Up", L["Copy"] or "Copy", function()
+	buttons[#buttons + 1] = MakeButton(bar, C.Media.Textures.Copy or "Interface\\BUTTONS\\UI-GuildButton-PublicNote-Up", L["Copy"], function()
 		Module:CopyChat(CurrentFrame())
 	end)
 
-	local scroll = MakeButton(bar, "Interface\\CHATFRAME\\UI-ChatIcon-ScrollDown-Up", L["Scroll to newest"] or "Scroll to newest", function()
+	local scroll = MakeButton(bar, "Interface\\CHATFRAME\\UI-ChatIcon-ScrollDown-Up", L["Scroll to newest"], function()
 		CurrentFrame():ScrollToBottom()
 	end)
 	buttons[#buttons + 1] = scroll
 
-	buttons[#buttons + 1] = MakeButton(bar, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L["Quick Roll"] or "Quick Roll", function()
+	buttons[#buttons + 1] = MakeButton(bar, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L["Quick Roll"], function()
 		-- Either button rolls, and the tooltip says only what the click does.
 		if RandomRoll then
 			RandomRoll(1, 100)
 		end
-	end, nil, { atlas = "charactercreate-icon-dice", subtext = L["Roll from 1 to 100."] or "Roll from 1 to 100." })
+	end, nil, { atlas = "charactercreate-icon-dice", subtext = L["Roll from 1 to 100."] })
 
-	buttons[#buttons + 1] = MakeButton(bar, "Interface\\Buttons\\UI-OptionsButton", L["Config"] or "Config", function()
+	buttons[#buttons + 1] = MakeButton(bar, "Interface\\Buttons\\UI-OptionsButton", L["Config"], function()
 		if K.ToggleConfigGUI then
 			K.ToggleConfigGUI()
 		end

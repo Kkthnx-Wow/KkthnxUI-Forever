@@ -125,7 +125,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local function ShowRowMenu(owner, node)
-	if not (node and MenuUtil and MenuUtil.CreateContextMenu) then
+	if not (node and MenuUtil and MenuUtil.CreateContextMenu) or K.MenuBlocked() then
 		return
 	end
 	MenuUtil.CreateContextMenu(owner, function(_, root)

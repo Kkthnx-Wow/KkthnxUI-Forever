@@ -16,6 +16,7 @@ if not Module then
 end
 
 local ipairs = ipairs
+local find = string.find
 local gsub = string.gsub
 local lower = string.lower
 local select = select
@@ -51,15 +52,22 @@ local badge
 -- Build a case-insensitive Lua pattern from a plain word, e.g. Foo -> [Ff][Oo][Oo],
 -- with magic characters escaped so odd keywords do not break the match.
 local function CaseInsensitive(word)
+	-- A frontier only works at a letter edge. One in front of [Raid] or after
+	-- LFM! could never be crossed, so such a keyword would never match.
+	local head = find(word, "^[%w\128-\255]") and "%f[%w\192-\223]" or ""
+	local tail = find(word, "[%w\128-\255]$") and "%f[^%w\128-\223]" or ""
 	-- Escape the pattern characters first. An unescaped bracket or percent sign in a
 	-- keyword is a malformed pattern, which would throw on every chat line.
 	word = gsub(word, "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 	word = gsub(word, "(%a)", function(letter)
 		return "[" .. upper(letter) .. lower(letter) .. "]"
 	end)
-	-- Whole word only, so a keyword inside a longer word is left alone. Built once
-	-- here and not on every line.
-	return "%f[%w](" .. word .. ")%f[%W]"
+	-- Whole word only, so a keyword inside a longer word is left alone. %w only
+	-- knows ASCII, so the bytes of two byte letters (lead 192-223, continuation
+	-- 128-191) count as letters too, which lets an accented name match. Three
+	-- byte leads such as the one in a curly apostrophe or an ellipsis still end
+	-- the word. Built once here and not on every line.
+	return head .. "(" .. word .. ")" .. tail
 end
 
 -- Rebuild the watch list from your name plus the configured extras.
@@ -227,8 +235,8 @@ local function CreateBadge()
 	badge:SetScript("OnClick", ClearMentions)
 	badge:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(L["Keyword Mentions"] or "Keyword Mentions", 1, 1, 1)
-		GameTooltip:AddLine(L["Unread mentions of your keywords. Click to clear."] or "Unread mentions of your keywords. Click to clear.", K.Colors.info[1], K.Colors.info[2], K.Colors.info[3], true)
+		GameTooltip:SetText(L["Keyword Mentions"], 1, 1, 1)
+		GameTooltip:AddLine(L["Unread mentions of your keywords. Click to clear."], K.Colors.info[1], K.Colors.info[2], K.Colors.info[3], true)
 		GameTooltip:Show()
 	end)
 	badge:SetScript("OnLeave", GameTooltip_Hide)

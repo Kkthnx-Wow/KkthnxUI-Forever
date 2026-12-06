@@ -484,9 +484,13 @@ function Module:SetupUnitInfo()
 			if C.Tooltip.HidePvP and text == PVP_ENABLED then
 				return true
 			end
-			-- The faction line goes only when the crest replaces it.
+			-- The faction line goes only when the crest replaces it, and the crest
+			-- is only drawn for players, so an NPC keeps its faction line.
 			if C.Tooltip.ShowFactionIcon and (text == FACTION_HORDE or text == FACTION_ALLIANCE) then
-				return true
+				local _, factionUnit = tt:GetUnit()
+				if factionUnit and not IsSecret(factionUnit) and UnitIsPlayer(factionUnit) then
+					return true
+				end
 			end
 			-- The class on a line of its own, already shown on the level line.
 			-- Folded in whether or not the crest is on, so it always goes.

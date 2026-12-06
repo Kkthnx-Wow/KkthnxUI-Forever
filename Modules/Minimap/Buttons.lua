@@ -171,6 +171,10 @@ function Module:CollectButtons()
 
 	local collected = {}
 	local positioning = false
+	-- Buttons their own addon has hidden, such as a minimap icon turned off in
+	-- that addon's settings. They keep no slot and are never shown again by us.
+	local ownerHidden = setmetatable({}, { __mode = "k" })
+	local shownButtons = {}
 	-- Forward declared. The toggle dot, created below but driven from Layout so it
 	-- can hide itself when there is nothing to collect.
 	local tab
@@ -196,7 +200,13 @@ function Module:CollectButtons()
 	local PER_ROW = 8
 
 	local function Layout()
-		local count = #collected
+		wipe(shownButtons)
+		for _, button in ipairs(collected) do
+			if not ownerHidden[button] then
+				shownButtons[#shownButtons + 1] = button
+			end
+		end
+		local count = #shownButtons
 		-- No point offering a toggle for an empty bin, hide the bracket (and any open
 		-- panel) until there is at least one button to show.
 		if tab then
@@ -216,7 +226,7 @@ function Module:CollectButtons()
 		-- where they are and lay the grid out again once combat ends.
 		local locked = InCombatLockdown()
 		positioning = true
-		for i, button in ipairs(collected) do
+		for i, button in ipairs(shownButtons) do
 			local col = (i - 1) % perRow
 			local row = ceil(i / perRow) - 1
 			if locked and button:IsProtected() then
@@ -247,6 +257,23 @@ function Module:CollectButtons()
 			if IsCollectible(child) and not child.__collected then
 				child.__collected = true
 				collected[#collected + 1] = child
+				if not child:IsShown() then
+					ownerHidden[child] = true
+				end
+				-- Our own Show and Hide run with positioning set, so only the
+				-- owning addon's calls change whether a button keeps a slot.
+				hooksecurefunc(child, "Hide", function()
+					if not positioning and not ownerHidden[child] then
+						ownerHidden[child] = true
+						C_Timer.After(0, Layout)
+					end
+				end)
+				hooksecurefunc(child, "Show", function()
+					if not positioning and ownerHidden[child] then
+						ownerHidden[child] = nil
+						C_Timer.After(0, Layout)
+					end
+				end)
 				-- Some library buttons yank themselves back to the minimap edge on
 				-- their own events. Re-assert our layout whenever one is moved.
 				hooksecurefunc(child, "SetPoint", function()

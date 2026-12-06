@@ -463,6 +463,11 @@ end
 -- ---------------------------------------------------------------------------
 
 local function OnMouseWheel(frame, delta)
+	-- A window that adds new lines at the top scrolls the other way, as in
+	-- Blizzard's own wheel handler.
+	if frame:GetInsertMode() == _G.SCROLLING_MESSAGE_FRAME_INSERT_MODE_TOP then
+		delta = -delta
+	end
 	if delta > 0 then
 		if IsShiftKeyDown() then
 			frame:ScrollToTop()
@@ -1827,15 +1832,5 @@ function Module:OnEnable()
 				shown:SetAlpha(glide.current)
 			end
 		end)
-	end
-
-	-- Sticky whispers. Keep the edit box on WHISPER after you reply, so a back and
-	-- forth does not need re-selecting the channel each line.
-	-- ChatFrameEditBoxMixin:OnEnterPressed reads ChatTypeInfo[type].sticky, so a flag
-	-- written here is read by Blizzard's secure Enter handler as a tainted value.
-	-- That is why this is off unless asked for.
-	if C.Chat.StickyWhisper and _G.ChatTypeInfo then
-		_G.ChatTypeInfo.WHISPER.sticky = 1
-		_G.ChatTypeInfo.BN_WHISPER.sticky = 1
 	end
 end

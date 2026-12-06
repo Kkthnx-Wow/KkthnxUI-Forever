@@ -102,5 +102,5 @@ function Module.UpdateHealthText(bar)
 		fs:SetText(DEAD)
 		return
 	end
-	fs:SetFormattedText("%s / %s", AbbreviateNumbers(UnitHealth(unit)), AbbreviateNumbers(UnitHealthMax(unit)))
+	fs:SetFormattedText("%s / %s", K.AbbreviateNumbers(UnitHealth(unit)), K.AbbreviateNumbers(UnitHealthMax(unit)))
 end

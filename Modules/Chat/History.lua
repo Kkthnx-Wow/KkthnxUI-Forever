@@ -20,6 +20,7 @@ local Module = K:GetModule("Chat")
 
 local _G = _G
 local ipairs = ipairs
+local pairs = pairs
 local next = next
 local type = type
 local wipe = wipe
@@ -41,10 +42,12 @@ local restoring = false -- replayed lines must not be captured again
 -- An entry still under it is dropped, since it may belong to another character.
 local CharKey = K.DropLegacyCharEntry
 
--- Only keep genuine player chat. Those lines carry a player or Battle.net link.
--- System, loot, and combat text do not, so this keeps the log clean on its own.
+-- Only keep genuine player chat. Those lines carry a player link. System, loot,
+-- and combat text do not, so this keeps the log clean on its own. Battle.net
+-- lines are left out, their link and name token hold an account ID that only
+-- lasts one session, so next time they could show or whisper the wrong friend.
 local function IsPlayerChat(text)
-	return text:find("|Hplayer:", 1, true) or text:find("|HBNplayer:", 1, true)
+	return text:find("|Hplayer:", 1, true) and not text:find("|HBNplayer:", 1, true)
 end
 
 local function Capture(frame, text, r, g, b, _, _, _, event)
@@ -115,7 +118,8 @@ local function Restore(saved)
 	-- levels beside names.
 	Module.historyRestoring = true
 	for _, line in ipairs(saved) do
-		if type(line) == "table" and type(line.text) == "string" and not IsSecret(line.text) then
+		-- Lines saved before Battle.net lines were left out are skipped too.
+		if type(line) == "table" and type(line.text) == "string" and not IsSecret(line.text) and IsPlayerChat(line.text) then
 			if not line.t or (now - line.t) < MAX_AGE then
 				-- A whisper tab is gone after a reload, so its lines fall back to the
 				-- main window, and a line never prints twice in one window.
@@ -184,6 +188,19 @@ function Module:SetupHistory()
 	local key = CharKey(_G.KkthnxUIDB.chatHistory)
 	if not key then
 		return
+	end
+
+	-- Other characters' saved chat is only ever replayed within MAX_AGE, so a
+	-- deleted or idle character's lines are dropped once they are all too old.
+	local now = GetServerTime()
+	for other, lines in pairs(_G.KkthnxUIDB.chatHistory) do
+		if other ~= key then
+			-- A line with no time is kept, the same as Restore keeps it.
+			local newest = type(lines) == "table" and lines[#lines]
+			if not newest or (newest.t and (now - newest.t) >= MAX_AGE) then
+				_G.KkthnxUIDB.chatHistory[other] = nil
+			end
+		end
 	end
 
 	-- Capture the line as each frame prints it. The hook gets the same arguments the

@@ -965,7 +965,12 @@ function Module:SortContainer(f)
 	if C_Container.SetInsertItemsLeftToRight then
 		C_Container.SetInsertItemsLeftToRight(not reverse)
 	end
-	if f.isBank and C_Container.SortBankBags then
+	-- The game's own bank panel on this client sorts through SortBank with the
+	-- character bank type, SortBankBags stays as the fallback.
+	local bankType = Enum.BankType and Enum.BankType.Character
+	if f.isBank and C_Container.SortBank and bankType then
+		C_Container.SortBank(bankType)
+	elseif f.isBank and C_Container.SortBankBags then
 		C_Container.SortBankBags()
 	elseif C_Container.SortBags then
 		C_Container.SortBags()
@@ -1034,6 +1039,9 @@ function Module:UpdateAll()
 		self:LayoutContainer(self.KeyringFrame)
 	end
 	if self.BankFrame and self.BankFrame:IsShown() then
+		-- Purchased tabs can arrive after the bank opened, so the list is read
+		-- again rather than kept from the opening.
+		self.BankFrame.bags = self:GetBankBags()
 		self:LayoutContainer(self.BankFrame)
 	end
 	self:UpdateSellButton(self.BagFrame)
@@ -1270,9 +1278,19 @@ function Module:HookBlizzard()
 	-- state. This runs from our own handlers, never from inside Blizzard's, and it
 	-- is skipped in combat where its bag frames cannot be shown or hidden.
 	if self.BagFrame then
+		-- Closed bag by bag, the way Blizzard's own close button does, not through
+		-- CloseAllBags. That one also clears the record of which window opened the
+		-- bags, and a value our code wrote there would then be read by the merchant,
+		-- mail and bank windows as they open, tainting their show handlers.
 		self.BagFrame:HookScript("OnHide", function()
-			if not InCombatLockdown() and _G.IsAnyBagOpen and _G.CloseAllBags and _G.IsAnyBagOpen() then
-				_G.CloseAllBags()
+			if not InCombatLockdown() and _G.IsAnyBagOpen and _G.IsAnyBagOpen() then
+				_G.CloseBackpack()
+				for bag = 1, _G.NUM_TOTAL_BAG_FRAMES or 0 do
+					_G.CloseBag(bag)
+				end
+				if Module.HasKeyring() then
+					_G.CloseBag(KEYRING_BAG)
+				end
 			end
 		end)
 		self.BagFrame:HookScript("OnShow", function()

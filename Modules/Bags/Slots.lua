@@ -26,6 +26,7 @@ local InCombatLockdown = InCombatLockdown
 local CreateFrame = CreateFrame
 local IsSecret = K.IsSecret
 local ItemLocation = ItemLocation
+local slotLocation
 local C_Container = C_Container
 local C_Item = C_Item
 local GetInventoryItemTexture = GetInventoryItemTexture
@@ -578,7 +579,22 @@ function Module:UpdateSlot(button, bag, slot)
 	-- New-item glow, but never on junk.
 	if button.NewItemTexture then
 		local isNew = C.Bags.ShowNewItems and C_NewItems and C_NewItems.IsNewItem and C_NewItems.IsNewItem(bag, slot)
-		button.NewItemTexture:SetShown(isNew and quality ~= POOR)
+		local show = isNew and quality ~= POOR and true or false
+		button.NewItemTexture:SetShown(show)
+		-- The template's glow starts at alpha 0 and only its animations make it
+		-- visible, the same pair Blizzard's own bags play.
+		local glow, flash = button.newitemglowAnim, button.flashAnim
+		if glow and flash then
+			if show then
+				if not glow:IsPlaying() then
+					flash:Play()
+					glow:Play()
+				end
+			elseif glow:IsPlaying() or flash:IsPlaying() then
+				glow:Stop()
+				flash:Stop()
+			end
+		end
 	end
 
 	SetCooldown(button, bag, slot)
@@ -596,7 +612,13 @@ function Module:UpdateSlot(button, bag, slot)
 			local armorClass = Enum.ItemClass and Enum.ItemClass.Armor or 4
 			local isGear = (classID == weaponClass or classID == armorClass) and equipLoc ~= "INVTYPE_BODY" and equipLoc ~= "INVTYPE_TABARD"
 			if isGear then
-				local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
+				-- One location reused for every slot, so a relayout with bags open
+				-- does not build a mixin table per gear item.
+				if not slotLocation then
+					slotLocation = ItemLocation:CreateEmpty()
+				end
+				local loc = slotLocation
+				loc:SetBagAndSlot(bag, slot)
 				if C_Item.DoesItemExist(loc) then
 					local level = C_Item.GetCurrentItemLevel(loc)
 					if level and level > 1 then

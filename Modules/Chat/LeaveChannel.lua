@@ -54,7 +54,11 @@ local function Leave(number)
 	end
 end
 
+-- Nothing is added to Blizzard's menus in combat, see K.MenuBlocked.
 local function OnChannelMenu(_, rootDescription)
+	if K.MenuBlocked(true) then
+		return
+	end
 	local number = ChannelFromMenu(rootDescription)
 	if not number or GetChannelName(number) == 0 then
 		return
@@ -67,6 +71,9 @@ end
 
 -- GetChannelList returns id, name, disabled for each channel in turn.
 local function OnTabMenu(_, rootDescription)
+	if K.MenuBlocked(true) then
+		return
+	end
 	local count = select("#", GetChannelList())
 	if count == 0 then
 		return
