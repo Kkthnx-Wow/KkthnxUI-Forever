@@ -79,6 +79,8 @@ local frame_metatable = {
 Private.frame_metatable = frame_metatable
 
 local objectElementUpdateFuncs = {}
+-- KkthnxUI: filled by AddElement, read by the nameplate profiler.
+oUF.ElementNames = {}
 function Private.insertObjectElementUpdateFunc(object, func)
 	table.insert(objectElementUpdateFuncs[object], func)
 end
@@ -284,8 +286,14 @@ for k, v in next, {
 			self:PreUpdate(event)
 		end
 
+		-- KkthnxUI: a profiler can time each element. Off, this is one field read.
+		local profile = oUF.ProfileElement
 		for _, func in next, objectElementUpdateFuncs[self] do
-			func(self, event, unit)
+			if(profile) then
+				profile(func, self, event, unit)
+			else
+				func(self, event, unit)
+			end
 		end
 
 		if(self.PostUpdate) then
@@ -442,7 +450,13 @@ local function initObject(unit, style, styleFunc, header, ...)
 
 		Private.UpdateUnits(object, objectUnit)
 
-		styleFunc(object, objectUnit, not header)
+		-- KkthnxUI: a profiler can time the style and each element's enable.
+		local profile = oUF.ProfileBuild
+		if(profile) then
+			profile('build: style', styleFunc, object, objectUnit, not header)
+		else
+			styleFunc(object, objectUnit, not header)
+		end
 
 		object:HookScript('OnAttributeChanged', onAttributeChanged)
 
@@ -454,7 +468,11 @@ local function initObject(unit, style, styleFunc, header, ...)
 
 		activeElements[object] = {}
 		for element in next, elements do
-			object:EnableElement(element, objectUnit)
+			if(profile) then
+				profile('build: enable ' .. element, object.EnableElement, object, element, objectUnit)
+			else
+				object:EnableElement(element, objectUnit)
+			end
 		end
 
 		for _, func in next, callback do
@@ -1143,6 +1161,10 @@ function oUF:AddElement(name, update, enable, disable)
 		enable = enable,
 		disable = disable,
 	}
+	-- KkthnxUI: the element name behind each update function, for the profiler.
+	if(update) then
+		oUF.ElementNames[update] = name
+	end
 end
 
 --[[ oUF:AddMetaElement(name, create, update, enable, disable)

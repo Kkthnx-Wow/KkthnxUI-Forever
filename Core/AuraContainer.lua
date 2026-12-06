@@ -34,8 +34,109 @@ local unpack = unpack
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
 
--- The eight edge and corner textures BackdropTemplate builds for a border.
-local SHADOW_PIECES = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }
+-- The shadow pieces the engine tints by dispel school. One ring texture where
+-- the client can slice it, four edges otherwise.
+local SHADOW_RING = { "Ring" }
+local SHADOW_EDGES = { "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }
+
+-- The same glow in one 16x16 image laid out as a nine slice, rounded corners
+-- and all, cut from GlowShadow's own cells at the 4 pixel width the shadow
+-- draws at. One texture slices it, so the whole ring tints with a single
+-- registration and keeps the backdrop's rounded corners.
+local RING_FILE = K.MediaFolder .. "Textures\\AuraShadow.tga"
+local RING_MARGIN = 4
+
+-- The nameplate icon shadow, the same glow file, width and colour as
+-- K.CreateShadow, built from four plain textures. BackdropTemplate cost 0.8 ms
+-- an icon through its mixin and layout pass, and a new plate builds 40 icons
+-- (/kkdebug plates). Each tinted piece also costs the engine a display update,
+-- and leaving the corners untinted showed as dark notches on a dispel colour.
+-- So there are no corner pieces. The top and bottom edges run the full width
+-- and the sides fill between them, a whole ring that tints as one, with
+-- slightly squarer corners than the backdrop's rounded ones.
+--
+-- The edge file holds eight cells side by side, left, right, top and bottom
+-- edge, then the four corners. The top and bottom edges are stored upright, so
+-- they are drawn turned. Each cell keeps a 1/128 margin and a 1/16 margin top
+-- and bottom, the same insets the backdrop uses.
+local SHADOW_FILE = K.MediaFolder .. "Textures\\GlowShadow.blp"
+local CELL_START = 0.0625
+
+local function Cell(index)
+	return index / 8 + 1 / 128, (index + 1) / 8 - 1 / 128
+end
+
+local function ShadowPiece(shadow)
+	local piece = shadow:CreateTexture(nil, "BORDER")
+	piece:SetTexture(SHADOW_FILE, true, true)
+	piece:SetVertexColor(0, 0, 0, 1)
+	return piece
+end
+
+local function LightShadow(frame, offset)
+	local edge = offset + 1
+	local shadow = CreateFrame("Frame", nil, frame)
+	shadow:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
+	shadow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
+	shadow:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+
+	local ring = shadow:CreateTexture(nil, "BORDER")
+	if ring.SetTextureSliceMargins then
+		ring:SetTexture(RING_FILE)
+		ring:SetTextureSliceMargins(RING_MARGIN, RING_MARGIN, RING_MARGIN, RING_MARGIN)
+		if ring.SetTextureSliceMode and Enum.UITextureSliceMode then
+			ring:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
+		end
+		ring:SetVertexColor(0, 0, 0, 1)
+		ring:SetAllPoints(shadow)
+		shadow.Ring = ring
+		frame.KKUI_Shadow = shadow
+		return shadow
+	end
+	ring:Hide()
+
+	-- The edge art tiles once per edge width along each piece, worked out from
+	-- the size and scale at build time, as the backdrop does.
+	local scale = frame:GetEffectiveScale()
+	local width, height = frame:GetWidth() + offset * 2, frame:GetHeight() + offset * 2
+	local alongX = CELL_START + math.max(0, width / edge * scale)
+	local alongY = CELL_START + math.max(0, (height - edge * 2) / edge * scale)
+
+	local top = ShadowPiece(shadow)
+	top:SetPoint("TOPLEFT", shadow, "TOPLEFT")
+	top:SetPoint("TOPRIGHT", shadow, "TOPRIGHT")
+	top:SetHeight(edge)
+	local l, r = Cell(2)
+	top:SetTexCoord(l, alongX, r, alongX, l, CELL_START, r, CELL_START)
+	shadow.TopEdge = top
+
+	local bottom = ShadowPiece(shadow)
+	bottom:SetPoint("BOTTOMLEFT", shadow, "BOTTOMLEFT")
+	bottom:SetPoint("BOTTOMRIGHT", shadow, "BOTTOMRIGHT")
+	bottom:SetHeight(edge)
+	l, r = Cell(3)
+	bottom:SetTexCoord(l, alongX, r, alongX, l, CELL_START, r, CELL_START)
+	shadow.BottomEdge = bottom
+
+	local left = ShadowPiece(shadow)
+	left:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
+	left:SetPoint("BOTTOMLEFT", bottom, "TOPLEFT")
+	left:SetWidth(edge)
+	l, r = Cell(0)
+	left:SetTexCoord(l, r, CELL_START, alongY)
+	shadow.LeftEdge = left
+
+	local right = ShadowPiece(shadow)
+	right:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT")
+	right:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT")
+	right:SetWidth(edge)
+	l, r = Cell(1)
+	right:SetTexCoord(l, r, CELL_START, alongY)
+	shadow.RightEdge = right
+
+	frame.KKUI_Shadow = shadow
+	return shadow
+end
 
 -- Feature probe. The intrinsic and its enums only exist on the Midnight client.
 local function Available()
@@ -159,6 +260,8 @@ end
 -- created and given a font BEFORE they are registered, because each register
 -- immediately runs the engine's display update, and an unstyled FontString
 -- errors inside it.
+local shadowDispelOpts
+
 local function MakeInitializer(opts)
 	local size = opts.size or 26
 	local corner = opts.anchorPoint or "TOPLEFT"
@@ -169,6 +272,11 @@ local function MakeInitializer(opts)
 		-- invisible and left an empty gap in the row. All art lives on this child,
 		-- which is sized here and pinned to the same corner, so it fills the cell
 		-- whether or not the button has its size yet.
+		-- The nameplate profiler times each part of a button's setup while it runs.
+		local mark = K.ProfileAuraMark
+		if mark then
+			mark()
+		end
 		local skin = CreateFrame("Frame", nil, button)
 		skin:SetSize(size, size)
 		skin:SetPoint(corner, button, corner, 0, 0)
@@ -205,12 +313,18 @@ local function MakeInitializer(opts)
 
 		-- Nameplate auras wear our soft shadow to match the plate. Everything else
 		-- gets the hard border.
-		if opts.shadow and K.CreateShadow then
-			K.CreateShadow(skin, 3)
+		if mark then
+			mark("aura button: frames and text")
+		end
+		if opts.shadow then
+			LightShadow(skin, 3)
 		else
 			K.CreateBorder(skin)
 		end
 
+		if mark then
+			mark("aura button: shadow or border")
+		end
 		-- Dispel-type border. The engine shows and tints this only on debuffs the
 		-- player can act on, coloured by dispel school, so purgeable auras stand
 		-- out. We cannot read an aura's dispel type from tainted code, but the engine
@@ -234,19 +348,23 @@ local function MakeInitializer(opts)
 						pcall(button.AddDispelTypeTexture, button, segments[i], dispelOpts)
 					end
 				end
-			elseif skin.KKUI_Shadow and skin.KKUI_Shadow.TopEdge then
-				-- Shadow buttons (nameplates). Tint the shadow's own backdrop pieces, so
-				-- a poison or magic debuff glows in its school colour and an untyped one
-				-- keeps the plain black shadow. The backdrop tiles its edges itself, so
-				-- this avoids the ragged bars a single stretched glow texture gave.
+			elseif skin.KKUI_Shadow and (skin.KKUI_Shadow.Ring or skin.KKUI_Shadow.TopEdge) then
+				-- Shadow buttons (nameplates). Tint the shadow's own edges, so a poison
+				-- or magic debuff glows in its school colour and an untyped one keeps
+				-- the plain black shadow. Tiled edges avoid the ragged bars a single
+				-- stretched glow texture gave. The engine copies the options, so one
+				-- table serves every button.
 				local shadow = skin.KKUI_Shadow
-				local dispelOpts = {
-					style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
-					showWhenHarmful = true,
-					showWithoutDispelType = true,
-					customDispelColorMap = { None = CreateColor(0, 0, 0, 1) },
-				}
-				for _, key in ipairs(SHADOW_PIECES) do
+				if not shadowDispelOpts then
+					shadowDispelOpts = {
+						style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
+						showWhenHarmful = true,
+						showWithoutDispelType = true,
+						customDispelColorMap = { None = CreateColor(0, 0, 0, 1) },
+					}
+				end
+				local dispelOpts = shadowDispelOpts
+				for _, key in ipairs(shadow.Ring and SHADOW_RING or SHADOW_EDGES) do
 					local piece = shadow[key]
 					if piece then
 						pcall(button.AddDispelTypeTexture, button, piece, dispelOpts)
@@ -306,11 +424,20 @@ local function MakeInitializer(opts)
 
 		-- Size before registering so the flow layout has a rect. In combat this waits
 		-- until combat ends (see ApplyLocked).
+		if mark then
+			mark("aura button: dispel textures")
+		end
 		ApplyLocked(button, opts.cancel and true or false, size)
+		if mark then
+			mark("aura button: size and clicks")
+		end
 
 		-- Register the regions with the engine.
 		pcall(button.SetIcon, button, icon)
 		pcall(button.SetDurationCooldown, button, cooldown)
+		if mark then
+			mark("aura button: register icon and cooldown")
+		end
 
 		-- Blizzard drives this cooldown through ApplyDurationCooldown, which passes
 		-- clearIfZero as false. Buttons are pooled, so a button that held a timed
@@ -337,6 +464,9 @@ local function MakeInitializer(opts)
 		pcall(button.SetApplicationCount, button, count, {})
 		local fmt = GetDurationFormatter()
 		pcall(button.SetDurationText, button, duration, fmt and { textFormatter = fmt } or {})
+		if mark then
+			mark("aura button: hook, count and duration")
+		end
 
 		if opts.cancel and button.UpdateAuraDisplay then
 			-- The engine runs UpdateAuraDisplay right after this callback and on each

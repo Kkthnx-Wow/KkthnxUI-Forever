@@ -16,8 +16,58 @@ local Module = K:NewModule("Nameplates")
 
 local oUF = K.oUF
 
+local ipairs = ipairs
 local SetCVar = SetCVar
+local GetCVar = GetCVar
 local InCombatLockdown = InCombatLockdown
+
+-- The friendly player plate switch (Blizzard's box and Shift-V). Newer clients
+-- call it nameplateShowFriendlyPlayers, older ones nameplateShowFriends, and a
+-- name the client does not know reads back as nil. Resolved on first use.
+local friendlyPlayersCVar
+local function FriendlyPlayersCVar()
+	if friendlyPlayersCVar == nil then
+		friendlyPlayersCVar = false
+		for _, name in ipairs({ "nameplateShowFriendlyPlayers", "nameplateShowFriends" }) do
+			if GetCVar(name) ~= nil then
+				friendlyPlayersCVar = name
+				break
+			end
+		end
+	end
+	return friendlyPlayersCVar or nil
+end
+
+-- Hide Friendly Plates in Combat. Friendly player plates are only switched off
+-- if you had them on, so Shift-V stays your switch, and come back after the
+-- fight. The held state is saved, so a reload or disconnect mid-fight still
+-- gives them back at the next login.
+local function HoldFriendlyPlates()
+	local db = C.Nameplate
+	if not db.FriendlyCombatHide then
+		return
+	end
+	local cvar = FriendlyPlayersCVar()
+	if cvar and GetCVar(cvar) == "1" and _G.KkthnxUIDB then
+		_G.KkthnxUIDB.friendlyPlatesHeld = true
+		SetCVar(cvar, 0)
+	end
+	if db.ShowFriendlyNPCs then
+		SetCVar("nameplateShowFriendlyNpcs", 0)
+	end
+end
+
+local function ReleaseFriendlyPlates()
+	local root = _G.KkthnxUIDB
+	if root and root.friendlyPlatesHeld then
+		root.friendlyPlatesHeld = nil
+		local cvar = FriendlyPlayersCVar()
+		if cvar then
+			SetCVar(cvar, 1)
+		end
+	end
+	SetCVar("nameplateShowFriendlyNpcs", C.Nameplate.ShowFriendlyNPCs and 1 or 0)
+end
 
 -- The soft target icon (the sword, hand or gear over what you would interact
 -- with) belongs to Blizzard's own plate frame, which sits under ours. oUF moves
@@ -36,7 +86,13 @@ local function PlaceSoftTargetIcon(frame)
 	end
 	frame.KKUI_SoftIcon = icon
 	-- Forget the last spot, so the icon is always placed fresh for this spawn.
-	icon.__kkuiPlate = nil
+	local state = Module.SoftIconState[icon]
+	if not state then
+		state = {}
+		Module.SoftIconState[icon] = state
+	end
+	state.plate = nil
+	state.owner = blizzard
 	icon:SetFrameLevel(frame:GetFrameLevel() + 10)
 	Module.AnchorSoftIcon(frame)
 end
@@ -60,7 +116,13 @@ function Module:SetupCVars()
 	SetCVar("nameplateShowEnemyMinions", 1)
 	-- Off by default in the client, which leaves friendly NPCs with a widgets only
 	-- plate that oUF keeps hidden, so quest givers and vendors got no name at all.
-	SetCVar("nameplateShowFriendlyNpcs", db.ShowFriendlyNPCs and 1 or 0)
+	-- Also gives back friendly player plates still held from a fight.
+	ReleaseFriendlyPlates()
+	-- Keep Blizzard's Show Only Name box in step with Friendly Name Only, so the
+	-- two never disagree. Skipped where the client has no such setting.
+	if GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") ~= nil then
+		SetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits", db.FriendlyNameOnly and 1 or 0)
+	end
 	SetCVar("nameplateMinScale", 1)
 	SetCVar("nameplateMaxScale", 1)
 	SetCVar("nameplateSelectedScale", 1.1)
@@ -72,18 +134,11 @@ function Module:SetupCVars()
 	SetCVar("nameplateSelectedAlpha", 1)
 	SetCVar("nameplateNotSelectedAlpha", db.NonTargetAlpha or 1)
 	SetCVar("nameplateOccludedAlphaMult", 0.4)
-	-- Stacking mode so plates slide apart instead of piling on top of each other.
-	SetCVar("nameplateMotion", 1)
-	-- The client's own stacking setting is the nameplateStackingTypes bitfield, which
-	-- the Blizzard options write the same way. Only the enemy bit is ours.
-	if C_CVar and C_CVar.SetCVarBitfield and Enum.NamePlateStackType and C_CVar.GetCVar("nameplateStackingTypes") then
-		C_CVar.SetCVarBitfield("nameplateStackingTypes", Enum.NamePlateStackType.Enemy, true)
-	end
+	-- No stacking CVar on this client (neither nameplateMotion nor
+	-- nameplateStackingTypes), so the overlap values below do the spacing.
 	SetCVar("nameplateMaxDistance", db.MaxDistance)
 	SetCVar("nameplateOverlapH", 0.8)
 	SetCVar("nameplateOverlapV", 1.1)
-	SetCVar("clampTargetNameplateToScreen", 1)
-	SetCVar("ShowClassColorInNameplate", 1)
 end
 
 function Module:OnEnable()
@@ -107,8 +162,18 @@ function Module:OnEnable()
 	driver:SetAddedCallback(PlaceSoftTargetIcon)
 	-- The icon goes on to another plate, so a removed one must not move it on a
 	-- late raid marker update.
+	-- Its stock anchor goes back too. Blizzard's frame, icon and all, can next
+	-- serve a widget-only or object plate, which oUF never hands to us, and the
+	-- icon would then sit over whichever plate last held it.
 	driver:SetRemovedCallback(function(frame)
+		local icon = frame.KKUI_SoftIcon
 		frame.KKUI_SoftIcon = nil
+		local state = icon and Module.SoftIconState[icon]
+		if state and state.owner and not icon:IsForbidden() then
+			icon:ClearAllPoints()
+			icon:SetPoint("BOTTOM", state.owner, "TOP", 0, -8)
+			state.plate = nil
+		end
 	end)
 
 	local function ApplyPlateSize()
@@ -146,6 +211,11 @@ function Module:OnEnable()
 			SetCVar("nameplateShowEnemies", 0)
 		end)
 	end
+
+	-- Friendly plates off while fighting, see HoldFriendlyPlates. Read live, so
+	-- the option works without a reload.
+	self:RegisterEvent("PLAYER_REGEN_DISABLED", HoldFriendlyPlates)
+	self:RegisterEvent("PLAYER_REGEN_ENABLED", ReleaseFriendlyPlates)
 
 	if self.SetupTargetPower then
 		self:SetupTargetPower()

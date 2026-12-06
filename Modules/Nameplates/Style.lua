@@ -51,7 +51,7 @@ local gmatch = string.gmatch
 local type = type
 local C_QuestLog = C_QuestLog
 local AuraUtil = _G.AuraUtil
-local AbbreviateNumbers = AbbreviateNumbers
+local AbbreviateNumbers = K.AbbreviateNumbers
 local IsInInstance = IsInInstance
 local IsSecret = K.IsSecret
 local UnitNameFromGUID = UnitNameFromGUID
@@ -70,7 +70,12 @@ oUF.Tags.Methods["kkui:nphealth"] = function(unit)
 	if max == 0 or cur == max then
 		return ""
 	end
-	return floor(cur / max * 100) .. "%"
+	-- A unit still alive never reads 0%.
+	local percent = floor(cur * 100 / max)
+	if percent == 0 and cur > 0 then
+		percent = 1
+	end
+	return percent .. "%"
 end
 oUF.Tags.Events["kkui:nphealth"] = "UNIT_HEALTH UNIT_MAXHEALTH"
 
@@ -435,8 +440,8 @@ local TYPE_ART_GAP = 3
 local TYPE_ART_NAME_RAISE = 1
 
 -- The marker follows the bar's end, or the name on a name-only plate, lifted
--- by whatever its current art needs. The count after it stays at one height
--- whatever the icon's lift, so it does not jump when the art changes.
+-- by whatever its current art needs. The count after it is placed per art, see
+-- below.
 local function AnchorQuest(self)
 	local quest = self.QuestIcon
 	if not quest then
@@ -462,7 +467,12 @@ local function AnchorQuest(self)
 	local count = self.QuestCount
 	if count then
 		count:ClearAllPoints()
-		count:SetPoint("LEFT", quest, "RIGHT", quest.__texture and 1 or -4, QUEST_RAISE + QUEST_COUNT_Y - raise)
+		-- The quest mark sits low in its square, so its count is placed from the
+		-- bar. The cursor art is centred in its square, so the count is centred on
+		-- the art itself, nudged down because a font string's middle sits below
+		-- its digits. Held at bar height, it rode above the cursor's middle.
+		local y = quest.__typeArt and QUEST_COUNT_Y or (QUEST_RAISE + QUEST_COUNT_Y - raise)
+		count:SetPoint("LEFT", quest, "RIGHT", quest.__texture and 1 or -4, y)
 	end
 end
 
@@ -898,10 +908,26 @@ local function OnRosterChanged(self)
 	end
 end
 
+-- Builds the aura rows the first time a plate needs them, defined with the
+-- builders below.
+local EnsureAuraRows
+
 -- The enemy buff row filters on dispel type alone, so on a friendly unit it
 -- would list that unit's own Magic buffs. Hide it on anything the player cannot
--- attack.
+-- attack. The debuff row is hidden on name-only plates, which show a name and
+-- nothing under it.
 local function UpdateEnemyBuffs(self)
+	if self.__aurasPending then
+		EnsureAuraRows(self)
+	end
+	local debuffs = self.KKUI_Debuffs
+	if debuffs then
+		local showDebuffs = not self.__nameOnly
+		if debuffs.__kkuiShown ~= showDebuffs then
+			debuffs.__kkuiShown = showDebuffs
+			debuffs:SetShown(showDebuffs)
+		end
+	end
 	local container = self.KKUI_Buffs
 	if not container then
 		return
@@ -922,6 +948,19 @@ end
 local function PostUpdateHealth(health, unit)
 	local self = health.__owner
 	if not self then
+		return
+	end
+	-- The profiler (Profile.lua) times each step while it runs. Off, this
+	-- path is the plain calls below.
+	local run = Module.ProfileRun
+	if run then
+		run("health: execute", UpdateExecute, self, unit)
+		run("health: name only", UpdateNameOnly, self)
+		run("health: enemy buffs", UpdateEnemyBuffs, self)
+		run("health: class icon", UpdateClassIcon, self)
+		run("health: target highlight", UpdateTargetHighlight, self)
+		run("health: classification", UpdateClassification, self)
+		run("health: quest", UpdateQuest, self)
 		return
 	end
 	UpdateExecute(self, unit)
@@ -977,6 +1016,15 @@ local function HoverWatch(self, elapsed)
 	end
 end
 
+-- The game keeps the same plate when a unit turns hostile or friendly (a duel,
+-- a mob that aggros), and health only repaints its colour then. Name-only mode,
+-- the buff row and the class icon live in the health PostUpdate, so it is run.
+local function OnFactionChanged(self, _, unit)
+	if unit == self.unit and self.Health then
+		self.Health:ForceUpdate()
+	end
+end
+
 local function OnMouseover(self)
 	-- Only a name-only plate has a hover glow. Every other plate had it cleared when
 	-- it left that mode, and this event fires on every plate each time the pointer
@@ -994,13 +1042,29 @@ local function OnMouseover(self)
 	end
 end
 
-function RefreshQuestPlates()
-	questRefreshQueued = nil
+local function RefreshQuestPlatesNow()
 	for _, frame in next, oUF.objects do
 		if frame.isNamePlate and frame.QuestIcon and frame.unit and frame:IsShown() then
 			UpdateQuest(frame, true)
 		end
 	end
+end
+
+function RefreshQuestPlates()
+	questRefreshQueued = nil
+	local run = Module.ProfileRun
+	if run then
+		run("quest refresh (all plates)", RefreshQuestPlatesNow)
+	else
+		RefreshQuestPlatesNow()
+	end
+end
+
+-- The quest options change what a plate shows, not the quest log, so the cached
+-- answers are dropped and the shown plates read again.
+function Module:RefreshQuestOptions()
+	BumpQuestEpoch()
+	RefreshQuestPlates()
 end
 
 -- ---------------------------------------------------------------------------
@@ -1269,25 +1333,29 @@ local function CastRecolor(cast, notInterruptible)
 	end
 end
 
-local function OnCastStart(cast, unit, _, notInterruptible)
-	-- A friendly name-only plate has no bar to hang a cast on, and no health event
-	-- hides the cast again on every update, so it is hidden here.
-	-- Read fresh rather than from __nameOnly. On a new spawn oUF can run the
-	-- castbar before the health update that sets it, so a recycled plate still
-	-- held the last unit's state and hid an enemy's cast or showed a friend's.
+-- oUF asks this before every cast event and shows the bar after PostCastStart,
+-- so a hide there was undone at once. A friendly name-only plate has no bar to
+-- hang a cast on, so its cast events stop here and the bar stays hidden.
+-- Read fresh rather than from __nameOnly. On a new spawn oUF can run the
+-- castbar before the health update that sets it, so a recycled plate still
+-- held the last unit's state and hid an enemy's cast or showed a friend's.
+local function CastShouldShow(cast, unit)
 	local owner = cast.__owner
-	local nameOnly
-	if owner then
-		if owner.__previewNameOnly ~= nil then
-			nameOnly = owner.__previewNameOnly
-		else
-			nameOnly = IsNameOnlyUnit(unit)
-		end
+	if not owner or owner.__unit ~= unit then
+		return false
+	end
+	local nameOnly = owner.__previewNameOnly
+	if nameOnly == nil then
+		nameOnly = IsNameOnlyUnit(unit)
 	end
 	if nameOnly then
 		cast:Hide()
-		return
+		return false
 	end
+	return true
+end
+
+local function OnCastStart(cast, unit, _, notInterruptible)
 	-- An interrupt turns the duration binding off so the old cast stops counting
 	-- down, so bring it back for the new one.
 	cast.__failed = nil
@@ -1371,6 +1439,7 @@ local function BuildCastbar(self)
 	K.CreateBackground(cast, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
 	K.CreateShadow(cast)
 	cast.PostCastStart = OnCastStart
+	cast.ShouldShow = CastShouldShow
 	cast.PostCastInterruptible = OnCastInterruptible
 	cast.PostCastFail = OnCastFail
 	if C.Nameplate.InterruptName then
@@ -1631,6 +1700,27 @@ local function BuildEnemyBuffs(self)
 	end
 end
 
+-- Each aura group makes Blizzard build 10 buttons up front, and a plate has up
+-- to four groups, so these rows were nearly all of a new plate's cost (about
+-- 60 ms of a 65 ms build, measured with /kkdebug plates). A real plate builds
+-- them the first time it shows a unit that is not name-only, so a town full of
+-- friendly names never pays for rows it would hide. Preview plates build them
+-- at once.
+function EnsureAuraRows(self)
+	if self.__nameOnly then
+		return
+	end
+	self.__aurasPending = nil
+	BuildDebuffs(self)
+	BuildEnemyBuffs(self)
+	-- The tracker only repoints containers on a unit change, so point these at
+	-- the unit the plate already shows.
+	local tracked = self.KKUIAuras
+	if tracked and tracked.ForceUpdate then
+		tracked:ForceUpdate()
+	end
+end
+
 -- Private auras. Boss and encounter auras Blizzard only reveals to the affected
 -- player. The oUF element hands the anchor frames to the client, which draws and
 -- times them, so this only sizes and positions the row. Sits above the debuffs
@@ -1647,7 +1737,10 @@ local function BuildPrivateAuras(self)
 	local num = 3
 
 	local base = db.NameSize + 32 + DebuffRowsHeight(db)
-	if self.KKUI_Buffs then
+	-- The buff row may not be built yet (see EnsureAuraRows), so ask whether
+	-- this class gets one rather than whether it exists.
+	local kind = db.EnemyBuffs and REMOVABLE_BUFFS[K.Class]
+	if kind and EnemyBuffFilters(kind) then
 		base = base + db.AuraSize + db.AuraSpacing
 	end
 
@@ -1738,7 +1831,11 @@ end
 -- spot above the name with the raid marker. With a marker up it moves beside
 -- the marker, otherwise it takes the spot itself. The icon is Blizzard's and
 -- moves between plates, so the spot is kept per icon with the plate it was set
--- for, and only rewritten when either changes.
+-- for, and only rewritten when either changes. That state lives in this weak
+-- table rather than on Blizzard's frame, along with the Blizzard plate frame the
+-- icon came with, so Core.lua can hand the stock anchor back on removal.
+Module.SoftIconState = setmetatable({}, { __mode = "k" })
+
 function Module.AnchorSoftIcon(self)
 	local icon = self.KKUI_SoftIcon
 	if not icon or icon:IsForbidden() then
@@ -1746,10 +1843,15 @@ function Module.AnchorSoftIcon(self)
 	end
 	local raid = self.RaidTargetIndicator
 	local beside = raid and raid:IsShown() or false
-	if icon.__kkuiPlate == self and icon.__kkuiBeside == beside then
+	local state = Module.SoftIconState[icon]
+	if not state then
+		state = {}
+		Module.SoftIconState[icon] = state
+	end
+	if state.plate == self and state.beside == beside then
 		return
 	end
-	icon.__kkuiPlate, icon.__kkuiBeside = self, beside
+	state.plate, state.beside = self, beside
 	icon:ClearAllPoints()
 	if beside then
 		icon:SetPoint("RIGHT", raid, "LEFT", -2, 0)
@@ -1766,14 +1868,34 @@ end
 function Module.Style(self, unit)
 	-- Do not size `self`: oUF anchors it to the whole nameplate. The health bar
 	-- carries the visible size, and everything else hangs off it.
-	BuildHealth(self)
-	BuildName(self)
-	BuildCastbar(self)
-	BuildDebuffs(self)
-	-- Before the private auras, which sit above this row when it exists.
-	BuildEnemyBuffs(self)
-	BuildPrivateAuras(self)
-	BuildIndicators(self)
+	-- The profiler (Profile.lua) times each builder while it runs.
+	local run = Module.ProfileRun
+	if run then
+		run("style: health", BuildHealth, self)
+		run("style: name", BuildName, self)
+		run("style: castbar", BuildCastbar, self)
+		run("style: private auras", BuildPrivateAuras, self)
+		run("style: indicators", BuildIndicators, self)
+	else
+		BuildHealth(self)
+		BuildName(self)
+		BuildCastbar(self)
+		BuildPrivateAuras(self)
+		BuildIndicators(self)
+	end
+	-- The debuff and buff rows wait for the first unit that shows them, see
+	-- EnsureAuraRows. The empty tracker list keeps the oUF element enabled so
+	-- rows built later still follow the plate's unit.
+	self.KKUIAuras = self.KKUIAuras or {}
+	if self.isNamePlate then
+		self.__aurasPending = true
+	elseif run then
+		run("style: debuffs", BuildDebuffs, self)
+		run("style: enemy buffs", BuildEnemyBuffs, self)
+	else
+		BuildDebuffs(self)
+		BuildEnemyBuffs(self)
+	end
 
 	-- Raid target marker above the name. On the plate, not the health bar, so it
 	-- still shows on name-only plates, which hide the health bar.
@@ -1790,6 +1912,7 @@ function Module.Style(self, unit)
 		self:RegisterEvent("PLAYER_FOCUS_CHANGED", OnFocusChanged, true)
 	end
 	self:RegisterEvent("UPDATE_MOUSEOVER_UNIT", OnMouseover, true)
+	self:RegisterEvent("UNIT_FACTION", OnFactionChanged)
 	if C.Nameplate.ThreatColor or C.Nameplate.ThreatHealthColor then
 		self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", OnThreatChanged)
 	end
