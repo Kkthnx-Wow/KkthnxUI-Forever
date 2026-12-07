@@ -257,7 +257,7 @@ end
 -- the stacked frames keep the same gap whatever the font draws at.
 function Module.TopReach(cfg, castbarHeight, nameSize)
 	local reach = Module.StripLift(nameSize or 11)
-	if cfg.Portrait then
+	if C.Unitframe.Portrait and cfg.Portrait and not Module.PortraitOverlay(Module.UnitPortraitStyle(cfg)) then
 		reach = max(reach, Module.StripLift(12))
 	end
 	if castbarHeight and cfg.Castbar and C.Unitframe.Castbar.Enable then
@@ -436,7 +436,7 @@ function Module:SpawnParty()
 	-- right distance from the screen edge instead of pushing the portrait off it.
 	-- The shared Show Portrait gates every portrait, so with it off the party draws
 	-- none and the mover must not keep room for one.
-	local hasPortrait = C.Unitframe.Portrait and cfg.Portrait
+	local hasPortrait = C.Unitframe.Portrait and cfg.Portrait and not Module.PortraitOverlay(Module.UnitPortraitStyle(cfg))
 	local portraitExtent = (not useRaid) and hasPortrait and (Module.GAP + Module.TotalHeight(cfg)) or 0
 	K.CreateMover(header, "PartyFrames", "Party", { "TOPLEFT", UIParent, "TOPLEFT", 4, -300 }, width + portraitExtent, header:GetHeight())
 	if portraitExtent > 0 then
@@ -782,7 +782,10 @@ function Module:OnEnable()
 	end
 
 	for name, style in pairs(Module.Styles) do
-		oUF:RegisterStyle("KkthnxUI_" .. name, style)
+		oUF:RegisterStyle("KkthnxUI_" .. name, function(frame, ...)
+			style(frame, ...)
+			Module.FinishOverlayPortrait(frame)
+		end)
 	end
 
 	-- Get the stock party/raid frames out of the way if we replace them.

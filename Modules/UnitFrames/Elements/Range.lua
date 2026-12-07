@@ -178,12 +178,19 @@ local function Override(self)
 	-- where the poll is woken after it went to sleep with nothing on screen.
 	StartPolling()
 	local inRange, secret = UnitRange(unit)
+	-- A model over the health bar keeps its own alpha whatever its parents do,
+	-- so it is faded here alongside the frame.
+	local model = self.__kkuiOverlayAlpha and self.Portrait
 	if secret then
 		-- The game's own answer, and it sends UNIT_IN_RANGE_UPDATE when that
 		-- changes, so the poll leaves this frame to the event until combat ends.
 		element.__state = nil
 		element.__byEvent = true
 		self:SetAlphaFromBoolean(inRange, element.insideAlpha, element.outsideAlpha)
+		if model and model.SetAlphaFromBoolean then
+			local base = self.__kkuiOverlayAlpha
+			model:SetAlphaFromBoolean(inRange, base * element.insideAlpha, base * element.outsideAlpha)
+		end
 		return
 	end
 	element.__byEvent = nil
@@ -191,6 +198,9 @@ local function Override(self)
 	if element.__state ~= inRange then
 		element.__state = inRange
 		self:SetAlpha(inRange and element.insideAlpha or element.outsideAlpha)
+		if model then
+			model:SetAlpha(self.__kkuiOverlayAlpha * (inRange and element.insideAlpha or element.outsideAlpha))
+		end
 	end
 end
 

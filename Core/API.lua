@@ -454,7 +454,8 @@ end
 -- the server, which accounts for scaled zones and level sync, and falls back to
 -- the level gap. Returns nil for everyone else, who keep the plain text colour.
 function K.UnitDifficultyColor(unit)
-	if not UnitCanAttack("player", unit) then
+	local canAttack = UnitCanAttack("player", unit)
+	if IsSecret(canAttack) or not canAttack then
 		return nil
 	end
 	local PlayerInfo = _G.C_PlayerInfo
@@ -536,17 +537,6 @@ function K.IsUncollectedAppearance(itemInfo)
 	return info ~= nil and info.appearanceIsCollected == false
 end
 
--- Keep one of our frames out of the Gamepad UI cursor. With the Gamepad UI on,
--- the game scans a focused Blizzard panel for every button inside it, ours
--- included, and then drives what it found from secure code. A button of ours in
--- that list tainted the chat focus path (SELECTED_CHAT_FRAME and the active edit
--- box globals in the taint log). This is the game's own opt out, and it is safe
--- to call from addon code because it writes the flag through a secure handler.
--- Children of the frame are ignored with it. The flag is harmless while the
--- Gamepad UI is off, so it is set either way and is right if it is switched on.
--- The secure handler refuses addon writes in combat and shows the "Interface
--- action failed" message, so a frame made in combat (a whisper tab, a reload)
--- is marked once combat ends.
 -- Whether the game's combat restriction on addon code is active. This is the
 -- test Blizzard's secure helpers make before they accept a value from addon
 -- code, with the plain combat check as a fallback.
@@ -600,6 +590,17 @@ function K.MenuBlocked(quiet)
 	return true
 end
 
+-- Keep one of our frames out of the Gamepad UI cursor. With the Gamepad UI on,
+-- the game scans a focused Blizzard panel for every button inside it, ours
+-- included, and then drives what it found from secure code. A button of ours in
+-- that list tainted the chat focus path (SELECTED_CHAT_FRAME and the active edit
+-- box globals in the taint log). This is the game's own opt out, and it is safe
+-- to call from addon code because it writes the flag through a secure handler.
+-- Children of the frame are ignored with it. The flag is harmless while the
+-- Gamepad UI is off, so it is set either way and is right if it is switched on.
+-- The secure handler refuses addon writes in combat and shows the "Interface
+-- action failed" message, so a frame made in combat (a whisper tab, a reload)
+-- is marked once combat ends.
 function K.IgnoreGamepadNav(frame)
 	local mark = _G.SmartNavigation_MarkFrameIgnored
 	if not (mark and frame) then
@@ -865,6 +866,15 @@ function K.DrawnFontSize(fontString)
 	local _, size = fontString:GetFont()
 	local scale = fontString.GetTextScale and fontString:GetTextScale() or 1
 	return floor((size or 12) * scale + 0.5)
+end
+
+-- Bring a font string back down to the size it asked for when the client drew it
+-- larger (the small font floor above). Text scale applies after that floor.
+function K.ShrinkToAskedSize(fontString, size)
+	local _, drawn = fontString:GetFont()
+	if drawn and drawn > size + 0.5 then
+		fontString:SetTextScale(size / drawn)
+	end
 end
 
 -- A font size that fits inside a bar of the given height. Text on a thin bar

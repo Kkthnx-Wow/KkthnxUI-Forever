@@ -27,7 +27,6 @@ local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 
 local SCALE_TO_100 = CurveConstants and CurveConstants.ScaleTo100
 local UnitHealthMissing = UnitHealthMissing
-local floor = math.floor
 
 -- A value centred on a bar sits about a pixel high, the font's line box keeps
 -- room for descenders below the glyphs, and numbers have none. Measured on the
@@ -45,20 +44,11 @@ local function NewText(parent, size, exact)
 	K.SetFont(text, size, K.FontOutlineStyle())
 	text:SetWordWrap(false)
 	if exact and size then
-		local _, drawn = text:GetFont()
-		if drawn and drawn > size + 0.5 then
-			text:SetTextScale(size / drawn)
-		end
+		K.ShrinkToAskedSize(text, size)
 	end
 	return text
 end
 Module.NewText = NewText
-
--- The height a font string really draws at, floor and text scale included.
-local function DrawnSize(text)
-	local _, drawn = text:GetFont()
-	return floor((drawn or 12) * (text:GetTextScale() or 1) + 0.5)
-end
 
 -- How far a GradientLabel strip of this font size stands above its bar, for
 -- layouts worked out before any frame exists (group spacing). Measured on one
@@ -70,7 +60,7 @@ function Module.StripLift(size)
 		probe:Hide()
 	end
 	K.SetFont(probe, size or 12, K.FontOutlineStyle())
-	return 1 + DrawnSize(probe) + 6
+	return 1 + K.DrawnFontSize(probe) + 6
 end
 
 -- A centered label on a gradient toast strip that spans the anchor's width and
@@ -91,7 +81,7 @@ function Module.GradientLabel(self, anchor, size, yOffset)
 	local shade = K.CreateTextShade(self, "BACKGROUND", -2)
 	-- Sized from the height the text really draws at, so the name keeps the
 	-- same gap to the bar on every frame whatever size it was asked for.
-	local height = DrawnSize(text) + 6
+	local height = K.DrawnFontSize(text) + 6
 	-- The strip starts just clear of the border, so the name sits low on it with
 	-- no wide gap underneath.
 	local bottom = (yOffset or 6) - 5
@@ -134,7 +124,12 @@ function Build.Name(self, size, tag)
 	-- Centered name on the gradient strip above the health bar.
 	local name = Module.GradientLabel(self, self.Health or self, size or 12)
 	-- The explicit |r closes the name colour so the AFK flag keeps its own grey.
-	self:Tag(name, tag or "[kkui:namecolor][kkui:name]|r[kkui:afkdnd]")
+	tag = tag or "[kkui:namecolor][kkui:name]|r[kkui:afkdnd]"
+	-- An overlay portrait has no box for the level strip, so the level leads the name.
+	if self.__kkuiLevelInName then
+		tag = "[kkui:difficulty][kkui:level]|r " .. tag
+	end
+	self:Tag(name, tag)
 	self.Name = name
 	-- Push the name's gradient strip onto the upward stack so anything above the
 	-- frame (debuffs) sits above the gradient, not on top of it.
@@ -200,6 +195,22 @@ local function UpdateHealthText(element, unit, cur)
 	end
 end
 
+-- Alpha 0 at an empty bar, 1 from the first point of power up. Built once.
+local emptyHideCurve
+local function EmptyHideCurve()
+	if emptyHideCurve == nil then
+		emptyHideCurve = false
+		if C_CurveUtil and C_CurveUtil.CreateCurve and Enum.LuaCurveType then
+			local curve = C_CurveUtil.CreateCurve()
+			curve:SetType(Enum.LuaCurveType.Step)
+			curve:AddPoint(0, 0)
+			curve:AddPoint(0.0001, 1)
+			emptyHideCurve = curve
+		end
+	end
+	return emptyHideCurve or nil
+end
+
 local function UpdatePowerText(element, unit, cur)
 	local text = element.__kkuiText
 	if not text then
@@ -211,6 +222,14 @@ local function UpdatePowerText(element, unit, cur)
 	if not UnitIsConnected(unit) or UnitIsDeadOrGhost(unit) then
 		text:SetText("")
 		return
+	end
+
+	-- An empty bar already says zero. Rage sits there all day out of combat, and
+	-- a lone 0 on it was noise. Power is secret even on the player, so it cannot
+	-- be compared, and a curve on the percent turns the text off at empty instead.
+	local curve = EmptyHideCurve()
+	if curve then
+		text:SetAlpha(UnitPowerPercent(unit, nil, false, curve))
 	end
 
 	-- nil power type means "whatever the bar is showing", and unmodified false so
@@ -348,8 +367,8 @@ function Build.PowerText(self, size)
 	-- its border. There it draws at its real size, like the small frames' text.
 	local text = NewText(self.Power, size, self.__kkuiExactText)
 	local _, drawn = text:GetFont()
-	if drawn and drawn > self.Power:GetHeight() and drawn > size + 0.5 then
-		text:SetTextScale(size / drawn)
+	if drawn and drawn > self.Power:GetHeight() then
+		K.ShrinkToAskedSize(text, size)
 	end
 	text:SetPoint("CENTER", self.Power, "CENTER", 0, BAR_TEXT_NUDGE)
 	text:SetJustifyH("CENTER")

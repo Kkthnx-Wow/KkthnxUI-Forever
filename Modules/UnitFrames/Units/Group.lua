@@ -19,6 +19,10 @@ local Build = Module.Build
 local UnitGroupRolesAssigned = UnitGroupRolesAssigned
 local UnitPowerType = UnitPowerType
 local IsSecret = K.IsSecret
+local math_max = math.max
+local math_min = math.min
+
+local RAID_DEBUFFS = 3
 
 -- Anchor the raid health bar. It fills from the top down to the power bar when
 -- power is shown, or to the frame bottom when it is not, so a hidden power bar
@@ -98,7 +102,7 @@ Module.Styles.Party = function(self)
 	-- shows it.
 	if cfg.Portrait then
 		-- "Default" follows the shared Portrait Style.
-		local style = cfg.PortraitStyle ~= "Default" and cfg.PortraitStyle or nil
+		local style = Module.UnitPortraitStyle(cfg)
 		Build.Portrait(self, "left", Module.TotalHeight(cfg), style)
 		Build.PortraitLevel(self)
 	end
@@ -157,9 +161,20 @@ Module.Styles.Raid = function(self)
 		RaidHealthFill(self, false)
 	end
 
+	-- Debuffs sit in the health bar's bottom right corner, sized to fit the bar.
+	-- The name moves to the left edge, so the first debuffs land past its end
+	-- and do not cover it. Reserving room for them cut every name short even
+	-- with no debuff up, since the client draws this font larger than asked.
+	local debuffSize, namePad
+	if cfg.Debuffs then
+		local healthHeight = cfg.Height - powerHeight - gap
+		debuffSize = math_max(8, math_min(cfg.DebuffSize or 16, healthHeight - 4))
+		namePad = 3
+	end
+
 	-- With a health value on the bar the name moves up a little to share it.
 	local hasText = cfg.HealthText and cfg.HealthText ~= "None"
-	Build.NameCenter(self, 10, hasText and 5 or 0, "[kkui:namecolor][kkui:nameshort]")
+	Build.NameCenter(self, 10, hasText and 5 or 0, "[kkui:namecolor][kkui:nameshort]", namePad)
 	if hasText then
 		Build.RaidHealthText(self, 9, -6)
 	end
@@ -171,7 +186,7 @@ Module.Styles.Raid = function(self)
 	end
 	Build.AuraWatch(self, 7)
 	if cfg.Debuffs then
-		Build.RaidDebuffs(self, 3, cfg.DebuffSize or 16)
+		Build.RaidDebuffs(self, RAID_DEBUFFS, debuffSize)
 	end
 end
 

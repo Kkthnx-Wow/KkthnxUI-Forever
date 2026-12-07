@@ -15,6 +15,7 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
 
+local CreateColor = CreateColor
 local CreateFrame = CreateFrame
 local IsSecret = K.IsSecret
 local UnitClass = UnitClass
@@ -237,7 +238,30 @@ local function UnitBorderColor(frame, unit)
 	return nil
 end
 
+-- A dispellable debuff also washes the health bar in its school colour, rising
+-- from the bottom, so a frame that needs a cleanse reads from across the grid
+-- and not only by its edge.
+local function RefreshDispelWash(self)
+	local wash = self.KKUI_DispelWash
+	if not wash then
+		return
+	end
+	local color = self.__dispelColor
+	if wash.__kkuiColor == color then
+		return
+	end
+	wash.__kkuiColor = color
+	if color then
+		local r, g, b = color:GetRGB()
+		wash:SetGradient("VERTICAL", CreateColor(r, g, b, 0.65), CreateColor(r, g, b, 0))
+		wash:Show()
+	else
+		wash:Hide()
+	end
+end
+
 function Module.RefreshHealthBorder(self)
+	RefreshDispelWash(self)
 	local health = self.Health
 	local border = health and health.KKUI_Border
 	if not border then

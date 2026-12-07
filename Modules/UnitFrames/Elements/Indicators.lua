@@ -99,9 +99,11 @@ function Build.Highlight(self)
 	-- The target-select glow is only wanted on the group frames, where picking a
 	-- member out of the grid matters. Player, target, focus, and boss frames skip
 	-- it (you always know what those are), so only the hover glow above applies.
+	-- The target lights the health border itself. It is drawn white and added
+	-- over the real border, so a dispel or threat colour stays readable and only
+	-- gets brighter, where a gold fill tinted the bar and hid the health colour.
 	if self.mystyle == "party" or self.mystyle == "raid" then
-		local selectTex = TintOverlay(anchor, 7, K.Colors.gold, K.GradientAlpha.select)
-		self.KKUI_Select = selectTex
+		self.KKUI_Select = K.CreateHighlightBorder(anchor, 1, 1, 1, 0.9)
 
 		-- Marker so oUF enables the select element (it drives KKUI_Select).
 		self.KKUI_SelectHighlight = self.KKUI_SelectHighlight or {}
@@ -249,6 +251,16 @@ oUF:AddElement("DispelHighlight", Path, Enable, Disable)
 -- happens on the shared health border, so there is no widget to position.
 function Build.DispelHighlight(self)
 	self.DispelHighlight = {}
+	-- The wash RefreshHealthBorder tints. Below the name and the hover and target
+	-- tints, over the health fill.
+	local health = self.Health
+	if health then
+		local wash = health:CreateTexture(nil, "OVERLAY", nil, -2)
+		wash:SetAllPoints(health)
+		wash:SetColorTexture(1, 1, 1, 1)
+		wash:Hide()
+		self.KKUI_DispelWash = wash
+	end
 end
 
 -- ---------------------------------------------------------------------------

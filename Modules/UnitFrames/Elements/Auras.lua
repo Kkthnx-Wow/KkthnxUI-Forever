@@ -145,12 +145,13 @@ end
 local DISPELLABLE = "HARMFUL|RAID_PLAYER_DISPELLABLE"
 local BOSS_MECHANICS = "HARMFUL|RAID_IN_COMBAT|!RAID_PLAYER_DISPELLABLE"
 local BOSS_SLOTS = 2
+local RAID_DEBUFF_SPACING = 3
 
-local function GroupDebuffSlots(count)
+local function GroupDebuffSlots(count, bossSlots)
 	if C.Unitframe.GroupDispelOnly then
 		return {
 			{ key = "gdispel", filter = DISPELLABLE, max = count },
-			{ key = "gboss", filter = BOSS_MECHANICS, max = BOSS_SLOTS },
+			{ key = "gboss", filter = BOSS_MECHANICS, max = bossSlots or BOSS_SLOTS },
 		}
 	end
 	return { { key = "gdebuffs", filter = "HARMFUL", max = count } }
@@ -190,18 +191,28 @@ function Build.GroupDebuffs(self, count, size, side, slots)
 end
 
 -- Debuffs laid over the bottom corner of a raid frame, which has no room beside
--- it. Same filters as the party row, growing in from the right edge.
+-- it. Same filters as the party row, growing in from the right edge. They wear
+-- the soft shadow the nameplate auras use, tinted by dispel school, since a hard
+-- border on a 14 pixel icon left little of the spell art to read. The groups
+-- add up to one row, so a second row never climbs out of the frame.
 function Build.RaidDebuffs(self, count, size)
+	local slots
+	if C.Unitframe.GroupDispelOnly then
+		slots = GroupDebuffSlots(max(1, count - 1), 1)
+	else
+		slots = GroupDebuffSlots(count)
+	end
 	local container = K.CreateAuraContainer(self, {
 		point = { "BOTTOMRIGHT", self.Health, "BOTTOMRIGHT", -2, 2 },
 		size = size,
-		spacing = 2,
+		spacing = RAID_DEBUFF_SPACING,
 		perRow = count,
 		anchorPoint = "BOTTOMRIGHT",
 		growthH = "Left",
 		growthV = "Up",
 		dispelBorder = true,
-		slots = GroupDebuffSlots(count),
+		shadow = true,
+		slots = slots,
 	})
 	self.KKUI_Debuffs = container
 	Track(self, container)

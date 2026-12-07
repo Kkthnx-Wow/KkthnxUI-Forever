@@ -90,12 +90,11 @@ local function NewFakeAura(host, size, harmful, i, shadow)
 	icon:SetPoint("BOTTOMRIGHT", -1, 1)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	icon:SetTexture(FAKE_ICONS[(i - 1) % #FAKE_ICONS + 1])
-	local count = button:CreateFontString(nil, "OVERLAY")
-	K.SetFont(count, 10, K.FontOutlineStyle())
+	-- The same text the live icons get, so a small raid icon previews true.
+	local count = K.AuraIconText(button, size)
 	count:SetPoint("BOTTOMRIGHT", 2, -1)
 	count:SetText(i % 3 == 0 and (i % 5 + 2) or "")
-	local time = button:CreateFontString(nil, "OVERLAY")
-	K.SetFont(time, 10, K.FontOutlineStyle())
+	local time = K.AuraIconText(button, size)
 	time:SetPoint("CENTER", 0, 0)
 	time:SetText(i % 2 == 0 and (i * 7) or "")
 	return button
@@ -128,9 +127,17 @@ local function PreviewContainer(container)
 		local stepX = (size + spacing) * (opts.growthH == "Left" and -1 or 1)
 		local stepY = (size + spacing) * (opts.growthV == "Up" and 1 or -1)
 		local anchor = opts.anchorPoint or "TOPLEFT"
+		-- A centred row is anchored by its middle. Like the live container, a short
+		-- wrapped line starts at the left edge of the full line above it.
+		local lineLength = math_min(count, perRow)
 		for i = 1, count do
 			local fake = NewFakeAura(container, size, harmful, i, opts.shadow)
-			fake:SetPoint(anchor, container, anchor, ((i - 1) % perRow) * stepX, math_floor((i - 1) / perRow) * stepY)
+			local column, line = (i - 1) % perRow, math_floor((i - 1) / perRow)
+			if opts.centred then
+				fake:SetPoint("BOTTOM", container, "BOTTOM", (column - (lineLength - 1) / 2) * (size + spacing), line * stepY)
+			else
+				fake:SetPoint(anchor, container, anchor, column * stepX, line * stepY)
+			end
 			fakes[i] = fake
 		end
 	end
@@ -411,7 +418,12 @@ local function PreviewBoss(frame)
 		health.__kkuiText:SetText(SampleHealthText(health.__kkuiMode, pct))
 	end
 	if frame.Name then
-		frame.Name:SetText(K.FormatName(Pick(FAKE_BOSSES)))
+		local name = K.FormatName(Pick(FAKE_BOSSES))
+		-- With the portrait over the bar the level leads the name, as on a real boss.
+		if frame.__kkuiLevelInName then
+			name = "|cffff2020??|r " .. name
+		end
+		frame.Name:SetText(name)
 	end
 	if frame.LevelText then
 		frame.LevelText:SetText("|cffff2020??|r")
@@ -432,6 +444,9 @@ local function PreviewFrame(frame)
 	if frame.KKUI_Buffs then
 		PreviewContainer(frame.KKUI_Buffs)
 	end
+	if frame.KKUI_CrowdControl then
+		PreviewContainer(frame.KKUI_CrowdControl)
+	end
 	-- Boss frames pick their own cast text below.
 	if frame.style ~= "KkthnxUI_Boss" then
 		PreviewCast(frame.Castbar)
@@ -447,6 +462,9 @@ local function ClearPreview(frame)
 	end
 	if frame.KKUI_Buffs then
 		ClearContainer(frame.KKUI_Buffs)
+	end
+	if frame.KKUI_CrowdControl then
+		ClearContainer(frame.KKUI_CrowdControl)
 	end
 	ClearCast(frame.Castbar)
 	PreviewWatch(frame, false)
