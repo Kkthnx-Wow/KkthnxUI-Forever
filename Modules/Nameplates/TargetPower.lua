@@ -2,10 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Nameplates/TargetPower.lua
 	Purpose:
-		Show the player's class resource (combo points, chi, holy power, and the
-		like) as a segmented bar that follows the current target's nameplate. One
-		bar re-anchors to whichever plate is the target rather than a widget on
-		every plate.
+		Show the player's combo points as a segmented bar that follows the current
+		target's nameplate. One bar re-anchors to whichever plate is the target
+		rather than a widget on every plate.
+
+		Like the game's own combo points on the target frame, the row only shows
+		while the target holds at least one point. An empty row over every enemy
+		you clicked read as a bug.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -15,9 +18,7 @@ local Module = K:GetModule("Nameplates")
 local CreateFrame = CreateFrame
 local floor = math.floor
 local GetComboPoints = GetComboPoints
-local UnitPower = UnitPower
 local UnitPowerMax = UnitPowerMax
-local UnitPowerType = UnitPowerType
 local UnitExists = UnitExists
 local UnitCanAttack = UnitCanAttack
 local IsSecret = K.IsSecret
@@ -36,41 +37,17 @@ local EMPTY = { 0.15, 0.15, 0.15 }
 
 local MAX_SEGMENTS = 10
 local powerType = POWER_BY_CLASS[K.Class]
-local isCombo = K.Class == "ROGUE" or K.Class == "DRUID"
 
--- Fill colour for a non-combo resource, taken from the same power token the
--- unit frame uses so the nameplate and the player frame match. Falls back to the
--- theme accent. Empty on Forever, where combo points are the only resource.
-local POWER_TOKEN = {}
--- The token UNIT_POWER_UPDATE carries for each resource. Every other power the
--- player has (mana, energy, rage) raises the same event, often several times a
+-- The token UNIT_POWER_UPDATE carries for combo points. Every other power the
+-- player has (energy, mana, rage) raises the same event, often several times a
 -- second, and none of it concerns this row.
-local EVENT_TOKEN = {
-	[Enum.PowerType.ComboPoints] = "COMBO_POINTS",
-}
-local eventToken = powerType and EVENT_TOKEN[powerType]
-
-local FILLED = { K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3] }
-local token = powerType and POWER_TOKEN[powerType]
-local tokenColor = token and _G.PowerBarColor and _G.PowerBarColor[token]
-if tokenColor then
-	FILLED = { tokenColor.r, tokenColor.g, tokenColor.b }
-end
+local eventToken = "COMBO_POINTS"
 
 local holder
 
--- Druids only build combo points in cat form, which is the only form that runs
--- on energy. Bear, caster and travel forms get no row.
-local isDruid = K.Class == "DRUID"
-local ENERGY = Enum.PowerType.Energy
-
-local function PowerActive()
-	if not isDruid then
-		return true
-	end
-	local current = UnitPowerType("player")
-	return not IsSecret(current) and current == ENERGY
-end
+-- The target plate the row is anchored to, nil when the target has none or
+-- cannot hold combo points.
+local currentPlate
 
 -- Match the spacing we use elsewhere so our borders clear each other instead of
 -- overlapping (our border extends a few pixels outside each segment).
@@ -112,40 +89,44 @@ local function Layout(count)
 	end
 end
 
+-- Points are counted per target, so a druid who leaves cat form keeps the
+-- points on that target, and the game's target frame keeps showing them. The
+-- row does the same and needs no form check.
 local function Update()
 	if not holder or not powerType then
 		return
 	end
-	-- Forever stores combo points on the target. UnitPower is the player's whole
-	-- pool, which would show points on a mob that holds none.
-	local cur
-	if powerType == Enum.PowerType.ComboPoints then
-		cur = GetComboPoints("player", "target")
-	else
-		cur = UnitPower("player", powerType)
-	end
-	local max = UnitPowerMax("player", powerType)
-	if IsSecret(cur) or IsSecret(max) or not max or max < 1 then
+	if not currentPlate then
 		holder:Hide()
 		return
+	end
+	-- Forever stores combo points on the target. UnitPower is the player's whole
+	-- pool, which would show points on a mob that holds none.
+	local cur = GetComboPoints("player", "target")
+	local max = UnitPowerMax("player", powerType)
+	if IsSecret(cur) or IsSecret(max) or not cur or cur < 1 or not max or max < 1 then
+		holder:Hide()
+		return
+	end
+	if max > MAX_SEGMENTS then
+		max = MAX_SEGMENTS
 	end
 
 	Layout(max)
 	for i = 1, max do
 		local bar = holder.bars[i]
 		if i <= cur then
-			local col = isCombo and (COMBO_COLORS[i] or COMBO_COLORS[#COMBO_COLORS]) or FILLED
+			local col = COMBO_COLORS[i] or COMBO_COLORS[#COMBO_COLORS]
 			bar.Fill:SetVertexColor(col[1], col[2], col[3], 1)
 		else
 			bar.Fill:SetVertexColor(EMPTY[1], EMPTY[2], EMPTY[3], 0.8)
 		end
 	end
+	holder:Show()
 end
 
 -- force is set for a target change. Plates come and go all the time in a crowd,
 -- and those only matter when they move the target onto a different plate.
-local currentPlate
-
 -- leaving is a plate on its way back to the pool. The game can still hand it out
 -- for the target during its own removed event, and the row must not stay on it.
 local function Reanchor(force, leaving)
@@ -158,7 +139,7 @@ local function Reanchor(force, leaving)
 	if IsSecret(attackable) then
 		attackable = false
 	end
-	local plate = attackable and PowerActive() and C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+	local plate = attackable and C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
 	if leaving and plate == leaving then
 		plate = nil
 	end
@@ -173,7 +154,7 @@ local function Reanchor(force, leaving)
 		holder:ClearAllPoints()
 		-- Sit above the name line rather than on top of it.
 		holder:SetPoint("BOTTOM", plate, "TOP", 0, 14)
-		holder:Show()
+		-- Shown by Update only while the target holds a point.
 		Update()
 	else
 		holder:SetParent(UIParent)
@@ -208,10 +189,6 @@ function Module:SetupTargetPower()
 	local watcher = CreateFrame("Frame")
 	watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 	watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
-	if isDruid then
-		-- A shapeshift swaps the power type, which shows or hides the row.
-		watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
-	end
 	watcher:RegisterEvent("PLAYER_TARGET_CHANGED")
 	-- Points can move to another unit without their count changing, and then no
 	-- power event fires.
@@ -221,17 +198,18 @@ function Module:SetupTargetPower()
 	watcher:SetScript("OnEvent", function(_, event, unit, powerToken)
 		if event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" then
 			-- Both events carry the power token. One for another power is skipped.
-			if holder:IsShown() and (not powerToken or not eventToken or powerToken == eventToken) then
+			-- The row is hidden at zero points, so the first point has to reach it.
+			if currentPlate and (not powerToken or powerToken == eventToken) then
 				Update()
 			end
 		elseif event == "COMBO_TARGET_CHANGED" then
-			if holder:IsShown() then
+			if currentPlate then
 				Update()
 			end
 		elseif event == "NAME_PLATE_UNIT_REMOVED" then
 			Reanchor(false, unit and C_NamePlate.GetNamePlateForUnit(unit))
 		else
-			Reanchor(event == "PLAYER_TARGET_CHANGED" or event == "UNIT_DISPLAYPOWER")
+			Reanchor(event == "PLAYER_TARGET_CHANGED")
 		end
 	end)
 
