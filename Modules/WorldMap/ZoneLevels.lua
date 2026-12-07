@@ -8,11 +8,14 @@
 		on Forever, so the ranges live here. Where the game ever has its own data
 		for a zone, its own line wins and ours stays empty.
 
-		Classic zones use their standard level ranges. Zephras Isle and the
-		Riverglades are Forever's own zones and have no standard range, so theirs
-		is the spread of the exploration levels of their sub-areas in the Forever
-		1.60.1.71091 AreaTable. Zones with neither, cities, Moonglade, Mount Hyjal
-		and Shen'dralas, show nothing.
+		Classic zones use their standard level ranges, checked on 2026-12-07
+		against three Forever sources: the exploration levels of each zone's
+		open-world sub-areas in the 1.60.1.71309 AreaTable, mob spawn levels and
+		quest levels. Where two of them moved an end by three levels or more, the
+		AreaTable range is used (Duskwood, Alterac Mountains). Zephras Isle is the
+		1 to 12 Blizzard gives it, the Riverglades its AreaTable spread, and Mount
+		Hyjal and Shen'dralas, which have no AreaTable levels, the levels of their
+		quests. Cities and Moonglade show nothing.
 
 		Nothing of the map is written. A hook on the area label's name text sees
 		each new name, and the range goes in a text of our own under it. Names
@@ -58,10 +61,10 @@ local LEVELS = {
 	[1421] = { 10, 20 }, -- Silverpine Forest
 	[1436] = { 10, 20 }, -- Westfall
 	[1433] = { 15, 25 }, -- Redridge Mountains
-	[1431] = { 18, 30 }, -- Duskwood
+	[1431] = { 19, 30 }, -- Duskwood
 	[1424] = { 20, 30 }, -- Hillsbrad Foothills
 	[1437] = { 20, 30 }, -- Wetlands
-	[1416] = { 30, 40 }, -- Alterac Mountains
+	[1416] = { 27, 39 }, -- Alterac Mountains
 	[1417] = { 30, 40 }, -- Arathi Highlands
 	[1434] = { 30, 45 }, -- Stranglethorn Vale
 	[1418] = { 35, 45 }, -- Badlands
@@ -73,9 +76,11 @@ local LEVELS = {
 	[1422] = { 51, 58 }, -- Western Plaguelands
 	[1423] = { 53, 60 }, -- Eastern Plaguelands
 	[1430] = { 55, 60 }, -- Deadwind Pass
-	-- Forever's own zones, from their sub-areas' exploration levels.
-	[2521] = { 3, 12 }, -- Zephras Isle
+	-- Forever's own zones.
+	[2521] = { 1, 12 }, -- Zephras Isle
 	[2548] = { 36, 44 }, -- Riverglades
+	[2482] = { 55, 60 }, -- Mount Hyjal
+	[2652] = { 38, 45 }, -- Shen'dralas
 }
 
 -- Localized zone name to its uiMapID, built on first use.
