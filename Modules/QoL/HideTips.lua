@@ -96,7 +96,7 @@ local function Drain()
 	-- Hiding a tip runs Blizzard's close callbacks and pool release from our
 	-- code, so in a fight the tips wait for the end of it.
 	if InCombatLockdown() then
-		K.DeferCombat(CloseHelpTips, CloseHelpTips)
+		K.DeferCombat("HideTips", CloseHelpTips)
 	else
 		CloseHelpTips()
 	end

@@ -40,6 +40,7 @@ local UnitGUID = UnitGUID
 local UnitIsDead = UnitIsDead
 local UnitLevel = UnitLevel
 local UnitName = UnitName
+local UnitQuestTrivialLevelRange = UnitQuestTrivialLevelRange
 local find = string.find
 local format = string.format
 local pairs = pairs
@@ -165,6 +166,7 @@ local function FromUnit(unit, source)
 	local mapID, x, y = PlayerSpot()
 	return {
 		source = source,
+		unit = unit,
 		kind = kind,
 		id = id,
 		guid = guid,
@@ -203,8 +205,10 @@ local function Trim(list)
 	local count, oldestKey, oldestTime = 0, nil, nil
 	for key, entry in pairs(list) do
 		count = count + 1
-		if not oldestTime or entry.last < oldestTime then
-			oldestKey, oldestTime = key, entry.last
+		-- Entries saved by an older build could lack last, so read it with a default.
+		local last = entry.last or 0
+		if not oldestTime or last < oldestTime then
+			oldestKey, oldestTime = key, last
 		end
 	end
 	if count > HISTORY_MAX and oldestKey then
@@ -226,7 +230,7 @@ local function Record(s)
 	local now = time()
 	local entry = list[key]
 	if not entry then
-		entry = { first = now, n = 0 }
+		entry = { first = now, last = now, n = 0 }
 		list[key] = entry
 		Trim(list)
 	end
@@ -259,6 +263,40 @@ function Module:RareHistoryFor(mapID)
 	return found
 end
 
+-- Rares and treasures you asked not to be told about again, account wide, keyed
+-- like the history. The value is the name, for the list command.
+local function Ignored()
+	local db = _G.KkthnxUIDB
+	if not db then
+		return nil
+	end
+	db.rareIgnore = db.rareIgnore or {}
+	return db.rareIgnore
+end
+
+function Module:IgnoreRare(s)
+	local list = s and s.id and Ignored()
+	if not list then
+		return
+	end
+	list[Key(s.kind, s.id)] = s.name or "?"
+	K.Print(L["No more alerts for %s. /kk rares unignore brings them all back."], s.name or "?")
+end
+
+-- Grey to you, the way the game greys a quest of that level. Only a sighting
+-- that carries a level can be judged, so a vignette is never skipped for it.
+local function IsGrey(level)
+	if not level or level <= 0 then
+		return false
+	end
+	local range = UnitQuestTrivialLevelRange("player")
+	local mine = UnitLevel("player")
+	if not (Readable(range) and Readable(mine)) then
+		return false
+	end
+	return mine - level > range
+end
+
 -- ---------------------------------------------------------------------------
 -- Decide
 -- ---------------------------------------------------------------------------
@@ -285,6 +323,13 @@ local function Decide(s)
 	if s.dead then
 		return "record", "dead"
 	end
+	local ignored = Ignored()
+	if ignored and ignored[Key(s.kind, s.id)] then
+		return "record", "ignored"
+	end
+	if C.QoL.RareSkipGrey and IsGrey(s.level) then
+		return "record", "grey"
+	end
 	if alertedSpawn[s.guid] then
 		return "record", "spawn alerted"
 	end
@@ -297,7 +342,6 @@ local function Decide(s)
 	end
 	return "alert"
 end
-Module.RareDecide = Decide
 
 local function ChatLink(s)
 	local icon = s.atlas and format("|A:%s:16:16|a ", s.atlas) or ""
@@ -393,11 +437,20 @@ local function TestCard()
 		x = x,
 		y = y,
 	}
+	-- With a creature targeted the card wears its face, to check the portrait.
+	-- No id otherwise, so a right-click on the sample ignores nothing.
+	local guid = UnitGUID("target")
+	local kind, id = ParseGUID(guid)
+	if kind == "rare" then
+		s.unit, s.guid, s.id = "target", guid, id
+		s.name = UnitName("target") or s.name
+	end
 	Module:ShowRareCard(s, { n = 3, first = time() - 7200 })
 end
 
 -- /kk rares lists the newest sightings, /kk rares clear forgets this realm's,
--- /kk rares test shows a sample card.
+-- /kk rares test shows a sample card, /kk rares ignored lists the rares you
+-- right-clicked away and /kk rares unignore turns them all back on.
 function Module:RareCommand(arg)
 	if arg == "test" then
 		TestCard()
@@ -412,6 +465,23 @@ function Module:RareCommand(arg)
 		K.Print(L["Rare history cleared for this realm."])
 		return
 	end
+	if arg == "ignored" or arg == "unignore" then
+		local ignored = Ignored() or {}
+		local names = {}
+		for _, name in pairs(ignored) do
+			names[#names + 1] = name
+		end
+		if arg == "unignore" then
+			wipe(ignored)
+			K.Print(L["Alerts are back on for every ignored rare (%d)."], #names)
+		elseif #names == 0 then
+			K.Print(L["No rares are ignored. Right-click a rare alert card to ignore one."])
+		else
+			table.sort(names)
+			K.Print(L["Ignored rares: %s"], table.concat(names, ", "))
+		end
+		return
+	end
 	local sorted = {}
 	for _, entry in pairs(list) do
 		sorted[#sorted + 1] = entry
@@ -421,7 +491,7 @@ function Module:RareCommand(arg)
 		return
 	end
 	table.sort(sorted, function(a, b)
-		return a.last > b.last
+		return (a.last or 0) > (b.last or 0)
 	end)
 	local now = time()
 	K.Print(format(L["%d rares seen on this realm, newest first:"], #sorted))

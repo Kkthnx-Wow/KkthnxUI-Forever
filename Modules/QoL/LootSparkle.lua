@@ -164,8 +164,6 @@ local ICON_CVARS = {
 }
 local INTERACT_CVAR = "softTargetInteract"
 local KBM_FLAG = Enum.SoftTargetEnableFlags and Enum.SoftTargetEnableFlags.Kbm or 2
-local hintShown = false
-
 local function ApplyInteractIcons()
 	if InCombatLockdown() then
 		K.DeferCombat("InteractIcons", ApplyInteractIcons)
@@ -189,9 +187,10 @@ local function ApplyInteractIcons()
 			end
 		end
 		-- Mouse and keyboard only get the icons once the interact key is on for them.
+		-- Said once, not on every login and reload.
 		local mode = tonumber(GetCVar(INTERACT_CVAR)) or 0
-		if not hintShown and band(mode, KBM_FLAG) == 0 then
-			hintShown = true
+		if not db.interactHintShown and band(mode, KBM_FLAG) == 0 then
+			db.interactHintShown = true
 			K.Print(L["Interact icons show once Enable Interact Key is on in the game's Controls settings."])
 		end
 	elseif db.interactIconsRestore then

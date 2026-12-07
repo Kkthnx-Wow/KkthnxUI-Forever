@@ -20,7 +20,7 @@
 	<Script file="TradeInfo.lua" />
 	<Script file="LootSparkle.lua" />
 	<Script file="CameraDistance.lua" />
-	<Script file="EasyFishing.lua" />
+	<Script file="FishingBar.lua" />
 	<Script file="FastLoot.lua" />
 	<Script file="Reminders.lua" />
 	<Script file="TrainAll.lua" />

@@ -620,6 +620,8 @@ local RETIRED_OPTIONS = {
 		"AutoLogRaidHeroic",
 		"AutoLogRaidFinder",
 		"AutoLogDungeon",
+		-- Double right-click casting was replaced by the Fishing Bar.
+		"EasyFishing",
 	},
 }
 -- Choices taken out of a dropdown. A saved one goes back to the default.
@@ -636,6 +638,7 @@ local RETIRED_SEEN = {
 	"GroupTools.BoardMinutes",
 	"label:Open Group Board",
 	"Chat.MaxLines",
+	"QoL.EasyFishing",
 }
 
 local function DropRetired(db)

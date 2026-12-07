@@ -2,7 +2,7 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/Core.lua
 	Purpose:
-		Small quality of life features, one per file, all off until switched on.
+		Small quality of life features, one per file, most off until switched on.
 		This file owns the module, starts each feature whose toggle is set, and
 		provides the one piece they share: a centre screen alert text.
 
@@ -20,7 +20,6 @@
 			LevelAnnouncer.lua   say how long each level took when you ding
 			LootSparkle.lua      keep the sparkle on lootable quest items
 			CameraDistance.lua   let the camera pull back to the game's farthest setting
-			EasyFishing.lua      double right-click to cast Fishing
 			FastLoot.lua         take all loot at once when auto looting
 			Reminders.lua        clickable icons for missing buffs, enchants, pet and talents
 			TrainAll.lua         a Train All button on class and profession trainers
@@ -32,6 +31,7 @@
 			RareCard.lua         the card RareAlert shows, with waypoint and target buttons
 			BreathWarning.lua    a countdown before drowning or fatigue kills you
 			CancelBuffs.lua      take off listed buffs such as costumes as soon as they land
+			FishingBar.lua       a fishing bar with pole, lure and cast buttons, and louder fishing sounds
 
 		A feature only registers its events when its toggle is on, so a switched
 		off feature costs nothing. Toggles apply on reload.
@@ -188,7 +188,8 @@ local FEATURES = {
 	{ "Reminders", "SetupReminders" },
 	{ "TrainAll", "SetupTrainAll" },
 	{ "QuestLevels", "SetupQuestLevels" },
-	{ "EasyFishing", "SetupEasyFishing" },
+	{ "FishingBar", "SetupFishingBar" },
+	{ "FishingSounds", "SetupFishingSounds" },
 	{ "FlightTimes", "SetupFlightTimes" },
 	{ "CancelBuffs", "SetupCancelBuffs" },
 }
@@ -210,6 +211,9 @@ function Module:OnEnable()
 	end
 	if self.UpdateCameraDistance then
 		self:UpdateCameraDistance()
+	end
+	if self.RestoreFishingSound then
+		self.RestoreFishingSound()
 	end
 end
 

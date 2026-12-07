@@ -28,6 +28,10 @@ local C_VignetteInfo = C_VignetteInfo
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local format = string.format
+local GameTooltip = GameTooltip
+local GameTooltip_Hide = GameTooltip_Hide
+local UnitGUID = UnitGUID
+local SetPortraitTexture = SetPortraitTexture
 local sqrt = math.sqrt
 local time = time
 
@@ -41,7 +45,7 @@ local CLOSE = 20
 -- The tallest the card gets, for its mover. Body rows are about 13px.
 local HEIGHT = PAD + ICON + GAP + 13 + LINE + 13 + GAP + BUTTON_H + PAD
 local TICK = 0.25
-local RARE_ICON = K.MediaFolder .. "Textures\\RareIcon"
+local RARE_ATLAS = "nameplates-icon-rareelite"
 
 local card, targetButton
 local shownFor -- the sighting on the card
@@ -138,6 +142,25 @@ end
 -- ---------------------------------------------------------------------------
 -- Card
 -- ---------------------------------------------------------------------------
+
+-- The creature's portrait while its unit is still the same creature, as from a
+-- nameplate, target or mouseover. A minimap sighting has no unit, and gets the
+-- game's rare elite badge.
+local function SetCardIcon(s)
+	local icon = card.Icon
+	if s.kind ~= "rare" then
+		icon:SetAtlas(s.atlas or "VignetteKill")
+		return
+	end
+	local unit = s.unit
+	local guid = unit and UnitGUID(unit)
+	if guid and K.IsReadable(guid) and guid == s.guid then
+		SetPortraitTexture(icon, unit)
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	else
+		icon:SetAtlas(RARE_ATLAS)
+	end
+end
 
 local function Close()
 	shownFor = nil
@@ -312,6 +335,23 @@ function Module:CreateRareCard()
 
 	card:SetScript("OnUpdate", OnUpdate)
 
+	-- Right-click turns this rare's alerts off for good, /kk rares unignore undoes it.
+	card:SetScript("OnMouseUp", function(_, button)
+		if button == "RightButton" and shownFor then
+			Module:IgnoreRare(shownFor)
+			Close()
+		end
+	end)
+	card:SetScript("OnEnter", function(self)
+		if not (shownFor and shownFor.id) then
+			return
+		end
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM", 0, -4)
+		GameTooltip:SetText(L["Right-click to stop alerts for this one."], 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	card:SetScript("OnLeave", GameTooltip_Hide)
+
 	targetButton = CreateFrame("Button", "KKUI_RareCardTarget", UIParent, "SecureActionButtonTemplate")
 	targetButton:SetFrameStrata("HIGH")
 	targetButton:SetFrameLevel(card:GetFrameLevel() + 20)
@@ -356,12 +396,7 @@ function Module:ShowRareCard(s, entry)
 	end
 	shownFor = s
 
-	if s.kind == "rare" then
-		card.Icon:SetTexture(RARE_ICON)
-		card.Icon:SetTexCoord(0, 1, 0, 1)
-	else
-		card.Icon:SetAtlas(s.atlas or "VignetteKill")
-	end
+	SetCardIcon(s)
 	card.Name:SetText(s.name)
 	card.Kind:SetText(KindText(s))
 	card.Zone:SetText(ZoneName(s.mapID) or "")

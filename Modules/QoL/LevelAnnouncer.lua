@@ -62,8 +62,8 @@ end
 
 local function Send(text)
 	local channel = C.QoL.LevelChannel
-	-- A level up is no key press, so guild chat can still be refused when the
-	-- guild has a linked Discord channel. Group chat goes out from events.
+	-- Chat is locked to addons during encounters, in PvP and in some maps, so
+	-- the line stays in our own chat frame then.
 	if K.ChatLocked() then
 		K.Print(text)
 	elseif channel == "PARTY" and IsInGroup() then
