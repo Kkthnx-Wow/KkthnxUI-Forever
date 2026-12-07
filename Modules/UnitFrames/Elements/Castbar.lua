@@ -427,12 +427,21 @@ function Build.TopCastbar(self, height, side)
 	-- The bar leaves a square-plus-gap for the icon on the portrait side and spans to
 	-- the other edge of the frame, a small gap above the top.
 	local outer = self.PortraitHolder or self
+	-- Above the name and level strips, not on them, or a cast hid who it was.
+	local lift = 0
+	for _, label in ipairs({ self.Name or false, self.LevelText or false }) do
+		local strip = label and label.BG
+		if strip and strip.__kkuiLift and strip.__kkuiLift > lift then
+			lift = strip.__kkuiLift
+		end
+	end
+	local y = lift + Module.GAP
 	if rightSide then
-		cast:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, Module.GAP)
-		cast:SetPoint("BOTTOMRIGHT", outer, "TOPRIGHT", -(height + Module.GAP), Module.GAP)
+		cast:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, y)
+		cast:SetPoint("BOTTOMRIGHT", outer, "TOPRIGHT", -(height + Module.GAP), y)
 	else
-		cast:SetPoint("BOTTOMLEFT", outer, "TOPLEFT", height + Module.GAP, Module.GAP)
-		cast:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", 0, Module.GAP)
+		cast:SetPoint("BOTTOMLEFT", outer, "TOPLEFT", height + Module.GAP, y)
+		cast:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", 0, y)
 	end
 	K.CreateGradientBackground(cast, 0.9)
 	K.CreateBorder(cast)

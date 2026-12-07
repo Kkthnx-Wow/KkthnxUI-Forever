@@ -33,7 +33,6 @@ local C_TooltipInfo = C_TooltipInfo
 local UnitGUID = UnitGUID
 local UnitClassBase = UnitClassBase
 local UnitGroupRolesAssigned = UnitGroupRolesAssigned
-local GetMicroIconForRole = GetMicroIconForRole
 local C_Texture = C_Texture
 local strlower = string.lower
 local strsplit = strsplit
@@ -853,6 +852,12 @@ end
 -- that is what you look for in a crowd. Forever cannot read another player's
 -- spec, so class and group role are all there is. Only redrawn when the unit
 -- or its role changes, this runs on every health event.
+-- Role art matches the group tools tally and the group unit frames.
+local ROLE_ATLAS = {
+	TANK = "icons_16x16_tank",
+	HEALER = "icons_16x16_heal",
+}
+
 local function UpdateClassIcon(self)
 	local icon = self.ClassIcon
 	if not icon then
@@ -885,10 +890,8 @@ local function UpdateClassIcon(self)
 	end
 	icon.__key, icon.__role = guid, role
 
-	local atlas
-	if role == "TANK" or role == "HEALER" then
-		atlas = GetMicroIconForRole(role)
-	else
+	local atlas = ROLE_ATLAS[role]
+	if not atlas then
 		local class = UnitClassBase(unit)
 		atlas = class and not IsSecret(class) and ("classicon-" .. strlower(class))
 	end

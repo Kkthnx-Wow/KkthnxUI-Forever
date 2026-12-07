@@ -178,13 +178,16 @@ K.ConfigDefaults = {
 		Pet = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true, Debuffs = false, Happiness = true, FeedMenu = true },
 		Focus = { Enable = true, Width = 204, Height = 34, PowerHeight = 14, ShowPower = true, Debuffs = true },
 		FocusTarget = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true },
-		Party = { Enable = true, Width = 150, Height = 26, PowerHeight = 10, ShowPower = true, ShowSolo = false, ShowPlayer = true, SortByRole = false, Debuffs = true, DispelHighlight = true, Portrait = true, PortraitStyle = "Default", Castbar = true, RaidStyle = false, Spacing = 24, RoleIcon = true, HealthText = "Default", NameLength = 0, ShowPets = false },
+		Party = { Enable = true, Width = 150, Height = 26, PowerHeight = 10, ShowPower = true, ShowSolo = false, ShowPlayer = true, SortByRole = false, Debuffs = true, DispelHighlight = true, Portrait = true, PortraitStyle = "Default", Castbar = true, RaidStyle = false, Spacing = 6, RoleIcon = true, HealthText = "Default", NameLength = 0, ShowPets = false },
 		-- Height is the health bar, the power bar (PowerHeight) sits below it with a
 		-- PowerGap so the two read as separate bars. PowerMode: All, Mana, Healer, or None.
 		Raid = { Enable = true, Width = 80, Height = 30, PowerHeight = 6, PowerGap = 6, PowerMode = "All", GroupsPerRow = 5, GroupBy = "GROUP", RaidWide = false, SortDirection = "ASC", Orientation = "DOWN_RIGHT", DispelHighlight = true, ShowGroupNumber = true, Debuffs = false, DebuffSize = 16, HealthText = "None", NameLength = 5, SortBy = "INDEX", Spacing = 6, RoleIcon = true },
-		-- Spacing has to clear the frame plus its attached castbar, otherwise the
-		-- bar for boss1 lands on top of boss2's name.
-		Boss = { Enable = true, Width = 150, Height = 24, PowerHeight = 10, ShowPower = true, Spacing = 34, Debuffs = true, Castbar = true, Portrait = true },
+		-- Spacing is the clear gap above each frame's name strip and castbar, the
+		-- layout adds their height itself.
+		Boss = { Enable = true, Width = 150, Height = 24, PowerHeight = 10, ShowPower = true, Spacing = 6, Debuffs = true, Castbar = true, Portrait = true },
+		-- Battleground flag carriers and arena opponents, the target frame look at a
+		-- smaller size. Spacing works as on the boss frames.
+		Arena = { Enable = true, Width = 170, Height = 26, PowerHeight = 10, ShowPower = true, Spacing = 6, Debuffs = true, Castbar = true, Portrait = true, PvPIcon = true },
 
 		Auras = {
 			-- Spacing is the UI's one 6 pixel gap. The frame widths are picked so a
@@ -401,7 +404,7 @@ K.ConfigDefaults = {
 		GearInfo = true, -- red marker for a missing enchant and the gems beside each slot
 		CharacterSlots = true, -- our slot look, quality border and item level on the character and inspect frames
 		SocialColors = true, -- class/difficulty colour the Friends and Who panels
-		MirrorTimers = true, -- breath, fatigue and feign death bars in our style with the seconds left
+		MirrorTimers = true, -- breath, fatigue and feign death bars and the start countdown bar in our style
 		GameMenu = true, -- skin the pause menu and add a KkthnxUI options button
 		ObjectiveTracker = false, -- tidy the quest tracker header/minimise and recolour its bars, off while the scenario tracker taint reports are open
 		ObjectiveTrackerClassColor = true, -- class colour the tracker bars instead of the accent
@@ -675,7 +678,6 @@ K.ConfigDefaults = {
 		WhisperSound = true, -- play a sound on an incoming whisper
 		HistoryPersist = true, -- keep recent player chat across a reload or relog
 		RememberSent = true, -- the edit box arrows reach lines sent in earlier sessions
-		MaxLines = 500, -- lines each chat window keeps, the game's own is 128
 		ShortLines = false, -- "Loot: [item]" and "XP: +120" in place of the full sentences
 		ChannelColorMemory = true, -- keep a channel's colour when its number changes
 		KeywordHighlight = true, -- highlight your name and custom keywords in chat

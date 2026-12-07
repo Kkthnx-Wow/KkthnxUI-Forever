@@ -28,8 +28,8 @@ local RegisterStateDriver = RegisterStateDriver
 local RegisterUnitWatch = RegisterUnitWatch
 local UnregisterUnitWatch = UnregisterUnitWatch
 
--- The standalone frames, by module key. Boss frames live in a numbered list and
--- are handled alongside these.
+-- The standalone frames, by module key. Boss and arena frames live in numbered
+-- lists and are handled alongside these.
 local INDIVIDUAL = { "Player", "Target", "TargetOfTarget", "Pet", "Focus", "FocusTarget" }
 
 -- Header show gates cleared during config mode so the header renders phantom frames
@@ -579,8 +579,8 @@ function Module:EnterConfigMode()
 	for _, key in ipairs(INDIVIDUAL) do
 		ForceFrame(self[key])
 	end
-	if self.Boss then
-		for _, frame in ipairs(self.Boss) do
+	for _, list in ipairs({ self.Boss or false, self.Arena or false }) do
+		for _, frame in ipairs(list or {}) do
 			ForceFrame(frame)
 		end
 	end
@@ -601,8 +601,8 @@ function Module:ExitConfigMode()
 	for _, key in ipairs(INDIVIDUAL) do
 		UnforceFrame(self[key])
 	end
-	if self.Boss then
-		for _, frame in ipairs(self.Boss) do
+	for _, list in ipairs({ self.Boss or false, self.Arena or false }) do
+		for _, frame in ipairs(list or {}) do
 			UnforceFrame(frame)
 		end
 	end

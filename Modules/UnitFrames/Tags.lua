@@ -143,6 +143,20 @@ oUF.Tags.Methods["kkui:name"] = function(unit)
 end
 oUF.Tags.Events["kkui:name"] = "UNIT_NAME_UPDATE"
 
+-- The first name alone, whatever First Name Only says. The small frames have no
+-- room for a surname.
+oUF.Tags.Methods["kkui:firstname"] = function(unit)
+	local name = UnitName(unit)
+	if not name then
+		return ""
+	end
+	if IsSecret(name) then
+		return name
+	end
+	return TrimName(name, C.Unitframe.NameLength or 0, true)
+end
+oUF.Tags.Events["kkui:firstname"] = "UNIT_NAME_UPDATE"
+
 -- Party name with its own length. Zero follows the shared Name Length.
 oUF.Tags.Methods["kkui:nameparty"] = function(unit)
 	local name, surname = UnitName(unit)

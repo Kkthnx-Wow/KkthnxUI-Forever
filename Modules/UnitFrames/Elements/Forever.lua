@@ -70,17 +70,30 @@ end
 -- PvP flag
 -- ---------------------------------------------------------------------------
 
+-- Which settings block holds a frame's PvPIcon switch.
+local PVP_CONFIG = { player = "Player", target = "Target", arena = "Arena" }
+
 -- The faction or free for all badge beside the portrait, on the outer side so it
 -- never covers the frame. oUF picks the art and shows it only while flagged.
-function Build.PvPIndicator(self, side)
-	local cfg = C.Unitframe[self.mystyle == "player" and "Player" or "Target"]
+-- height defaults to 27, the width follows the badge's 24 by 27 shape.
+function Build.PvPIndicator(self, side, height)
+	local cfg = C.Unitframe[PVP_CONFIG[self.mystyle] or "Target"]
 	if cfg and cfg.PvPIcon == false then
 		return
 	end
 
 	local anchor = self.Portrait or self.Health
 	local icon = self:CreateTexture(nil, "OVERLAY")
-	icon:SetSize(26, 26)
+	height = height or 27
+	icon:SetSize(K.Round(height * 24 / 27), height)
+	-- The small faction circles the stock unit frames use, named here so the
+	-- art stays the same whatever the game's style table says. Free for all
+	-- keeps the stock icon, it has no circle. The game's PvP icon helper sizes
+	-- the icon to its atlas unless told not to, so useAtlasSize false keeps the
+	-- size above.
+	icon.hordeAtlas = "UI-HUD-UnitFrame-SmallCircle-Horde"
+	icon.allianceAtlas = "UI-HUD-UnitFrame-SmallCircle-Alliance"
+	icon.useAtlasSize = false
 	if side == "left" then
 		icon:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
 	else

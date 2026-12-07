@@ -858,6 +858,15 @@ function K.SetFont(fontString, size, style)
 	return fontString
 end
 
+-- The height a font string really draws at. At a low UI scale the game raises
+-- small fonts to a floor (every size from 8 to 13 drew at 14 at scale 0.533), so
+-- anything sized around text measures it rather than trusting the asked size.
+function K.DrawnFontSize(fontString)
+	local _, size = fontString:GetFont()
+	local scale = fontString.GetTextScale and fontString:GetTextScale() or 1
+	return floor((size or 12) * scale + 0.5)
+end
+
 -- A font size that fits inside a bar of the given height. Text on a thin bar
 -- otherwise spills over its top and bottom edges. The chosen size still wins
 -- whenever it is the smaller one, so a tall bar keeps the size the user picked.

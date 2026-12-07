@@ -53,8 +53,8 @@ local LEVEL = _G.LEVEL
 -- Faction crest markup, shown inline on the name line in place of the "Horde" /
 -- "Alliance" text line (which we drop).
 local FACTION_ICON = {
-	Horde = "|A:CharacterSelection_Horde_Icon:14:11|a ",
-	Alliance = "|A:CharacterSelection_Alliance_Icon:14:15|a ",
+	Horde = "|A:UI-HUD-UnitFrame-SmallCircle-Horde:14:12|a ",
+	Alliance = "|A:UI-HUD-UnitFrame-SmallCircle-Alliance:14:12|a ",
 }
 
 local ColorText = K.ColorText

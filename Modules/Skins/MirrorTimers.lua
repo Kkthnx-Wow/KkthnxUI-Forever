@@ -4,7 +4,8 @@
 	Purpose:
 		Restyle the game's breath, fatigue and feign death bars to match the rest
 		of the UI: our bar texture, background and border, a colour per timer,
-		the label on the left of the bar and the seconds left on the right.
+		the label on the left of the bar and the seconds left on the right. The
+		battleground and arena start countdown bar gets the same look.
 
 		The bars stay Blizzard's own. The container is an Edit Mode system, so it
 		is left where Edit Mode puts it and is never moved from here, and all the
@@ -86,8 +87,13 @@ local function Style(frame)
 	bar:SetPoint("TOP", frame, "TOP", 0, -2)
 	bar:SetHeight(BAR_HEIGHT)
 	frame:SetHeight(BAR_HEIGHT + 6)
-	K.CreateBackground(bar, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
-	K.CreateBorder(bar)
+	-- Made here and not with K.CreateBackground, which keeps a key on the frame,
+	-- and the border is told to keep off it too.
+	local bg = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
+	bg:SetAllPoints()
+	bg:SetColorTexture(K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
+	K.DisablePixelSnap(bg)
+	K.CreateBorder(bar, nil, nil, true)
 
 	local label = frame.Text
 	if label then
@@ -112,15 +118,63 @@ local function Style(frame)
 	UpdateTime(frame)
 end
 
+-- The battleground and arena start countdown (TimerTracker). Blizzard builds a
+-- bar only when a countdown starts and reuses it after, so each new one is
+-- styled from a post hook. Only the bar's own art is touched, its position,
+-- fades and the big numbers stay Blizzard's.
+local function StyleStartTimer(timer)
+	local bar = timer and timer.bar
+	if not bar or styled[timer] then
+		return
+	end
+	styled[timer] = true
+
+	bar:SetStatusBarTexture(K.GetTexture(C.Unitframe.Texture))
+	local color = K.CastColors.cast
+	bar:SetStatusBarColor(color[1], color[2], color[3])
+	-- The black plate and the castbar frame. The fill is kept.
+	local fill = bar:GetStatusBarTexture()
+	for _, region in ipairs({ bar:GetRegions() }) do
+		if region ~= fill and region:IsObjectType("Texture") then
+			region:SetAlpha(0)
+		end
+	end
+
+	-- Made here and not with K.CreateBackground, which keeps a key on the frame.
+	local bg = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
+	bg:SetAllPoints()
+	bg:SetColorTexture(K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
+	K.DisablePixelSnap(bg)
+	K.CreateBorder(bar, nil, nil, true)
+
+	if bar.timeText then
+		K.SetFont(bar.timeText, 11, K.FontOutlineStyle())
+	end
+end
+
+local function StyleStartTimers(tracker)
+	local list = tracker and tracker.timerList
+	if not list then
+		return
+	end
+	for _, timer in ipairs(list) do
+		StyleStartTimer(timer)
+	end
+end
+
 function Module:OnEnable()
 	if not (C.Skins and C.Skins.MirrorTimers) then
 		return
 	end
 	local container = _G.MirrorTimerContainer
-	if not container or not container.mirrorTimers then
-		return
+	if container and container.mirrorTimers then
+		for _, frame in ipairs(container.mirrorTimers) do
+			Style(frame)
+		end
 	end
-	for _, frame in ipairs(container.mirrorTimers) do
-		Style(frame)
+
+	if _G.TimerTracker and _G.TimerTracker_StartTimerOfType then
+		StyleStartTimers(_G.TimerTracker)
+		hooksecurefunc("TimerTracker_StartTimerOfType", StyleStartTimers)
 	end
 end

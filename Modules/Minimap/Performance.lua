@@ -382,15 +382,16 @@ function Module:CreatePerformance()
 	-- Match the map width so the strip lines up with the other readouts around it,
 	-- and keep the height in step with the text size.
 	local width = C.Minimap.Size or 200
-	local height = (C.Minimap.PerformanceFontSize or 13) + 6
-	perf:SetSize(width, height)
 	perf:RegisterForClicks("LeftButtonUp")
 
 	local text = perf:CreateFontString(nil, "OVERLAY")
 	K.SetFont(text, C.Minimap.PerformanceFontSize or 13, K.FontOutlineStyle())
-	-- Centred rather than filling the button, so the strip below hugs the readout
-	-- instead of stretching the full click area.
-	text:SetPoint("CENTER")
+	-- 2 above and below the text as it really draws, like the zone strip.
+	local height = K.DrawnFontSize(text) + 4
+	perf:SetSize(width, height)
+	-- Two pixels under the strip's top edge, the way the coordinates, the clock
+	-- and the zone name sit on theirs, so every readout around the map lines up.
+	text:SetPoint("TOP", perf, "TOP", 0, -2)
 	perf.Text = text
 	self.performance = perf
 
@@ -402,9 +403,10 @@ function Module:CreatePerformance()
 	shade:Show()
 	perf.Shade = shade
 
-	-- Sits under the map by default, below the coordinate readout, and is movable
-	-- from there like any other piece of the UI.
-	local default = { "TOP", Minimap, "BOTTOM", 0, C.Minimap.ShowCoords and -22 or -6 }
+	-- Sits right under the map by default, the coordinates below it, and is
+	-- movable from there like any other piece of the UI.
+	-- Its strip starts 4 below the map, where the coordinates' strip used to.
+	local default = { "TOP", Minimap, "BOTTOM", 0, -4 }
 	K.CreateMover(perf, "Performance", L["Performance"], default, width, height)
 
 	perf:SetScript("OnClick", CollectGarbage)

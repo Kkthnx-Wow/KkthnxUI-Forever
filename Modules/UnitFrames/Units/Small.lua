@@ -6,9 +6,10 @@
 		the same shape, so one style covers them and looks up its own config by
 		unit token.
 
-		They carry a portrait and a name on the bar. No numbers at this size, the
-		bar itself reads them. The pet reads left-to-right like the player it
-		belongs to, so its portrait sits on the left, the others sit on the right.
+		They follow the bigger frames at a smaller size: name above the health
+		bar, the health value on it and a portrait beside it. The pet reads
+		left-to-right like the player it belongs to, so its portrait sits on the
+		left, the others sit on the right.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -24,18 +25,27 @@ local BY_UNIT = {
 
 Module.Styles.Small = function(self, unit)
 	local cfg = C.Unitframe[BY_UNIT[unit] or "Pet"]
+	-- Text at its real size, see NewText. Without it these drew as big as the
+	-- target frame's.
+	self.__kkuiExactText = true
 
 	Module.EnableInteraction(self, unit)
 
 	Build.Health(self, cfg.Height)
 	Build.Power(self, Module.PowerHeight(cfg))
+	-- The pet and target of target only need to say how hurt they are, so just
+	-- the percentage.
+	Build.HealthText(self, 12, nil, nil, unit == "targettarget" or unit == "pet")
 	Build.Portrait(self, unit == "pet" and "left" or "right")
-	Build.NameCenter(self, 10)
 	Build.Indicators(self, 12)
 	Build.Range(self)
 	if unit == "pet" then
 		Build.PetHappiness(self)
 	end
+
+	-- Name first so it sits directly above health, then the debuffs on top.
+	-- First name only, a surname does not fit at this width.
+	Build.Name(self, 12, "[kkui:namecolor][kkui:firstname]|r[kkui:afkdnd]")
 
 	-- Debuffs on a pet matter (they are yours to dispel), on a target of target
 	-- they are noise, so this stays off unless the config asks for it.

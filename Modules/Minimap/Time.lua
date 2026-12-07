@@ -111,7 +111,9 @@ function Module:CreateClock()
 
 	local clock = CreateFrame("Button", nil, Minimap)
 	clock:SetSize(64, 16)
-	clock:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 4)
+	-- 3 up puts the strip 2 above the map's bottom edge, as the zone strip sits
+	-- 2 below its top.
+	clock:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 3)
 
 	local text = clock:CreateFontString(nil, "OVERLAY")
 	K.SetFont(text, C.Minimap.ClockFontSize or 12, K.FontOutlineStyle())
@@ -128,7 +130,8 @@ function Module:CreateClock()
 	shade.Holder:SetPoint("LEFT", Minimap, "LEFT", 0, 0)
 	shade.Holder:SetPoint("RIGHT", Minimap, "RIGHT", 0, 0)
 	shade.Holder:SetPoint("TOP", text, "TOP", 0, 2)
-	shade.Holder:SetHeight((C.Minimap.ClockFontSize or 12) + 6)
+	-- 2 above and below the text as it really draws, like the zone strip.
+	shade.Holder:SetHeight(K.DrawnFontSize(text) + 4)
 	shade:SetColor(K.StripColor[1], K.StripColor[2], K.StripColor[3], K.GradientAlpha.strip)
 	shade:Show()
 	clock.Shade = shade

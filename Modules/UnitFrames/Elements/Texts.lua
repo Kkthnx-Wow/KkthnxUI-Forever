@@ -27,6 +27,7 @@ local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 
 local SCALE_TO_100 = CurveConstants and CurveConstants.ScaleTo100
 local UnitHealthMissing = UnitHealthMissing
+local floor = math.floor
 
 -- A value centred on a bar sits about a pixel high, the font's line box keeps
 -- room for descenders below the glyphs, and numbers have none. Measured on the
@@ -34,13 +35,43 @@ local UnitHealthMissing = UnitHealthMissing
 -- are set this much lower.
 local BAR_TEXT_NUDGE = -1
 
-local function NewText(parent, size)
+-- At a low UI scale the game draws a font no smaller than a set height on
+-- screen. Measured at scale 0.533 every size from 8 to 13 came back as 14, so
+-- smaller sizes changed nothing. exact shrinks the text back to the asked size
+-- with text scale, which applies after that floor. Only the small frames ask for
+-- it, the bigger ones keep the look they have always had.
+local function NewText(parent, size, exact)
 	local text = parent:CreateFontString(nil, "OVERLAY")
 	K.SetFont(text, size, K.FontOutlineStyle())
 	text:SetWordWrap(false)
+	if exact and size then
+		local _, drawn = text:GetFont()
+		if drawn and drawn > size + 0.5 then
+			text:SetTextScale(size / drawn)
+		end
+	end
 	return text
 end
 Module.NewText = NewText
+
+-- The height a font string really draws at, floor and text scale included.
+local function DrawnSize(text)
+	local _, drawn = text:GetFont()
+	return floor((drawn or 12) * (text:GetTextScale() or 1) + 0.5)
+end
+
+-- How far a GradientLabel strip of this font size stands above its bar, for
+-- layouts worked out before any frame exists (group spacing). Measured on one
+-- spare font string the same way the strips measure themselves.
+local probe
+function Module.StripLift(size)
+	if not probe then
+		probe = UIParent:CreateFontString(nil, "OVERLAY")
+		probe:Hide()
+	end
+	K.SetFont(probe, size or 12, K.FontOutlineStyle())
+	return 1 + DrawnSize(probe) + 6
+end
 
 -- A centered label on a gradient toast strip that spans the anchor's width and
 -- sits just above it. Shared by the name (over the health bar) and the level
@@ -51,14 +82,16 @@ Module.NewText = NewText
 --   size    font size
 --   yOffset gap between the anchor top and the label baseline
 function Module.GradientLabel(self, anchor, size, yOffset)
-	local text = NewText(self, size or 12)
+	local text = NewText(self, size or 12, self.__kkuiExactText)
 	text:SetJustifyH("CENTER")
 
 	-- Our own gradient rather than the AftLevelup-ToastBG atlas, whose violet was
 	-- baked into the art, so it matched nothing else and its colour and alpha could
 	-- not be touched. Two mirrored halves give the same fade out to both edges.
 	local shade = K.CreateTextShade(self, "BACKGROUND", -2)
-	local height = (size or 12) + 6
+	-- Sized from the height the text really draws at, so the name keeps the
+	-- same gap to the bar on every frame whatever size it was asked for.
+	local height = DrawnSize(text) + 6
 	-- The strip starts just clear of the border, so the name sits low on it with
 	-- no wide gap underneath.
 	local bottom = (yOffset or 6) - 5
@@ -85,6 +118,8 @@ function Module.GradientLabel(self, anchor, size, yOffset)
 	-- The holder is what the upward stack anchors to, so hand that over rather than
 	-- the shade table, which is not a region.
 	text.BG = holder
+	-- Where the strip's top ends up above the anchor, for the castbar on top.
+	holder.__kkuiLift = bottom + height
 
 	return text
 end
@@ -143,7 +178,9 @@ local function UpdateHealthText(element, unit, cur)
 	end
 
 	local mode = C.Unitframe.HealthFormat
-	if mode == "Current" then
+	if element.__kkuiPercentOnly then
+		text:SetFormattedText("%d%%", UnitHealthPercent(unit, true, SCALE_TO_100))
+	elseif mode == "Current" then
 		text:SetText(AbbreviateNumbers(cur))
 	elseif mode == "Percent" then
 		local perc = UnitHealthPercent(unit, true, SCALE_TO_100)
@@ -188,12 +225,13 @@ local function UpdatePowerText(element, unit, cur)
 	end
 end
 
--- Health value, centred on the health bar.
-function Build.HealthText(self, size, yOffset, anchor)
+-- Health value, centred on the health bar. percentOnly shows the percentage
+-- alone, full health included, whatever the health format is set to.
+function Build.HealthText(self, size, yOffset, anchor, percentOnly)
 	if C.Unitframe.HealthFormat == "None" then
 		return
 	end
-	local text = NewText(self.Health, size or 12)
+	local text = NewText(self.Health, size or 12, self.__kkuiExactText)
 	if anchor == "RIGHT" then
 		text:SetPoint("RIGHT", self.Health, "RIGHT", -3, yOffset or 0)
 		text:SetJustifyH("RIGHT")
@@ -203,6 +241,7 @@ function Build.HealthText(self, size, yOffset, anchor)
 	end
 
 	self.Health.__kkuiText = text
+	self.Health.__kkuiPercentOnly = percentOnly or nil
 	self.Health.PostUpdate = UpdateHealthText
 	self.HealthValue = text
 	return text
@@ -304,7 +343,14 @@ function Build.PowerText(self, size)
 	if not self.Power or C.Unitframe.PowerFormat == "None" then
 		return
 	end
-	local text = NewText(self.Power, size or 11)
+	size = size or 11
+	-- A thin power bar is shorter than the font floor, so the value spilled over
+	-- its border. There it draws at its real size, like the small frames' text.
+	local text = NewText(self.Power, size, self.__kkuiExactText)
+	local _, drawn = text:GetFont()
+	if drawn and drawn > self.Power:GetHeight() and drawn > size + 0.5 then
+		text:SetTextScale(size / drawn)
+	end
 	text:SetPoint("CENTER", self.Power, "CENTER", 0, BAR_TEXT_NUDGE)
 	text:SetJustifyH("CENTER")
 

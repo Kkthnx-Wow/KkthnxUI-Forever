@@ -191,14 +191,16 @@ end
 -- ---------------------------------------------------------------------------
 -- Default anchors match the original KkthnxUI so an upgrade lands in the same
 -- place. Anchor targets given as strings resolve to a frame spawned earlier.
+-- The companion frames drop 25 below their owner, the 6 gap plus the 19 their
+-- name strip stands above the health bar, so the name clears the frame above.
 
 Module.UnitDefs = {
 	{ unit = "player", key = "Player", style = "Player", mover = "PlayerFrame", point = { "BOTTOM", "UIParent", "BOTTOM", -260, 320 } },
 	{ unit = "target", key = "Target", style = "Target", mover = "TargetFrame", point = { "BOTTOM", "UIParent", "BOTTOM", 260, 320 } },
-	{ unit = "targettarget", key = "TargetOfTarget", style = "Small", mover = "TargetOfTargetFrame", point = { "TOPLEFT", "Target", "BOTTOMRIGHT", 6, -6 } },
-	{ unit = "pet", key = "Pet", style = "Small", mover = "PetFrame", point = { "TOPRIGHT", "Player", "BOTTOMLEFT", -6, -6 } },
+	{ unit = "targettarget", key = "TargetOfTarget", style = "Small", mover = "TargetOfTargetFrame", point = { "TOPLEFT", "Target", "BOTTOMRIGHT", 6, -25 } },
+	{ unit = "pet", key = "Pet", style = "Small", mover = "PetFrame", point = { "TOPRIGHT", "Player", "BOTTOMLEFT", -6, -25 } },
 	{ unit = "focus", key = "Focus", style = "Focus", mover = "FocusFrame", point = { "BOTTOMRIGHT", "Player", "TOPLEFT", -60, 200 } },
-	{ unit = "focustarget", key = "FocusTarget", style = "Small", mover = "FocusTargetFrame", point = { "TOPLEFT", "Focus", "BOTTOMRIGHT", 6, -6 } },
+	{ unit = "focustarget", key = "FocusTarget", style = "Small", mover = "FocusTargetFrame", point = { "TOPLEFT", "Focus", "BOTTOMRIGHT", 6, -25 } },
 }
 
 -- Resolve an anchor token to a real frame.
@@ -250,6 +252,20 @@ function Module:SpawnUnit(def)
 	return frame
 end
 
+-- How far a stacked frame reaches above itself: its name and level strips and,
+-- when on, the castbar over them. Spacing is the gap left clear above that, so
+-- the stacked frames keep the same gap whatever the font draws at.
+function Module.TopReach(cfg, castbarHeight, nameSize)
+	local reach = Module.StripLift(nameSize or 11)
+	if cfg.Portrait then
+		reach = max(reach, Module.StripLift(12))
+	end
+	if castbarHeight and cfg.Castbar and C.Unitframe.Castbar.Enable then
+		reach = reach + Module.GAP + castbarHeight
+	end
+	return reach
+end
+
 function Module:SpawnBoss()
 	local cfg = C.Unitframe.Boss
 	if not cfg or not cfg.Enable then
@@ -259,8 +275,11 @@ function Module:SpawnBoss()
 	oUF:SetActiveStyle("KkthnxUI_Boss")
 
 	local height = Module.TotalHeight(cfg)
+	local reach = Module.TopReach(cfg, 14)
+	local step = cfg.Spacing + reach
+	-- The mover takes in the strips and castbar above the first frame too.
 	local holder = CreateFrame("Frame", "KKUI_BossHolder", UIParent)
-	holder:SetSize(cfg.Width, height * MAX_BOSS_FRAMES + cfg.Spacing * (MAX_BOSS_FRAMES - 1))
+	holder:SetSize(cfg.Width, reach + height * MAX_BOSS_FRAMES + step * (MAX_BOSS_FRAMES - 1))
 	K.CreateMover(holder, "BossFrames", "Boss Frames", { "BOTTOMRIGHT", UIParent, "RIGHT", -560, 140 }, holder:GetWidth(), holder:GetHeight())
 
 	self.Boss = {}
@@ -268,11 +287,43 @@ function Module:SpawnBoss()
 		local frame = oUF:Spawn("boss" .. i, "KKUI_Boss" .. i)
 		frame:SetSize(cfg.Width, height)
 		if i == 1 then
-			frame:SetPoint("TOPRIGHT", holder)
+			frame:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -reach)
 		else
-			frame:SetPoint("TOPRIGHT", self.Boss[i - 1], "BOTTOMRIGHT", 0, -cfg.Spacing)
+			frame:SetPoint("TOPRIGHT", self.Boss[i - 1], "BOTTOMRIGHT", 0, -step)
 		end
 		self.Boss[i] = frame
+	end
+end
+
+-- Enemy frames for arena1 to arena5, battleground flag carriers and arena
+-- opponents. Spawning them is what makes oUF retire the game's own ones.
+local MAX_ARENA_FRAMES = 5
+
+function Module:SpawnArena()
+	local cfg = C.Unitframe.Arena
+	if not cfg or not cfg.Enable then
+		return
+	end
+
+	oUF:SetActiveStyle("KkthnxUI_Arena")
+
+	local height = Module.TotalHeight(cfg)
+	local reach = Module.TopReach(cfg, 14)
+	local step = cfg.Spacing + reach
+	local holder = CreateFrame("Frame", "KKUI_ArenaHolder", UIParent)
+	holder:SetSize(cfg.Width, reach + height * MAX_ARENA_FRAMES + step * (MAX_ARENA_FRAMES - 1))
+	K.CreateMover(holder, "ArenaFrames", "Arena Frames", { "TOPRIGHT", UIParent, "RIGHT", -320, 260 }, holder:GetWidth(), holder:GetHeight())
+
+	self.Arena = {}
+	for i = 1, MAX_ARENA_FRAMES do
+		local frame = oUF:Spawn("arena" .. i, "KKUI_Arena" .. i)
+		frame:SetSize(cfg.Width, height)
+		if i == 1 then
+			frame:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -reach)
+		else
+			frame:SetPoint("TOPRIGHT", self.Arena[i - 1], "BOTTOMRIGHT", 0, -step)
+		end
+		self.Arena[i] = frame
 	end
 end
 
@@ -346,12 +397,12 @@ function Module:SpawnParty()
 	-- debuff row beside each frame has room, and further still when the castbar is on
 	-- so the bar above one frame never reaches the frame above it.
 	-- The spacing setting is the visible gap between frames. The standard party adds
-	-- 12 on top when the castbar is on, which is the bar that hangs above each frame.
+	-- what hangs above each frame, its name and level strips and the castbar.
 	local partySpacing
 	if useRaid then
 		partySpacing = C.Unitframe.Raid.Spacing or Module.GAP
 	else
-		partySpacing = (cfg.Spacing or 24) + (cfg.Castbar and 12 or 0)
+		partySpacing = (cfg.Spacing or Module.GAP) + Module.TopReach(cfg, 16)
 	end
 	-- Every party member is subgroup 1, so GROUP keeps plain index order. Role
 	-- sorting reads UnitGroupRolesAssigned through the header, and the header
@@ -744,6 +795,7 @@ function Module:OnEnable()
 	end
 
 	self:SpawnBoss()
+	self:SpawnArena()
 	self:SpawnParty()
 	self:SpawnRaid()
 
