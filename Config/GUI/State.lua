@@ -225,9 +225,10 @@ function GUI.CountNew(category)
 	return count
 end
 
+-- Counts only what What's New lists, so the login hint and the page agree.
 function GUI.CountNewTotal()
 	local count = 0
-	for _, entry in ipairs(GUI.Index()) do
+	for _, entry in ipairs(GUI.ReleaseEntries()) do
 		if GUI.IsNew(entry.control) then
 			count = count + 1
 		end
@@ -263,19 +264,34 @@ function GUI.MarkAllSeen()
 	end
 end
 
--- Every setting that carries a since tag, newest release first.
+-- The newest release any setting is tagged with. The schema does not change
+-- in a session, so it is worked out once.
+local newestKey
+local function NewestKey()
+	if not newestKey then
+		newestKey = 0
+		for _, entry in ipairs(GUI.Index()) do
+			local key = entry.control.since and GUI.VersionKey(entry.control.since) or 0
+			if key > newestKey then
+				newestKey = key
+			end
+		end
+	end
+	return newestKey
+end
+
+-- The settings tagged with the newest release. Older releases are left out so
+-- the page stays a short list of what this build brought.
 function GUI.ReleaseEntries()
 	local list = {}
+	local newest = NewestKey()
 	for _, entry in ipairs(GUI.Index()) do
-		if entry.control.since then
+		local since = entry.control.since
+		if since and newest > 0 and GUI.VersionKey(since) == newest then
 			list[#list + 1] = entry
 		end
 	end
 	tsort(list, function(a, b)
-		local ka, kb = GUI.VersionKey(a.control.since), GUI.VersionKey(b.control.since)
-		if ka ~= kb then
-			return ka > kb
-		end
 		if a.category.title ~= b.category.title then
 			return a.category.title < b.category.title
 		end

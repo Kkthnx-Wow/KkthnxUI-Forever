@@ -129,7 +129,7 @@ function GUI.CustomPanels.NameplateColors(parent)
 	Refresh = function()
 		local list = C.Nameplate.CustomColors or {}
 		local ids = {}
-		-- Only spell ID keys, a stray string key from a hand edited save would
+		-- Only NPC ID keys, a stray string key from a hand edited save would
 		-- break the sort and with it the whole panel.
 		for id in pairs(list) do
 			if type(id) == "number" then

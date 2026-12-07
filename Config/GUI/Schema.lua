@@ -500,6 +500,7 @@ local function UnitControls(key, opts)
 	end
 	if opts.name then
 		Add({ kind = "check", label = L["Show Name"], path = { "Unitframe", key, "ShowName" }, reload = true, dependsOn = dep })
+		Add({ kind = "check", label = L["Show Level"], path = { "Unitframe", key, "ShowLevel" }, since = "1.1.7", reload = true, dependsOn = dep, tooltip = L["Your level above the portrait, or before your name when the portrait is over the health bar."] })
 	end
 	if opts.classPower then
 		Add({ kind = "check", label = L["Show Class Resource"], path = { "Unitframe", key, "ClassPower" }, reload = true, dependsOn = dep, tooltip = L["Combo points, for rogues and druids in cat form."] })
@@ -515,7 +516,7 @@ local function UnitControls(key, opts)
 		Add({ kind = "check", label = L["Sort By Role"], path = { "Unitframe", key, "SortByRole" }, reload = true, dependsOn = dep, tooltip = L["Order the party tanks, then healers, then damage. Members without an assigned role go last."] })
 	end
 	if opts.dispelHighlight then
-		Add({ kind = "check", label = L["Dispel Highlight"], path = { "Unitframe", key, "DispelHighlight" }, reload = true, dependsOn = dep, tooltip = L["Color the border of any member with a debuff you can dispel."] })
+		Add({ kind = "check", label = L["Dispel Highlight"], path = { "Unitframe", key, "DispelHighlight" }, reload = true, dependsOn = dep, tooltip = L["Color the border of any member with a debuff you can dispel, and wash their health bar in the same color."] })
 	end
 	if opts.groupsPerRow then
 		Add({ kind = "slider", label = L["Groups Per Row"], path = { "Unitframe", key, "GroupsPerRow" }, min = 1, max = 8, step = 1, reload = true, dependsOn = dep, tooltip = L["How many raid groups sit side by side before the next row starts. Each group keeps its own column of five, so a group with open slots leaves them open. With raid-wide sorting it is the number of columns the whole list spreads across."] })
@@ -737,6 +738,13 @@ GUI.schema = {
 				{ text = L["2D Portrait"], value = "2D" },
 				{ text = L["Class Icon"], value = "Class" },
 			}, reload = true, dependsOn = { "Unitframe", "Portrait" } },
+			{ kind = "dropdown", label = L["Portrait Position"], path = { "Unitframe", "PortraitPosition" }, since = "1.1.7", options = {
+				{ text = L["Beside the Frame"], value = "Beside" },
+				{ text = L["Over the Health Bar"], value = "Overlay" },
+			}, reload = true, dependsOn = { "Unitframe", "Portrait" }, tooltip = L["Over the Health Bar fades the 3D model into the bar instead of a box beside it, so frames take less room. The level then shows before the name. A 2D portrait or class icon always keeps its box."] },
+			{ kind = "slider", label = L["Overlay Opacity"], path = { "Unitframe", "PortraitOverlayAlpha" }, min = 0.1, max = 1, step = 0.05, since = "1.1.7", reload = true, dependsOn = { "Unitframe", "Portrait" }, enabledWhen = function()
+				return C.Unitframe.PortraitPosition == "Overlay"
+			end, whenReason = L["Set Portrait Position to Over the Health Bar."], tooltip = L["How strongly the portrait shows on the health bar. Only used when the portrait is over the health bar."] },
 
 			-- Grouped so the list reads in the order you actually think about it:
 			-- the frames you always have up, then the ones tied to a target, then
@@ -1077,7 +1085,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Class Icon on Name-Only Plates"], path = { "Nameplate", "FriendlyClassIcon" }, since = "1.1.2", reload = true, dependsOn = { "Nameplate", "FriendlyNameOnly" }, tooltip = L["A small class icon beside friendly player names. Group members with the tank or healer role show that role's icon instead."] },
 			{ kind = "header", label = L["Threat and Colors"], tab = L["Colors"] },
 			{ kind = "check", label = L["Threat Coloring"], path = { "Nameplate", "ThreatColor" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Tint the plate shadow by your threat when you hold, lose or pull aggro."] },
-			{ kind = "check", label = L["Threat Health Color"], path = { "Nameplate", "ThreatHealthColor" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color enemy health bars on nameplates by your threat, aware of your role, instead of by reaction."] },
+			{ kind = "check", label = L["Threat Health Color"], path = { "Nameplate", "ThreatHealthColor" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color enemy health bars on nameplates by your threat, aware of your role, instead of by reaction. As a tank, mobs held by the other tank in your group show blue instead of red."] },
 			{ kind = "check", label = L["Caster and Melee Colors"], path = { "Nameplate", "RoleColors" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color hostile plates by whether the unit casts or fights up close, so casters stand out. A unit that uses mana counts as a caster."] },
 			{ kind = "color", label = L["Caster Color"], path = { "Nameplate", "CasterColor" }, reload = true, dependsOn = { "Nameplate", "RoleColors" } },
 			{ kind = "color", label = L["Melee Color"], path = { "Nameplate", "MeleeColor" }, reload = true, dependsOn = { "Nameplate", "RoleColors" } },
@@ -1096,19 +1104,23 @@ GUI.schema = {
 			{ kind = "check", label = L["Show Castbar"], path = { "Nameplate", "ShowCastbar" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "slider", label = L["Castbar Height"], path = { "Nameplate", "CastbarHeight" }, min = 8, max = 30, step = 1, reload = true, dependsOn = { "Nameplate", "ShowCastbar" } },
 			{ kind = "check", label = L["Show Interrupter"], path = { "Nameplate", "InterruptName" }, since = "1.1.4", reload = true, dependsOn = { "Nameplate", "ShowCastbar" }, tooltip = L["When a cast is interrupted, its bar shows who did it in their class color and stays up for a moment so you can read it. Shows plain Interrupted when the game does not give the name. A failed cast stays up the same way, as on the game's own castbar."] },
+			{ kind = "check", label = L["Show Cast Target"], path = { "Nameplate", "CastTarget" }, since = "1.1.7", reload = true, dependsOn = { "Nameplate", "ShowCastbar" }, tooltip = L["Show who a cast is aimed at under the castbar, in their class color. Reads You in red when it is aimed at you."] },
 			{ kind = "header", label = L["Debuffs"], tab = L["Quests and Debuffs"] },
 			{ kind = "check", label = L["Show Debuffs"], path = { "Nameplate", "ShowDebuffs" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "check", label = L["Only My Debuffs"], path = { "Nameplate", "OnlyMyDebuffs" }, reload = true, dependsOn = { "Nameplate", "ShowDebuffs" }, tooltip = L["Show only the debuffs you applied yourself, plus other players' crowd control and the shared debuffs below."] },
 			{ kind = "slider", label = L["Debuff Size"], path = { "Nameplate", "AuraSize" }, min = 16, max = 40, step = 1, reload = true, dependsOn = { "Nameplate", "ShowDebuffs" } },
 			{ kind = "slider", label = L["Debuff Spacing"], path = { "Nameplate", "AuraSpacing" }, min = 0, max = 12, step = 1, reload = true, dependsOn = { "Nameplate", "ShowDebuffs" } },
 			{ kind = "slider", label = L["Max Debuffs"], path = { "Nameplate", "MaxAuras" }, min = 1, max = 10, step = 1, reload = true, dependsOn = { "Nameplate", "ShowDebuffs" } },
+			{ kind = "dropdown", label = L["Debuff Alignment"], path = { "Nameplate", "DebuffAlign" }, since = "1.1.7", reload = true, dependsOn = { "Nameplate", "ShowDebuffs" }, options = { { text = L["Left"], value = "Left" }, { text = L["Centered"], value = "Centre" } }, tooltip = L["Where the debuff and buff rows start. Centered grows them out from the middle of the plate."] },
+			{ kind = "dropdown", label = L["Crowd Control Icon"], path = { "Nameplate", "CrowdControlIcon" }, since = "1.1.7", reload = true, dependsOn = { "Nameplate", "ShowDebuffs" }, options = { { text = L["Beside the Plate"], value = "Beside" }, { text = L["Above the Name"], value = "Above" }, { text = L["Off"], value = "Off" } }, tooltip = L["Stuns, fears, sheeps and roots on the unit, from anyone, as one large icon with its timer, so you see at a glance what is holding it. Above the Name keeps room for it over the name, so the debuffs sit higher. Off keeps them in the debuff row."] },
+			{ kind = "slider", label = L["Crowd Control Size"], path = { "Nameplate", "CrowdControlSize" }, min = 20, max = 44, step = 1, since = "1.1.7", reload = true, dependsOn = { "Nameplate", "ShowDebuffs" } },
 			{ kind = "list", entry = "spell", name = "List_NPHiddenDebuffs", label = L["Hidden Debuffs"], path = { "Nameplate", "HiddenDebuffs", K.Class }, since = "1.1.4", dependsOn = { "Nameplate", "ShowDebuffs" }, tooltip = L["Debuffs kept off enemy nameplates, for the ones you never need to watch. Each class keeps its own list."], help = L["Type a spell ID. Works on enemy plates only, the game does not allow it on friendly ones."], apply = function()
 				local np = K:GetModule("Nameplates", true)
 				if np and np.RefreshHiddenDebuffs then
 					np:RefreshHiddenDebuffs()
 				end
 			end },
-			{ kind = "check", label = L["Others' Crowd Control"], path = { "Nameplate", "CrowdControl" }, since = "1.1.4", reload = true, dependsOn = { "Nameplate", "OnlyMyDebuffs" }, tooltip = L["Stuns, fears, sheeps and roots other players put on the unit, shown first in the debuff row. Your own already show."] },
+			{ kind = "check", label = L["Others' Crowd Control"], path = { "Nameplate", "CrowdControl" }, since = "1.1.4", reload = true, dependsOn = { "Nameplate", "OnlyMyDebuffs" }, tooltip = L["Stuns, fears, sheeps and roots other players put on the unit, shown first in the debuff row. Your own already show. Only used when Crowd Control Icon is Off."] },
 			{ kind = "list", entry = "spell", name = "List_NPSharedDebuffs", label = L["Shared Debuffs"], path = { "Nameplate", "SharedDebuffs", K.Class }, since = "1.1.4", dependsOn = { "Nameplate", "OnlyMyDebuffs" }, tooltip = L["Debuffs your group shares, shown from any caster, such as Sunder Armor, curses or Faerie Fire. Each class keeps its own list, starting with its class debuffs."], help = L["Type a spell ID. Works on enemy plates only."], apply = function()
 				local np = K:GetModule("Nameplates", true)
 				if np and np.RefreshSharedDebuffs then
@@ -1433,6 +1445,7 @@ GUI.schema = {
 			{ kind = "slider", label = L["Screen Alert Text Size"], path = { "QoL", "AlertSize" }, min = 14, max = 48, step = 1, apply = ApplyQoL, tooltip = L["Size of the center screen alert text. Drag the alerts from Move UI."] },
 			{ kind = "check", label = L["Rare Alert"], path = { "QoL", "RareAlert" }, reload = true, tooltip = L["Spot rares from the minimap, nameplates, your target and your mouseover, and show a card with where it is, how far, Target and Set Waypoint. An alert in combat waits until the fight ends. Every rare you meet is remembered, see /kk rares and the Rares Seen map pins. Not used inside instances."] },
 			{ kind = "check", label = L["Treasures Too"], path = { "QoL", "RareTreasures" }, since = "1.1.4", dependsOn = { "QoL", "RareAlert" }, tooltip = L["Also alert treasures and other unique objects that show on the minimap."] },
+			{ kind = "check", label = L["Skip Grey Rares"], path = { "QoL", "RareSkipGrey" }, since = "1.1.7", dependsOn = { "QoL", "RareAlert" }, tooltip = L["No alert for a rare that is grey to you, the way a quest of its level would be. It is still remembered and pinned on the map. Right-click any alert card to stop alerts for that rare, /kk rares ignored lists them."] },
 			{ kind = "slider", label = L["Card Duration"], path = { "QoL", "RareCardSeconds" }, since = "1.1.4", min = 5, max = 60, step = 5, dependsOn = { "QoL", "RareAlert" }, tooltip = L["Seconds the rare alert card stays up. It holds while the cursor is on it."] },
 			{ kind = "check", label = L["Rare Alert Sound"], path = { "QoL", "RareAlertSound" }, dependsOn = { "QoL", "RareAlert" } },
 			{ kind = "check", label = L["Rare Alert Chat Link"], path = { "QoL", "RareAlertChat" }, dependsOn = { "QoL", "RareAlert" }, tooltip = L["Print a clickable map link to the creature in chat."] },
@@ -1465,7 +1478,8 @@ GUI.schema = {
 					m:UpdateCameraDistance()
 				end
 			end, tooltip = L["Let the camera zoom out as far as the game's own Max Camera Distance slider allows. Turning this off puts your old setting back."] },
-			{ kind = "check", label = L["Easy Fishing"], path = { "QoL", "EasyFishing" }, since = "1.1.0", reload = true, tooltip = L["Double right-click on the world to cast Fishing. Only out of combat, and not while mounted, swimming, on a flight path or with a creature under the mouse."] },
+			{ kind = "check", label = L["Fishing Bar"], path = { "QoL", "FishingBar" }, since = "1.1.7", reload = true, tooltip = L["Fish and Lure buttons that show while a fishing pole is in your main hand. Lure puts the best lure in your bags on the pole and shows the minutes left on it. Fish has a key binding under Key Bindings, AddOns. Move it in Move UI."] },
+			{ kind = "check", label = L["Fishing Sounds"], path = { "QoL", "FishingSounds" }, since = "1.1.7", reload = true, tooltip = L["While you fish, turn sound effects to full and music and ambience off so the bite splash is easy to hear. Your settings come back shortly after your last cast or when a fight starts."] },
 
 			{ kind = "header", label = L["World"] },
 			{ kind = "check", label = L["Interact Key Icons"], path = { "QoL", "InteractIcons" }, since = "1.1.2", apply = function()
@@ -1568,7 +1582,7 @@ GUI.schema = {
 		title = L["Profiles"],
 		custom = "Profiles",
 	},
-	-- Built by WhatsNew.lua from every control carrying a since tag.
+	-- Built by WhatsNew.lua from the controls tagged with the newest release.
 	{
 		name = "WhatsNew",
 		title = L["What's New"],

@@ -132,6 +132,8 @@ K.ConfigDefaults = {
 		BarBackdrop = true,
 		Portrait = true,
 		PortraitStyle = "3D", -- 3D, 2D, Class
+		PortraitPosition = "Beside", -- Beside the frame, or Overlay faded on the health bar
+		PortraitOverlayAlpha = 0.35,
 		Smooth = true,
 		HealthPrediction = true,
 		RangeFade = true, -- dim units that are out of range
@@ -172,7 +174,7 @@ K.ConfigDefaults = {
 			[8] = { 0.25, 0.72, 0.30 },
 		},
 
-		Player = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = false, Debuffs = true, ClassPower = true, AdditionalPower = true, ShowName = false, PowerTick = true, FiveSecondRule = true, CostPrediction = true, Totems = true, PvPIcon = true },
+		Player = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = false, Debuffs = true, ClassPower = true, AdditionalPower = true, ShowName = false, ShowLevel = true, PowerTick = true, FiveSecondRule = true, CostPrediction = true, Totems = true, PvPIcon = true },
 		Target = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = true, Debuffs = true, PvPIcon = true, Threat = false },
 		TargetOfTarget = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true },
 		Pet = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true, Debuffs = false, Happiness = true, FeedMenu = true },
@@ -350,11 +352,15 @@ K.ConfigDefaults = {
 		ShowCastbar = true,
 		CastbarHeight = 14, -- matches the health bar so a cast does not outweigh it
 		InterruptName = true, -- "Interrupted: Name" on a kicked cast, held a moment so it can be read
+		CastTarget = true, -- who an enemy cast is aimed at, under the castbar
 		ShowDebuffs = true,
 		OnlyMyDebuffs = true,
 		HiddenDebuffs = PerClass(HiddenDebuffsFor), -- per class, spell IDs kept off the debuff row, enemy plates only
 		SharedDebuffs = PerClass(SharedDebuffsFor), -- per class, group debuffs shown from any caster, with Only My Debuffs
 		CrowdControl = true, -- other players' crowd control on the plate, with Only My Debuffs
+		CrowdControlIcon = "Beside", -- crowd control as one large icon: Beside the plate, Above the name, or Off to keep it in the row
+		CrowdControlSize = 30,
+		DebuffAlign = "Left", -- Left, or Centre to grow the debuff and buff rows out from the middle of the plate
 		EnemyBuffs = true, -- enemy buffs your class can remove, in a row above the debuffs
 		TargetHighlight = true,
 		TargetPower = true, -- your class resource on the target's nameplate
@@ -369,7 +375,7 @@ K.ConfigDefaults = {
 		FocusHighlight = false, -- colour your focus's health bar
 		FocusColor = { 0.85, 0.45, 1 },
 		NonTargetAlpha = 1, -- alpha of the other plates while you have a target, 1 is off
-		ExecuteColor = { 0.9, 0.2, 0.2 },
+		ExecuteColor = { 0.6, 0.3, 1 }, -- violet, stands apart from red enemies and yellow neutrals
 		MaxDistance = 60,
 		MaxAuras = 5,
 		AuraSize = 26,
@@ -595,7 +601,7 @@ K.ConfigDefaults = {
 		BattlegroundRelease = false, -- release your spirit on death in a battleground
 	},
 
-	-- Small quality of life features, each off until switched on.
+	-- Small quality of life features, most off until switched on.
 	QoL = {
 		AlertSize = 24, -- text size shared by the centre screen alerts
 		CombatAlert = false, -- +Combat and -Combat text
@@ -610,6 +616,7 @@ K.ConfigDefaults = {
 		RareAlertSound = true, -- play a sound with the rare alert
 		RareAlertChat = true, -- print a map link in chat with the rare alert
 		RareTreasures = false, -- alert treasures too, not only rare creatures
+		RareSkipGrey = false, -- no alert for rares grey to you, they are still remembered
 		RareCardSeconds = 20, -- how long the rare alert card stays up
 		BlockInvites = false, -- turn away group invites from strangers
 		BlockRequests = false, -- also turn away requests to join your group
@@ -620,7 +627,8 @@ K.ConfigDefaults = {
 		LootSparkle = false, -- keep the sparkle on lootable quest items through graphics presets
 		InteractIcons = false, -- the game's interact icons on herbs, ore and objects (Show All)
 		MaxCameraDistance = false, -- raise the camera distance setting to the top of the game's own slider
-		EasyFishing = false, -- double right-click on the world to cast Fishing
+		FishingBar = true, -- Fish and Lure buttons while a fishing pole is equipped
+		FishingSounds = false, -- effects up, music and ambience off while fishing
 		CancelBuffs = false, -- take off listed buffs such as costumes as soon as they land
 		CancelBuffList = "16593, 16595", -- spell IDs, Noggenfogger slow fall and shrink
 		FlightTimes = false, -- time flights, show them on the flight map and count down while flying

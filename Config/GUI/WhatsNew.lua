@@ -2,8 +2,8 @@
 	Addon: KkthnxUI
 	File: Config/GUI/WhatsNew.lua
 	Purpose:
-		The What's New page. Lists every setting that carries a `since` tag, newest
-		release first, with the unseen ones marked NEW. Each row says which page and
+		The What's New page. Lists the settings tagged with the newest release
+		(`since`), with the unseen ones marked NEW. Each row says which page and
 		section the setting lives on and has a Go button that opens that page,
 		scrolls to the setting and lights it up.
 
@@ -15,7 +15,9 @@ local K, L = KkthnxUI[1], KkthnxUI[3]
 
 local GUI = K.GUI
 
+local CreateFrame = CreateFrame
 local ipairs = ipairs
+local math_huge = math.huge
 
 local ACCENT = K.Colors.accent
 local ROW_HEIGHT = 50
@@ -29,7 +31,7 @@ function GUI.CustomPanels.WhatsNew(parent)
 	intro:SetPoint("TOPLEFT", 12, -10)
 	intro:SetPoint("RIGHT", parent, "RIGHT", -150, 0)
 	intro:SetJustifyH("LEFT")
-	intro:SetText(L["Settings added in recent versions. New ones are marked until you open their page."])
+	intro:SetText(L["Settings added in this version. New ones are marked until you open their page."])
 
 	local markAll = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	markAll:SetSize(130, 22)
@@ -72,6 +74,11 @@ function GUI.CustomPanels.WhatsNew(parent)
 		row.go:SetPoint("RIGHT", -8, 0)
 		row.go:SetText(L["Go"])
 		K.SkinButton(row.go)
+		row.go:SetScript("OnClick", function()
+			if row.entry then
+				GUI.JumpTo(row.entry)
+			end
+		end)
 
 		row.new = row:CreateFontString(nil, "OVERLAY")
 		K.SetFont(row.new, 11, "OUTLINE")
@@ -108,6 +115,30 @@ function GUI.CustomPanels.WhatsNew(parent)
 		return fs
 	end
 
+	-- Only rows inside the scroll view are shown. Showing the page with every row
+	-- out cost about 28 ms at 150 rows, nearly all of it rows nobody could see.
+	local scroll = parent:GetParent()
+	local rowCount = 0
+	local function Cull()
+		-- A window drag resizes every page. A hidden one is culled on its next refresh.
+		if not scroll:IsShown() then
+			return
+		end
+		local top = scroll:GetVerticalScroll()
+		local height = scroll:GetHeight()
+		local bottom = height > 0 and top + height or math_huge
+		for i = 1, rowCount do
+			local row = rows[i]
+			local rowTop = -row.y
+			row:SetShown(rowTop + ROW_HEIGHT > top and rowTop < bottom)
+		end
+	end
+	scroll:HookScript("OnVerticalScroll", Cull)
+	scroll:HookScript("OnSizeChanged", Cull)
+
+	-- The page refreshes on every visit and has a row per tagged setting, so a
+	-- row only re-sets what changed since it was last drawn. Index entries are
+	-- cached tables, so the same setting keeps the same entry.
 	function parent.KKUI_Refresh()
 		local entries = GUI.ReleaseEntries()
 		empty:SetShown(#entries == 0)
@@ -126,40 +157,48 @@ function GUI.CustomPanels.WhatsNew(parent)
 				y = y - 24
 			end
 			local row = Row(i)
-			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, y)
-			row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, y)
-			local unseen = GUI.IsNew(entry.control)
-			row.new:SetText(unseen and L["NEW"] or "")
-			row.label:SetText(entry.label)
-			row.label:SetAlpha(unseen and 1 or 0.6)
-			local iconName = GUI.CATEGORY_ICON and GUI.CATEGORY_ICON[entry.category.name]
-			if iconName and K.SetGUIIcon then
-				K.SetGUIIcon(row.icon, iconName)
-				row.chip:Show()
-			elseif entry.category.icon then
-				row.icon:SetTexture(entry.category.icon)
-				row.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
-				row.chip:Show()
-			else
-				row.chip:Hide()
+			if row.y ~= y then
+				row.y = y
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, y)
+				row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, y)
 			end
-			-- Name the section only when it says something the page title does not.
-			local showSection = entry.section and entry.section ~= entry.category.title
-			row.where:SetText(showSection and (entry.category.title .. "  >  " .. entry.section) or entry.category.title)
-			row.go:SetScript("OnClick", function()
-				GUI.JumpTo(entry)
-			end)
-			row:Show()
+			if row.entry ~= entry then
+				row.entry = entry
+				row.unseen = nil
+				row.label:SetText(entry.label)
+				local iconName = GUI.CATEGORY_ICON and GUI.CATEGORY_ICON[entry.category.name]
+				if iconName and K.SetGUIIcon then
+					K.SetGUIIcon(row.icon, iconName)
+					row.chip:Show()
+				elseif entry.category.icon then
+					row.icon:SetTexture(entry.category.icon)
+					row.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
+					row.chip:Show()
+				else
+					row.chip:Hide()
+				end
+				-- Name the section only when it says something the page title does not.
+				local showSection = entry.section and entry.section ~= entry.category.title
+				row.where:SetText(showSection and (entry.category.title .. "  >  " .. entry.section) or entry.category.title)
+			end
+			local unseen = GUI.IsNew(entry.control) and true or false
+			if row.unseen ~= unseen then
+				row.unseen = unseen
+				row.new:SetText(unseen and L["NEW"] or "")
+				row.label:SetAlpha(unseen and 1 or 0.6)
+			end
 			y = y - ROW_HEIGHT
 		end
-		for i = #entries + 1, #rows do
+		rowCount = #entries
+		for i = rowCount + 1, #rows do
 			rows[i]:Hide()
 		end
 		for i = headerCount + 1, #headers do
 			headers[i]:Hide()
 		end
 		parent:SetHeight(-y + 10)
+		Cull()
 	end
 
 	markAll:SetScript("OnClick", function()
