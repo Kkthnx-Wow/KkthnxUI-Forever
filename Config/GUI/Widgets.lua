@@ -532,6 +532,26 @@ function GUI.PlaceRowMarks(widget)
 	local badge = widget.KKUI_NewBadge
 	if badge then
 		badge:ClearAllPoints()
+		-- A slider keeps its value box at the end of the label row. When a long
+		-- label leaves no room there, the tag goes under the bar instead of
+		-- sitting on the box.
+		local box = widget.KKUI_BadgeBox
+		if box then
+			local room = widget:GetWidth() - box:GetWidth() - 8
+			local used = widget.KKUI_LockAnchor:GetStringWidth() + 14 + badge:GetWidth()
+			if lock and lock:IsShown() then
+				used = used + 4 + lock:GetWidth()
+			end
+			if mark then
+				used = used + 4 + mark:GetWidth()
+			end
+			if used > room then
+				-- On the min and max number line, centred, so it stays inside
+				-- the slider's own rows and off the setting below.
+				badge:SetPoint("CENTER", widget.KKUI_BadgeBelow, "BOTTOM", 0, -8)
+				return
+			end
+		end
 		if mark then
 			badge:SetPoint("LEFT", mark, "RIGHT", 10, 0)
 		elseif anchor == lock then
@@ -804,6 +824,15 @@ function GUI.CreateSlider(parent, control)
 	end)
 
 	holder.KKUI_LockAnchor = label
+	-- The NEW tag must not land on the value box, see PlaceRowMarks. The card
+	-- sets the holder's width after building, so the fit is checked again then.
+	holder.KKUI_BadgeBox = valueBox
+	holder.KKUI_BadgeBelow = slider
+	holder:SetScript("OnSizeChanged", function(self)
+		if self.KKUI_NewBadge then
+			GUI.PlaceRowMarks(self)
+		end
+	end)
 	holder.KKUI_SetEnabled = function(enabled)
 		slider:SetEnabled(enabled)
 		valueBox:SetEnabled(enabled)
@@ -1340,7 +1369,14 @@ function GUI.CreateEditBox(parent, control)
 	edit:SetFontObject("ChatFontNormal")
 	edit:SetTextInsets(6, 6, 0, 0)
 	K.SkinEditBox(edit)
-	edit:SetText(GUI.GetValue(control.path) or "")
+
+	-- An edit box scrolls to keep its cursor in view, and SetText leaves the
+	-- cursor at the end, so text longer than the box showed only its tail.
+	local function ShowText(text)
+		edit:SetText(text or "")
+		edit:SetCursorPosition(0)
+	end
+	ShowText(GUI.GetValue(control.path))
 
 	-- Focus loss also lands here, Escape included, so only a real edit applies
 	-- and flags a reload.
@@ -1350,11 +1386,12 @@ function GUI.CreateEditBox(parent, control)
 			GUI.ApplyChange(control, text)
 		end
 		edit:ClearFocus()
+		edit:SetCursorPosition(0)
 	end
 	edit:SetScript("OnEnterPressed", Commit)
 	edit:SetScript("OnEditFocusLost", Commit)
 	edit:SetScript("OnEscapePressed", function()
-		edit:SetText(GUI.GetValue(control.path) or "")
+		ShowText(GUI.GetValue(control.path))
 		edit:ClearFocus()
 	end)
 
@@ -1364,9 +1401,7 @@ function GUI.CreateEditBox(parent, control)
 		edit:SetAlpha(enabled and 1 or 0.4)
 		label:SetAlpha(enabled and 1 or 0.4)
 	end
-	GUI.AttachTooltip(holder, control, function(value)
-		edit:SetText(value or "")
-	end)
+	GUI.AttachTooltip(holder, control, ShowText)
 	GUI.RegisterDependent(holder, control)
 
 	holder.height = 48

@@ -114,6 +114,8 @@ local ANCHOR_PROBES = {
 
 -- Keys this addon writes on purpose, on its own and on Blizzard frames, that
 -- Blizzard never reads. Counted so the output is honest about what was left out.
+-- Binding labels are read by the key binding screen as plain strings, which is
+-- how every addon names its bindings, so they are ours too.
 local function IsOwnNoise(key)
 	if type(key) ~= "string" then
 		return false
@@ -121,6 +123,8 @@ local function IsOwnNoise(key)
 	return key:find("^[Kk][Kk][Uu][Ii]") ~= nil
 		or key:find("^__[Kk][Kk][Uu][Ii]") ~= nil
 		or key:find("^SLASH_KK") ~= nil
+		or key:find("^KkthnxUI") ~= nil
+		or (key:find("^BINDING_") ~= nil and key:find("KK") ~= nil)
 end
 
 local stats
@@ -147,7 +151,9 @@ local function Inspect(t, label, depth, seen, hits)
 					hits[line] = (hits[line] or 0) + 1
 				end
 			end
-			if depth > 0 and keyType == "string" and type(value) == "table" then
+			-- A table under one of our own keys, such as KKUI_Border, is ours
+			-- through and through, so its fields are not walked.
+			if depth > 0 and keyType == "string" and type(value) == "table" and not IsOwnNoise(key) then
 				Inspect(value, label .. "." .. key, depth - 1, seen, hits)
 			end
 		end

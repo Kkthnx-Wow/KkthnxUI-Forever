@@ -34,6 +34,10 @@ local NAV_WIDTH = 170
 -- movers use, so two borders never read as one thick line.
 local GAP = 6
 local NAV_BUTTON_HEIGHT = 30
+-- Page labels end here, or further in while the new-settings dot or count
+-- at -8 is showing, so the two never overlap.
+local NAV_TEXT_RIGHT = -8
+local NAV_TEXT_RIGHT_MARKED = -20
 -- Search and Changed rows shown at most. Rows are pooled, so this only bounds
 -- how many are made.
 local MAX_RESULTS = 60
@@ -459,6 +463,11 @@ local function HookStateButton(btn, paint)
 	end)
 	paint(btn)
 end
+
+-- The setup wizard's step list uses the same look, so both windows read as one UI.
+GUI.SetupStateButton = SetupStateButton
+GUI.PaintStateButton = PaintStateButton
+GUI.HookStateButton = HookStateButton
 
 -- ---------------------------------------------------------------------------
 -- Pages
@@ -992,12 +1001,19 @@ local function BuildWindow()
 	-- One place draws a page button from its state, so hover, press and the open
 	-- page never fight over the same textures. A press also nudges the label down
 	-- a pixel, which a left-aligned label beside an icon needs to read as pushed.
+	local function PlaceNavText(btn)
+		local pressed = btn.KKUI_TextPressed
+		local dx, dy = pressed and 1 or 0, pressed and -1 or 0
+		btn.Text:SetPoint("LEFT", btn.KKUI_TextX + dx, dy)
+		btn.Text:SetPoint("RIGHT", btn.KKUI_TextRight + dx, dy)
+	end
+
 	local function StyleNavButton(btn)
 		PaintStateButton(btn)
 		local pressed = btn.KKUI_Pressed and btn.KKUI_Hover
 		if btn.KKUI_TextPressed ~= pressed then
 			btn.KKUI_TextPressed = pressed
-			btn.Text:SetPoint("LEFT", btn.KKUI_TextX + (pressed and 1 or 0), pressed and -1 or 0)
+			PlaceNavText(btn)
 		end
 	end
 
@@ -1006,12 +1022,20 @@ local function BuildWindow()
 	function GUI.UpdateNav()
 		for name, btn in pairs(buttons) do
 			local category = GUI.categoryByName[name]
+			local marked
 			if name == "WhatsNew" then
 				local total = GUI.CountNewTotal()
-				btn.Count:SetText(total > 0 and total or "")
-				btn.Count:SetShown(total > 0)
+				marked = total > 0
+				btn.Count:SetText(marked and total or "")
+				btn.Count:SetShown(marked)
 			else
-				btn.Dot:SetShown(GUI.CountNew(category) > 0 and name ~= currentName)
+				marked = GUI.CountNew(category) > 0 and name ~= currentName
+				btn.Dot:SetShown(marked)
+			end
+			local right = marked and NAV_TEXT_RIGHT_MARKED or NAV_TEXT_RIGHT
+			if btn.KKUI_TextRight ~= right then
+				btn.KKUI_TextRight = right
+				PlaceNavText(btn)
 			end
 		end
 		for _, info in pairs(pages) do
@@ -1146,7 +1170,14 @@ local function BuildWindow()
 		local text = btn:CreateFontString(nil, "OVERLAY")
 		K.SetFont(text, 12)
 		btn.KKUI_TextX = hasIcon and 34 or 12
+		-- A long title such as Micro Menu and Bag Bar wraps to a second line
+		-- instead of running past the button.
+		btn.KKUI_TextRight = NAV_TEXT_RIGHT
 		text:SetPoint("LEFT", btn.KKUI_TextX, 0)
+		text:SetPoint("RIGHT", NAV_TEXT_RIGHT, 0)
+		text:SetJustifyH("LEFT")
+		text:SetWordWrap(true)
+		text:SetMaxLines(2)
 		text:SetText(category.title)
 		btn.Text = text
 

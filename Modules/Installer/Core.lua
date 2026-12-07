@@ -5,9 +5,9 @@
 		A first-run setup wizard. Six steps walk a new user through the addon,
 		apply the chat and frame layout, and opt into a few system tweaks, then
 		reload. Nothing is changed until the user clicks an apply button, so the
-		defaults stay non-destructive. Completion is stored per install version in
+		defaults stay non-destructive. Completion is stored per character in
 		KkthnxUIDB, so it only pops up once. Re-run any time with /kk install.
-		Built with our own border, gradient, and palette. Retail-safe.
+		Built with our own border, gradient, and palette.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -18,7 +18,9 @@ local ipairs = ipairs
 local next = next
 local pairs = pairs
 local pcall = pcall
+local tonumber = tonumber
 local tostring = tostring
+local abs = math.abs
 local GetRealmName = GetRealmName
 local UnitGUID = UnitGUID
 local UnitName = UnitName
@@ -29,6 +31,7 @@ local GetChatWindowMessages = GetChatWindowMessages
 local GetChatWindowChannels = GetChatWindowChannels
 local InCinematic = InCinematic
 local concat = table.concat
+local floor = math.floor
 local max = math.max
 local min = math.min
 local format = string.format
@@ -42,10 +45,12 @@ local SetCVar = SetCVar
 local InCombatLockdown = InCombatLockdown
 local ReloadUI = ReloadUI
 
+-- The UI's gap between bordered neighbours.
+local GAP = 6
+
 local accent = K.Colors.accent
 local gold = K.Colors.gold
 local silver = K.Colors.silver
-local textColor = K.Colors.text
 
 -- System tweaks offered on the CVars step. Each is opt-in via its checkbox.
 -- Nameplate class colours are not offered here, since our plates follow the
@@ -109,7 +114,27 @@ local function Check(parent, text, checked, size)
 	label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
 	label:SetTextColor(silver[1], silver[2], silver[3])
 	label:SetText(text)
+	cb.label = label
 	return cb
+end
+
+-- A game icon in a small framed square, the same chip the options window puts
+-- beside each page. A full path is drawn whole, a bare icon name is trimmed.
+local function IconChip(parent, icon)
+	local chip = CreateFrame("Frame", nil, parent)
+	chip:SetSize(24, 24)
+	K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
+	K.CreateBorder(chip)
+	local tex = chip:CreateTexture(nil, "ARTWORK")
+	tex:SetPoint("TOPLEFT", 1, -1)
+	tex:SetPoint("BOTTOMRIGHT", -1, 1)
+	if icon:find("\\") then
+		tex:SetTexture(icon)
+	else
+		K.SetGUIIcon(tex, icon)
+	end
+	chip.Icon = tex
+	return chip
 end
 
 -- ---------------------------------------------------------------------------
@@ -119,6 +144,7 @@ end
 local STEPS = {
 	{
 		name = L["Welcome"],
+		icon = K.MediaFolder .. "KkthnxUI_Forever_Icon.tga",
 		build = function(_, panel)
 			local logo = panel:CreateTexture(nil, "ARTWORK")
 			logo:SetSize(48, 48)
@@ -131,24 +157,61 @@ local STEPS = {
 			local ver = Header(panel, 11, K.Version .. " (" .. K.Build .. ")", silver)
 			ver:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
 
-			local body = Body(panel, L["KkthnxUI replaces the default unit frames, action bars, bags, nameplates and more. This setup applies its chat and frame layout and a few game settings. Nothing changes until you press an apply button."])
-			body:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -16)
+			local body = Body(panel, L["This setup applies the chat and frame layout, a border theme and a few game settings. Nothing changes until you press an apply button."])
+			body:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -14)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-		end,
-	},
-	{
-		name = L["Features"],
-		build = function(_, panel)
-			local title = Header(panel, 15, L["Features"], accent)
-			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 
-			local body = Body(panel, L["|cff5C8BCFUnit Frames & Nameplates|r  Class coloured frames with threat, auras and class resources.\n\n|cff5C8BCFAction Bars|r  Eight paged bars plus pet, stance and possess bars, all movable.\n\n|cff5C8BCFBags|r  One bag and one bank window that sort items into categories.\n\n|cff5C8BCFAutomation & Tools|r  Quest automation, duel declining, a movable minimap and an options window."])
-			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
-			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+			-- What the addon replaces, two by two. Each card is a chip, a title and
+			-- a short description, so the page can be read at a glance.
+			local FEATURES = {
+				{ icon = "Achievement_Character_Human_Male", title = L["Frames & Nameplates"], text = L["Class colored frames with threat, auras and class resources."] },
+				{ icon = "INV_Misc_EngGizmos_30", title = L["Action Bars"], text = L["Eight paged bars plus pet, stance and possess bars, all movable."] },
+				{ icon = "INV_Misc_Bag_08", title = L["Bags"], text = L["One bag and one bank window that sort items into categories."] },
+				{ icon = "Trade_Engineering", title = L["Automation & Tools"], text = L["Quest and vendor automation, rare alerts and a movable minimap."] },
+			}
+			local CARD_H = 86
+			local grid = CreateFrame("Frame", nil, panel)
+			grid:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -14)
+			grid:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+			grid:SetHeight(CARD_H * 2 + GAP)
+			local cards = {}
+			for i, feature in ipairs(FEATURES) do
+				local card = CreateFrame("Frame", nil, grid)
+				card:SetHeight(CARD_H)
+				K.CreateBackground(card, K.Colors.raised[1], K.Colors.raised[2], K.Colors.raised[3], 0.6)
+				K.CreateBorder(card)
+
+				local chip = IconChip(card, feature.icon)
+				chip:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -8)
+
+				local name = Header(card, 12, feature.title, accent)
+				name:SetPoint("LEFT", chip, "RIGHT", 8, 0)
+				name:SetPoint("RIGHT", card, "RIGHT", -8, 0)
+				name:SetJustifyH("LEFT")
+				name:SetWordWrap(false)
+
+				local line = Body(card, feature.text)
+				K.SetFont(line, 11, K.FontOutlineStyle())
+				line:SetPoint("TOPLEFT", chip, "BOTTOMLEFT", 0, -6)
+				line:SetPoint("RIGHT", card, "RIGHT", -8, 0)
+				cards[i] = card
+			end
+			-- Two columns sharing the width with the UI's 6px gap. Widths follow the
+			-- grid, which only knows its size once the window has laid out.
+			grid:SetScript("OnSizeChanged", function(self, width)
+				local w = (width - GAP) / 2
+				for i, card in ipairs(cards) do
+					local col, row = (i - 1) % 2, floor((i - 1) / 2)
+					card:ClearAllPoints()
+					card:SetWidth(w)
+					card:SetPoint("TOPLEFT", self, "TOPLEFT", col * (w + GAP), -row * (CARD_H + GAP))
+				end
+			end)
 		end,
 	},
 	{
 		name = L["Chat & Layout"],
+		icon = "INV_Letter_15",
 		build = function(module, panel)
 			local title = Header(panel, 15, L["Chat & Layout"], accent)
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
@@ -224,11 +287,12 @@ local STEPS = {
 	},
 	{
 		name = L["Theme"],
+		icon = "Trade_Engraving",
 		build = function(_, panel)
 			local title = Header(panel, 15, L["Theme"], accent)
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 
-			local body = Body(panel, L["Pick a colour for every border. It changes straight away, and the options window can fine tune it later under General."])
+			local body = Body(panel, L["Pick a color for every border. It changes straight away, and the options window can fine tune it later under General."])
 			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
@@ -242,6 +306,23 @@ local STEPS = {
 			}
 
 			local done = Header(panel, 12, "", gold)
+
+			-- Mark the theme in use when the step opens, as the chat style step
+			-- does, so a player who already picked one sees it. A border color
+			-- set in the options that matches none of these reads as Custom.
+			local function SameColor(a, b)
+				return type(a) == "table" and abs((a[1] or 0) - b[1]) < 0.01 and abs((a[2] or 0) - b[2]) < 0.01 and abs((a[3] or 0) - b[3]) < 0.01
+			end
+			local general = C.General or {}
+			local current = L["Custom"]
+			for _, theme in ipairs(themes) do
+				if theme.gold == (general.ForeverGold == true) and (theme.gold or SameColor(general.BorderColor, theme.color)) then
+					current = theme.label
+					break
+				end
+			end
+			done:SetText(K.ColorText("muted", L["In use:"]) .. " " .. current)
+
 			local last
 			for i, theme in ipairs(themes) do
 				local b = Button(panel, 150, theme.label, function()
@@ -265,6 +346,7 @@ local STEPS = {
 	},
 	{
 		name = L["System Tweaks"],
+		icon = "INV_Misc_Gear_01",
 		build = function(module, panel)
 			local title = Header(panel, 15, L["System Tweaks"], accent)
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
@@ -276,14 +358,29 @@ local STEPS = {
 			-- Rows are one checkbox tall with the UI's standard 6px gap between them.
 			panel.checks = {}
 			local BOX = 24
-			local GAP = 6
 			local top = -14
 			for i, tweak in ipairs(CVAR_TWEAKS) do
 				local cb = Check(panel, tweak.label, false, BOX)
 				cb:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, top - (i - 1) * (BOX + GAP))
 				cb.tweak = tweak
 				panel.checks[i] = cb
+
+				-- Boxes start empty because apply only turns settings on. This note
+				-- says which ones the game already has, so an empty box does not
+				-- read as off.
+				cb.State = cb:CreateFontString(nil, "OVERLAY")
+				K.SetFont(cb.State, 11, K.FontOutlineStyle())
+				cb.State:SetPoint("LEFT", cb.label, "RIGHT", 8, 0)
 			end
+
+			local function RefreshState()
+				for _, cb in ipairs(panel.checks) do
+					local on = tonumber(GetCVar(cb.tweak.cvar)) == cb.tweak.value
+					cb.State:SetText(on and K.ColorText("muted", L["Already on"]) or "")
+				end
+			end
+			RefreshState()
+			panel:SetScript("OnShow", RefreshState)
 
 			local done = Header(panel, 12, "", gold)
 			local apply = Button(panel, 170, L["Apply Selected Tweaks"], function()
@@ -303,6 +400,7 @@ local STEPS = {
 						end
 					end
 				end
+				RefreshState()
 				if picked == 0 then
 					done:SetText(K.ColorText("warning", L["Nothing selected"]))
 				elseif refused > 0 then
@@ -317,6 +415,7 @@ local STEPS = {
 	},
 	{
 		name = L["Finish"],
+		icon = "INV_Misc_ScrollUnrolled01",
 		build = function(_, panel)
 			local title = Header(panel, 15, L["Finish"], accent)
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
@@ -333,7 +432,7 @@ local STEPS = {
 -- ---------------------------------------------------------------------------
 
 local MARGIN = 16
-local SIDEBAR_W = 150
+local SIDEBAR_W = 170
 local NAV_H = 60
 
 function Module:GetPanel(index)
@@ -358,16 +457,24 @@ function Module:ShowStep(index)
 	self:GetPanel(index):Show()
 
 	for i, tab in ipairs(self.frame.tabs) do
-		local on = i == index
-		-- The active step reads in body text on its accent tint. Accent text on
-		-- that tint fell below 4.5:1.
-		local color = on and textColor or silver
-		tab.Text:SetTextColor(color[1], color[2], color[3])
-		tab.Active:SetShown(on)
+		tab.KKUI_Active = i == index
+		K.GUI.PaintStateButton(tab)
 	end
 
-	self.frame.progress:SetValue(index)
-	self.frame.progress.Label:SetFormattedText("%d / %d", index, #STEPS)
+	-- Dots: the open step in the accent, steps already seen in a dim accent,
+	-- the rest in the disabled grey.
+	self.visited[index] = true
+	local dim = K.Colors.disabled
+	for i, dot in ipairs(self.frame.dots) do
+		if i == index then
+			dot:SetColorTexture(accent[1], accent[2], accent[3], 1)
+		elseif self.visited[i] then
+			dot:SetColorTexture(accent[1], accent[2], accent[3], 0.45)
+		else
+			dot:SetColorTexture(dim[1], dim[2], dim[3], 0.6)
+		end
+	end
+	self.frame.stepText:SetFormattedText(L["Step %d of %d"], index, #STEPS)
 
 	self.frame.back:SetEnabled(index > 1)
 	self.frame.back:SetAlpha(index > 1 and 1 or 0.4)
@@ -395,7 +502,7 @@ end
 
 function Module:BuildFrame()
 	local f = CreateFrame("Frame", "KKUI_Installer", UIParent)
-	f:SetSize(600, 440)
+	f:SetSize(660, 460)
 	f:SetPoint("CENTER")
 	f:SetFrameStrata("HIGH")
 	f:EnableMouse(true)
@@ -424,6 +531,7 @@ function Module:BuildFrame()
 	end)
 	self.frame = f
 	self.panels = {}
+	self.visited = {}
 
 	local title = Header(f, 15, K.ColorText("accent", "KkthnxUI") .. "  " .. L["Setup"], nil)
 	title:SetPoint("TOP", f, "TOP", 0, -14)
@@ -444,28 +552,32 @@ function Module:BuildFrame()
 	K.CreateBackground(nav, K.Colors.panel[1], K.Colors.panel[2], K.Colors.panel[3], 0.85)
 	K.CreateBorder(nav)
 
+	-- Step buttons drawn the way the options window draws its page list: the
+	-- same skinned button, icon chip, hover glow and pushed-in open step.
+	local GUI = K.GUI
 	f.tabs = {}
-	local y = -10
+	local TAB_H = 30
 	for i, step in ipairs(STEPS) do
 		local tab = CreateFrame("Button", nil, nav)
-		tab:SetSize(SIDEBAR_W - 12, 30)
-		tab:SetPoint("TOPLEFT", nav, "TOPLEFT", 6, y)
-		tab.Active = tab:CreateTexture(nil, "BACKGROUND")
-		tab.Active:SetAllPoints()
-		tab.Active:SetColorTexture(accent[1], accent[2], accent[3], 0.18)
-		tab.Active:Hide()
-		local hover = tab:CreateTexture(nil, "HIGHLIGHT")
-		hover:SetAllPoints()
-		hover:SetColorTexture(1, 1, 1, K.GradientAlpha.hover)
+		tab:SetSize(SIDEBAR_W - 16, TAB_H)
+		tab:SetPoint("TOPLEFT", nav, "TOPLEFT", 8, -8 - (i - 1) * (TAB_H + GAP))
+		GUI.SetupStateButton(tab)
+
+		local chip = IconChip(tab, step.icon)
+		chip:SetPoint("LEFT", tab, "LEFT", 4, 0)
+
 		tab.Text = tab:CreateFontString(nil, "OVERLAY")
-		K.SetFont(tab.Text, 12, K.FontOutlineStyle())
-		tab.Text:SetPoint("LEFT", tab, "LEFT", 8, 0)
-		tab.Text:SetText(i .. ".  " .. step.name)
+		K.SetFont(tab.Text, 12)
+		tab.Text:SetPoint("LEFT", chip, "RIGHT", 8, 0)
+		tab.Text:SetPoint("RIGHT", tab, "RIGHT", -6, 0)
+		tab.Text:SetJustifyH("LEFT")
+		tab.Text:SetWordWrap(false)
+		tab.Text:SetText(step.name)
+		GUI.HookStateButton(tab, GUI.PaintStateButton)
 		tab:SetScript("OnClick", function()
 			Module:ShowStep(i)
 		end)
 		f.tabs[i] = tab
-		y = y - 34
 	end
 
 	-- Content area to the right of the sidebar.
@@ -476,9 +588,8 @@ function Module:BuildFrame()
 	K.CreateBorder(content)
 	self.content = content
 
-	-- Back / Next along the bottom right (built first so the progress bar can
-	-- anchor to their left edge and never overlap them).
-	f.next = Button(f, 130, L["Next"], function()
+	-- Back / Next along the bottom right.
+	f.next = Button(f, 150, L["Next"], function()
 		if Module.current >= #STEPS then
 			Module:Finish()
 		else
@@ -492,21 +603,21 @@ function Module:BuildFrame()
 	end)
 	f.back:SetPoint("RIGHT", f.next, "LEFT", -6, 0)
 
-	-- Progress bar along the bottom, using the UI's configured statusbar texture.
-	local progress = CreateFrame("StatusBar", nil, f)
-	progress:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 20)
-	progress:SetPoint("RIGHT", f.back, "LEFT", -10, 0)
-	progress:SetHeight(20)
-	progress:SetStatusBarTexture(K.GetTexture(C.Unitframe and C.Unitframe.Texture or "KkthnxUI"))
-	progress:SetStatusBarColor(accent[1], accent[2], accent[3], 0.9)
-	progress:SetMinMaxValues(0, #STEPS)
-	progress:SetValue(1)
-	K.CreateBackground(progress, K.Colors.panel[1], K.Colors.panel[2], K.Colors.panel[3], 0.8)
-	K.CreateBorder(progress)
-	progress.Label = progress:CreateFontString(nil, "OVERLAY")
-	K.SetFont(progress.Label, 11, K.FontOutlineStyle())
-	progress.Label:SetPoint("CENTER")
-	f.progress = progress
+	-- A dot per step along the bottom left, lined up with the buttons, and the
+	-- step count beside them. The step list already names every step, so a
+	-- full progress bar said the same thing twice.
+	local DOT = 10
+	f.dots = {}
+	for i = 1, #STEPS do
+		local dot = f:CreateTexture(nil, "ARTWORK")
+		dot:SetSize(DOT, DOT)
+		dot:SetPoint("LEFT", f, "BOTTOMLEFT", 16 + (i - 1) * (DOT + GAP), 28)
+		f.dots[i] = dot
+	end
+	f.stepText = f:CreateFontString(nil, "OVERLAY")
+	K.SetFont(f.stepText, 11, K.FontOutlineStyle())
+	f.stepText:SetTextColor(silver[1], silver[2], silver[3])
+	f.stepText:SetPoint("LEFT", f.dots[#STEPS], "RIGHT", 10, 0)
 
 	tinsert(UISpecialFrames, "KKUI_Installer")
 end
