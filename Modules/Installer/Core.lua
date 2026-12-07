@@ -2,7 +2,7 @@
 	Addon: KkthnxUI
 	File: Modules/Installer/Core.lua
 	Purpose:
-		A first-run setup wizard. Six steps walk a new user through the addon,
+		A first-run setup wizard. Five steps walk a new user through the addon,
 		apply the chat and frame layout, and opt into a few system tweaks, then
 		reload. Nothing is changed until the user clicks an apply button, so the
 		defaults stay non-destructive. Completion is stored per character in

@@ -40,10 +40,6 @@ local function DB()
 	return root.goldTracker
 end
 
--- Entries were once keyed "FirstName - Realm". Forever first names are not unique,
--- so two characters sharing one overwrote each other's gold. They are keyed by the
--- character key now and carry their full name for the tooltip.
-
 -- First name and surname, the way the game shows a Forever name.
 local function FullName()
 	local first, surname = UnitName("player")
@@ -66,6 +62,9 @@ function Module:CaptureGold()
 	end
 
 	local _, class = UnitClass("player")
+	-- Entries were once keyed "FirstName - Realm". Forever first names are not
+	-- unique, so two characters sharing one overwrote each other's gold. They are
+	-- keyed by the character key now and carry their full name for the tooltip.
 	-- The old entry may hold another character's gold under the same first name,
 	-- so it is dropped rather than moved. That character is written again under its
 	-- own key at its next login.

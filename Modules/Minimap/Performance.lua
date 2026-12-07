@@ -95,12 +95,17 @@ local function Hex(color)
 	return K.RGBToHex(color)
 end
 
--- The colour the fps and ms labels wear, per the config.
+-- The colour the fps and ms labels wear, per the config. The class colour is
+-- copied once, this runs on every refresh.
+local classLabel
 local function LabelColor()
 	local mode = C.Minimap.PerformanceLabelColor
 	if mode == "Class" then
-		local c = K.ClassColor
-		return { c.r or c[1], c.g or c[2], c.b or c[3] }
+		if not classLabel then
+			local c = K.ClassColor
+			classLabel = { c.r or c[1], c.g or c[2], c.b or c[3] }
+		end
+		return classLabel
 	elseif mode == "Custom" then
 		return C.Minimap.PerformanceCustomColor or { 1, 1, 1 }
 	end

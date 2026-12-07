@@ -118,7 +118,7 @@ stds.wow = {
 		"GetSpecialization", "GetSpecializationInfo", "UnitThreatSituation", "GetThreatStatusColor", "UnitChannelInfo",
 		"SetItemButtonTexture", "SetItemButtonCount", "SetItemButtonDesaturated", "CooldownFrame_Set", "BankFrame",
 		"UnitIsAFK", "UnitIsDND", "C_MountJournal", "C_PlayerInfo", "MOUNT", "DUNGEON_SCORE",
-		"UnitGroupRolesAssigned", "FROM", "CancelUnitBuff",
+		"UnitGroupRolesAssigned", "GetPartyAssignment", "UnitQuestTrivialLevelRange", "FROM", "CancelUnitBuff",
 		"GameTimeFrame", "TimeManagerClockButton", "MinimapNorthTag", "AddonCompartmentFrame",
 			"CloseLoot", "GetNumLootItems", "GetLootSlotInfo", "GetLootSlotLink", "LootSlot",
 			"IsFishingLoot", "IsModifiedClick", "HandleModifiedItemClick", "UnitIsDead", "UnitIsFriend",

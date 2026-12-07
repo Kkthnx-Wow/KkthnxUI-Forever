@@ -54,7 +54,9 @@ local badge
 local function CaseInsensitive(word)
 	-- A frontier only works at a letter edge. One in front of [Raid] or after
 	-- LFM! could never be crossed, so such a keyword would never match.
-	local head = find(word, "^[%w\128-\255]") and "%f[%w\192-\223]" or ""
+	-- Every UTF-8 lead byte is in the head set, so a name that starts with a
+	-- three or four byte letter (Chinese, Korean) can still cross it.
+	local head = find(word, "^[%w\128-\255]") and "%f[%w\192-\247]" or ""
 	local tail = find(word, "[%w\128-\255]$") and "%f[^%w\128-\223]" or ""
 	-- Escape the pattern characters first. An unescaped bracket or percent sign in a
 	-- keyword is a malformed pattern, which would throw on every chat line.

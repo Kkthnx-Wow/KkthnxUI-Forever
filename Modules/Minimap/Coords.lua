@@ -92,7 +92,6 @@ function Module:CreateCoords()
 		local x, y = PlayerXY()
 		if x then
 			coords:SetText(K.FormatCoords(x, y))
-			coords:Show()
 		else
 			coords:SetText("")
 		end

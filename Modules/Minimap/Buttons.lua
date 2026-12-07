@@ -274,6 +274,14 @@ function Module:CollectButtons()
 						C_Timer.After(0, Layout)
 					end
 				end)
+				-- SetShown does not go through Show or Hide.
+				hooksecurefunc(child, "SetShown", function(_, shown)
+					if positioning or (not shown) == (ownerHidden[child] == true) then
+						return
+					end
+					ownerHidden[child] = (not shown) or nil
+					C_Timer.After(0, Layout)
+				end)
 				-- Some library buttons yank themselves back to the minimap edge on
 				-- their own events. Re-assert our layout whenever one is moved.
 				hooksecurefunc(child, "SetPoint", function()

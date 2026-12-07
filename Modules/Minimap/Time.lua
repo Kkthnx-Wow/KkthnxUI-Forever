@@ -111,8 +111,8 @@ function Module:CreateClock()
 
 	local clock = CreateFrame("Button", nil, Minimap)
 	clock:SetSize(64, 16)
-	-- 3 up puts the strip 2 above the map's bottom edge, as the zone strip sits
-	-- 2 below its top.
+	-- 3 up puts the strip about 2 above the map's bottom edge, as the zone strip
+	-- sits about 2 below its top.
 	clock:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 3)
 
 	local text = clock:CreateFontString(nil, "OVERLAY")

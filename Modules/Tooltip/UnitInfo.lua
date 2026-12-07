@@ -486,9 +486,12 @@ function Module:SetupUnitInfo()
 			end
 			-- The faction line goes only when the crest replaces it, and the crest
 			-- is only drawn for players, so an NPC keeps its faction line.
+			local _, unit = tt:GetUnit()
+			if unit and IsSecret(unit) then
+				unit = nil
+			end
 			if C.Tooltip.ShowFactionIcon and (text == FACTION_HORDE or text == FACTION_ALLIANCE) then
-				local _, factionUnit = tt:GetUnit()
-				if factionUnit and not IsSecret(factionUnit) and UnitIsPlayer(factionUnit) then
+				if unit and UnitIsPlayer(unit) then
 					return true
 				end
 			end
@@ -499,8 +502,7 @@ function Module:SetupUnitInfo()
 			end
 			-- The creature type on a line of its own, which the level rewrite folds
 			-- into the level line. Pets keep the client's lines untouched.
-			local _, unit = tt:GetUnit()
-			if unit and not IsSecret(unit) and not IsPetUnit(unit) then
+			if unit and not IsPetUnit(unit) then
 				local creature = UnitCreatureType(unit)
 				if creature and not IsSecret(creature) and text == creature then
 					return true

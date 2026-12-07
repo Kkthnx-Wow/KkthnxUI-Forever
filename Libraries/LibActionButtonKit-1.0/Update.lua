@@ -459,8 +459,8 @@ function Update.Flash(button)
 			attacking = api.IsCurrentAction(slot)
 		end
 		local repeating = api.IsAutoRepeatAction(slot)
-		if Kit.repeatOn == false then
-			repeating = false
+		if Kit.repeatOn ~= nil then
+			repeating = Kit.repeatOn
 		end
 		should = (api.IsAttackAction(slot) and attacking) or repeating
 	end

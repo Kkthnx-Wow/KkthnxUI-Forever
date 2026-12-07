@@ -5,7 +5,8 @@
 -- * string.utf8sub(s, i, j)
 -- * string.utf8reverse(s)
 --
--- If utf8data.lua (containing the lower<->upper case mappings) is loaded, these
+-- KkthnxUI does not load utf8data.lua (the lower<->upper case tables, which it
+-- would leave as globals), so these are not defined. With it loaded, these
 -- additional functions are available:
 -- * string.utf8upper(s)
 -- * string.utf8lower(s)

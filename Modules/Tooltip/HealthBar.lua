@@ -4,7 +4,7 @@
 	Purpose:
 		Style the unit tooltip's health bar: our texture and border, anchored just
 		outside the tooltip, with a locked colour (so the unit post-call's class or
-		reaction colour sticks) and a percent value readout.
+		reaction colour sticks) and a current / max readout.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
