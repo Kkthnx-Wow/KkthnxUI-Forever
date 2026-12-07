@@ -856,9 +856,7 @@ function Module:CreateContainer(name, title, bags, perRow)
 	-- Category group manager and delete-cheapest, main bag window only.
 	if name == "KKUI_BagFrame" then
 		-- Keyring toggle, only where the game has a keyring. The keyring window stays
-		-- closed until asked for. This goes through the game's own bag toggle, the same
-		-- call its keyring button makes, so the open state the rest of the bags follow
-		-- stays truthful and the sync below opens or closes our window to match.
+		-- closed until asked for and keeps its own open state, see ToggleKeyring.
 		local anchor = bagToggle
 		if Module.HasKeyring() then
 			local keyring = IconButton("KeyringToggle", nil, nil, L["Keyring"], function()
@@ -917,7 +915,7 @@ function Module:CreateContainer(name, title, bags, perRow)
 	-- box. Its label carries the running junk value so you know what you get.
 	local sell = CreateFrame("Button", name .. "Sell", f)
 	sell:SetSize(110, 20)
-	sell:SetPoint("LEFT", search, "RIGHT", 8, 0)
+	sell:SetPoint("LEFT", search, "RIGHT", 6, 0)
 	sell.Text = sell:CreateFontString(nil, "OVERLAY")
 	K.SetFont(sell.Text, 12, K.FontOutlineStyle())
 	sell.Text:SetPoint("CENTER")
@@ -1186,22 +1184,25 @@ end
 -- what produced the secret value compare in the player frame text and the
 -- forbidden SetPreferredGamepadInteractTarget call on WoW Forever. So every entry
 -- point, the three toggles included, keeps running as Blizzard wrote it and a
--- post hook afterwards opens or closes our window to match whether Blizzard
--- considers any bag open.
+-- post hook afterwards notes whether it opened, closed or toggled the bags, and
+-- our window follows from that, see Follow in HookBlizzard.
 -- Blizzard's own bag frames still open, so its open state stays truthful, but they
 -- are parked under a small clipped frame at zero alpha. A hidden parent would make
 -- IsShown false for them and break that state, which is why they are not hidden.
 local BLIZZARD_ENTRY_POINTS = {
-	"OpenAllBags",
-	"CloseAllBags",
-	"OpenBackpack",
-	"CloseBackpack",
-	"OpenBag",
-	"CloseBag",
-	"ToggleAllBags",
-	"ToggleBackpack",
-	"ToggleBackpack_Combined",
-	"ToggleBag",
+	-- OpenAllBags is how the merchant, mail and bank open the bags. In individual
+	-- bags mode it opens the backpack through ToggleBackpack, which must not be
+	-- taken for a press of the bag key.
+	{ "OpenAllBags", "open", all = true },
+	{ "CloseAllBags", "close" },
+	{ "OpenBackpack", "open" },
+	{ "CloseBackpack", "close" },
+	{ "OpenBag", "open", byID = true },
+	{ "CloseBag", "close", byID = true },
+	{ "ToggleAllBags", "toggle" },
+	{ "ToggleBackpack", "toggle" },
+	{ "ToggleBackpack_Combined", "toggle" },
+	{ "ToggleBag", "toggle", byID = true },
 }
 
 -- Where the stock bag and bank frames are parked, a shown frame one pixel big
@@ -1226,7 +1227,7 @@ function Module:HookBlizzard()
 	local sink = self:GetBlizzardSink()
 
 	-- A frame that holds secure item buttons cannot be reparented in combat, so this
-	-- only runs out of it. The next sync after combat catches anything missed.
+	-- only runs out of it. The next bag call after combat catches anything missed.
 	local function Banish()
 		if InCombatLockdown() then
 			return
@@ -1243,60 +1244,163 @@ function Module:HookBlizzard()
 		end
 	end
 
-	local function Sync()
+	-- Whether Blizzard shows a bag between first and last, read straight off its
+	-- frames. IsBagOpen and IsAnyBagOpen are not called from here because they
+	-- rebuild Blizzard's cached list of bag frames when it was marked stale, and
+	-- built from our hook that list is tainted. Blizzard then reads it while
+	-- closing all windows on a zone change and the rest of that loading handler
+	-- runs tainted, which started the battleground chat filter tainted and gave
+	-- the "iterate a table that cannot be accessed" storm in battlegrounds.
+	local function BlizzardShowsBag(first, last)
+		local combined = _G.ContainerFrameCombinedBags
+		if combined and combined:IsShown() and first <= 0 then
+			return true
+		end
+		for i = 1, _G.NUM_CONTAINER_FRAMES or 13 do
+			local frame = _G["ContainerFrame" .. i]
+			if frame and frame:IsShown() then
+				local id = frame:GetID()
+				if id >= first and id <= last then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	-- Our code never calls a Blizzard bag function, not even to keep the two in
+	-- step. Called from our code each one runs tainted, can build that cached list
+	-- of bag frames tainted, and runs the stock frames' show and hide handlers
+	-- tainted. So the two can drift apart. Our close button and the bank open or
+	-- close our window alone, and Blizzard's parked bags keep their own state.
+	--
+	-- What one key press meant is only known once all its calls have run.
+	-- ToggleAllBags closes and reopens bags through the hooked CloseBag and
+	-- OpenBag, and ToggleBackpack runs the hooked ToggleBackpack_Combined. So the
+	-- hooks only note what kind of call came in and the window follows once, on
+	-- the next frame.
+	local toggled, opened, openedAll, closed, closedAll, pending
+	-- Our window is open while Blizzard's bags are not, after a press flipped it
+	-- open over drifted state. A window that opens and then closes the stock bags,
+	-- the merchant, the bank or a bag swap, must not take ours with it then. Only
+	-- a close of everything (Escape, a zone change, a full screen panel) does.
+	local independent = false
+	-- Blizzard's state when our window last followed it. Blizzard only changes
+	-- through the hooked calls, so this is also its state when a burst begins.
+	local blizzardWas = BlizzardShowsBag(0, REAGENT_BAG)
+
+	local function Follow()
+		pending = false
 		Banish()
-		if not (_G.IsBagOpen and self.BagFrame) then
-			return
-		end
+		local wasToggled, wasOpened, wasOpenedAll, wasClosed, wasClosedAll = toggled, opened, openedAll, closed, closedAll
+		toggled, opened, openedAll, closed, closedAll = false, false, false, false, false
+		local press = wasToggled and not wasOpenedAll
+
 		-- The keyring is not followed here, see ToggleKeyring.
-		local wanted = false
-		for _, bag in ipairs(self.BagIDs) do
-			if _G.IsBagOpen(bag) then
-				wanted = true
-				break
+		local blizzard = BlizzardShowsBag(0, REAGENT_BAG)
+		local frame = self.BagFrame
+		if frame then
+			local shown = frame:IsShown() and true or false
+			local wanted
+			if press and shown ~= blizzardWas then
+				-- The two had drifted apart, so a press flips our window. Following
+				-- Blizzard here would make the press after our close button only
+				-- close the hidden stock bags and look like it did nothing.
+				wanted = not shown
+				independent = wanted and not blizzard
+			elseif press or (wasOpened and wasClosed and not wasOpenedAll) then
+				wanted = blizzard
+				independent = false
+			elseif wasOpened then
+				-- A window that opens the bags, the merchant or the mail, finds the
+				-- stock bags already open after our close button and leaves them, so
+				-- an open call shows ours whenever Blizzard's are shown.
+				wanted = blizzard or shown
+				independent = wanted and (independent or not blizzard)
+			else
+				-- A close call that Blizzard turned down, a window that did not open
+				-- the bags, leaves ours alone too, and so does any close but a close
+				-- of everything while ours is open on its own.
+				wanted = shown and (blizzard or (independent and not wasClosedAll))
+			end
+			if not wanted then
+				independent = false
+			end
+			if wanted ~= shown then
+				if wanted then
+					self:OpenBags()
+				else
+					self:CloseBags()
+				end
 			end
 		end
-		if wanted ~= (self.BagFrame:IsShown() and true or false) then
-			if wanted then
-				self:OpenBags()
-			else
-				self:CloseBags()
-			end
+		blizzardWas = blizzard
+	end
+
+	local function Note(kind, all)
+		if all and kind == "open" then
+			openedAll = true
+		elseif all then
+			closedAll = true
+		end
+		if kind == "toggle" then
+			toggled = true
+		elseif kind == "open" then
+			opened = true
+		else
+			closed = true
+		end
+		if not pending then
+			pending = true
+			C_Timer.After(0, Follow)
 		end
 	end
 
 	Banish()
 
-	for _, name in ipairs(BLIZZARD_ENTRY_POINTS) do
+	for _, entry in ipairs(BLIZZARD_ENTRY_POINTS) do
+		local name, kind = entry[1], entry[2]
 		if type(_G[name]) == "function" then
-			hooksecurefunc(name, Sync)
+			hooksecurefunc(name, function(id)
+				-- The single bag calls also carry the keyring, which has its own
+				-- window and must not count as a press of the bag key.
+				if entry.byID and id == KEYRING_BAG then
+					return
+				end
+				-- CloseAllBags with no window is a close of everything, a window
+				-- passes itself and only closes bags it opened.
+				Note(kind, entry.all or (name == "CloseAllBags" and id == nil))
+			end)
 		end
 	end
 
-	-- Our window can be opened or closed without Blizzard knowing (the close button,
-	-- the bank). Carry that over so the next key press toggles both from the same
-	-- state. This runs from our own handlers, never from inside Blizzard's, and it
-	-- is skipped in combat where its bag frames cannot be shown or hidden.
+	-- Taking a bag out or swapping one can close a stock bag frame by a path no
+	-- hook sees, which leaves blizzardWas stale and the next key press would be
+	-- read as drift. Read it again a frame later, unless a burst is about to.
+	local watcher = CreateFrame("Frame")
+	watcher:RegisterEvent("BAG_CLOSED")
+	watcher:RegisterEvent("BAG_CONTAINER_UPDATE")
+	local function Reread()
+		if not pending then
+			blizzardWas = BlizzardShowsBag(0, REAGENT_BAG)
+		end
+	end
+	watcher:SetScript("OnEvent", function()
+		C_Timer.After(0, Reread)
+	end)
+
+	-- Escape closes our window itself, so with Blizzard's bags already closed it
+	-- still counts as handled instead of opening the game menu. The game hides
+	-- these frames inside a protected step, which keeps that from spreading.
 	if self.BagFrame then
-		-- Closed bag by bag, the way Blizzard's own close button does, not through
-		-- CloseAllBags. That one also clears the record of which window opened the
-		-- bags, and a value our code wrote there would then be read by the merchant,
-		-- mail and bank windows as they open, tainting their show handlers.
+		tinsert(UISpecialFrames, "KKUI_BagFrame")
+		-- The reagent and keyring windows are companions of this one, so they go
+		-- whenever it does, however it was closed.
 		self.BagFrame:HookScript("OnHide", function()
-			if not InCombatLockdown() and _G.IsAnyBagOpen and _G.IsAnyBagOpen() then
-				_G.CloseBackpack()
-				for bag = 1, _G.NUM_TOTAL_BAG_FRAMES or 0 do
-					_G.CloseBag(bag)
-				end
-				if Module.HasKeyring() then
-					_G.CloseBag(KEYRING_BAG)
-				end
+			if self.ReagentFrame then
+				self.ReagentFrame:Hide()
 			end
-		end)
-		self.BagFrame:HookScript("OnShow", function()
-			if not InCombatLockdown() and _G.IsAnyBagOpen and _G.OpenAllBags and not _G.IsAnyBagOpen() then
-				_G.OpenAllBags()
-			end
+			self:CloseKeyring()
 		end)
 	end
 

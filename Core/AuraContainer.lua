@@ -319,7 +319,9 @@ local function MakeInitializer(opts)
 		if opts.shadow then
 			LightShadow(skin, 3)
 		else
-			K.CreateBorder(skin)
+			-- Marked as an aura border so no colour is set on it while the client
+			-- locks aura buttons against addon code (secret auras, PvP).
+			K.CreateBorder(skin, nil, nil, nil, true)
 		end
 
 		if mark then

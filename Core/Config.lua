@@ -606,7 +606,8 @@ local RETIRED_OPTIONS = {
 	GroupTools = { "BoardEnable", "BoardSharedChannels", "BoardMinutes" },
 	Automation = { "DeclinePetDuels" },
 	-- Whispers are already sticky in the stock chat, so the option did nothing.
-	Chat = { "StickyWhisper" },
+	-- MaxLines resized the chat buffer, which broke the battleground chat filter.
+	Chat = { "StickyWhisper", "MaxLines" },
 	QoL = {
 		"HideBossBanner",
 		"Crosshair",
@@ -634,6 +635,7 @@ local RETIRED_SEEN = {
 	"GroupTools.BoardSharedChannels",
 	"GroupTools.BoardMinutes",
 	"label:Open Group Board",
+	"Chat.MaxLines",
 }
 
 local function DropRetired(db)

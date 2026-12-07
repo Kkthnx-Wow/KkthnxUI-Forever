@@ -7,10 +7,15 @@
 		Sent lines are remembered across logins, so the up and down arrows in the
 		edit box reach back into the last session. Secure commands are never kept.
 
-		Every chat window keeps a chosen number of lines instead of the game's 128.
+		/find and a word lists the matching lines of the chat window you are
+		looking at in the copy window.
 
-		/cls and /clearchat empty the chat window you are looking at, /clsall and
-		/clearallchat empty every window.
+		The longer scrollback option and /cls were removed. SetMaxLines and
+		Clear called from addon code replace the chat window's line list under the
+		addon's taint. Blizzard's battleground join and leave summary then prints
+		into that list from its OnUpdate, turns tainted, and fails every frame when
+		it next walks its player table, which spammed "players have joined the
+		battle" and the "iterate a table" error.
 
 		Loot, money, currency and experience lines can be shortened, for example
 		"Loot: [Linen Cloth] x2" in place of the full sentence. The patterns are
@@ -150,44 +155,10 @@ local function ForgetSentLines()
 end
 
 -- ---------------------------------------------------------------------------
--- Scrollback and clearing
+-- Finding lines
 -- ---------------------------------------------------------------------------
 
-local function SetupScrollback()
-	local lines = C.Chat.MaxLines
-	if type(lines) ~= "number" or lines < 128 then
-		return
-	end
-	for i = 1, NUM_FRAMES do
-		local frame = _G["ChatFrame" .. i]
-		if frame and frame.SetMaxLines and frame:GetMaxLines() ~= lines then
-			frame:SetMaxLines(lines)
-		end
-	end
-end
-
-local function ClearChat(all)
-	if all then
-		for i = 1, NUM_FRAMES do
-			local frame = _G["ChatFrame" .. i]
-			if frame and frame.Clear then
-				frame:Clear()
-			end
-		end
-		return
-	end
-	local frame = _G.SELECTED_CHAT_FRAME or _G.DEFAULT_CHAT_FRAME
-	if frame and frame.Clear then
-		frame:Clear()
-	end
-end
-
-local function SetupClearCommands()
-	_G.SLASH_KKUI_CLEARCHAT1 = "/cls"
-	_G.SLASH_KKUI_CLEARCHAT2 = "/clearchat"
-	_G.SlashCmdList.KKUI_CLEARCHAT = function()
-		ClearChat(false)
-	end
+local function SetupFindCommand()
 	-- /find words: the lines in the window you are looking at that contain them,
 	-- in the copy window, where they can be read, scrolled and copied.
 	_G.SLASH_KKUI_FINDCHAT1 = "/find"
@@ -198,12 +169,6 @@ local function SetupClearCommands()
 			return
 		end
 		Module:CopyChat(nil, msg)
-	end
-
-	_G.SLASH_KKUI_CLEARALLCHAT1 = "/clsall"
-	_G.SLASH_KKUI_CLEARALLCHAT2 = "/clearallchat"
-	_G.SlashCmdList.KKUI_CLEARALLCHAT = function()
-		ClearChat(true)
 	end
 end
 
@@ -621,10 +586,7 @@ end
 -- ---------------------------------------------------------------------------
 
 function Module:SetupExtras()
-	SetupClearCommands()
-	if C.Chat.MaxLines then
-		SetupScrollback()
-	end
+	SetupFindCommand()
 	if C.Chat.RememberSent then
 		SetupSentMemory()
 	else

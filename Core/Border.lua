@@ -15,6 +15,7 @@ local error = error
 local setmetatable = setmetatable
 local hooksecurefunc = hooksecurefunc
 local IsSecret = K.IsSecret
+local C_Secrets = _G.C_Secrets
 
 local BORDER_KEY = "KKUI_Border"
 
@@ -209,10 +210,40 @@ function Border:SetSize(size)
 	OnResize(self.__parent)
 end
 
+-- Whether auras are secret right now. Unknown (API missing or a secret
+-- answer) counts as secret, the safe side.
+local function AurasSecret()
+	if not (C_Secrets and C_Secrets.ShouldAurasBeSecret) then
+		return true
+	end
+	local secret = C_Secrets.ShouldAurasBeSecret()
+	return IsSecret(secret) or secret ~= false
+end
+
+-- Whether tainted code may not colour this border now. Two cases:
+-- a frame the client made forbidden (widget tooltips in battlegrounds), and
+-- an aura button the client locks against tainted code while auras are
+-- secret (DenyTaintedAccessWhenAurasAreSecret, PvP). Neither shows up on
+-- the border's own textures, whose IsForbidden stays false, so the owning
+-- frame and the aura mark set by the aura skin are asked instead.
+local function IsLocked(border)
+	local parent = border.__parent
+	if parent and parent.IsForbidden and parent:IsForbidden() then
+		return true
+	end
+	if border.TOPLEFT:IsForbidden() then
+		return true
+	end
+	local constrained = border.__aura
+	if not constrained and parent and parent.HasAccessConstraints then
+		local value = parent:HasAccessConstraints()
+		constrained = IsSecret(value) or value
+	end
+	return constrained and AurasSecret() or false
+end
+
 function Border:SetVertexColor(r, g, b, a)
-	-- A border on a frame the client later marks forbidden (widget tooltips in
-	-- battlegrounds) owns forbidden textures that tainted code may not colour.
-	if self.TOPLEFT:IsForbidden() then
+	if IsLocked(self) then
 		return
 	end
 	self.TOPLEFT:SetVertexColor(r, g, b, a)
@@ -255,7 +286,7 @@ end
 -- Factory
 -- ---------------------------------------------------------------------------
 
-function K.CreateBorder(frame, drawLayer, subLevel, keepOffFrame)
+function K.CreateBorder(frame, drawLayer, subLevel, keepOffFrame, isAura)
 	local existing = K.GetBorder(frame)
 	if existing then
 		return existing
@@ -306,6 +337,11 @@ function K.CreateBorder(frame, drawLayer, subLevel, keepOffFrame)
 	-- showed the bare texture until the next colour change.
 	local color = K.GetBorderColor()
 	border:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+	-- isAura marks a border on a Blizzard aura button, see IsLocked. It is set
+	-- after the first colour on purpose. The aura skin runs in the button's init
+	-- callback, and the client locks the button only after that callback, so
+	-- this first colour is allowed and later ones may not be.
+	border.__aura = isAura or nil
 
 	K.BorderRegistry[#K.BorderRegistry + 1] = border
 	return border

@@ -96,10 +96,12 @@ function Module:SetupBank()
 		end
 	end)
 
-	-- Deposit button, under the search box. 8px below it, matching the grid gap.
+	-- Deposit button, 6 under the search box like any two bordered neighbours.
+	-- The items keep the same 10 below it that they keep below the search box
+	-- in the bags window.
 	local deposit = CreateFrame("Button", "$parentDeposit", f)
 	deposit:SetSize(90, 20)
-	deposit:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -38)
+	deposit:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -36)
 	deposit.Text = deposit:CreateFontString(nil, "OVERLAY")
 	K.SetFont(deposit.Text, 12, K.FontOutlineStyle())
 	deposit.Text:SetPoint("CENTER")
