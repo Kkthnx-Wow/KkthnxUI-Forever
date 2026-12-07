@@ -15,6 +15,9 @@ local Module = K:GetModule("Nameplates")
 local oUF = K.oUF
 local CreateFrame = CreateFrame
 local UnitIsUnit = UnitIsUnit
+local UnitName = UnitName
+local IsInGroup = IsInGroup
+local GetPartyAssignment = GetPartyAssignment
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
 local UnitLevel = UnitLevel
@@ -815,6 +818,7 @@ end
 -- that gives an alpha, and the alpha is handed straight to the texture.
 local executeCurve
 local EXECUTE_ALPHA = 0.55
+Module.EXECUTE_ALPHA = EXECUTE_ALPHA
 local function GetExecuteCurve()
 	if executeCurve == nil then
 		executeCurve = false
@@ -840,10 +844,15 @@ local function UpdateExecute(self, unit)
 		return
 	end
 	local curve = GetExecuteCurve()
-	if curve and UnitCanAttack("player", unit) then
+	local canAttack = curve and UnitCanAttack("player", unit)
+	local attackable = not IsSecret(canAttack) and canAttack == true
+	if attackable then
 		tint:SetAlpha(UnitHealthPercent(unit, true, curve))
 	else
 		tint:SetAlpha(0)
+	end
+	if self.ExecuteMark then
+		self.ExecuteMark:SetShown(attackable)
 	end
 end
 
@@ -917,8 +926,8 @@ local EnsureAuraRows
 
 -- The enemy buff row filters on dispel type alone, so on a friendly unit it
 -- would list that unit's own Magic buffs. Hide it on anything the player cannot
--- attack. The debuff row is hidden on name-only plates, which show a name and
--- nothing under it.
+-- attack. The debuff row and the crowd control icon are hidden on name-only
+-- plates, which show a name and nothing under it.
 local function UpdateEnemyBuffs(self)
 	if self.__aurasPending then
 		EnsureAuraRows(self)
@@ -929,6 +938,14 @@ local function UpdateEnemyBuffs(self)
 		if debuffs.__kkuiShown ~= showDebuffs then
 			debuffs.__kkuiShown = showDebuffs
 			debuffs:SetShown(showDebuffs)
+		end
+	end
+	local cc = self.KKUI_CrowdControl
+	if cc then
+		local showCC = not self.__nameOnly
+		if cc.__kkuiShown ~= showCC then
+			cc.__kkuiShown = showCC
+			cc:SetShown(showCC)
 		end
 	end
 	local container = self.KKUI_Buffs
@@ -1103,6 +1120,30 @@ end
 
 local customColors = K.NameplateCustomColors
 
+-- A tank sees red on every mob it does not hold, which in a two tank group
+-- includes the ones the other tank is meant to have. Those get their own calm
+-- colour so a loose mob still stands out. The other tank is a group member with
+-- the tank role or the raid main tank assignment, and any secret answer counts
+-- as no.
+local OFFTANK_COLOR = { 0.3, 0.55, 0.9 }
+
+local function MobOnOtherTank(unit)
+	if not IsInGroup() then
+		return false
+	end
+	local target = unit .. "target"
+	local isMe = UnitIsUnit(target, "player")
+	if IsSecret(isMe) or isMe then
+		return false
+	end
+	local role = UnitGroupRolesAssigned(target)
+	if not IsSecret(role) and role == "TANK" then
+		return true
+	end
+	local mainTank = GetPartyAssignment("MAINTANK", target)
+	return not IsSecret(mainTank) and mainTank == true
+end
+
 local function CustomHealthColor(health, unit)
 	-- This runs on every health tick of every plate. The custom list is usually
 	-- empty, and then the GUID is never split.
@@ -1156,7 +1197,11 @@ local function CustomHealthColor(health, unit)
 	end
 	-- Only a threat state that has a colour wins. Status 0 on a non-tank has none,
 	-- so the role colour still shows there.
-	local threatColor = threat and K.ThreatFillColor(threat, K.PlayerIsTank())
+	local isTank = threat and K.PlayerIsTank()
+	local threatColor = threat and K.ThreatFillColor(threat, isTank)
+	if isTank and threat == 0 and MobOnOtherTank(unit) then
+		threatColor = OFFTANK_COLOR
+	end
 	if C.Nameplate.RoleColors and not threatColor then
 		local reaction = UnitReaction(unit, "player")
 		if reaction and not IsSecret(reaction) and reaction <= 4 then
@@ -1234,12 +1279,20 @@ local function BuildHealth(self)
 	self.Health = health
 
 	if (db.ExecuteRange or 0) > 0 then
-		local color = db.ExecuteColor or { 0.9, 0.2, 0.2 }
+		local color = db.ExecuteColor or { 0.6, 0.3, 1 }
 		local tint = health:CreateTexture(nil, "OVERLAY", nil, 1)
 		tint:SetAllPoints(health:GetStatusBarTexture())
 		tint:SetColorTexture(color[1], color[2], color[3], 1)
 		tint:SetAlpha(0)
 		self.ExecuteTint = tint
+		-- A thin tick where the threshold sits, so you can see the tint coming.
+		local mark = health:CreateTexture(nil, "OVERLAY", nil, 2)
+		mark:SetColorTexture(1, 1, 1, 0.6)
+		mark:SetWidth(2 * K.Mult)
+		mark:SetPoint("TOP", health, "TOPLEFT", floor(db.Width * db.ExecuteRange / 100), 0)
+		mark:SetPoint("BOTTOM", health, "BOTTOMLEFT", floor(db.Width * db.ExecuteRange / 100), 0)
+		mark:Hide()
+		self.ExecuteMark = mark
 	end
 	-- Soft shadow instead of the hard border. Its colour doubles as the
 	-- target highlight and threat cue (see UpdateTargetHighlight).
@@ -1358,10 +1411,68 @@ local function CastShouldShow(cast, unit)
 	return true
 end
 
+-- Who the cast is aimed at, in a line under the bar. Read at cast start and again
+-- when the caster changes target mid-cast. The name can come back secret, which
+-- SetText still draws, but then it cannot be compared or coloured, so it shows plain.
+local YOU_TEXT = _G.YOU or "You"
+local YOU_COLOR = { 1, 0.35, 0.3 }
+
+local function UpdateCastTarget(cast, unit)
+	local text = cast.TargetText
+	if not text then
+		return
+	end
+	local target = unit .. "target"
+	local name = UnitName(target)
+	if IsSecret(name) then
+		text:SetText(name)
+		text:SetTextColor(1, 1, 1)
+		return
+	end
+	if not name or name == "" then
+		text:SetText("")
+		return
+	end
+	local isMe = UnitIsUnit(target, "player")
+	if not IsSecret(isMe) and isMe then
+		text:SetText(YOU_TEXT)
+		text:SetTextColor(YOU_COLOR[1], YOU_COLOR[2], YOU_COLOR[3])
+		return
+	end
+	text:SetText(name)
+	-- NPC targets, and any answer that comes back secret, stay white.
+	local color
+	local isPlayer = UnitIsPlayer(target)
+	if not IsSecret(isPlayer) and isPlayer then
+		local _, class = UnitClass(target)
+		color = class and not IsSecret(class) and oUF.colors.class[class]
+	end
+	if color then
+		text:SetTextColor(color:GetRGB())
+	else
+		text:SetTextColor(1, 1, 1)
+	end
+end
+
+local function OnUnitTarget(self, _, unit)
+	if unit ~= self.unit then
+		return
+	end
+	local cast = self.Castbar
+	if cast and cast.TargetText and cast:IsShown() and not cast.__failed then
+		UpdateCastTarget(cast, unit)
+	end
+	-- The off-tank colour follows who the mob is hitting.
+	if self.__repaintOnTarget and self.Health then
+		CustomHealthColor(self.Health, unit)
+	end
+end
+
 local function OnCastStart(cast, unit, _, notInterruptible)
 	-- An interrupt turns the duration binding off so the old cast stops counting
 	-- down, so bring it back for the new one.
 	cast.__failed = nil
+	UpdateCastTarget(cast, unit)
 	-- Green while channelling, as Blizzard paints it.
 	cast.__channel = K.IsChanneling(unit)
 	if cast.Time and cast.Time.binding then
@@ -1385,6 +1496,9 @@ end
 local function OnCastFail(cast)
 	cast:SetStatusBarColor(FAIL_COLOR[1], FAIL_COLOR[2], FAIL_COLOR[3])
 	cast.__failed = true
+	if cast.TargetText then
+		cast.TargetText:SetText("")
+	end
 	if cast.Time then
 		if cast.Time.binding then
 			cast.Time.binding:SetEnabled(false)
@@ -1492,6 +1606,16 @@ local function BuildCastbar(self)
 	cast.Time = time
 	name:SetPoint("RIGHT", time, "LEFT", -4, 0)
 
+	if C.Nameplate.CastTarget then
+		local target = self:CreateFontString(nil, "OVERLAY")
+		K.SetFont(target, C.Nameplate.NameSize - 1, K.FontOutlineStyle())
+		target:SetParent(cast)
+		target:SetPoint("TOP", cast, "BOTTOM", 0, -3)
+		target:SetWordWrap(false)
+		target:SetWidth(C.Nameplate.Width)
+		cast.TargetText = target
+	end
+
 	self.Castbar = cast
 end
 
@@ -1512,11 +1636,44 @@ local function ClassList(lists)
 	return lists or ""
 end
 
+-- The large crowd control icon, beside the bar or centred above the name, or
+-- nil when it is off or the client has no crowd control filter.
+local function CCIconMode(db)
+	if not db.ShowDebuffs then
+		return
+	end
+	local mode = db.CrowdControlIcon
+	local tokens = AuraUtil and AuraUtil.AuraFilters
+	if (mode == "Beside" or mode == "Above") and tokens and tokens.CrowdControl then
+		return mode
+	end
+end
+
+-- Above the name the icon takes the spot where the debuff row starts, so the
+-- rows over it move up by its height.
+local function CCIconReserve(db)
+	if CCIconMode(db) == "Above" then
+		return db.CrowdControlSize + db.AuraSpacing
+	end
+	return 0
+end
+
+-- Where a debuff or buff row starts. Centred rows anchor by their middle. The
+-- container sizes itself to the icons it shows, so the row stays centred as
+-- debuffs come and go, with nothing measured while aura data is secret.
+local function RowPoint(self, db, y)
+	if db.DebuffAlign == "Centre" then
+		return { "BOTTOM", self.Health, "TOP", 0, y }, true
+	end
+	return { "BOTTOMLEFT", self.Health, "TOPLEFT", 0, y }, false
+end
+
 local function ExtraDebuffGroups(db)
 	if not db.OnlyMyDebuffs then
 		return false, false
 	end
-	return db.CrowdControl == true, true
+	-- The large icon already shows everyone's crowd control.
+	return db.CrowdControl == true and not CCIconMode(db), true
 end
 
 local function DebuffSlotCount(db)
@@ -1569,6 +1726,9 @@ local debuffContainers = setmetatable({}, { __mode = "k" })
 function Module:RefreshHiddenDebuffs()
 	local ccOn, sharedOn = ExtraDebuffGroups(C.Nameplate)
 	local keys = { "npdebuffs" }
+	if CCIconMode(C.Nameplate) then
+		keys[#keys + 1] = "npccicon"
+	end
 	if ccOn then
 		keys[#keys + 1] = "npcc"
 	end
@@ -1577,8 +1737,11 @@ function Module:RefreshHiddenDebuffs()
 	end
 	for _, key in ipairs(keys) do
 		local filters = DebuffGroupFilters(key) or {}
+		-- Only the crowd control icon holds npccicon, and it holds nothing else. The
+		-- client asserts on a key a container lacks, so each gets only its own.
+		local iconKey = key == "npccicon"
 		for container in pairs(debuffContainers) do
-			if container.SetAuraGroupCandidateFilters then
+			if container.SetAuraGroupCandidateFilters and iconKey == (container.__kkuiCCIcon == true) then
 				pcall(container.SetAuraGroupCandidateFilters, container, key, filters)
 			end
 		end
@@ -1634,13 +1797,17 @@ local function BuildDebuffs(self)
 	end
 	local db = C.Nameplate
 	local perRow = DebuffGrid(db)
+	local tokens = AuraUtil and AuraUtil.AuraFilters
 	local filter = db.OnlyMyDebuffs and "HARMFUL|PLAYER" or "HARMFUL"
+	-- Crowd control has its own large icon, so the row leaves it out.
+	if CCIconMode(db) then
+		filter = filter .. "|!" .. tokens.CrowdControl
+	end
 	-- Slots lay out in the order given. The extra groups take only what other
 	-- players cast (!PLAYER, worked out by the client so it holds where aura data
 	-- is secret), so nothing of yours shows twice.
 	local slots = {}
 	local ccOn, sharedOn = ExtraDebuffGroups(db)
-	local tokens = AuraUtil and AuraUtil.AuraFilters
 	if ccOn and tokens and tokens.CrowdControl then
 		slots[#slots + 1] = { key = "npcc", filter = "HARMFUL|" .. tokens.CrowdControl .. "|!PLAYER", max = CC_MAX, candidateFilters = DebuffGroupFilters("npcc") }
 	end
@@ -1650,8 +1817,10 @@ local function BuildDebuffs(self)
 	end
 	-- Built on the CustomAuraContainer intrinsic (12.1 blocks reading enemy auras
 	-- from tainted code). Sits clear above the name and class-resource bar.
+	local point, centred = RowPoint(self, db, db.NameSize + 32 + CCIconReserve(db))
 	local container = K.CreateAuraContainer(self, {
-		point = { "BOTTOMLEFT", self.Health, "TOPLEFT", 0, db.NameSize + 32 },
+		point = point,
+		centred = centred,
 		size = db.AuraSize,
 		spacing = db.AuraSpacing,
 		perRow = perRow,
@@ -1684,8 +1853,10 @@ local function BuildEnemyBuffs(self)
 	end
 	local db = C.Nameplate
 	local perRow = DebuffGrid(db)
+	local point, centred = RowPoint(self, db, db.NameSize + 32 + CCIconReserve(db) + DebuffRowsHeight(db))
 	local container = K.CreateAuraContainer(self, {
-		point = { "BOTTOMLEFT", self.Health, "TOPLEFT", 0, db.NameSize + 32 + DebuffRowsHeight(db) },
+		point = point,
+		centred = centred,
 		size = db.AuraSize,
 		spacing = db.AuraSpacing,
 		perRow = perRow,
@@ -1703,6 +1874,48 @@ local function BuildEnemyBuffs(self)
 	end
 end
 
+-- One large crowd control icon, from any caster, so a sheep, stun or fear is
+-- seen at a glance. Beside the bar it sits off the left end, clear of the slot
+-- the elite or rare icon uses. Above the name it is centred where the debuff
+-- row starts, and the rows above it move up (CCIconReserve).
+local function BuildCrowdControl(self)
+	local db = C.Nameplate
+	local mode = CCIconMode(db)
+	if not mode then
+		return
+	end
+	local size = db.CrowdControlSize
+	local point
+	if mode == "Beside" then
+		local gap = db.AuraSpacing + (db.ShowClassification and db.NameSize + 7 or 0)
+		point = { "BOTTOMRIGHT", self.Health, "LEFT", -gap, -floor(size / 2) }
+	else
+		-- The container sizes itself to its icon, so a centre anchor centres it.
+		point = { "BOTTOM", self.Health, "TOP", 0, db.NameSize + 32 }
+	end
+	local key = "npccicon"
+	local container = K.CreateAuraContainer(self, {
+		point = point,
+		centred = mode == "Above",
+		size = size,
+		spacing = db.AuraSpacing,
+		perRow = 1,
+		anchorPoint = mode == "Beside" and "BOTTOMRIGHT" or "BOTTOMLEFT",
+		growthH = mode == "Beside" and "Left" or "Right",
+		growthV = "Up",
+		dispelBorder = true,
+		shadow = true,
+		slots = { { key = key, filter = "HARMFUL|" .. AuraUtil.AuraFilters.CrowdControl, max = 1, candidateFilters = DebuffGroupFilters(key) } },
+	})
+	-- KKUI_CrowdControl is the name the plate preview looks for.
+	self.KKUI_CrowdControl = container
+	if container then
+		container.__kkuiCCIcon = true
+		debuffContainers[container] = true
+		K.TrackAuraContainer(self, container)
+	end
+end
+
 -- Each aura group makes Blizzard build 10 buttons up front, and a plate has up
 -- to four groups, so these rows were nearly all of a new plate's cost (about
 -- 60 ms of a 65 ms build, measured with /kkdebug plates). A real plate builds
@@ -1716,6 +1929,7 @@ function EnsureAuraRows(self)
 	self.__aurasPending = nil
 	BuildDebuffs(self)
 	BuildEnemyBuffs(self)
+	BuildCrowdControl(self)
 	-- The tracker only repoints containers on a unit change, so point these at
 	-- the unit the plate already shows.
 	local tracked = self.KKUIAuras
@@ -1739,7 +1953,7 @@ local function BuildPrivateAuras(self)
 	local size = db.PrivateAuraSize or db.AuraSize
 	local num = 3
 
-	local base = db.NameSize + 32 + DebuffRowsHeight(db)
+	local base = db.NameSize + 32 + CCIconReserve(db) + DebuffRowsHeight(db)
 	-- The buff row may not be built yet (see EnsureAuraRows), so ask whether
 	-- this class gets one rather than whether it exists.
 	local kind = db.EnemyBuffs and REMOVABLE_BUFFS[K.Class]
@@ -1895,9 +2109,11 @@ function Module.Style(self, unit)
 	elseif run then
 		run("style: debuffs", BuildDebuffs, self)
 		run("style: enemy buffs", BuildEnemyBuffs, self)
+		run("style: crowd control", BuildCrowdControl, self)
 	else
 		BuildDebuffs(self)
 		BuildEnemyBuffs(self)
+		BuildCrowdControl(self)
 	end
 
 	-- Raid target marker above the name. On the plate, not the health bar, so it
@@ -1916,6 +2132,10 @@ function Module.Style(self, unit)
 	end
 	self:RegisterEvent("UPDATE_MOUSEOVER_UNIT", OnMouseover, true)
 	self:RegisterEvent("UNIT_FACTION", OnFactionChanged)
+	self.__repaintOnTarget = C.Nameplate.ThreatHealthColor or nil
+	if self.__repaintOnTarget or (self.Castbar and self.Castbar.TargetText) then
+		self:RegisterEvent("UNIT_TARGET", OnUnitTarget)
+	end
 	if C.Nameplate.ThreatColor or C.Nameplate.ThreatHealthColor then
 		self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", OnThreatChanged)
 	end

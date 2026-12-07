@@ -90,6 +90,14 @@ local function Decorate(plate, variant)
 	if plate.HealthText then
 		plate.HealthText:SetText(variant.pct .. "%")
 	end
+	-- The player is never attackable, so show the execute tick and tint by hand.
+	if plate.ExecuteMark then
+		plate.ExecuteMark:SetShown(variant.enemy == true)
+	end
+	if plate.ExecuteTint then
+		local inRange = variant.enemy and variant.pct <= (C.Nameplate.ExecuteRange or 0)
+		plate.ExecuteTint:SetAlpha(inRange and Module.EXECUTE_ALPHA or 0)
+	end
 
 	if variant.elite and plate.Classification then
 		plate.Classification:SetAtlas("nameplates-icon-elite-gold")
@@ -117,6 +125,18 @@ local function Decorate(plate, variant)
 	-- Debuff icons and the cast come from the unit frame test mode's stand-ins.
 	if UnitFrames and UnitFrames.PreviewFrame then
 		UnitFrames.PreviewFrame(plate)
+	end
+
+	-- One plate aims its cast at you, the other at a party member.
+	local castTarget = plate.Castbar and plate.Castbar.TargetText
+	if castTarget then
+		if variant.target then
+			castTarget:SetText(_G.YOU or "You")
+			castTarget:SetTextColor(1, 0.35, 0.3)
+		else
+			castTarget:SetText(K.Name or "")
+			castTarget:SetTextColor(K.ClassColorRGB(K.Class))
+		end
 	end
 end
 

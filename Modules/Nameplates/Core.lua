@@ -66,7 +66,11 @@ local function ReleaseFriendlyPlates()
 			SetCVar(cvar, 1)
 		end
 	end
-	SetCVar("nameplateShowFriendlyNpcs", C.Nameplate.ShowFriendlyNPCs and 1 or 0)
+	-- Friendly NPC plates were only switched off if the combat hide is on. Left
+	-- alone otherwise, so a change made in the game's own options holds.
+	if C.Nameplate.FriendlyCombatHide and C.Nameplate.ShowFriendlyNPCs then
+		SetCVar("nameplateShowFriendlyNpcs", 1)
+	end
 end
 
 -- The soft target icon (the sword, hand or gear over what you would interact
@@ -118,6 +122,7 @@ function Module:SetupCVars()
 	-- plate that oUF keeps hidden, so quest givers and vendors got no name at all.
 	-- Also gives back friendly player plates still held from a fight.
 	ReleaseFriendlyPlates()
+	SetCVar("nameplateShowFriendlyNpcs", db.ShowFriendlyNPCs and 1 or 0)
 	-- Keep Blizzard's Show Only Name box in step with Friendly Name Only, so the
 	-- two never disagree. Skipped where the client has no such setting.
 	if GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") ~= nil then

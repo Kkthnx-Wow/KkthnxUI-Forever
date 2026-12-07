@@ -2,8 +2,8 @@
 	Addon: KkthnxUI
 	File: Core/AuraContainer.lua
 	Purpose:
-		A thin wrapper over Blizzard's Midnight CustomAuraContainer intrinsic. On
-		12.1 an addon can no longer read auras from tainted code (GetAuraSlots /
+		A thin wrapper over Blizzard's CustomAuraContainer intrinsic. On this
+		client an addon can no longer read auras from tainted code (GetAuraSlots /
 		GetAuraDataByIndex throw on secret auras, and updateInfo.isFullUpdate is a
 		secret boolean). The supported path is this intrinsic frame: Blizzard
 		creates and drives the aura buttons untainted, and we only style them
@@ -21,7 +21,14 @@
 			growthH      - "Right" | "Left"
 			growthV      - "Down" | "Up"
 			unit         - unit token to watch
-			slots        - list of { key, filter (string), sortMethod, sortDirection, cancel }
+			shadow       - soft shadow instead of the hard border (nameplates, raid)
+			dispelBorder - tint the border or shadow by dispel school
+			dispelIcon   - dispel school badge in the icon corner
+			cancel       - right-click cancels (player buffs), also set on the slot
+			processAura  - optional per-aura callback
+			centred      - read by the config mode stand-ins only
+			slots        - list of { key, filter (string), max, sortMethod,
+			               sortDirection, candidateFilters, cancel }
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -33,6 +40,24 @@ local ipairs = ipairs
 local unpack = unpack
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
+local math_floor = math.floor
+local math_max = math.max
+
+-- Count and timer text on an icon. A fixed 12 covered most of a 16 px raid
+-- icon, and at a low UI scale the game draws anything under 14 at 14, so small
+-- icons get text at about half their size through text scale, which applies
+-- after that floor. Icons of 24 and up keep 12 as before.
+local function IconText(parent, iconSize)
+	local text = parent:CreateFontString(nil, "OVERLAY")
+	local size = iconSize < 24 and math_max(8, math_floor(iconSize / 2)) or 12
+	K.SetFont(text, size, "OUTLINE")
+	if size < 12 then
+		K.ShrinkToAskedSize(text, size)
+	end
+	return text
+end
+-- Config mode builds stand-in icons with the same text.
+K.AuraIconText = IconText
 
 -- The shadow pieces the engine tints by dispel school. One ring texture where
 -- the client can slice it, four edges otherwise.
@@ -78,7 +103,7 @@ local function LightShadow(frame, offset)
 	local shadow = CreateFrame("Frame", nil, frame)
 	shadow:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
 	shadow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
-	shadow:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+	shadow:SetFrameLevel(math_max(0, frame:GetFrameLevel() - 1))
 
 	local ring = shadow:CreateTexture(nil, "BORDER")
 	if ring.SetTextureSliceMargins then
@@ -99,8 +124,8 @@ local function LightShadow(frame, offset)
 	-- the size and scale at build time, as the backdrop does.
 	local scale = frame:GetEffectiveScale()
 	local width, height = frame:GetWidth() + offset * 2, frame:GetHeight() + offset * 2
-	local alongX = CELL_START + math.max(0, width / edge * scale)
-	local alongY = CELL_START + math.max(0, (height - edge * 2) / edge * scale)
+	local alongX = CELL_START + math_max(0, width / edge * scale)
+	local alongY = CELL_START + math_max(0, (height - edge * 2) / edge * scale)
 
 	local top = ShadowPiece(shadow)
 	top:SetPoint("TOPLEFT", shadow, "TOPLEFT")
@@ -187,12 +212,6 @@ local function GetDurationFormatter()
 	return durationFormatter or nil
 end
 
--- Resizing a button and changing what it answers clicks to are protected calls
--- on these buttons. From addon code during combat the client blocks them and
--- reports the addon, and a pcall does not stop that report. Because they are
--- reached through pcall(method, object) the report carries no function name,
--- only UNKNOWN(). So they wait for combat to end, one pending job per button,
--- and the job reads the live state when it runs.
 local debugStream
 
 local function NoteDeferred(button)
@@ -210,6 +229,12 @@ end
 
 local ApplyClicks
 
+-- Resizing a button and changing what it answers clicks to are protected calls
+-- on these buttons. From addon code during combat the client blocks them and
+-- reports the addon, and a pcall does not stop that report. Because they are
+-- reached through pcall(method, object) the report carries no function name,
+-- only UNKNOWN(). So they wait for combat to end, one pending job per button,
+-- and the job reads the live state when it runs.
 local function ApplyLocked(button, cancel, size)
 	if InCombatLockdown() then
 		NoteDeferred(button)
@@ -302,12 +327,10 @@ local function MakeInitializer(opts)
 		textParent:SetAllPoints(skin)
 		textParent:SetFrameLevel(cooldown:GetFrameLevel() + 1)
 
-		local count = textParent:CreateFontString(nil, "OVERLAY")
-		K.SetFont(count, 12, "OUTLINE")
+		local count = IconText(textParent, size)
 		count:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", -1, 1)
 
-		local duration = textParent:CreateFontString(nil, "OVERLAY")
-		K.SetFont(duration, 12, "OUTLINE")
+		local duration = IconText(textParent, size)
 		-- Centred on the icon, not below it.
 		duration:SetPoint("CENTER", skin, "CENTER", 0, 0)
 
@@ -414,7 +437,7 @@ local function MakeInitializer(opts)
 		-- debuff with no school, so this needs no tainted dispel-type read.
 		if opts.dispelIcon and button.AddDispelTypeTexture and Enum and Enum.CustomAuraButtonDispelTypeTextureStyle then
 			local badgeTex = skin:CreateTexture(nil, "OVERLAY", nil, 3)
-			local badge = (size or 30) * 0.45
+			local badge = size * 0.45
 			badgeTex:SetSize(badge, badge)
 			badgeTex:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", 1, -1)
 			pcall(button.AddDispelTypeTexture, button, badgeTex, {
