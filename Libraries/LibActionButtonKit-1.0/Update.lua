@@ -458,9 +458,11 @@ function Update.Flash(button)
 		if attacking == nil then
 			attacking = api.IsCurrentAction(slot)
 		end
+		-- The stop event only turns the flash off. A start says nothing about
+		-- which slot repeats, so the slot's own answer decides then.
 		local repeating = api.IsAutoRepeatAction(slot)
-		if Kit.repeatOn ~= nil then
-			repeating = Kit.repeatOn
+		if Kit.repeatOn == false then
+			repeating = false
 		end
 		should = (api.IsAttackAction(slot) and attacking) or repeating
 	end
