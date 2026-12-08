@@ -72,12 +72,20 @@ end
 
 local function OnAccept()
 	local callback = dialog.onAccept
-	-- Read the field before Close clears the callback, since Close also drops
-	-- focus and a focus change can commit a pending edit.
+	-- Read the field before anything can take focus, since a focus change can
+	-- commit a pending edit.
 	local text = dialog.Input:IsShown() and dialog.Input:GetText() or nil
-	Close()
+	dialog.onAccept = nil
+	-- The callback runs while the clicked button is still shown. Hiding it first
+	-- drops the click, and the game then blocks anything that needs one, such as
+	-- ReloadUI. A callback may open the next dialog in this same frame, so it
+	-- closes only when nothing reopened it.
+	local opened = dialog.openCount
 	if callback then
 		callback(text)
+	end
+	if dialog.openCount == opened then
+		Close()
 	end
 end
 
@@ -142,6 +150,7 @@ local function Open(text, default, onAccept, maxLetters)
 	end
 	dialog.Text:SetText(text or L["Are you sure?"])
 	dialog.onAccept = onAccept
+	dialog.openCount = (dialog.openCount or 0) + 1
 
 	local input = dialog.Input
 	if default then
