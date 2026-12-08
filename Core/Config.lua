@@ -472,6 +472,20 @@ local function MigrateRewardMode(settings)
 	quest.SelectReward = nil
 end
 
+-- Class Colored Health was a plain on and off before the health colour modes. An
+-- "on" becomes the Class mode. Run on every saved profile and on imports, like
+-- the reward mode above.
+local function MigrateHealthColor(settings)
+	local frames = type(settings) == "table" and settings.Unitframe
+	if type(frames) ~= "table" or frames.ClassHealth == nil then
+		return
+	end
+	if frames.ClassHealth == true and frames.HealthColor == nil then
+		frames.HealthColor = "Class"
+	end
+	frames.ClassHealth = nil
+end
+
 -- An import string can be edited by hand. Sanitize only checks types, so a
 -- slider value is held to the range the options window allows (a buttons per
 -- row of 0 laid a bar out at NaN), and a custom colour must be an npcID with
@@ -587,6 +601,7 @@ function K:ImportProfile(text, name)
 	-- An export from before the lists were per class carries them as one string.
 	MigrateClassLists(payload.settings)
 	MigrateRewardMode(payload.settings)
+	MigrateHealthColor(payload.settings)
 	local profile = Sanitize(payload.settings, K.ConfigDefaults)
 	ClampImport(profile)
 	KkthnxUIDB.profiles[name] = profile
@@ -639,6 +654,7 @@ local RETIRED_SEEN = {
 	"label:Open Group Board",
 	"Chat.MaxLines",
 	"QoL.EasyFishing",
+	"Unitframe.ClassHealth",
 }
 
 local function DropRetired(db)
@@ -648,6 +664,7 @@ local function DropRetired(db)
 	for _, settings in pairs(db.profiles) do
 		if type(settings) == "table" then
 			MigrateRewardMode(settings)
+			MigrateHealthColor(settings)
 			for group, keys in pairs(RETIRED_OPTIONS) do
 				local section = settings[group]
 				if type(section) == "table" then

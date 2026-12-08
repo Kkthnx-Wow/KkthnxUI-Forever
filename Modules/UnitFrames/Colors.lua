@@ -86,6 +86,14 @@ function K.ApplyUnitColors()
 		for i, from in pairs(K.ReactionColorFrom) do
 			colors.reaction[i] = colors.reaction[from] or colors.reaction[i]
 		end
+
+		-- The Gradient health colour runs through the softened hostile, neutral
+		-- and friendly hues, so it follows the palette instead of oUF's pure
+		-- primaries.
+		local low, mid, high = colors.reaction[2], colors.reaction[4], colors.reaction[5]
+		if low and mid and high then
+			colors.health:SetCurve({ [0] = low, [0.5] = mid, [1] = high })
+		end
 	end
 
 	-- Class colours for players on every frame and nameplate.

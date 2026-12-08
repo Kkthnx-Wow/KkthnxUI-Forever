@@ -49,10 +49,10 @@ oUF.Tags.Methods["kkui:namecolor"] = function(unit)
 		return ""
 	end
 
-	-- When the health bar already carries the class/reaction colour, keep the
-	-- name white so the two do not double up. The name only takes the colour
-	-- when the bar is a plain green health bar.
-	if C.Unitframe.ClassHealth then
+	-- When the health fill already carries the class/reaction colour, keep the
+	-- name white so the two do not double up. The Dark and Gradient fills do not
+	-- carry it, so their names stay coloured.
+	if C.Unitframe.HealthColor == "Class" then
 		return ""
 	end
 

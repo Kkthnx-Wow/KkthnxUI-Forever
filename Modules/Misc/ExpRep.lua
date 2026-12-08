@@ -449,7 +449,12 @@ local function ShowExperience()
 	reportLabel = _G.COMBAT_XP_GAIN or "Experience"
 	displayText = xpState.display or ""
 
-	bar.fill:SetStatusBarColor(XP_COLOR[1], XP_COLOR[2], XP_COLOR[3], 1)
+	local class = C.ExpRep.ClassColor and K.ClassColor
+	if class then
+		bar.fill:SetStatusBarColor(class.r, class.g, class.b, 1)
+	else
+		bar.fill:SetStatusBarColor(XP_COLOR[1], XP_COLOR[2], XP_COLOR[3], 1)
+	end
 	SetBarValues(bar.fill, 0, xpState.max, xpState.cur)
 
 	local showRested = C.ExpRep.ShowRested and xpState.rested and xpState.rested > 0

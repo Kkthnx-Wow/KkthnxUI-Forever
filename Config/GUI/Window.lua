@@ -274,7 +274,7 @@ local BUTTON_GAP = 8
 -- Every button in a run sized and placed at once. Two to a row at half width
 -- when every label fits, otherwise one per row at full width, so a run of
 -- buttons reads as a grid with the same edges as the sliders around it.
-local function PlaceButtonRun(card, run, contentWidth, y)
+local function PlaceButtonRun(card, run, contentWidth, y, x)
 	local half = math.floor((contentWidth - BUTTON_GAP) / 2)
 	local paired = #run > 1
 	for _, item in ipairs(run) do
@@ -290,7 +290,7 @@ local function PlaceButtonRun(card, run, contentWidth, y)
 		local widget = item.widget
 		widget:SetWidth(width)
 		widget:ClearAllPoints()
-		widget:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + col * (half + BUTTON_GAP), y)
+		widget:SetPoint("TOPLEFT", card, "TOPLEFT", x + 16 + col * (half + BUTTON_GAP), y)
 		if col == perRow - 1 or i == #run then
 			y = y - (widget.height or 30)
 		end
@@ -298,47 +298,99 @@ local function PlaceButtonRun(card, run, contentWidth, y)
 	return y
 end
 
--- Size a card to a width and stack its widgets. Returns the card's height.
-local function FitCard(card, width)
-	card:SetWidth(width)
-	local contentWidth = width - 30
-	local y = card.hasTitle and -36 or -10
+-- Stack widgets down one column of a card, starting at x and y. Returns the y
+-- under the last widget.
+local function StackItems(card, items, x, contentWidth, y)
 	local run = {}
-	local items = card.items
 	for index, item in ipairs(items) do
 		local widget, control = item.widget, item.control
 		if item.natural then
 			run[#run + 1] = item
 			local nextItem = items[index + 1]
 			if not (nextItem and nextItem.natural) then
-				y = PlaceButtonRun(card, run, contentWidth, y)
+				y = PlaceButtonRun(card, run, contentWidth, y, x)
 				run = {}
 			end
 		else
-			-- Stretch width-aware widgets (sliders, dropdowns) to fill the card so
+			-- Stretch width-aware widgets (sliders, dropdowns) to fill the column so
 			-- their left and right edges share one grid line.
 			if widget.KKUI_SetWidth then
 				widget.KKUI_SetWidth(contentWidth)
 			end
-			-- Descriptions wrap, refit them to the card so text never spills past the
-			-- edge and the stored height matches the wrapped text.
+			-- Descriptions wrap, refit them to the column so text never spills past
+			-- the edge and the stored height matches the wrapped text.
 			if control.kind == "description" and widget.SetWidth then
 				widget:SetWidth(contentWidth)
 				widget.height = (widget:GetStringHeight() or 12) + 8
 			end
 			widget:ClearAllPoints()
-			widget:SetPoint("TOPLEFT", card, "TOPLEFT", control.kind == "description" and 12 or 16, y)
+			widget:SetPoint("TOPLEFT", card, "TOPLEFT", x + (control.kind == "description" and 12 or 16), y)
 			y = y - (widget.height or 28)
 		end
 	end
-	local height = -y + 10
+	return y
+end
+
+local SPLIT_GAP = 24
+
+-- Size a card to a width and stack its widgets. Returns the card's height. With
+-- split set, the rows flow down two columns inside the card, so a page with a
+-- single section fills the width instead of leaving the right side empty.
+local function FitCard(card, width, split)
+	card:SetWidth(width)
+	local contentWidth = width - 30
+	local top = card.hasTitle and -36 or -10
+	local items = card.items
+	if not split or #items < 4 then
+		local height = -StackItems(card, items, 0, contentWidth, top) + 10
+		card:SetHeight(height)
+		return height
+	end
+
+	-- Group a run of buttons into one block so a split never breaks it apart.
+	local colWidth = math.floor((contentWidth - SPLIT_GAP) / 2)
+	local blocks, heights, total = {}, {}, 0
+	for index, item in ipairs(items) do
+		local previous = items[index - 1]
+		if item.natural and previous and previous.natural then
+			local block = blocks[#blocks]
+			block[#block + 1] = item
+		else
+			blocks[#blocks + 1] = { item }
+		end
+	end
+	for i, block in ipairs(blocks) do
+		heights[i] = -StackItems(card, block, 0, colWidth, 0)
+		total = total + heights[i]
+	end
+
+	-- The left column takes blocks in order until the taller side is as short as
+	-- it can be, so rows still read top to bottom, then left to right.
+	local best, bestTall, sum = 1, math.huge, 0
+	for i = 1, #blocks - 1 do
+		sum = sum + heights[i]
+		local tall = max(sum, total - sum)
+		if tall < bestTall then
+			best, bestTall = i, tall
+		end
+	end
+	local left, right = {}, {}
+	for i, block in ipairs(blocks) do
+		local side = i <= best and left or right
+		for _, item in ipairs(block) do
+			side[#side + 1] = item
+		end
+	end
+	local leftY = StackItems(card, left, 0, colWidth, top)
+	local rightY = StackItems(card, right, colWidth + SPLIT_GAP, colWidth, top)
+	local height = -min(leftY, rightY) + 10
 	card:SetHeight(height)
 	return height
 end
 
 -- Flow built cards down `columns` columns, always dropping the next card into the
 -- shortest column so mixed section heights stay balanced. A header may set
--- `fullWidth` to span all columns.
+-- `fullWidth` to span all columns, and a full width card splits its own rows.
 local function PlaceCards(host, hostWidth)
 	if hostWidth <= 1 then
 		hostWidth = 520
@@ -357,11 +409,15 @@ local function PlaceCards(host, hostWidth)
 		used[i] = 0
 	end
 
+	-- A page with one section has nothing to fill the other columns, so its card
+	-- takes the full width and splits its own rows instead.
+	local lone = columns > 1 and #host.KKUI_cards == 1
+
 	for _, entry in ipairs(host.KKUI_cards) do
 		local card = entry.card
 		card:ClearAllPoints()
-		if entry.fullWidth or columns == 1 then
-			local height = FitCard(card, hostWidth)
+		if entry.fullWidth or columns == 1 or lone then
+			local height = FitCard(card, hostWidth, columns > 1)
 			local top = 0
 			for i = 1, columns do
 				top = max(top, used[i])
@@ -629,6 +685,11 @@ local function BuildPanel(parent, category)
 	scroll:SetPoint("TOPLEFT", 4, tabs and (TAB_TOP - TAB_HEIGHT - 6) or -34)
 	scroll:SetPoint("BOTTOMRIGHT", -26, 4)
 
+	-- The template hides the bar when the page fits, but only with this flag set.
+	-- Its OnLoad already ran without it, and a page that always fits never sends
+	-- a range change, so start hidden and let the first real range show it.
+	scroll.scrollBarHideable = true
+	scroll.ScrollBar:Hide()
 	K.SkinScrollBar(scroll.ScrollBar)
 
 	local child = CreateFrame("Frame", nil, scroll)
@@ -1170,15 +1231,15 @@ local function BuildWindow()
 		local text = btn:CreateFontString(nil, "OVERLAY")
 		K.SetFont(text, 12)
 		btn.KKUI_TextX = hasIcon and 34 or 12
-		-- A long title such as Micro Menu and Bag Bar wraps to a second line
-		-- instead of running past the button.
+		-- A page may give the sidebar a shorter name than its title. A long one
+		-- still wraps to a second line instead of running past the button.
 		btn.KKUI_TextRight = NAV_TEXT_RIGHT
 		text:SetPoint("LEFT", btn.KKUI_TextX, 0)
 		text:SetPoint("RIGHT", NAV_TEXT_RIGHT, 0)
 		text:SetJustifyH("LEFT")
 		text:SetWordWrap(true)
 		text:SetMaxLines(2)
-		text:SetText(category.title)
+		text:SetText(category.navTitle or category.title)
 		btn.Text = text
 
 		-- A dot for "this page holds something new", a count on What's New.

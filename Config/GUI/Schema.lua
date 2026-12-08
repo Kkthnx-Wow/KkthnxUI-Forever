@@ -161,12 +161,12 @@ local function BarControls(key)
 	return {
 		{ kind = "check", label = L["Enable Bar"], path = { "ActionBar", key, "Enable" }, reload = true },
 		{ kind = "slider", label = L["Max Buttons"], path = { "ActionBar", key, "Buttons" }, min = 1, max = 12, step = 1, apply = apply, dependsOn = dep },
-		{ kind = "slider", label = L["Buttons Per Row"], path = { "ActionBar", key, "PerRow" }, min = 1, max = 12, step = 1, apply = apply, dependsOn = dep },
+		{ kind = "slider", label = L["Buttons per Row"], path = { "ActionBar", key, "PerRow" }, min = 1, max = 12, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Button Size"], path = { "ActionBar", key, "Size" }, min = 20, max = 50, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Button Spacing"], path = { "ActionBar", key, "Space" }, min = 0, max = 12, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Bar Opacity"], path = { "ActionBar", key, "Alpha" }, min = 0, max = 1, step = 0.05, apply = apply, dependsOn = dep },
 		{ kind = "check", label = L["Mouseover Only"], path = { "ActionBar", key, "Mouseover" }, apply = apply, dependsOn = dep },
-		{ kind = "check", label = L["Fade Out Of Combat"], path = { "ActionBar", key, "FadeCombat" }, apply = apply, dependsOn = dep, tooltip = L["Fade the bar while out of combat and show it the moment a fight starts."] },
+		{ kind = "check", label = L["Fade Out of Combat"], path = { "ActionBar", key, "FadeCombat" }, apply = apply, dependsOn = dep, tooltip = L["Fade the bar while out of combat and show it the moment a fight starts."] },
 		{ kind = "check", label = L["Show Hotkey"], path = { "ActionBar", key, "HotKey" }, apply = apply, dependsOn = dep },
 		{ kind = "check", label = L["Show Macro Name"], path = { "ActionBar", key, "MacroName" }, apply = apply, dependsOn = dep },
 		{ kind = "check", label = L["Show Count"], path = { "ActionBar", key, "Count" }, apply = apply, dependsOn = dep },
@@ -180,12 +180,12 @@ local function AuxBarControls(key, enableTooltip)
 	local dep = { "ActionBar", key, "Enable" }
 	return {
 		{ kind = "check", label = L["Enable Bar"], path = { "ActionBar", key, "Enable" }, reload = true, tooltip = enableTooltip },
-		{ kind = "slider", label = L["Buttons Per Row"], path = { "ActionBar", key, "PerRow" }, min = 1, max = 10, step = 1, apply = apply, dependsOn = dep },
+		{ kind = "slider", label = L["Buttons per Row"], path = { "ActionBar", key, "PerRow" }, min = 1, max = 10, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Button Size"], path = { "ActionBar", key, "Size" }, min = 20, max = 50, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Button Spacing"], path = { "ActionBar", key, "Space" }, min = 0, max = 12, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Bar Opacity"], path = { "ActionBar", key, "Alpha" }, min = 0, max = 1, step = 0.05, apply = apply, dependsOn = dep },
 		{ kind = "check", label = L["Mouseover Only"], path = { "ActionBar", key, "Mouseover" }, apply = apply, dependsOn = dep },
-		{ kind = "check", label = L["Fade Out Of Combat"], path = { "ActionBar", key, "FadeCombat" }, apply = apply, dependsOn = dep, tooltip = L["Fade the bar while out of combat and show it the moment a fight starts."] },
+		{ kind = "check", label = L["Fade Out of Combat"], path = { "ActionBar", key, "FadeCombat" }, apply = apply, dependsOn = dep, tooltip = L["Fade the bar while out of combat and show it the moment a fight starts."] },
 		{ kind = "check", label = L["Show Hotkey"], path = { "ActionBar", key, "HotKey" }, apply = apply, dependsOn = dep },
 	}
 end
@@ -315,10 +315,10 @@ local function SwingControls()
 		{ kind = "check", label = L["Enable Swing Bars"], path = { "Unitframe", "Swing", "Enable" }, reload = true, tooltip = L["Main hand, off hand and ranged swing bars. Each has its own mover in Move UI, and a bar only shows while its weapon is equipped."] },
 		{ kind = "check", label = L["Show Spark"], path = { "Unitframe", "Swing", "Spark" }, apply = ApplySwing, dependsOn = SWING_DEP },
 		{ kind = "check", label = L["Show Weapon Icon"], path = { "Unitframe", "Swing", "Icon" }, since = "1.1.2", apply = ApplySwing, dependsOn = SWING_DEP, tooltip = L["Show the icon of the weapon in that slot to the left of each bar."] },
-		{ kind = "check", label = L["Drain The Bar"], path = { "Unitframe", "Swing", "Drain" }, apply = ApplySwing, dependsOn = SWING_DEP, tooltip = L["Empty the bar as the swing runs. Turn off to fill it instead."] },
-		{ kind = "check", label = L["Adjust For Haste"], path = { "Unitframe", "Swing", "HasteAdjust" }, apply = ApplySwing, dependsOn = SWING_DEP, tooltip = L["When your attack speed changes partway through a swing, the rest of that swing is stretched or shrunk to match."] },
-		{ kind = "check", label = L["Out Of Range Dim"], path = { "Unitframe", "Swing", "RangeCheck" }, apply = ApplySwing, dependsOn = SWING_DEP, tooltip = L["Dim a bar and turn its text red while your target is out of reach. A swing already running finishes first."] },
-		{ kind = "slider", label = L["Out Of Range Opacity"], path = { "Unitframe", "Swing", "RangeAlpha" }, min = 0.1, max = 0.9, step = 0.05, apply = ApplySwing, dependsOn = { "Unitframe", "Swing", "RangeCheck" } },
+		{ kind = "check", label = L["Drain the Bar"], path = { "Unitframe", "Swing", "Drain" }, apply = ApplySwing, dependsOn = SWING_DEP, tooltip = L["Empty the bar as the swing runs. Turn off to fill it instead."] },
+		{ kind = "check", label = L["Adjust for Haste"], path = { "Unitframe", "Swing", "HasteAdjust" }, apply = ApplySwing, dependsOn = SWING_DEP, tooltip = L["When your attack speed changes partway through a swing, the rest of that swing is stretched or shrunk to match."] },
+		{ kind = "check", label = L["Out of Range Dim"], path = { "Unitframe", "Swing", "RangeCheck" }, apply = ApplySwing, dependsOn = SWING_DEP, tooltip = L["Dim a bar and turn its text red while your target is out of reach. A swing already running finishes first."] },
+		{ kind = "slider", label = L["Out of Range Opacity"], path = { "Unitframe", "Swing", "RangeAlpha" }, min = 0.1, max = 0.9, step = 0.05, apply = ApplySwing, dependsOn = { "Unitframe", "Swing", "RangeCheck" } },
 	}
 	for _, hand in ipairs({ { "MainHand", L["Main Hand"] }, { "OffHand", L["Off Hand"] }, { "Ranged", L["Ranged"] } }) do
 		local key = hand[1]
@@ -354,7 +354,7 @@ local function RangeControls()
 			{ text = L["Ranged"], value = "ranged" },
 		}, tooltip = L["Which attack turns the bar green. Auto picks melee for warriors, rogues, paladins and druids in cat or bear form, and your ranged attack for everyone else."] },
 		{ kind = "check", label = L["Friendly Targets"], path = { "Unitframe", "RangeDisplay", "Friendly" }, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP, tooltip = L["Also show the bar for friendly targets, measured with your helpful spells. In combat the game only answers for spells, so the bands are wider."] },
-		{ kind = "check", label = L["Only In Combat"], path = { "Unitframe", "RangeDisplay", "CombatOnly" }, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
+		{ kind = "check", label = L["Only in Combat"], path = { "Unitframe", "RangeDisplay", "CombatOnly" }, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
 		{ kind = "slider", label = L["Width"], path = { "Unitframe", "RangeDisplay", "Width" }, min = 60, max = 400, step = 2, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
 		{ kind = "slider", label = L["Height"], path = { "Unitframe", "RangeDisplay", "Height" }, min = 12, max = 40, step = 1, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
 		{ kind = "slider", label = L["Font Size"], path = { "Unitframe", "RangeDisplay", "FontSize" }, min = 8, max = 24, step = 1, since = "1.1.3", apply = ApplyRange, dependsOn = RANGE_DEP },
@@ -513,13 +513,13 @@ local function UnitControls(key, opts)
 		Add({ kind = "check", label = L["Show Player"], path = { "Unitframe", key, "ShowPlayer" }, reload = true, dependsOn = dep, tooltip = L["Include your own frame in the party. Turn off if your player frame is enough."] })
 	end
 	if opts.roleSort then
-		Add({ kind = "check", label = L["Sort By Role"], path = { "Unitframe", key, "SortByRole" }, reload = true, dependsOn = dep, tooltip = L["Order the party tanks, then healers, then damage. Members without an assigned role go last."] })
+		Add({ kind = "check", label = L["Sort by Role"], path = { "Unitframe", key, "SortByRole" }, reload = true, dependsOn = dep, tooltip = L["Order the party tanks, then healers, then damage. Members without an assigned role go last."] })
 	end
 	if opts.dispelHighlight then
 		Add({ kind = "check", label = L["Dispel Highlight"], path = { "Unitframe", key, "DispelHighlight" }, reload = true, dependsOn = dep, tooltip = L["Color the border of any member with a debuff you can dispel, and wash their health bar in the same color."] })
 	end
 	if opts.groupsPerRow then
-		Add({ kind = "slider", label = L["Groups Per Row"], path = { "Unitframe", key, "GroupsPerRow" }, min = 1, max = 8, step = 1, reload = true, dependsOn = dep, tooltip = L["How many raid groups sit side by side before the next row starts. Each group keeps its own column of five, so a group with open slots leaves them open. With raid-wide sorting it is the number of columns the whole list spreads across."] })
+		Add({ kind = "slider", label = L["Groups per Row"], path = { "Unitframe", key, "GroupsPerRow" }, min = 1, max = 8, step = 1, reload = true, dependsOn = dep, tooltip = L["How many raid groups sit side by side before the next row starts. Each group keeps its own column of five, so a group with open slots leaves them open. With raid-wide sorting it is the number of columns the whole list spreads across."] })
 	end
 	if opts.groupBy then
 		Add({ kind = "dropdown", label = L["Group By"], path = { "Unitframe", key, "GroupBy" }, options = {
@@ -702,7 +702,12 @@ GUI.schema = {
 			{ kind = "check", label = L["Smooth Bar Animation"], path = { "Unitframe", "Smooth" }, reload = true },
 
 			{ kind = "header", label = L["Colors and Threat"] },
-			{ kind = "check", label = L["Class Colored Health"], path = { "Unitframe", "ClassHealth" }, reload = true },
+			{ kind = "dropdown", label = L["Health Color"], path = { "Unitframe", "HealthColor" }, since = "1.1.8", options = {
+				{ text = L["Default"], value = "Default" },
+				{ text = L["Class"], value = "Class" },
+				{ text = L["Gradient"], value = "Gradient" },
+				{ text = L["Dark"], value = "Dark" },
+			}, reload = true, tooltip = L["Default is a plain green bar. Class colors players by class and NPCs by reaction. Gradient runs from green at full health to red when low. Dark draws a charcoal bar over light gray and moves the class or reaction color to the power bar."] },
 			{ kind = "check", label = L["Class Colored Border"], path = { "Unitframe", "ClassColorBorder" }, apply = RefreshHealthBorders, tooltip = L["Threat still takes the border over while you have aggro."] },
 			{ kind = "check", label = L["Threat Health Color"], path = { "Unitframe", "ThreatHealthColor" }, reload = true, tooltip = L["Color enemy health bars on unit frames by your threat, aware of your role, instead of by reaction."] },
 			{ kind = "check", label = L["Colored Bar Backdrop"], path = { "Unitframe", "BarBackdrop" }, reload = true, tooltip = L["Tints the empty part of a bar with a dark version of its color, so a nearly dead unit still reads at a glance."] },
@@ -710,7 +715,7 @@ GUI.schema = {
 			{ kind = "header", label = L["Display"] },
 			{ kind = "check", label = L["Heal Prediction"], path = { "Unitframe", "HealthPrediction" }, reload = true, tooltip = L["Shows incoming heals and absorb shields on the health bar."] },
 			{ kind = "check", label = L["Range Fade"], path = { "Unitframe", "RangeFade" }, reload = true, tooltip = L["Dim units that are out of range."] },
-			{ kind = "slider", label = L["Range Fade Alpha"], path = { "Unitframe", "RangeAlpha" }, min = 0.1, max = 0.9, step = 0.05, reload = true, dependsOn = { "Unitframe", "RangeFade" } },
+			{ kind = "slider", label = L["Range Fade Opacity"], path = { "Unitframe", "RangeAlpha" }, min = 0.1, max = 0.9, step = 0.05, reload = true, dependsOn = { "Unitframe", "RangeFade" } },
 			{ kind = "check", label = L["Group Dispel Debuffs Only"], path = { "Unitframe", "GroupDispelOnly" }, reload = true, tooltip = L["On party and raid frames show only debuffs you can dispel, plus boss mechanics."] },
 			{ kind = "check", label = L["Aura Watch"], path = { "Unitframe", "AuraWatch" }, reload = true, tooltip = L["Corner dots on party and raid frames that light up for your class heals over time."] },
 
@@ -779,7 +784,7 @@ GUI.schema = {
 			ExtraButton(L["Auras"], "UF_Auras", {
 				{ kind = "slider", label = L["Buff Size"], path = { "Unitframe", "Auras", "BuffSize" }, min = 16, max = 40, step = 1, reload = true },
 				{ kind = "slider", label = L["Debuff Size"], path = { "Unitframe", "Auras", "DebuffSize" }, min = 16, max = 40, step = 1, reload = true },
-				{ kind = "slider", label = L["Auras Per Row"], path = { "Unitframe", "Auras", "PerRow" }, min = 3, max = 12, step = 1, reload = true },
+				{ kind = "slider", label = L["Auras per Row"], path = { "Unitframe", "Auras", "PerRow" }, min = 3, max = 12, step = 1, reload = true },
 				{ kind = "slider", label = L["Aura Spacing"], path = { "Unitframe", "Auras", "Spacing" }, min = 0, max = 12, step = 1, reload = true },
 				{ kind = "slider", label = L["Max Buffs"], path = { "Unitframe", "Auras", "NumBuffs" }, min = 1, max = 40, step = 1, reload = true },
 				{ kind = "slider", label = L["Max Debuffs"], path = { "Unitframe", "Auras", "NumDebuffs" }, min = 1, max = 40, step = 1, reload = true },
@@ -797,7 +802,7 @@ GUI.schema = {
 				{ kind = "check", label = L["Show Latency"], path = { "Unitframe", "Castbar", "ShowLatency" }, reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Marks the window at the end of a cast where your spell is already on its way."] },
 				{ kind = "check", label = L["Show Channel Ticks"], path = { "Unitframe", "Castbar", "ShowTicks" }, since = "1.1.3", reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Lines on your castbar while you channel, one where each tick of damage or healing lands."] },
 				{ kind = "check", label = L["Show Pushback"], path = { "Unitframe", "Castbar", "ShowPushback" }, since = "1.1.3", reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Red seconds beside the timer when a hit slows your cast or cuts your channel short."] },
-				{ kind = "slider", label = L["Hold On Finish"], path = { "Unitframe", "Castbar", "TimeToHold" }, min = 0, max = 2, step = 0.1, reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Seconds an interrupted or failed cast stays on screen."] },
+				{ kind = "slider", label = L["Hold on Finish"], path = { "Unitframe", "Castbar", "TimeToHold" }, min = 0, max = 2, step = 0.1, reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Seconds an interrupted or failed cast stays on screen."] },
 				{ kind = "header", label = L["Player"] },
 				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "PlayerWidth" }, min = 120, max = 500, step = 2, reload = true, dependsOn = CASTBAR_DEP },
 				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "PlayerHeight" }, min = 12, max = 50, step = 1, reload = true, dependsOn = CASTBAR_DEP },
@@ -839,10 +844,10 @@ GUI.schema = {
 			{ kind = "check", label = L["Square Shape"], path = { "Minimap", "Square" }, reload = true, dependsOn = { "Minimap", "Enable" } },
 			{ kind = "check", label = L["Show Border"], path = { "Minimap", "ShowBorder" }, reload = true, dependsOn = { "Minimap", "Enable" }, tooltip = L["Draw a border around the minimap."] },
 			{ kind = "slider", label = L["Zoom Back Out After"], path = { "Minimap", "ZoomResetDelay" }, min = 0, max = 30, step = 1, dependsOn = { "Minimap", "Enable" }, tooltip = L["Seconds of no scrolling before the minimap zooms back out. 0 turns it off."] },
-			{ kind = "check", label = L["Volume On Ctrl + Wheel"], path = { "Minimap", "VolumeWheel" }, since = "1.1.2", dependsOn = { "Minimap", "Enable" }, tooltip = L["Hold Ctrl and scroll over the minimap to change the master volume. Hold Shift too for finer steps."] },
+			{ kind = "check", label = L["Volume on Ctrl + Wheel"], path = { "Minimap", "VolumeWheel" }, since = "1.1.2", dependsOn = { "Minimap", "Enable" }, tooltip = L["Hold Ctrl and scroll over the minimap to change the master volume. Hold Shift too for finer steps."] },
 			{ kind = "header", label = L["Fading"] },
 			{ kind = "check", label = L["Fade Until Hover"], path = { "Minimap", "MouseoverFade" }, reload = true, dependsOn = { "Minimap", "Enable" }, tooltip = L["Fade the minimap out while you are not hovering it."] },
-			{ kind = "slider", label = L["Faded Alpha"], path = { "Minimap", "FadeAlpha" }, min = 0, max = 0.9, step = 0.05, reload = true, dependsOn = { "Minimap", "MouseoverFade" } },
+			{ kind = "slider", label = L["Faded Opacity"], path = { "Minimap", "FadeAlpha" }, min = 0, max = 0.9, step = 0.05, reload = true, dependsOn = { "Minimap", "MouseoverFade" } },
 			{ kind = "header", label = L["Zone, Clock and Coordinates"] },
 			{ kind = "check", label = L["Show Zone Text"], path = { "Minimap", "ShowLocation" }, reload = true, dependsOn = { "Minimap", "Enable" } },
 			{ kind = "slider", label = L["Zone Text Size"], path = { "Minimap", "LocationFontSize" }, min = 8, max = 20, step = 1, reload = true, dependsOn = { "Minimap", "ShowLocation" } },
@@ -928,6 +933,7 @@ GUI.schema = {
 		name = "Auras",
 		icon = "Interface/ICONS/Spell_Nature_MoonGlow",
 		title = L["Buffs and Debuffs"],
+		navTitle = L["Auras"],
 		controls = {
 			{ kind = "header", label = L["Player Auras"] },
 			{ kind = "check", label = L["Enable Buffs and Debuffs"], path = { "Auras", "Enable" }, reload = true, tooltip = L["Replace the stock buff and debuff frames with our own. Turn off to keep Blizzard's."] },
@@ -950,16 +956,16 @@ GUI.schema = {
 		icon = "Interface/ICONS/Spell_Holy_BorrowedTime",
 		title = L["Cooldowns"],
 		controls = {
-			{ kind = "header", label = L["Cooldown Numbers"] },
+			{ kind = "header", label = L["Cooldown Numbers"], fullWidth = true },
 			{ kind = "check", label = L["Enable Cooldown Text"], path = { "Cooldown", "Enable" }, reload = true, tooltip = L["Show the game's own countdown numbers on cooldowns, the only ones that can show now that the game hides cooldown times from addons. Turning this off puts back the game's Show Numbers for Cooldowns setting. If numbers stay, turn that off in the game's Action Bars options."] },
 
-			{ kind = "header", label = L["GCD Bar"] },
+			{ kind = "header", label = L["GCD Bar"], fullWidth = true },
 			{ kind = "check", label = L["Enable GCD Bar"], path = { "Misc", "GCDBar" }, reload = true, tooltip = L["A bar tracking the global cooldown, with the icon of the spell that started it."] },
 			{ kind = "slider", label = L["Width"], path = { "Misc", "GCDBarWidth" }, min = 80, max = 500, step = 10, reload = true, dependsOn = { "Misc", "GCDBar" } },
 			{ kind = "slider", label = L["Height"], path = { "Misc", "GCDBarHeight" }, min = 4, max = 40, step = 1, reload = true, dependsOn = { "Misc", "GCDBar" } },
 			{ kind = "check", label = L["Show Spell Icon"], path = { "Misc", "GCDBarIcon" }, reload = true, dependsOn = { "Misc", "GCDBar" }, tooltip = L["Show the icon of the spell that started the cooldown beside the bar."] },
 			{ kind = "slider", label = L["Spell Icon Size"], path = { "Misc", "GCDBarIconSize" }, min = 12, max = 48, step = 1, reload = true, dependsOn = { "Misc", "GCDBarIcon" } },
-			{ kind = "check", label = L["Drain The Bar"], path = { "Misc", "GCDBarDrain" }, reload = true, dependsOn = { "Misc", "GCDBar" }, tooltip = L["Empty the bar as the cooldown runs down. Turn off to fill it instead."] },
+			{ kind = "check", label = L["Drain the Bar"], path = { "Misc", "GCDBarDrain" }, reload = true, dependsOn = { "Misc", "GCDBar" }, tooltip = L["Empty the bar as the cooldown runs down. Turn off to fill it instead."] },
 			{ kind = "slider", label = L["Combat Opacity"], path = { "Misc", "GCDBarAlpha" }, min = 0.1, max = 1, step = 0.05, reload = true, dependsOn = { "Misc", "GCDBar" }, tooltip = L["Opacity while you are in combat."] },
 			{ kind = "slider", label = L["Resting Opacity"], path = { "Misc", "GCDBarRestAlpha" }, min = 0, max = 1, step = 0.05, reload = true, dependsOn = { "Misc", "GCDBar" }, tooltip = L["Opacity out of combat. Set to zero to hide it until you are fighting."] },
 			{ kind = "check", label = L["Use Class Color"], path = { "Misc", "GCDBarClassColor" }, reload = true, dependsOn = { "Misc", "GCDBar" } },
@@ -1007,13 +1013,13 @@ GUI.schema = {
 			{ kind = "check", label = L["Remember Chat History"], path = { "Chat", "HistoryPersist" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Replay your recent player chat after a reload or relog."] },
 			{ kind = "check", label = L["Remember Sent Lines"], path = { "Chat", "RememberSent" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["The up and down arrows in the chat box also bring back lines you sent in earlier sessions. Secure commands are never saved."] },
 			{ kind = "check", label = L["Remember Channel Colors"], path = { "Chat", "ChannelColorMemory" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Keep the color you gave a channel when the game gives it a different number in a later session."] },
-			{ kind = "check", label = L["Leave From Channel Menu"], path = { "Chat", "LeaveChannelMenu" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Leave a channel such as Trade or LookingForGroup without typing. Right-click a channel name in a chat line for Leave, or right-click a chat tab for a Leave Channel list."] },
+			{ kind = "check", label = L["Leave from Channel Menu"], path = { "Chat", "LeaveChannelMenu" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Leave a channel such as Trade or LookingForGroup without typing. Right-click a channel name in a chat line for Leave, or right-click a chat tab for a Leave Channel list."] },
 			{ kind = "header", label = L["Names and Links"] },
 			{ kind = "check", label = L["Shorten Channel Names"], path = { "Chat", "ShortenChannels" }, reload = true, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Class Colored Names"], path = { "Chat", "ClassColorNames" }, reload = true, dependsOn = { "Chat", "Enable" } },
-			{ kind = "check", label = L["Levels On Names"], path = { "Chat", "NameLevels" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a player's level in front of their name, colored by how it compares to yours. Shown whenever the game knows it, which always covers your group, guild and friends, and anyone you target or point at."] },
-			{ kind = "check", label = L["Class Icons On Names"], path = { "Chat", "NameClassIcon" }, since = "1.1.3", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a small class icon in front of each player's name in chat."] },
-			{ kind = "check", label = L["Race Icons On Names"], path = { "Chat", "NameRaceIcon" }, since = "1.1.3", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a small race icon in front of each player's name in chat, before the class icon when both are on."] },
+			{ kind = "check", label = L["Levels on Names"], path = { "Chat", "NameLevels" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a player's level in front of their name, colored by how it compares to yours. Shown whenever the game knows it, which always covers your group, guild and friends, and anyone you target or point at."] },
+			{ kind = "check", label = L["Class Icons on Names"], path = { "Chat", "NameClassIcon" }, since = "1.1.3", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a small class icon in front of each player's name in chat."] },
+			{ kind = "check", label = L["Race Icons on Names"], path = { "Chat", "NameRaceIcon" }, since = "1.1.3", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a small race icon in front of each player's name in chat, before the class icon when both are on."] },
 			{ kind = "check", label = L["Clickable URLs"], path = { "Chat", "URLLinks" }, reload = true, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Characters Left Count"], path = { "Chat", "CharacterCount" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["While you type, the right of the chat box shows how many characters you have left. It turns from gold to red as you near the limit."] },
 			{ kind = "check", label = L["Hyperlink Hover Tooltips"], path = { "Chat", "HyperlinkTooltip" }, reload = true, dependsOn = { "Chat", "Enable" } },
@@ -1054,9 +1060,9 @@ GUI.schema = {
 			{ kind = "slider", label = L["Height"], path = { "Nameplate", "Height" }, min = 6, max = 30, step = 1, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "slider", label = L["Name Size"], path = { "Nameplate", "NameSize" }, min = 8, max = 20, step = 1, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "slider", label = L["View Distance"], path = { "Nameplate", "MaxDistance" }, min = 20, max = 100, step = 5, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["How far away plates show, in yards."] },
-			{ kind = "check", label = L["Enemy Plates In Combat Only"], path = { "Nameplate", "EnemyCombatOnly" }, since = "1.1.2", reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Hide enemy nameplates out of combat and show them as soon as a fight starts."] },
+			{ kind = "check", label = L["Enemy Plates in Combat Only"], path = { "Nameplate", "EnemyCombatOnly" }, since = "1.1.2", reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Hide enemy nameplates out of combat and show them as soon as a fight starts."] },
 			{ kind = "header", label = L["Health and Names"] },
-			{ kind = "check", label = L["Class Colored Health"], path = { "Nameplate", "ClassColor" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
+			{ kind = "check", label = L["Class Colored Players"], path = { "Nameplate", "ClassColor" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color player health bars by class. NPCs keep their reaction color."] },
 			{ kind = "check", label = L["Health Percent Text"], path = { "Nameplate", "ShowHealthText" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "check", label = L["Elite, Rare and Boss Icon"], path = { "Nameplate", "ShowClassification" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
 
@@ -1064,7 +1070,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Quest Icon"], path = { "Nameplate", "ShowQuestIcon" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "check", label = L["Objective Type Icons"], path = { "Nameplate", "QuestTypeIcons" }, since = "1.1.3", reload = true, dependsOn = { "Nameplate", "ShowQuestIcon" }, tooltip = L["Show what the quest wants from a unit: a sword to kill it, a bag to loot it, a hand to use it. Other objectives keep the plain quest marker. Read from your own quest log, so a party member's quest you do not have shows the plain marker."] },
 			{ kind = "check", label = L["Show Party Quests"], path = { "Nameplate", "QuestShowParty" }, apply = ApplyQuestPlates, dependsOn = { "Nameplate", "ShowQuestIcon" }, tooltip = L["Also mark NPCs on a party member's quest, with a greyed icon."] },
-			{ kind = "check", label = L["Progress On Target Only"], path = { "Nameplate", "QuestProgressOnTarget" }, apply = ApplyQuestPlates, dependsOn = { "Nameplate", "ShowQuestIcon" }, tooltip = L["Only show the objective progress text on your current target."] },
+			{ kind = "check", label = L["Progress on Target Only"], path = { "Nameplate", "QuestProgressOnTarget" }, apply = ApplyQuestPlates, dependsOn = { "Nameplate", "ShowQuestIcon" }, tooltip = L["Only show the objective progress text on your current target."] },
 			{ kind = "dropdown", label = L["Progress Format"], path = { "Nameplate", "QuestProgressFormat" }, apply = ApplyQuestPlates, dependsOn = { "Nameplate", "ShowQuestIcon" }, options = {
 				{ text = L["Completed (3/7)"], value = "Completed" },
 				{ text = L["Remaining (4)"], value = "Remaining" },
@@ -1084,11 +1090,14 @@ GUI.schema = {
 			{ kind = "check", label = L["Guild or Title on Name-Only Plates"], path = { "Nameplate", "ShowGuildName" }, reload = true, dependsOn = { "Nameplate", "FriendlyNameOnly" }, tooltip = L["Show a player's guild, or an NPC's title such as Butcher or Flight Master, under the name in name-only mode."] },
 			{ kind = "check", label = L["Class Icon on Name-Only Plates"], path = { "Nameplate", "FriendlyClassIcon" }, since = "1.1.2", reload = true, dependsOn = { "Nameplate", "FriendlyNameOnly" }, tooltip = L["A small class icon beside friendly player names. Group members with the tank or healer role show that role's icon instead."] },
 			{ kind = "header", label = L["Threat and Colors"], tab = L["Colors"] },
-			{ kind = "check", label = L["Threat Coloring"], path = { "Nameplate", "ThreatColor" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Tint the plate shadow by your threat when you hold, lose or pull aggro."] },
+			{ kind = "check", label = L["Threat Glow"], path = { "Nameplate", "ThreatColor" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Tint the plate shadow by your threat when you hold, lose or pull aggro."] },
 			{ kind = "check", label = L["Threat Health Color"], path = { "Nameplate", "ThreatHealthColor" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color enemy health bars on nameplates by your threat, aware of your role, instead of by reaction. As a tank, mobs held by the other tank in your group show blue instead of red."] },
 			{ kind = "check", label = L["Caster and Melee Colors"], path = { "Nameplate", "RoleColors" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color hostile plates by whether the unit casts or fights up close, so casters stand out. A unit that uses mana counts as a caster."] },
 			{ kind = "color", label = L["Caster Color"], path = { "Nameplate", "CasterColor" }, reload = true, dependsOn = { "Nameplate", "RoleColors" } },
 			{ kind = "color", label = L["Melee Color"], path = { "Nameplate", "MeleeColor" }, reload = true, dependsOn = { "Nameplate", "RoleColors" } },
+			{ kind = "extra", label = L["Custom Unit Colors"], name = "NP_CustomColors", title = L["Custom Unit Colors"], build = function(child)
+				K.GUI.CustomPanels.NameplateColors(child)
+			end },
 			{ kind = "header", label = L["Execute Phase"] },
 			{ kind = "slider", label = L["Execute Health Percent"], path = { "Nameplate", "ExecuteRange" }, min = 0, max = 50, step = 5, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Tint an enemy's health bar once it drops below this percent. Zero turns it off."] },
 			{ kind = "color", label = L["Execute Color"], path = { "Nameplate", "ExecuteColor" }, reload = true, dependsOn = { "Nameplate", "Enable" }, enabledWhen = function()
@@ -1099,7 +1108,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Target Class Resource"], path = { "Nameplate", "TargetPower" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Show your combo points over the target's nameplate while it holds at least one."] },
 			{ kind = "check", label = L["Focus Color"], path = { "Nameplate", "FocusHighlight" }, since = "1.0.0-beta6", reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color your focus's health bar so a crowd control or interrupt target is easy to find. Your custom unit colors still come first."] },
 			{ kind = "color", label = L["Focus Bar Color"], path = { "Nameplate", "FocusColor" }, since = "1.0.0-beta6", reload = true, dependsOn = { "Nameplate", "FocusHighlight" } },
-			{ kind = "slider", label = L["Non-Target Alpha"], path = { "Nameplate", "NonTargetAlpha" }, since = "1.0.0-beta6", min = 0.3, max = 1, step = 0.05, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Fade every other plate while you have a target, so the target stands out. At 1 nothing fades."] },
+			{ kind = "slider", label = L["Non-Target Opacity"], path = { "Nameplate", "NonTargetAlpha" }, since = "1.0.0-beta6", min = 0.3, max = 1, step = 0.05, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Fade every other plate while you have a target, so the target stands out. At 1 nothing fades."] },
 			{ kind = "header", label = L["Castbar"] },
 			{ kind = "check", label = L["Show Castbar"], path = { "Nameplate", "ShowCastbar" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "slider", label = L["Castbar Height"], path = { "Nameplate", "CastbarHeight" }, min = 8, max = 30, step = 1, reload = true, dependsOn = { "Nameplate", "ShowCastbar" } },
@@ -1130,11 +1139,6 @@ GUI.schema = {
 			{ kind = "check", label = L["Removable Enemy Buffs"], path = { "Nameplate", "EnemyBuffs" }, since = "1.1.4", reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["A row above the debuffs with the enemy buffs you can take off. Priests, shamans and warlocks see the dispellable buffs for Dispel Magic, Purge or a Felhunter's Devour Magic, and hunters see the frenzies for Tranquilizing Shot. Other classes never get the row."] },
 			{ kind = "check", label = L["Show Private Auras"], path = { "Nameplate", "PrivateAuras" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Show Blizzard's private auras, the boss mechanics only you can see, on the plate."] },
 			{ kind = "slider", label = L["Private Aura Size"], path = { "Nameplate", "PrivateAuraSize" }, min = 16, max = 44, step = 1, reload = true, dependsOn = { "Nameplate", "PrivateAuras" } },
-
-			{ kind = "header", label = L["Custom Unit Colors"], tab = L["Colors"] },
-			{ kind = "extra", label = L["Custom Unit Colors"], name = "NP_CustomColors", title = L["Custom Unit Colors"], build = function(child)
-				K.GUI.CustomPanels.NameplateColors(child)
-			end },
 		},
 	},
 
@@ -1145,9 +1149,9 @@ GUI.schema = {
 		controls = {
 			{ kind = "header", label = L["Tooltip"] },
 			{ kind = "check", label = L["Enable Tooltip Skin"], path = { "Tooltip", "Enable" }, reload = true },
-			{ kind = "check", label = L["Anchor To Cursor"], path = { "Tooltip", "CursorAnchor" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Follow the cursor instead of sitting in the default corner."] },
-			{ kind = "check", label = L["Corner In Dungeons and PvP"], path = { "Tooltip", "CursorOutsideInstances" }, since = "1.1.2", dependsOn = { "Tooltip", "CursorAnchor" }, tooltip = L["In dungeons, raids, battlegrounds and arenas the tooltip goes back to its corner, so it does not sit over the fight."] },
-			{ kind = "check", label = L["Hide In Combat"], path = { "Tooltip", "HideInCombat" }, dependsOn = { "Tooltip", "Enable" } },
+			{ kind = "check", label = L["Anchor to Cursor"], path = { "Tooltip", "CursorAnchor" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Follow the cursor instead of sitting in the default corner."] },
+			{ kind = "check", label = L["Corner in Dungeons and PvP"], path = { "Tooltip", "CursorOutsideInstances" }, since = "1.1.2", dependsOn = { "Tooltip", "CursorAnchor" }, tooltip = L["In dungeons, raids, battlegrounds and arenas the tooltip goes back to its corner, so it does not sit over the fight."] },
+			{ kind = "check", label = L["Hide in Combat"], path = { "Tooltip", "HideInCombat" }, dependsOn = { "Tooltip", "Enable" } },
 
 			{ kind = "header", label = L["Health Bar"] },
 			{ kind = "dropdown", label = L["Health Bar Position"], path = { "Tooltip", "HealthBarPosition" }, options = {
@@ -1164,7 +1168,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Show Role Icon"], path = { "Tooltip", "ShowRole" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show a tank, healer or damage icon for group members."] },
 			{ kind = "check", label = L["Show Mount"], path = { "Tooltip", "ShowMount" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show the mount a player is riding. Off by default because it adds a line to every player tooltip."] },
 			{ kind = "check", label = L["Show Item Level"], path = { "Tooltip", "ShowItemLevel" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Inspect players to show their item level on the tooltip."] },
-			{ kind = "check", label = L["Item Level On Shift"], path = { "Tooltip", "ItemLevelOnShift" }, dependsOn = { "Tooltip", "ShowItemLevel" }, tooltip = L["Only inspect for item level while you hold Shift. Hold it before you hover, since the lookup happens as the tooltip is built."] },
+			{ kind = "check", label = L["Item Level on Shift"], path = { "Tooltip", "ItemLevelOnShift" }, dependsOn = { "Tooltip", "ShowItemLevel" }, tooltip = L["Only inspect for item level while you hold Shift. Hold it before you hover, since the lookup happens as the tooltip is built."] },
 
 			{ kind = "header", label = L["Units"] },
 			{ kind = "check", label = L["Show Raid Target Icon"], path = { "Tooltip", "ShowRaidIcon" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show the raid marker, such as the skull or star, in front of a marked unit's name."] },
@@ -1196,6 +1200,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Show Quest XP"], path = { "ExpRep", "QuestXP" }, since = "1.1.2", reload = true, dependsOn = { "ExpRep", "Enable" }, tooltip = L["A gold layer on the bar shows how far handing in your finished quests would take you, with the total in the tooltip."] },
 			{ kind = "check", label = L["Leveling Stats in Tooltip"], path = { "ExpRep", "LevelingStats" }, since = "1.1.2", reload = true, dependsOn = { "ExpRep", "Enable" }, tooltip = L["Add this session's XP per hour, the time and kills left to level, and how much came from quests to the bar's tooltip. Shown after five minutes of play."] },
 			{ kind = "check", label = L["Show Rested"], path = { "ExpRep", "ShowRested" }, apply = ApplyExpRep, dependsOn = { "ExpRep", "Enable" } },
+			{ kind = "check", label = L["Class Colored Experience"], path = { "ExpRep", "ClassColor" }, since = "1.1.8", apply = ApplyExpRep, dependsOn = { "ExpRep", "Enable" }, tooltip = L["Fill the experience bar in your class color instead of blue. Reputation and honor keep their own colors."] },
 			{ kind = "slider", label = L["Bar Width"], path = { "ExpRep", "Width" }, min = 120, max = 600, step = 1, apply = ApplyExpRep, dependsOn = { "ExpRep", "Enable" } },
 			{ kind = "slider", label = L["Bar Height"], path = { "ExpRep", "Height" }, min = 6, max = 40, step = 1, apply = ApplyExpRep, dependsOn = { "ExpRep", "Enable" } },
 			{ kind = "slider", label = L["Font Size"], path = { "ExpRep", "FontSize" }, min = 8, max = 24, step = 1, apply = ApplyExpRep, dependsOn = { "ExpRep", "Enable" }, tooltip = L["The text shrinks on its own when the bar is too thin for this size."] },
@@ -1239,7 +1244,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Enable Loot Window"], path = { "Loot", "Enable" }, reload = true, tooltip = L["Replace the stock pick-up list with our own compact loot window."] },
 			{ kind = "slider", label = L["Row Height"], path = { "Loot", "IconSize" }, min = 24, max = 44, step = 2, reload = true, dependsOn = { "Loot", "Enable" } },
 			{ kind = "slider", label = L["Minimum Width"], path = { "Loot", "Width" }, min = 180, max = 360, step = 4, reload = true, dependsOn = { "Loot", "Enable" } },
-			{ kind = "check", label = L["Open At Cursor"], path = { "Loot", "UnderMouse" }, dependsOn = { "Loot", "Enable" }, tooltip = L["Open the loot window at the mouse instead of the saved spot."] },
+			{ kind = "check", label = L["Open at Cursor"], path = { "Loot", "UnderMouse" }, dependsOn = { "Loot", "Enable" }, tooltip = L["Open the loot window at the mouse instead of the saved spot."] },
 
 			{ kind = "header", label = L["Looting"] },
 			{ kind = "check", label = L["Faster Auto Loot"], path = { "QoL", "FastLoot" }, since = "1.0.0-beta7", reload = true, tooltip = L["Take everything at once when you auto loot, instead of one item at a time. Follows the game's Auto Loot setting and its modifier key. Locked items, group rolls, items for the loot master and items that will not fit in your bags are left in the loot window."] },
@@ -1260,6 +1265,7 @@ GUI.schema = {
 		name = "MicroMenu",
 		icon = "Interface/ICONS/INV_Misc_Book_09",
 		title = L["Micro Menu and Bag Bar"],
+		navTitle = L["Micro Menu"],
 		controls = {
 			{ kind = "header", label = L["Micro Menu"] },
 			{ kind = "check", label = L["Enable Micro Menu"], path = { "MicroMenu", "Enable" }, reload = true, tooltip = L["A movable, restyled row of the character, spellbook and other panel buttons."] },
@@ -1287,7 +1293,7 @@ GUI.schema = {
 				{ text = L["Backpack Last"], value = "REVERSE" },
 			}, reload = true, dependsOn = { "BagBar", "Enable" } },
 			{ kind = "check", label = L["Show Free Slots"], path = { "BagBar", "ShowFreeSlots" }, reload = true, dependsOn = { "BagBar", "Enable" }, since = "1.0.0-beta7", tooltip = L["The number of free bag slots on the backpack button."] },
-			{ kind = "check", label = L["Total Ammo On Quiver"], path = { "BagBar", "AmmoTotal" }, reload = true, dependsOn = { "BagBar", "Enable" }, since = "1.1.2", tooltip = L["A quiver or ammo pouch shows all of the ammo you have equipped across your bags, not only what it holds."] },
+			{ kind = "check", label = L["Total Ammo on Quiver"], path = { "BagBar", "AmmoTotal" }, reload = true, dependsOn = { "BagBar", "Enable" }, since = "1.1.2", tooltip = L["A quiver or ammo pouch shows all of the ammo you have equipped across your bags, not only what it holds."] },
 			{ kind = "check", label = L["Show Keyring"], path = { "BagBar", "ShowKeyring" }, reload = true, dependsOn = { "BagBar", "Enable" }, tooltip = L["Show the keyring button on the bag bar, when the game has one."] },
 			{ kind = "slider", label = L["Bag Button Size"], path = { "BagBar", "ButtonSize" }, min = 20, max = 40, step = 1, reload = true, dependsOn = { "BagBar", "Enable" } },
 			{ kind = "slider", label = L["Bag Button Spacing"], path = { "BagBar", "Spacing" }, min = 0, max = 12, step = 1, reload = true, dependsOn = { "BagBar", "Enable" } },
@@ -1304,10 +1310,10 @@ GUI.schema = {
 			{ kind = "check", label = L["Categorize Items"], path = { "Bags", "Categories" }, apply = ApplyBags, dependsOn = { "Bags", "Enable" }, tooltip = L["Group items into New, Equipment, Consumables, and the like."] },
 			{ kind = "check", label = L["Merge Duplicate Stacks"], path = { "Bags", "MergeStacks" }, apply = ApplyBags, dependsOn = { "Bags", "Enable" }, tooltip = L["Show one button per stackable item with the combined count."] },
 			{ kind = "check", label = L["Show Every Empty Slot"], path = { "Bags", "ShowAllEmpty" }, apply = ApplyBags, dependsOn = { "Bags", "Enable" }, since = "1.1.4", tooltip = L["Draw each empty slot as its own square, in the bags and the bank. Off folds them into one button that counts them and takes a dropped item."] },
-			{ kind = "check", label = L["Group Gear By Slot"], path = { "Bags", "GroupGearBySlot" }, apply = ApplyBags, dependsOn = { "Bags", "Enable" }, tooltip = L["Split equippable gear into its own shelf for each equipment slot."] },
+			{ kind = "check", label = L["Group Gear by Slot"], path = { "Bags", "GroupGearBySlot" }, apply = ApplyBags, dependsOn = { "Bags", "Enable" }, tooltip = L["Split equippable gear into its own shelf for each equipment slot."] },
 			{ kind = "slider", label = L["Button Size"], path = { "Bags", "ButtonSize" }, min = 24, max = 48, step = 1, apply = ApplyBags, dependsOn = { "Bags", "Enable" } },
 			{ kind = "slider", label = L["Button Spacing"], path = { "Bags", "Spacing" }, min = 0, max = 10, step = 1, apply = ApplyBags, dependsOn = { "Bags", "Enable" } },
-			{ kind = "slider", label = L["Bags Per Row"], path = { "Bags", "BagsPerRow" }, min = 6, max = 20, step = 1, apply = ApplyBags, dependsOn = { "Bags", "Enable" } },
+			{ kind = "slider", label = L["Bags per Row"], path = { "Bags", "BagsPerRow" }, min = 6, max = 20, step = 1, apply = ApplyBags, dependsOn = { "Bags", "Enable" } },
 
 			{ kind = "header", label = L["Item Markers"] },
 			{ kind = "check", label = L["Show Item Level"], path = { "Bags", "ShowItemLevel" }, apply = ApplyBags, dependsOn = { "Bags", "Enable" }, tooltip = L["Item level on equippable gear."] },
@@ -1343,7 +1349,7 @@ GUI.schema = {
 
 			{ kind = "header", label = L["AFK Screen"] },
 			{ kind = "check", label = L["Enable AFK Screen"], path = { "Misc", "AFKScreen" }, since = "1.1.2", tooltip = L["When you go AFK, hide the interface and show your character with the time, this session's numbers and the whispers and guild chat you missed. Any key brings the interface back. Type /kk afktest to see it."] },
-			{ kind = "check", label = L["Spin The Camera"], path = { "Misc", "AFKSpin" }, since = "1.1.2", dependsOn = { "Misc", "AFKScreen" }, tooltip = L["Turn the camera slowly around your character while the AFK screen is up. The camera stays where the turn left it."] },
+			{ kind = "check", label = L["Spin the Camera"], path = { "Misc", "AFKSpin" }, since = "1.1.2", dependsOn = { "Misc", "AFKScreen" }, tooltip = L["Turn the camera slowly around your character while the AFK screen is up. The camera stays where the turn left it."] },
 
 			{ kind = "header", label = L["Cursor Trail"], tab = L["Cursor Trail"] },
 			{ kind = "check", label = L["Enable Cursor Trail"], path = { "Misc", "CursorTrail" }, reload = true, tooltip = L["A trail behind the mouse pointer so it stays easy to find. Everything below applies straight away except the trail length."] },
@@ -1360,18 +1366,18 @@ GUI.schema = {
 			{ kind = "slider", label = L["Trail Lifetime"], path = { "Misc", "CursorTrailLifetime" }, min = 0.15, max = 1.2, step = 0.05, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["Seconds a part of the trail takes to fade out. This is what sets how long the tail looks."] },
 			{ kind = "slider", label = L["Trail Spacing"], path = { "Misc", "CursorTrailSpacing" }, min = 3, max = 30, step = 1, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["Pixels the pointer travels between trail points. Lower is smoother."] },
 			{ kind = "slider", label = L["Trail Length"], path = { "Misc", "CursorTrailLength" }, min = 16, max = 120, step = 4, reload = true, dependsOn = TRAIL_DEP, tooltip = L["Most trail points on screen at once. Higher allows a longer tail on fast moves."] },
-			{ kind = "check", label = L["Taper As It Fades"], path = { "Misc", "CursorTrailShrink" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["The ribbon narrows and particles shrink toward the end of the tail."] },
+			{ kind = "check", label = L["Taper as It Fades"], path = { "Misc", "CursorTrailShrink" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["The ribbon narrows and particles shrink toward the end of the tail."] },
 			{ kind = "check", label = L["Particles Drift"], path = { "Misc", "CursorTrailDrift" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, enabledWhen = TrailIsParticles, whenReason = L["Only the Particles style uses this."], tooltip = L["Particles drift apart slowly as they fade."] },
 			{ kind = "check", label = L["Particles Twinkle"], path = { "Misc", "CursorTrailTwinkle" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, enabledWhen = TrailIsParticles, whenReason = L["Only the Particles style uses this."], tooltip = L["Particles flicker as they fade."] },
 
 			{ kind = "header", label = L["Trail Color"] },
 			{ kind = "check", label = L["Trail Uses Class Color"], path = { "Misc", "CursorTrailClassColor" }, apply = ApplyTrail, dependsOn = TRAIL_DEP },
 			{ kind = "color", label = L["Trail Color"], path = { "Misc", "CursorTrailColor" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, disabledWhen = { "Misc", "CursorTrailClassColor" }, tooltip = L["Used when class color is off."] },
-			{ kind = "check", label = L["Fade To Tail Color"], path = { "Misc", "CursorTrailFade" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["The trail shifts from its color to the tail color as it fades."] },
+			{ kind = "check", label = L["Fade to Tail Color"], path = { "Misc", "CursorTrailFade" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["The trail shifts from its color to the tail color as it fades."] },
 			{ kind = "color", label = L["Tail Color"], path = { "Misc", "CursorTrailTailColor" }, apply = ApplyTrail, dependsOn = { "Misc", "CursorTrailFade" } },
 
 			{ kind = "header", label = L["When to Show"] },
-			{ kind = "check", label = L["Trail In Combat Only"], path = { "Misc", "CursorTrailCombat" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["Show the trail only while you are in combat."] },
+			{ kind = "check", label = L["Trail in Combat Only"], path = { "Misc", "CursorTrailCombat" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["Show the trail only while you are in combat."] },
 			{ kind = "check", label = L["Hide While Turning"], path = { "Misc", "CursorTrailHideTurning" }, apply = ApplyTrail, dependsOn = TRAIL_DEP, tooltip = L["Hide the trail while you turn or look with the mouse, where the pointer is parked and would smear."] },
 		},
 	},
@@ -1384,10 +1390,10 @@ GUI.schema = {
 			{ kind = "header", label = L["Automation"], tab = L["General"] },
 			{ kind = "check", label = L["Enable Automation"], path = { "Automation", "Enable" }, reload = true, tooltip = L["Turn off to stop everything on this tab at once. Auto Quest has its own switch."] },
 			{ kind = "check", label = L["Skip Cinematics"], path = { "Automation", "SkipCinematics" }, dependsOn = { "Automation", "Enable" }, tooltip = L["Skip cinematics and movies. Leave off on a first playthrough."] },
-			{ kind = "check", label = L["Release In Battlegrounds"], path = { "Automation", "BattlegroundRelease" }, since = "1.0.0-beta6", reload = true, dependsOn = { "Automation", "Enable" }, tooltip = L["Release your spirit as soon as you die in a battleground. Never in arenas, and never when you have a soulstone or similar way back. Hold Shift as you die to stay where you fell."] },
+			{ kind = "check", label = L["Release in Battlegrounds"], path = { "Automation", "BattlegroundRelease" }, since = "1.0.0-beta6", reload = true, dependsOn = { "Automation", "Enable" }, tooltip = L["Release your spirit as soon as you die in a battleground. Never in arenas, and never when you have a soulstone or similar way back. Hold Shift as you die to stay where you fell."] },
 			{ kind = "header", label = L["Vendors"] },
 			{ kind = "check", label = L["Auto Repair"], path = { "Automation", "AutoRepair" }, dependsOn = { "Automation", "Enable" }, tooltip = L["Repair all gear when a repair-capable merchant opens."] },
-			{ kind = "check", label = L["Repair With Guild Funds"], path = { "Automation", "RepairGuildFunds" }, dependsOn = { "Automation", "Enable" }, tooltip = L["Spend guild bank money first when you have repair permission, then fall back to your own."] },
+			{ kind = "check", label = L["Repair with Guild Funds"], path = { "Automation", "RepairGuildFunds" }, dependsOn = { "Automation", "Enable" }, tooltip = L["Spend guild bank money first when you have repair permission, then fall back to your own."] },
 			{ kind = "check", label = L["Auto Sell Junk"], path = { "Automation", "SellJunk" }, dependsOn = { "Automation", "Enable" }, tooltip = L["Sell all grey items automatically when you open a merchant. Works even with the KkthnxUI bags disabled."] },
 			{ kind = "check", label = L["Sell Flagged Junk"], path = { "Automation", "SellFlagged" }, since = "1.1.2", dependsOn = { "Automation", "SellJunk" }, tooltip = L["The auto sell also sells items you flagged as junk in the bags, whatever their quality."] },
 			{ kind = "check", label = L["Safe Selling"], path = { "Automation", "SellSafe" }, since = "1.1.2", tooltip = L["Sell no more than the merchant's buyback list holds on each visit, so you can always buy a sale back. Open the merchant again to sell the rest."] },
@@ -1401,7 +1407,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Auto Accept Summons"], path = { "Automation", "AutoSummon" }, since = "1.0.0-beta5", dependsOn = { "Automation", "Enable" }, tooltip = L["Accept a summon after 10 seconds, out of combat, so you can still cancel it."] },
 			{ kind = "check", label = L["Auto Accept Resurrection"], path = { "Automation", "AutoResurrect" }, since = "1.0.0-beta5", dependsOn = { "Automation", "Enable" }, tooltip = L["Accept a resurrection request when you are out of combat."] },
 			{ kind = "check", label = L["Auto Accept Invites"], path = { "Automation", "AutoInvite" }, since = "1.0.0-beta5", dependsOn = { "Automation", "Enable" }, tooltip = L["Accept group invites from friends, Battle.net friends and guild members."] },
-			{ kind = "check", label = L["Invite By Whisper"], path = { "Automation", "WhisperInvite" }, since = "1.1.2", dependsOn = { "Automation", "Enable" }, tooltip = L["Invite anyone who whispers you the keyword below, as long as you can invite. The whole whisper has to be the keyword."] },
+			{ kind = "check", label = L["Invite by Whisper"], path = { "Automation", "WhisperInvite" }, since = "1.1.2", dependsOn = { "Automation", "Enable" }, tooltip = L["Invite anyone who whispers you the keyword below, as long as you can invite. The whole whisper has to be the keyword."] },
 			{ kind = "editbox", label = L["Invite Keyword"], path = { "Automation", "WhisperInviteWord" }, since = "1.1.2", dependsOn = { "Automation", "WhisperInvite" }, tooltip = L["The word someone whispers you to get an invite. Case does not matter."] },
 
 			{ kind = "header", label = L["Auto Quest"], tab = L["Quests"] },
@@ -1418,8 +1424,8 @@ GUI.schema = {
 			{ kind = "check", label = L["Ignore Trivial Quests"], path = { "AutoQuest", "IgnoreTrivial" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Do not pick up low-level grey quests. Grey quests you already have are still handed in."] },
 			{ kind = "check", label = L["Repeatable Quests"], path = { "AutoQuest", "Repeatable" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Also accept and hand in daily and repeatable quests. Off by default, since these usually take your materials each time."] },
 			{ kind = "check", label = L["Skip Quests That Cost Gold"], path = { "AutoQuest", "SkipGoldCost" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Leave a quest for you to hand in when it asks for gold."] },
-			{ kind = "check", label = L["Accept Quests From Party"], path = { "AutoQuest", "SharedQuests" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Accept quests a party member shares with you, and confirm escort quests they start."] },
-			{ kind = "check", label = L["Share Quests With Party"], path = { "AutoQuest", "Share" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Push accepted quests to your party."] },
+			{ kind = "check", label = L["Accept Quests from Party"], path = { "AutoQuest", "SharedQuests" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Accept quests a party member shares with you, and confirm escort quests they start."] },
+			{ kind = "check", label = L["Share Quests with Party"], path = { "AutoQuest", "Share" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Push accepted quests to your party."] },
 			{ kind = "list", entry = "npc", name = "List_QuestBlockedNPCs", label = L["Ignored NPCs"], path = { "AutoQuest", "BlockedNPCs" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["NPCs that auto quest leaves alone. While talking to an NPC, type /kk questblock to add or remove it."], help = L["Target an NPC and press Add Target, or type its NPC ID."] },
 			{ kind = "dropdown", label = L["Pause Key"], path = { "AutoQuest", "PauseKey" }, dependsOn = { "AutoQuest", "Enable" }, options = {
 				{ text = SHIFT_KEY_TEXT or "Shift", value = "SHIFT" },
@@ -1440,7 +1446,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Low Durability Warning"], path = { "QoL", "LowDurability" }, reload = true, tooltip = L["Pulse a warning while your most worn piece of gear is below the chosen percentage."] },
 			{ kind = "slider", label = L["Warn Below"], path = { "QoL", "DurabilityThreshold" }, min = 5, max = 75, step = 5, dependsOn = { "QoL", "LowDurability" }, tooltip = L["Durability percentage that starts the warning."] },
 			{ kind = "check", label = L["Breath Warning"], path = { "QoL", "BreathWarning" }, reload = true, since = "1.1.6", tooltip = L["Count down in the middle of the screen, with a warning sound, when you are about to drown or your fatigue in deep water is about to run out."] },
-			{ kind = "slider", label = L["Warn With Seconds Left"], path = { "QoL", "BreathWarningSeconds" }, min = 5, max = 60, step = 5, since = "1.1.6", dependsOn = { "QoL", "BreathWarning" }, tooltip = L["How many seconds of breath or fatigue are left when the warning starts."] },
+			{ kind = "slider", label = L["Warn with Seconds Left"], path = { "QoL", "BreathWarningSeconds" }, min = 5, max = 60, step = 5, since = "1.1.6", dependsOn = { "QoL", "BreathWarning" }, tooltip = L["How many seconds of breath or fatigue are left when the warning starts."] },
 			{ kind = "check", label = L["Group Death Alert"], path = { "QoL", "GroupDeath" }, reload = true, tooltip = L["Show the name of a party or raid member in the middle of the screen when they die."] },
 			{ kind = "slider", label = L["Screen Alert Text Size"], path = { "QoL", "AlertSize" }, min = 14, max = 48, step = 1, apply = ApplyQoL, tooltip = L["Size of the center screen alert text. Drag the alerts from Move UI."] },
 			{ kind = "check", label = L["Rare Alert"], path = { "QoL", "RareAlert" }, reload = true, tooltip = L["Spot rares from the minimap, nameplates, your target and your mouseover, and show a card with where it is, how far, Target and Set Waypoint. An alert in combat waits until the fight ends. Every rare you meet is remembered, see /kk rares and the Rares Seen map pins. Not used inside instances."] },
@@ -1462,7 +1468,7 @@ GUI.schema = {
 				end
 			end, tooltip = L["Keep the game's sparkle on quest items you can loot, even after a graphics preset turns it off. Quest givers sparkle too, the game uses one setting for both. Turning this off puts your old setting back, and the sparkles go after a game restart."] },
 			{ kind = "check", label = L["Quest Levels at NPCs"], path = { "QoL", "QuestLevels" }, since = "1.0.0-beta7", reload = true, tooltip = L["Show the quest level in an NPC's quest list and at the top of the quest text, in the same [12] style the quest log uses, with a + for elite."] },
-			{ kind = "check", label = L["Announce Quests To Group"], path = { "QoL", "QuestAnnounce" }, reload = true, tooltip = L["Tell your party or raid when you accept or finish a quest. World quests are left out."] },
+			{ kind = "check", label = L["Announce Quests to Group"], path = { "QoL", "QuestAnnounce" }, reload = true, tooltip = L["Tell your party or raid when you accept or finish a quest. World quests are left out."] },
 			{ kind = "dropdown", label = L["Objective Progress"], path = { "QoL", "QuestProgress" }, since = "1.1.2", dependsOn = { "QoL", "QuestAnnounce" }, options = {
 				{ text = L["Finished Objectives"], value = "DONE" },
 				{ text = L["Every Step"], value = "EVERY" },
@@ -1508,7 +1514,7 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Buff Cleanup"] },
 			{ kind = "check", label = L["Cancel Unwanted Buffs"], path = { "QoL", "CancelBuffs" }, since = "1.1.2", reload = true, tooltip = L["Take off the buffs in the list below as soon as they land, such as costumes or the shrink from Noggenfogger Elixir. In combat they come off when the fight ends."] },
-			{ kind = "list", entry = "spell", name = "List_CancelBuffs", label = L["Buffs To Cancel"], path = { "QoL", "CancelBuffList" }, since = "1.1.2", dependsOn = { "QoL", "CancelBuffs" }, tooltip = L["Buffs taken off as soon as they land."], help = L["Type a spell ID. /kk buffs lists the buffs you have now with their IDs."], apply = function()
+			{ kind = "list", entry = "spell", name = "List_CancelBuffs", label = L["Buffs to Cancel"], path = { "QoL", "CancelBuffList" }, since = "1.1.2", dependsOn = { "QoL", "CancelBuffs" }, tooltip = L["Buffs taken off as soon as they land."], help = L["Type a spell ID. /kk buffs lists the buffs you have now with their IDs."], apply = function()
 				local m = K:GetModule("QoL", true)
 				if m and m.RefreshCancelBuffs then
 					m:RefreshCancelBuffs()
@@ -1556,7 +1562,7 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Details"] },
 			{ kind = "check", label = L["KkthnxUI Skin in Details"], path = { "Skins", "Details" }, reload = true, tooltip = L["Adds a KkthnxUI skin to the Details! skin list. Nothing changes until you pick it in a window's options or use the button below."] },
-			{ kind = "button", label = L["Apply To Details Windows"], tooltip = L["Switch every open Details window to the KkthnxUI skin."], dependsOn = { "Skins", "Details" }, onClick = function()
+			{ kind = "button", label = L["Apply to Details Windows"], tooltip = L["Switch every open Details window to the KkthnxUI skin."], dependsOn = { "Skins", "Details" }, onClick = function()
 				local module = K:GetModule("DetailsSkin", true)
 				local count = module and module:ApplyToAll() or 0
 				if count > 0 then

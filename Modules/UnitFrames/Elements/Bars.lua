@@ -25,6 +25,7 @@ local UnitReaction = UnitReaction
 local UnitCanAttack = UnitCanAttack
 local UnitIsTapDenied = UnitIsTapDenied
 local UnitPlayerControlled = UnitPlayerControlled
+local UnitPowerType = UnitPowerType
 local UnitThreatSituation = UnitThreatSituation
 local oUF = K.oUF
 
@@ -63,8 +64,10 @@ local BACKDROP_TINT = 0.22
 -- bar suddenly opaque.
 local BACKDROP_ALPHA = 0.9
 
-local function AddBackdropTint(bar)
-	local tint = bar:CreateTexture(nil, "BACKGROUND", nil, -6)
+-- sublevel defaults under the bar's own gradient background, so the shade only
+-- deepens it. The Dark mode passes one above it, its colour has to show.
+local function AddBackdropTint(bar, sublevel)
+	local tint = bar:CreateTexture(nil, "BACKGROUND", nil, sublevel or -6)
 	K.SetTextureAsset(tint, Module.Texture())
 	tint:SetAllPoints()
 	tint:SetVertexColor(0.2, 0.2, 0.2, BACKDROP_ALPHA)
@@ -106,6 +109,28 @@ local function AddShading(bar)
 	end
 	return false
 end
+
+-- The Dark health colour. A charcoal fill over a light grey backdrop, both
+-- neutral, so a badly hurt unit never shows a bright bar that reads as full.
+-- The unit's colour goes to the power bar instead.
+local DARK_FILL = 0.25
+local DARK_BACKDROP = 0.6
+
+local function DarkenBar(bar)
+	bar:SetStatusBarColor(DARK_FILL, DARK_FILL, DARK_FILL)
+end
+
+-- Last step of every health colour update, and of the config mode samples. The
+-- Dark mode paints the fill charcoal, otherwise the backdrop takes a shade of
+-- the fill when that option is on.
+local function FinishHealthColor(bar)
+	if bar.__dark then
+		DarkenBar(bar)
+	elseif bar.__shaded then
+		ShadeBar(bar)
+	end
+end
+Module.FinishHealthColor = FinishHealthColor
 
 -- ---------------------------------------------------------------------------
 -- Health
@@ -324,7 +349,8 @@ local function ColorNPCFill(element, unit)
 		end
 	end
 
-	if C.Unitframe.ClassHealth then
+	local mode = C.Unitframe.HealthColor
+	if mode == "Class" then
 		local index = K.UnitReactionIndex(unit)
 		local color = index and oUF.colors.reaction[index]
 		if color then
@@ -333,7 +359,8 @@ local function ColorNPCFill(element, unit)
 		end
 	end
 
-	if not attackable then
+	-- The gradient already says how hurt a mob is, so it keeps its colour.
+	if not attackable or mode == "Gradient" then
 		return
 	end
 
@@ -375,9 +402,7 @@ local function OnHealthColor(element, unit)
 	end
 
 	-- After the fill override, so the tint reads the colour the bar ends up with.
-	if element.__shaded then
-		ShadeBar(element)
-	end
+	FinishHealthColor(element)
 end
 
 -- Config mode recolours bars by hand, so it needs the same backdrop shading.
@@ -394,15 +419,26 @@ function Build.Health(self, height)
 	health:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
 	health:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, 0)
 	health.smoothing = Smoothing()
-	health.__shaded = AddShading(health)
+	local mode = C.Unitframe.HealthColor
+	if mode == "Dark" then
+		-- Dark always draws its own light grey backdrop, above the bar's gradient
+		-- background so the grey reads true.
+		local tint = AddBackdropTint(health, 1)
+		tint:SetVertexColor(DARK_BACKDROP, DARK_BACKDROP, DARK_BACKDROP, BACKDROP_ALPHA)
+		health.__dark = true
+	else
+		health.__shaded = AddShading(health)
+	end
 	health.PostUpdateColor = OnHealthColor
 
 	health.colorDisconnected = true
 	health.colorTapping = true
-	if C.Unitframe.ClassHealth then
+	if mode == "Class" then
 		health.colorClass = true
 		health.colorOwnerClass = true
 		health.colorReaction = true
+	elseif mode == "Gradient" then
+		health.colorSmooth = true
 	end
 	-- Last link in oUF's colour chain either way. Without it a unit that matches
 	-- none of the above keeps whatever colour the bar had last, which the shading
@@ -433,6 +469,23 @@ end
 -- Power
 -- ---------------------------------------------------------------------------
 
+-- Power colour in the Dark health mode. Your pet takes your class, as on the
+-- health bar. A unit with no class or readable reaction keeps its power colour,
+-- so the bar never holds a stale colour from the unit it showed before.
+local function OnDarkPowerColor(element, unit, color)
+	if not ColorOwnPet(element, unit) and not color then
+		local _, token = UnitPowerType(unit)
+		local powers = element.__owner.colors.power
+		local fallback = (token and not IsSecret(token) and powers[token]) or powers.MANA
+		if fallback then
+			element:SetStatusBarColor(fallback:GetRGB())
+		end
+	end
+	if element.__shaded then
+		ShadeBar(element)
+	end
+end
+
 -- gap lets compact frames (raid) sit the power bar tight under health instead
 -- of using the standard detached gap. pinBottom anchors the bar to the frame's
 -- bottom edge instead of below health, so the caller can let health fill the
@@ -452,11 +505,24 @@ function Build.Power(self, height, gap, pinBottom)
 		power:SetPoint("TOPRIGHT", self.Health, "BOTTOMRIGHT", 0, -gap)
 	end
 	power.smoothing = Smoothing()
-	power.colorPower = true
 	power.frequentUpdates = true
 
-	if AddShading(power) then
-		power.PostUpdateColor = ShadeBar
+	local shaded = AddShading(power)
+	if C.Unitframe.HealthColor == "Dark" then
+		-- The dark health bar gives up the unit's colour, so the power bar carries
+		-- it instead: class for players, reaction for NPCs.
+		power.colorDisconnected = true
+		power.colorTapping = true
+		power.colorClass = true
+		power.colorOwnerClass = true
+		power.colorReaction = true
+		power.__shaded = shaded
+		power.PostUpdateColor = OnDarkPowerColor
+	else
+		power.colorPower = true
+		if shaded then
+			power.PostUpdateColor = ShadeBar
+		end
 	end
 
 	self.Power = power

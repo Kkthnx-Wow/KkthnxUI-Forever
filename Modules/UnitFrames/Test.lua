@@ -237,6 +237,26 @@ local function SampleHealthText(mode, pct)
 	return pct >= 100 and AbbreviateNumbers(cur) or (AbbreviateNumbers(cur) .. " - " .. pct .. "%")
 end
 
+-- A sample health bar in the colour the chosen Health Color mode would give a
+-- unit of this colour at this health. Default leaves the live colour alone.
+local function PaintSampleHealth(health, color, pct)
+	local mode = C.Unitframe.HealthColor
+	if mode == "Dark" then
+		-- Neutral in this mode, the class colour shows on the power bar.
+		Module.FinishHealthColor(health)
+		return
+	elseif mode == "Gradient" then
+		local curve = health.__owner and health.__owner.colors.health:GetCurve()
+		color = curve and curve:Evaluate(pct / 100)
+	elseif mode ~= "Class" then
+		return
+	end
+	if color then
+		health:SetStatusBarColor(color:GetRGB())
+		Module.FinishHealthColor(health)
+	end
+end
+
 -- Made up members for the group frames, a random class, name, role, health and
 -- the odd leader, marker, dead, offline or dispellable member, different every
 -- time test mode is switched on. Frames are all pointed at the player, so this
@@ -276,15 +296,10 @@ local function PreviewMember(frame)
 		pct = 0
 	end
 
-	-- Health fill, and its class colour when the bars are class coloured.
+	-- Health fill in the colour the chosen health colour mode would give it.
 	health:SetMinMaxValues(0, 100)
 	health:SetValue(pct)
-	if color and C.Unitframe.ClassHealth then
-		health:SetStatusBarColor(color:GetRGB())
-		if health.__shaded then
-			Module.ShadeBar(health)
-		end
-	end
+	PaintSampleHealth(health, color, pct)
 	if health.__kkuiText then
 		health.__kkuiText:SetAlpha(1)
 		health.__kkuiText:SetText(dead and DEAD or offline and PLAYER_OFFLINE or SampleHealthText(health.__kkuiMode, pct))
@@ -293,7 +308,7 @@ local function PreviewMember(frame)
 	-- Name, coloured by class only when the bar is not already carrying it.
 	if frame.Name then
 		local text = frame.style == "KkthnxUI_Raid" and K.FormatRaidName(name) or K.FormatPartyName(name)
-		if color and C.Unitframe.NameColor and not C.Unitframe.ClassHealth then
+		if color and C.Unitframe.NameColor and C.Unitframe.HealthColor ~= "Class" then
 			text = color:GenerateHexColorMarkup() .. text .. "|r"
 		end
 		frame.Name:SetText(text)
@@ -303,14 +318,18 @@ local function PreviewMember(frame)
 	local power = frame.Power
 	if power and power:IsShown() then
 		-- Our power palette, the one the live frames draw with.
+		-- The Dark health mode moves the class colour to the power bar.
 		local powers = frame.colors and frame.colors.power
 		local pcolor = powers and powers[FAKE_POWER[class] or "MANA"]
+		if C.Unitframe.HealthColor == "Dark" then
+			pcolor = color or pcolor
+		end
 		power:SetMinMaxValues(0, 100)
 		power:SetValue(FAKE_POWER[class] == "RAGE" and math_random(0, 60) or math_random(30, 100))
 		local texture = power:GetStatusBarTexture()
 		if pcolor and texture and not texture:GetAtlas() then
 			power:SetStatusBarColor(pcolor:GetRGB())
-			if power.PostUpdateColor == Module.ShadeBar then
+			if power.PostUpdateColor == Module.ShadeBar or power.__shaded then
 				Module.ShadeBar(power)
 			end
 		end
@@ -405,11 +424,9 @@ local function PreviewBoss(frame)
 	health:SetMinMaxValues(0, 100)
 	health:SetValue(pct)
 	local hostile = frame.colors and frame.colors.reaction and frame.colors.reaction[2]
-	if hostile and C.Unitframe.ClassHealth then
-		health:SetStatusBarColor(hostile:GetRGB())
-		if health.__shaded then
-			Module.ShadeBar(health)
-		end
+	PaintSampleHealth(health, hostile, pct)
+	local mode = C.Unitframe.HealthColor
+	if hostile and (mode == "Class" or mode == "Dark") then
 		frame.__unitColor = hostile
 		Module.RefreshHealthBorder(frame)
 	end

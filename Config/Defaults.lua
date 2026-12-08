@@ -126,7 +126,9 @@ K.ConfigDefaults = {
 	Unitframe = {
 		Enable = true,
 		Texture = "KkthnxUI Forever",
-		ClassHealth = false,
+		-- Default green, Class (class and reaction), Gradient (red to green by
+		-- health), Dark (charcoal over light grey, the unit's colour on the power bar).
+		HealthColor = "Default",
 		ClassColorBorder = false,
 		ThreatHealthColor = false, -- colour enemy health bars by your threat instead of reaction
 		BarBackdrop = true,
@@ -489,6 +491,7 @@ K.ConfigDefaults = {
 		LevelingStats = true, -- XP per hour, time and kills to level in the tooltip
 		QuestXP = true, -- show the XP of quests ready to hand in on the bar
 		ShowRested = true,
+		ClassColor = false, -- experience fill in your class colour instead of blue
 		Fade = false,
 		FadeOpacity = 0,
 		FadeCombat = true,
