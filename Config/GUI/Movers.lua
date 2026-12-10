@@ -23,7 +23,7 @@ function GUI.CustomPanels.Movers(parent)
 	end)
 
 	local resetAll = MakeButton(parent, L["Reset All"], 120)
-	resetAll:SetPoint("LEFT", toggle, "RIGHT", 8, 0)
+	resetAll:SetPoint("LEFT", toggle, "RIGHT", 6, 0)
 	resetAll:SetScript("OnClick", function()
 		-- Clears every saved position and the undo list, so it asks first.
 		K.Confirm(L["Put every frame back in its default place?"], K.ResetMovers)
@@ -83,7 +83,8 @@ function GUI.CustomPanels.Movers(parent)
 			row:SetPoint("TOPLEFT", listHeader, "BOTTOMLEFT", 0, y)
 			row.moverKey = entry.key
 			row.Label:SetText(entry.label)
-			y = y - 30
+			-- Bordered rows keep the 6px gap used between bordered neighbours.
+			y = y - 32
 		end
 		for index = #list + 1, #rows do
 			rows[index]:Hide()

@@ -40,6 +40,7 @@ local InCombatLockdown = InCombatLockdown
 local GetCursorPosition = GetCursorPosition
 local IsShiftKeyDown = IsShiftKeyDown
 local IsControlKeyDown = IsControlKeyDown
+local GetTime = GetTime
 local UIParent = UIParent
 
 local movers = {}      -- key -> mover frame
@@ -63,6 +64,7 @@ local HOVER_LEVEL = 2000
 -- Assigned by the popup section further down, so a drag or a nudge can push live
 -- numbers into an open popup instead of leaving it showing stale ones.
 local NotifyPopup = function() end
+local popup, popupTarget -- the nudge popup and the mover it edits, built further down
 local RefreshPanel = function() end
 
 local P = K.Colors
@@ -398,6 +400,11 @@ local function Undo()
 	if not last then
 		return
 	end
+	-- The step now on top is closed, so a nudge right after an undo starts a new one.
+	local top = undo[#undo]
+	if top then
+		top.nudge = nil
+	end
 	local mover = movers[last.key]
 	Store()[last.key] = last.entry or nil
 	if mover then
@@ -425,6 +432,9 @@ local function Revert()
 	PlaceAllWindows()
 	undo = {}
 	RefreshPanel()
+	if popupTarget then
+		NotifyPopup(popupTarget)
+	end
 end
 
 -- ---------------------------------------------------------------------------
@@ -851,6 +861,11 @@ local nudge = {
 	RIGHT = { 1, 0 },
 }
 
+-- A held arrow key repeats many times a second. A run of nudges on one box, with
+-- less than this many seconds between them, is one undo step, so a long nudge
+-- cannot push earlier changes out of the undo list.
+local NUDGE_JOIN = 1
+
 local function NudgeMover(mover, dx, dy)
 	if InCombatLockdown() then
 		return
@@ -858,7 +873,14 @@ local function NudgeMover(mover, dx, dy)
 	local px = PixelSize()
 	local point = CurrentPoint(mover)
 	local ox, oy = OffsetFor(mover, point)
-	Remember(mover)
+	local now = GetTime()
+	local last = undo[#undo]
+	if last and last.nudge and last.key == mover.moverKey and now - last.nudge < NUDGE_JOIN then
+		last.nudge = now
+	else
+		Remember(mover)
+		undo[#undo].nudge = now
+	end
 	ApplyOffset(mover, ox + dx * px, oy + dy * px, point)
 	NotifyPopup(mover)
 end
@@ -1089,24 +1111,60 @@ function K.ResetMover(key)
 	NotifyPopup(mover)
 end
 
+-- Locate blinks the box three times and puts its name tag up. The tag sits in
+-- the tooltip layer, so it still shows when the box is under the options window.
+local FLASH_STEP = 0.2
+local FLASH_STEPS = 6
+local flashTicker, flashMover
+
+local function EndFlash()
+	if flashTicker then
+		flashTicker:Cancel()
+		flashTicker = nil
+	end
+	local mover = flashMover
+	flashMover = nil
+	if not mover then
+		return
+	end
+	-- A box under the mouse or lit as a snap target keeps the colour it has now.
+	local busy = editing and (mover:IsMouseOver() or mover == litX or mover == litY)
+	if mover.KKUI_Border and not busy then
+		K.SetBorderColor(mover.KKUI_Border, THEME.rest[1], THEME.rest[2], THEME.rest[3], THEME.rest[4])
+	end
+	if not busy then
+		HideTag(mover)
+	end
+end
+
 function K.FlashMover(key)
 	local mover = movers[key]
 	if not mover or not editing then
 		return
 	end
+	EndFlash()
+	flashMover = mover
+	ShowTag(mover)
 	K.SetBorderColor(mover.KKUI_Border, THEME.flash[1], THEME.flash[2], THEME.flash[3], THEME.flash[4])
-	C_Timer.After(0.6, function()
-		if mover.KKUI_Border then
-			K.SetBorderColor(mover.KKUI_Border, THEME.rest[1], THEME.rest[2], THEME.rest[3], THEME.rest[4])
+	local step = 0
+	flashTicker = C_Timer.NewTicker(FLASH_STEP, function()
+		step = step + 1
+		if step >= FLASH_STEPS or not editing then
+			EndFlash()
+			return
 		end
+		-- Hands off a box the mouse or a drag has taken over.
+		if mover:IsMouseOver() or mover.__dragging or mover == litX or mover == litY then
+			return
+		end
+		local c = (step % 2 == 0) and THEME.flash or THEME.rest
+		K.SetBorderColor(mover.KKUI_Border, c[1], c[2], c[3], c[4])
 	end)
 end
 
 -- ---------------------------------------------------------------------------
 -- Per-mover popup. Name, X/Y inputs, and directional nudge pad
 -- ---------------------------------------------------------------------------
-
-local popup, popupTarget
 
 local function RefreshPopup()
 	if not popup or not popupTarget then
@@ -1145,7 +1203,9 @@ local function ApplyInputs()
 	end
 	local x = tonumber(popup.X:GetText())
 	local y = tonumber(popup.Y:GetText())
-	if x and y then
+	-- Tab and Enter both apply, so numbers left as shown add no undo step.
+	local ox, oy = CurrentOffset(popupTarget)
+	if x and y and (abs(x - ox) >= 0.05 or abs(y - oy) >= 0.05) then
 		Remember(popupTarget)
 		ApplyOffset(popupTarget, x, y)
 	end
@@ -1559,6 +1619,26 @@ function K.ResetMovers()
 	return true
 end
 
+-- A smaller screen or a larger UI scale can leave a saved box past the screen
+-- edge, with the frame on it out of sight. Each saved box is placed again, which
+-- pulls it back inside. The saved numbers are left alone, so going back to the
+-- old screen puts it where it was. Run a frame later so the pixel size has been
+-- read again for the new scale, and after combat since secure frames hang off
+-- the boxes.
+local replacePending
+local function ReplaceSaved()
+	replacePending = nil
+	if InCombatLockdown() then
+		K.DeferCombat("MoverReplace", ReplaceSaved)
+		return
+	end
+	for _, mover in ipairs(moverOrder) do
+		if SavedFor(mover) and not mover.__dragging then
+			RestorePosition(mover)
+		end
+	end
+end
+
 -- Placing frames is blocked in combat, so move mode closes when a fight starts.
 -- This event fires just before the lockdown, so a drag in progress still saves.
 local combat = CreateFrame("Frame")
@@ -1570,8 +1650,14 @@ combat:SetScript("OnEvent", function(_, event)
 		if editing then
 			K.ToggleMovers(false)
 		end
-	elseif grid and grid:IsShown() then
-		-- The screen changed size, so the grid is drawn again for it.
-		BuildGrid()
+	else
+		if grid and grid:IsShown() then
+			-- The screen changed size, so the grid is drawn again for it.
+			BuildGrid()
+		end
+		if not replacePending then
+			replacePending = true
+			C_Timer.After(0, ReplaceSaved)
+		end
 	end
 end)
