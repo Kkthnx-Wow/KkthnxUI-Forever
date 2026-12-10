@@ -456,6 +456,19 @@ local function MapButtons()
 		WatchBar(Module.bars[def.key], def.bindName)
 	end
 	WatchButton(_G.KKUI_QuestItemButton, "CLICK KKUI_QuestItemButton:LeftButton")
+	-- The game has no bindings for its totem buttons, so a key clicks one by
+	-- name, which is also what their hotkey text reads. The slot buttons under
+	-- them take no clicks. Only the page on show is offered, and each page keeps
+	-- its own keys.
+	local totems = Module.bars.TotemBar
+	if totems and totems:IsShown() then
+		for _, button in ipairs(totems.buttons) do
+			local name = button:GetName()
+			if name and not name:find("^MultiCastSlotButton") then
+				WatchButton(button, "CLICK " .. name .. ":LeftButton")
+			end
+		end
+	end
 	-- An aspect button's binding follows its aspect, not its place on the bar,
 	-- so it is read from the button's name.
 	local aspects = Module.bars.AspectBar

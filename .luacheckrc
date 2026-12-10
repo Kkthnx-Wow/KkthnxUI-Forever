@@ -20,6 +20,7 @@ stds.wow = {
 		"UnitIsDeadOrGhost", "UnitIsAFK", "UnitIsDND", "UnitStagger",
 		"GetRealmName", "GetLocale", "GetBuildInfo", "GetPhysicalScreenSize",
 		"GetGameTime", "ReloadUI", "SetCVar", "RegisterStateDriver",
+		"GetTotemInfo", "SHAMAN_TOTEM_PRIORITIES",
 		"UnregisterStateDriver", "SlashCmdList", "LibStub", "STANDARD_TEXT_FONT",
 		"RAID_CLASS_COLORS", "CUSTOM_CLASS_COLORS", "DAMAGE_TEXT_FONT",
 		"UnitFrame_OnEnter", "UnitFrame_OnLeave",

@@ -114,6 +114,7 @@ K.ConfigDefaults = {
 		PetBar = { Enable = true, PerRow = 10, Size = 30, Space = 6, Alpha = 1, Mouseover = false, MouseoverCombat = true, FadeCombat = false, HotKey = true },
 		StanceBar = { Enable = true, PerRow = 10, Size = 30, Space = 6, Alpha = 1, Mouseover = false, MouseoverCombat = true, FadeCombat = false, HotKey = true },
 		AspectBar = { Enable = true, PerRow = 10, Size = 30, Space = 6, Alpha = 1, Mouseover = false, MouseoverCombat = true, FadeCombat = false, HotKey = true },
+		TotemBar = { Enable = true, PerRow = 10, Size = 30, Space = 6, Alpha = 1, Mouseover = false, MouseoverCombat = true, FadeCombat = false, HotKey = true },
 		PossessBar = { Enable = true, PerRow = 2, Size = 30, Space = 6, Alpha = 1, Mouseover = false, MouseoverCombat = true, FadeCombat = false, HotKey = true },
 		ExtraBar = { Enable = true, Size = 46 },
 		-- One bindable button for the usable item of the nearest quest in your zone.

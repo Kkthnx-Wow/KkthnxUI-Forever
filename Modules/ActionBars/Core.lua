@@ -13,6 +13,7 @@
 			PetBar.lua          the pet bar
 			StanceBar.lua       the stance bar
 			AspectBar.lua       a hunter's aspects, which are not stance bar forms here
+			TotemBar.lua        a shaman's totem bar, the game's own buttons on our bar
 			PossessBar.lua      the possess bar
 			ProcGlow.lua        the proc glow on our buttons
 			Extras.lua          extra action, zone ability and leave vehicle buttons
@@ -180,11 +181,12 @@ function Module:OnEnable()
 		Module:HookFlyoutFade(button)
 	end)
 
-	-- Pet, stance, aspect, possess, and the extra/zone/vehicle buttons. The aspect
-	-- bar sits above the pet bar, so it comes after it.
+	-- Pet, stance, aspect, totem, possess, and the extra/zone/vehicle buttons.
+	-- The aspect bar sits above the pet bar, so it comes after it.
 	self:CreatePetBar()
 	self:CreateStanceBar()
 	self:CreateAspectBar()
+	self:CreateTotemBar()
 	self:CreatePossessBar()
 	self:CreateExtras()
 

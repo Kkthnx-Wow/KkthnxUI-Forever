@@ -54,7 +54,10 @@ end
 
 -- Skin a stock Blizzard button (stance, extra, zone) with our slot + border,
 -- for buttons we reuse rather than build through LibActionButtonKit.
-function Module:StyleAuxButton(button)
+-- noSlot is for a button laid over another that already draws the slot and
+-- border (a totem action button on its element slot), so the art under it
+-- stays visible.
+function Module:StyleAuxButton(button, noSlot)
 	if not button or button.__auxStyled then
 		return
 	end
@@ -94,10 +97,12 @@ function Module:StyleAuxButton(button)
 		icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
 	end
 
-	local slot = button:CreateTexture(nil, "BACKGROUND", nil, -8)
-	slot:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
-	slot:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
-	slot:SetAtlas("UI-HUD-ActionBar-IconFrame-Slot")
+	if not noSlot then
+		local slot = button:CreateTexture(nil, "BACKGROUND", nil, -8)
+		slot:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
+		slot:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+		slot:SetAtlas("UI-HUD-ActionBar-IconFrame-Slot")
+	end
 
 	local cooldown = button.cooldown or (name and _G[name .. "Cooldown"])
 	if cooldown then
@@ -110,7 +115,9 @@ function Module:StyleAuxButton(button)
 	self:StyleInteractionTextures(button)
 	self:SkinAutoCast(button)
 
-	K.CreateBorder(button)
+	if not noSlot then
+		K.CreateBorder(button)
+	end
 	self:AttachBorderGlow(button)
 
 	local hotkey = button.HotKey or (name and _G[name .. "HotKey"])

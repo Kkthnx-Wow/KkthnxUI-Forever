@@ -9,6 +9,7 @@
 	<Script file="PetBar.lua" />
 	<Script file="StanceBar.lua" />
 	<Script file="AspectBar.lua" />
+	<Script file="TotemBar.lua" />
 	<Script file="PossessBar.lua" />
 	<Script file="ProcGlow.lua" />
 	<Script file="CastVisuals.lua" />

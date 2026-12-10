@@ -91,6 +91,27 @@ local function NewCooldown(button, drawEdge)
 	return cooldown
 end
 
+-- The flyout arrow art, for the library's buttons and for any host arrow that
+-- should match them. baseTurn is the turn that makes the art point up, since
+-- the art sets differ, so a caller adds it to the turn it wants.
+function Kit.SetFlyoutArrowArt(arrow)
+	local hasAtlas = C_Texture and C_Texture.GetAtlasInfo
+	if hasAtlas and C_Texture.GetAtlasInfo(FLYOUT_ARROW_ATLAS) then
+		-- Points left.
+		arrow:SetAtlas(FLYOUT_ARROW_ATLAS)
+		arrow:SetSize(12, 19)
+		arrow.baseTurn = -math.pi / 2
+	elseif hasAtlas and C_Texture.GetAtlasInfo("UI-HUD-ActionBar-Flyout") then
+		arrow:SetAtlas("UI-HUD-ActionBar-Flyout", true)
+		arrow.baseTurn = 0
+	else
+		arrow:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
+		arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
+		arrow:SetSize(18, 8)
+		arrow.baseTurn = 0
+	end
+end
+
 local function BuildRegions(button)
 	local icon = button:CreateTexture(nil, "BACKGROUND")
 	icon:SetAllPoints()
@@ -142,23 +163,8 @@ local function BuildRegions(button)
 	button.Name = name
 
 	-- Marks a button whose action is a flyout. Placed and turned by Update.
-	-- baseTurn is the turn that makes the art point up, since the art sets differ.
 	local arrow = text:CreateTexture(nil, "OVERLAY")
-	local hasAtlas = C_Texture and C_Texture.GetAtlasInfo
-	if hasAtlas and C_Texture.GetAtlasInfo(FLYOUT_ARROW_ATLAS) then
-		-- Points left.
-		arrow:SetAtlas(FLYOUT_ARROW_ATLAS)
-		arrow:SetSize(12, 19)
-		arrow.baseTurn = -math.pi / 2
-	elseif hasAtlas and C_Texture.GetAtlasInfo("UI-HUD-ActionBar-Flyout") then
-		arrow:SetAtlas("UI-HUD-ActionBar-Flyout", true)
-		arrow.baseTurn = 0
-	else
-		arrow:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
-		arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
-		arrow:SetSize(18, 8)
-		arrow.baseTurn = 0
-	end
+	Kit.SetFlyoutArrowArt(arrow)
 	arrow:Hide()
 	button.FlyoutArrow = arrow
 
@@ -166,7 +172,7 @@ local function BuildRegions(button)
 	-- Left empty on a client without that atlas, the grey icon still shows it.
 	local lock = text:CreateTexture(nil, "OVERLAY")
 	lock:SetPoint("CENTER")
-	if hasAtlas and C_Texture.GetAtlasInfo(LEVEL_LINK_LOCK_ATLAS) then
+	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(LEVEL_LINK_LOCK_ATLAS) then
 		lock:SetAtlas(LEVEL_LINK_LOCK_ATLAS, true)
 	end
 	lock:Hide()

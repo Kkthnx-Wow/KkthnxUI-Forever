@@ -20,6 +20,8 @@ local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
 
 local CreateFrame = CreateFrame
+local GetTotemInfo = GetTotemInfo
+local IsSecret = K.IsSecret
 
 -- ---------------------------------------------------------------------------
 -- Shaman totems
@@ -27,6 +29,33 @@ local CreateFrame = CreateFrame
 
 local TOTEM_SIZE = 26
 local TOTEM_SLOTS = 4
+
+-- The first value of GetTotemInfo says the shaman can use that element, not
+-- that a totem is down, so on Forever it stays true for an empty slot and oUF
+-- left every icon showing. Blizzard's own totem buttons go by the duration, so
+-- this does the same after oUF has run. Mouse follows too, so an empty slot
+-- neither shows a tooltip nor eats clicks meant for what is under it.
+local function Totems_PostUpdate(element, slot, _, _, _, durationObject)
+	local totem = element[SHAMAN_TOTEM_PRIORITIES[slot]]
+	if not totem then
+		return
+	end
+
+	local _, _, _, duration = GetTotemInfo(slot)
+	if IsSecret(duration) then
+		-- No comparing a hidden number, so let the duration object decide.
+		if durationObject and durationObject.IsZero then
+			totem:SetAlphaFromBoolean(durationObject:IsZero(), 0, 1)
+		end
+		-- Whether it is empty cannot be read, so keep the tooltip reachable.
+		totem:EnableMouse(true)
+		return
+	end
+
+	local active = duration and duration > 0
+	totem:SetAlpha(active and 1 or 0)
+	totem:EnableMouse(active and true or false)
+end
 
 -- Four icons under the frame, spread across its width. Slots are filled in the
 -- element's own priority order, so earth, fire, water and air always land in the
@@ -61,6 +90,8 @@ function Build.Totems(self)
 
 		totems[i] = totem
 	end
+
+	totems.PostUpdate = Totems_PostUpdate
 
 	self.TotemHolder = holder
 	self.Totems = totems

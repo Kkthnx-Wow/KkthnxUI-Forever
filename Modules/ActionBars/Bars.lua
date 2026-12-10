@@ -132,10 +132,10 @@ function Module:GetKeyDownSetting()
 	return nil
 end
 
--- The pet, stance and possess bars reuse Blizzard's own buttons instead of
--- library ones, and the aspect bar has its own spell buttons, so each lays
+-- The pet, stance, possess and totem bars reuse Blizzard's own buttons instead
+-- of library ones, and the aspect bar has its own spell buttons, so each lays
 -- itself out through its own function.
-local AUX_LAYOUT = { PetBar = "LayoutPetBar", StanceBar = "LayoutStanceBar", PossessBar = "LayoutPossessBar", AspectBar = "LayoutAspectBar" }
+local AUX_LAYOUT = { PetBar = "LayoutPetBar", StanceBar = "LayoutStanceBar", PossessBar = "LayoutPossessBar", AspectBar = "LayoutAspectBar", TotemBar = "LayoutTotemBar" }
 
 -- Grid layout shared by those three. `shown` is how many buttons are in use, which
 -- decides the footprint, while every button keeps its own grid slot. The mover
@@ -325,6 +325,17 @@ local FadeTick
 local function IsOverBar(bar)
 	if bar:IsMouseOver() then
 		return true
+	end
+	-- Parts of the bar that reach outside it, such as the totem flyout and the
+	-- arrow that opens it.
+	local extras = bar.hoverExtra
+	if extras then
+		for i = 1, #extras do
+			local extra = extras[i]
+			if extra:IsShown() and extra:IsMouseOver() then
+				return true
+			end
+		end
 	end
 	local kit = Module.Kit
 	local opener = kit:GetFlyoutOpener()
@@ -525,6 +536,15 @@ end
 function Module:HookFlyoutFade(button)
 	button:HookScript("OnEnter", RecheckFlyoutBar)
 	button:HookScript("OnLeave", RecheckFlyoutBar)
+end
+
+-- The same check for a bar's own parts that are not in its button list.
+function Module:RecheckBarHover(bar)
+	local s = bar and faders[bar]
+	if s then
+		s.hovered = IsOverBar(bar)
+		Retarget(bar)
+	end
 end
 
 -- ---------------------------------------------------------------------------

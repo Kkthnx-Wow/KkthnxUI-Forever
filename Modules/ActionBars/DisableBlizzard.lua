@@ -47,6 +47,13 @@ local FRAMES_TO_DISABLE = {
 	"PossessActionBar",
 }
 
+-- The game's totem bar buttons, which a shaman still uses on our totem bar.
+local function IsTotemButton(name)
+	return name and strmatch(name, "^MultiCastActionButton%d") ~= nil
+end
+
+local keepTotems = false
+
 local function TrimButtonEventFrames(self)
 	local frames = self.frames
 	if not frames then
@@ -55,15 +62,34 @@ local function TrimButtonEventFrames(self)
 	for index = #frames, 1, -1 do
 		local frame = frames[index]
 		local name = frame:GetName()
-		if not (name and strmatch(name, "ExtraActionButton%d")) then
+		if not (name and strmatch(name, "ExtraActionButton%d")) and not (keepTotems and IsTotemButton(name)) then
 			frames[index] = nil
+		end
+	end
+end
+
+-- The per action broadcaster keys its list by button. A shaman keeps it running
+-- for the totem buttons only, so the hidden stock buttons in it are dropped.
+local function TrimActionEventFrames(self)
+	local frames = self.frames
+	if not frames then
+		return
+	end
+	for frame in pairs(frames) do
+		if not IsTotemButton(frame:GetName()) then
+			frames[frame] = nil
 		end
 	end
 end
 
 -- Shut down the controller and event frames that drive the stock bars. We keep
 -- only the handful of events needed for ExtraActionButton and totems.
+-- A shaman's totem buttons are stock action buttons and get their icons,
+-- cooldowns, usable state and hotkeys from both broadcasters. Their events stay
+-- registered as the game left them, because a registration made by our code
+-- would taint every update it carries. Only the lists are trimmed.
 local function DisableControllerEvents()
+	keepTotems = Module:CanUseTotemBar()
 	if _G.ActionBarController then
 		_G.ActionBarController:UnregisterAllEvents()
 		_G.ActionBarController:RegisterEvent("SETTINGS_LOADED")
@@ -74,13 +100,21 @@ local function DisableControllerEvents()
 		-- at the next stance cooldown.
 		_G.ActionBarController:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
 	end
-	if _G.ActionBarActionEventsFrame then
-		_G.ActionBarActionEventsFrame:UnregisterAllEvents()
+	local actionEvents = _G.ActionBarActionEventsFrame
+	if actionEvents then
+		if keepTotems then
+			hooksecurefunc(actionEvents, "RegisterFrame", TrimActionEventFrames)
+			TrimActionEventFrames(actionEvents)
+		else
+			actionEvents:UnregisterAllEvents()
+		end
 	end
 	if _G.ActionBarButtonEventsFrame then
-		_G.ActionBarButtonEventsFrame:UnregisterAllEvents()
-		_G.ActionBarButtonEventsFrame:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
-		_G.ActionBarButtonEventsFrame:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN")
+		if not keepTotems then
+			_G.ActionBarButtonEventsFrame:UnregisterAllEvents()
+			_G.ActionBarButtonEventsFrame:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
+			_G.ActionBarButtonEventsFrame:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN")
+		end
 		hooksecurefunc(_G.ActionBarButtonEventsFrame, "RegisterFrame", TrimButtonEventFrames)
 		TrimButtonEventFrames(_G.ActionBarButtonEventsFrame)
 	end
