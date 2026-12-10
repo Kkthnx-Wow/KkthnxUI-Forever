@@ -524,8 +524,12 @@ local function TypeIcon(text, unit)
 		RebuildObjectiveTypes()
 	end
 	local kind = objectiveTypes[ObjectiveKey(text)]
-	if kind == "monster" and not UnitCanAttack("player", unit) then
-		kind = "talk"
+	if kind == "monster" then
+		-- Can be secret, like every other UnitCanAttack read here.
+		local canAttack = UnitCanAttack("player", unit)
+		if not IsSecret(canAttack) and not canAttack then
+			kind = "talk"
+		end
 	end
 	local atlas = TYPE_ATLAS[kind]
 	if not atlas then

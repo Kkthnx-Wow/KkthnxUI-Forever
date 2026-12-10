@@ -137,8 +137,12 @@ local function UnitRange(unit)
 		end
 	end
 
+	-- Both can be secret for the compound tokens this poll covers. A secret answer
+	-- counts as unknown, which falls through to the distance check below.
+	local canAttack = UnitCanAttack("player", unit)
+	local canAssist = not IsSecret(canAttack) and not canAttack and UnitCanAssist("player", unit)
 	local result
-	if UnitCanAttack("player", unit) then
+	if not IsSecret(canAttack) and canAttack then
 		result = Probe(harm, unit)
 		-- A probe can miss a unit that is too close rather than too far, like Auto
 		-- Shot inside its minimum range for a hunter without Wing Clip yet. The
@@ -150,7 +154,7 @@ local function UnitRange(unit)
 				result = true
 			end
 		end
-	elseif UnitCanAssist("player", unit) then
+	elseif canAssist and not IsSecret(canAssist) then
 		result = Probe(help, unit)
 	end
 	if result == nil and not InCombatLockdown() then
