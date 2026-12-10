@@ -43,6 +43,8 @@ local GetInventoryItemLink = GetInventoryItemLink
 local Enum = Enum
 local C_NewItems = C_NewItems
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
+-- The game's quality glow atlases for new items, the set its own bags use.
+local NEW_ITEM_ATLAS_BY_QUALITY = NEW_ITEM_ATLAS_BY_QUALITY
 local REAGENT_BAG = Enum.BagIndex and Enum.BagIndex.ReagentBag or 5
 
 -- Quest border colour (classic quest yellow). The bang itself is our own "!"
@@ -579,7 +581,13 @@ function Module:UpdateSlot(button, bag, slot)
 	-- New-item glow, but never on junk.
 	if button.NewItemTexture then
 		local isNew = C.Bags.ShowNewItems and C_NewItems and C_NewItems.IsNewItem and C_NewItems.IsNewItem(bag, slot)
-		local show = isNew and quality ~= POOR and true or false
+		local known = not IsSecret(quality) and quality or nil
+		local show = isNew and known ~= POOR and true or false
+		if show then
+			-- Tinted by quality, white when the quality is unknown or hidden.
+			local atlas = known and NEW_ITEM_ATLAS_BY_QUALITY and NEW_ITEM_ATLAS_BY_QUALITY[known]
+			button.NewItemTexture:SetAtlas(atlas or "bags-glow-white")
+		end
 		button.NewItemTexture:SetShown(show)
 		-- The template's glow starts at alpha 0 and only its animations make it
 		-- visible, the same pair Blizzard's own bags play.
