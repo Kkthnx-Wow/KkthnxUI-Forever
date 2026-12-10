@@ -388,8 +388,10 @@ end
 -- rather than chase named regions we blank every texture on the tab and keep it
 -- blanked. Only the label stays.
 local function StripTab(tab)
+	-- The selected tab underline is ours and lives on the tab too, so keep it.
+	local keep = tab.KKUI_Selector and tab.KKUI_Selector.line
 	for _, region in ipairs({ tab:GetRegions() }) do
-		if region.GetObjectType and region:GetObjectType() == "Texture" then
+		if region ~= keep and region.GetObjectType and region:GetObjectType() == "Texture" then
 			region:SetTexture(nil)
 			region:SetAtlas(nil)
 		end
@@ -415,14 +417,79 @@ local function SkinTab(tab)
 	end
 end
 
+-- The selected tab marker.
+local SELECTOR_MARKS = {
+	Arrows = { ">", "<" },
+	Brackets = { "[", "]" },
+}
+
+local function TabLabel(tab)
+	return tab and (tab.Text or (tab.GetName and _G[tab:GetName() .. "Text"]))
+end
+
+-- The marked name is drawn as one string over the label, which is hidden while
+-- it shows. As one string the font spaces the marks like any other letter, so
+-- they sit right against the name whatever its first and last letters are. The
+-- label keeps its own text, so the tab still sizes and renames as Blizzard set.
+local function SelectorMarks(tab, text)
+	local marks = tab.KKUI_Selector
+	if marks then
+		return marks
+	end
+	local marked = tab:CreateFontString(nil, "OVERLAY")
+	K.SetFont(marked, C.Chat.FontSize, K.FontOutlineStyle())
+	marked:SetPoint("CENTER", text, "CENTER", 0, 0)
+	-- The line spans the label, not the tab, so it reads as underlining the name.
+	local line = tab:CreateTexture(nil, "OVERLAY")
+	line:SetHeight(2)
+	line:SetPoint("TOPLEFT", text, "BOTTOMLEFT", -1, -5)
+	line:SetPoint("TOPRIGHT", text, "BOTTOMRIGHT", 1, -5)
+	marks = { marked = marked, line = line }
+	tab.KKUI_Selector = marks
+	return marks
+end
+
+-- Show the chosen marker on the selected tab, in the class colour, and hide it on
+-- the rest. Marks are made the first time a tab is selected.
+local function MarkTab(tab, selected)
+	local style = C.Chat.TabSelector
+	local text = TabLabel(tab)
+	-- Nothing to draw or hide yet. Marks are made only once a style needs them.
+	if not text or (not tab.KKUI_Selector and (not selected or style == "None")) then
+		return
+	end
+	local marks = SelectorMarks(tab, text)
+	-- A rename sets new label text, so draw the marked copy again from it.
+	if not tab.KKUI_SelectorHooked then
+		tab.KKUI_SelectorHooked = true
+		hooksecurefunc(tab, "SetText", function(self)
+			MarkTab(self, self.KKUI_Selected)
+		end)
+	end
+	local glyphs = selected and SELECTOR_MARKS[style]
+	local color = K.ClassColor
+	if glyphs then
+		marks.marked:SetText(glyphs[1] .. (text:GetText() or "") .. glyphs[2])
+		marks.marked:SetTextColor(color.r, color.g, color.b)
+	end
+	marks.marked:SetShown(glyphs and true or false)
+	text:SetAlpha(glyphs and 0 or 1)
+	local underline = selected and style == "Underline"
+	if underline then
+		marks.line:SetColorTexture(color.r, color.g, color.b, 0.9)
+	end
+	marks.line:SetShown(underline)
+end
+
 -- Colour the selected tab in the class colour and dim the rest, so the active
 -- tab reads at a glance. Blizzard passes the selected flag to FCFTab_UpdateColors,
 -- so we recolour from the same call that repaints the tab.
 local function ColorTab(tab, selected)
-	local text = tab and (tab.Text or (tab.GetName and _G[tab:GetName() .. "Text"]))
+	local text = TabLabel(tab)
 	if not text then
 		return
 	end
+	MarkTab(tab, selected)
 	-- Remember the state so the flash hooks can restore the right colour, and so a
 	-- tab still flagged as alerting is not overwritten back to grey.
 	tab.KKUI_Selected = selected
@@ -455,6 +522,16 @@ local function TabAlertStop(chatFrame)
 	if tab then
 		tab.KKUI_Alerting = nil
 		ColorTab(tab, tab.KKUI_Selected)
+	end
+end
+
+-- Redraw every tab's marker, for a change to the marker style from the options.
+function Module:RefreshTabMarkers()
+	for i = 1, NUM_FRAMES do
+		local tab = _G["ChatFrame" .. i .. "Tab"]
+		if tab and tab.KKUI_Selected ~= nil then
+			MarkTab(tab, tab.KKUI_Selected)
+		end
 	end
 end
 

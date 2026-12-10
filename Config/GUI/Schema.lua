@@ -1010,6 +1010,17 @@ GUI.schema = {
 			{ kind = "slider", label = L["Font Size"], path = { "Chat", "FontSize" }, min = 10, max = 20, step = 1, reload = true, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Font Outline"], path = { "Chat", "FontOutline" }, reload = true, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Timestamps"], path = { "Chat", "Timestamps" }, reload = true, dependsOn = { "Chat", "Enable" } },
+			{ kind = "dropdown", label = L["Selected Tab Marker"], path = { "Chat", "TabSelector" }, options = {
+				{ text = L["Arrows"] .. "  > General <", value = "Arrows" },
+				{ text = L["Brackets"] .. "  [ General ]", value = "Brackets" },
+				{ text = L["Underline"], value = "Underline" },
+				{ text = L["None"], value = "None" },
+			}, since = "1.1.10", apply = function()
+				local chat = K:GetModule("Chat")
+				if chat and chat.RefreshTabMarkers then
+					chat:RefreshTabMarkers()
+				end
+			end, dependsOn = { "Chat", "Enable" }, tooltip = L["Marks the chat tab you are on, in your class color, so it stands out from the others."] },
 			{ kind = "check", label = L["Chat Emojis"], path = { "Chat", "Emojis" }, since = "1.1.0", dependsOn = { "Chat", "Enable" }, tooltip = L["Show emoticons like :) and <3 and shortcodes like :heart: or :mage: as small icons in player chat."] },
 			{ kind = "header", label = L["Buttons"] },
 			{ kind = "check", label = L["Channel Quick Bar"], path = { "Chat", "ChatBar" }, reload = true, dependsOn = { "Chat", "Enable" } },

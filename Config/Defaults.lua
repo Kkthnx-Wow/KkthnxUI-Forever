@@ -681,6 +681,7 @@ K.ConfigDefaults = {
 		Font = "Normal",
 		FontSize = 13,
 		FontOutline = false,
+		TabSelector = "Arrows", -- mark on the selected tab: Arrows, Brackets, Underline or None
 		Fade = false,
 		FadeTime = 15,
 		IdleFade = false, -- dim the whole chat to a resting alpha when idle, lift on hover
