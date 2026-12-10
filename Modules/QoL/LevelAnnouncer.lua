@@ -80,7 +80,7 @@ local function OnEnterWorld()
 	local clock = Clock()
 	-- A reload or zone change keeps the running clock. Only a first login or a
 	-- level that changed while this was off starts a new one.
-	if level and (clock.level ~= level or not clock.startTime) then
+	if level and level > 0 and (clock.level ~= level or not clock.startTime) then
 		StartClock(level)
 	end
 end
@@ -107,4 +107,7 @@ end
 function Module:SetupLevelAnnouncer()
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", OnEnterWorld)
 	self:RegisterEvent("PLAYER_LEVEL_UP", OnLevelUp)
+	-- Switched on live there is no loading screen, so check the clock now. At
+	-- login this runs a moment before the loading screen event, to the same end.
+	OnEnterWorld()
 end

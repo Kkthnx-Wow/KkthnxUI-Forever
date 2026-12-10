@@ -25,3 +25,9 @@ function Module:SetupCombatAlert()
 	self:RegisterEvent("PLAYER_REGEN_DISABLED", OnEnterCombat)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", OnLeaveCombat)
 end
+
+function Module:StopCombatAlert()
+	if alert then
+		alert:Clear()
+	end
+end

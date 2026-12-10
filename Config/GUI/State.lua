@@ -35,10 +35,7 @@ local type = type
 
 -- Turn "1.0.0-beta4" into a number that sorts correctly. A pre-release sorts
 -- below the release it leads up to, and a plain release sorts above them all.
-function GUI.VersionKey(version)
-	if type(version) ~= "string" then
-		return 0
-	end
+local function ParseVersion(version)
 	local major, minor, patch = version:match("^(%d+)%.(%d+)%.(%d+)")
 	if not major then
 		return 0
@@ -50,6 +47,23 @@ function GUI.VersionKey(version)
 	end
 	local base = (tag == "beta" and 100) or (tag == "rc" and 200) or 0
 	return key + base + (tonumber(number) or 0)
+end
+
+-- The page list asks for the same handful of version strings for every setting
+-- on every page click, so each is parsed once. Only release tags and saved
+-- versions come through here, which keeps this small.
+local versionKeys = {}
+
+function GUI.VersionKey(version)
+	if type(version) ~= "string" then
+		return 0
+	end
+	local key = versionKeys[version]
+	if not key then
+		key = ParseVersion(version)
+		versionKeys[version] = key
+	end
+	return key
 end
 
 -- ---------------------------------------------------------------------------
@@ -138,8 +152,12 @@ end
 
 local index
 
+-- The page title and its tags go into every row's search text, so a search for
+-- a page name or a common word for it ("xp", "rep") lists that page's settings.
+-- A row can carry tags of its own for words its label does not use.
 local function Walk(category, controls, extra)
 	local section
+	local pageText = (category.title or "") .. " " .. (category.tags or "")
 	for _, control in ipairs(controls) do
 		if control.kind == "header" then
 			section = control.label
@@ -150,7 +168,7 @@ local function Walk(category, controls, extra)
 				section = section,
 				extra = extra,
 				label = control.label,
-				haystack = (control.label .. " " .. (control.tooltip or "") .. " " .. (section or "")):lower(),
+				haystack = (control.label .. " " .. (control.tooltip or "") .. " " .. (section or "") .. " " .. (control.tags or "") .. " " .. pageText):lower(),
 			}
 		end
 		if control.searchControls then

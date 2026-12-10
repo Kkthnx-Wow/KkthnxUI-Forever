@@ -34,7 +34,8 @@
 			FishingBar.lua       a fishing bar with pole, lure and cast buttons, and louder fishing sounds
 
 		A feature only registers its events when its toggle is on, so a switched
-		off feature costs nothing. Toggles apply on reload.
+		off feature costs nothing. Most toggles apply on reload, the ones marked
+		live in FEATURES below switch at once.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -165,12 +166,16 @@ end
 -- Lifecycle
 -- ---------------------------------------------------------------------------
 -- Each feature file attaches a Setup function. They are started in this order.
+-- A third field marks a feature that switches on and off without a reload: its
+-- events come off through StopFeature, and a Stop method name, when given, undoes
+-- the rest. A feature without it hooks Blizzard code or owns frames, so it stays
+-- reload only.
 local FEATURES = {
-	{ "CombatAlert", "SetupCombatAlert" },
-	{ "LowDurability", "SetupDurability" },
+	{ "CombatAlert", "SetupCombatAlert", "StopCombatAlert" },
+	{ "LowDurability", "SetupDurability", "StopDurability" },
 	{ "BreathWarning", "SetupBreathWarning" },
-	{ "GroupDeath", "SetupGroupDeath" },
-	{ "HideErrors", "SetupHideErrors" },
+	{ "GroupDeath", "SetupGroupDeath", "StopGroupDeath" },
+	{ "HideErrors", "SetupHideErrors", "StopHideErrors" },
 	{ "HideTips", "SetupHideTips" },
 	{ "SecondaryStats", "SetupSecondaryStats" },
 	{ "RareAlert", "SetupRareAlert" },
@@ -178,9 +183,9 @@ local FEATURES = {
 	{ "BlockGuildInvites", "SetupBlockGuildInvites" },
 	{ "BlockWhispers", "SetupBlockWhispers" },
 	{ "QuestAnnounce", "SetupQuestAnnounce" },
-	{ "AchievementShot", "SetupAchievementShot" },
+	{ "AchievementShot", "SetupAchievementShot", true },
 	{ "AutoLog", "SetupAutoLog" },
-	{ "LevelAnnouncer", "SetupLevelAnnouncer" },
+	{ "LevelAnnouncer", "SetupLevelAnnouncer", true },
 	{ "QuickDelete", "SetupQuickDelete" },
 	{ "TradeInfo", "SetupTradeInfo" },
 	{ "FastLoot", "SetupFastLoot" },
@@ -194,13 +199,18 @@ local FEATURES = {
 	{ "CancelBuffs", "SetupCancelBuffs" },
 }
 
+local featureByKey = {}
+for _, feature in ipairs(FEATURES) do
+	featureByKey[feature[1]] = feature
+end
+
 function Module:OnEnable()
 	for _, feature in ipairs(FEATURES) do
-		local setup = self[feature[2]]
-		if C.QoL[feature[1]] and setup then
-			setup(self)
+		if C.QoL[feature[1]] then
+			self:StartFeature(feature[1], self[feature[2]])
 		end
 	end
+	self.enabled = true
 
 	-- Runs either way. When off it puts back a game setting it changed before.
 	if self.UpdateLootSparkle then
@@ -217,6 +227,20 @@ function Module:OnEnable()
 	end
 end
 
+-- Match a live feature to its toggle, for the options window. Before the module
+-- has started (loaded in combat, waiting for it to end) the start does it.
+function Module:ApplyFeature(key)
+	local feature = featureByKey[key]
+	if not (feature and feature[3] and self.enabled) then
+		return
+	end
+	if C.QoL[key] then
+		self:StartFeature(key, self[feature[2]])
+	elseif self:StopFeature(key) and type(feature[3]) == "string" and self[feature[3]] then
+		K.SafeCall(self[feature[3]], self)
+	end
+end
+
 -- Re-read the alert size on every alert that has been built, for the slider.
 function Module:Refresh()
 	for _, alert in pairs(self.alerts or {}) do
@@ -227,6 +251,10 @@ end
 -- Features create their alerts through here so Refresh can reach them.
 function Module:RegisterAlert(key, label, point, yOffset)
 	self.alerts = self.alerts or {}
+	-- A feature switched off and on again gets its first alert and mover back.
+	if self.alerts[key] then
+		return self.alerts[key]
+	end
 	local alert = self:NewAlert(key, label, point, yOffset)
 	self.alerts[key] = alert
 	-- Built now, hidden, so its mover is there in Move UI before the first alert.

@@ -79,6 +79,16 @@ local function RefreshTags(method)
 	end
 end
 
+-- Live on and off for the quality of life features that can stop without a reload.
+local function ToggleQoL(key)
+	return function()
+		local m = K:GetModule("QoL", true)
+		if m and m.ApplyFeature then
+			m:ApplyFeature(key)
+		end
+	end
+end
+
 -- Live apply for the experience bar appearance sliders / toggles.
 local function ApplyExpRep()
 	local m = K:GetModule("ExpRep", true)
@@ -630,6 +640,7 @@ GUI.schema = {
 		name = "ActionBar",
 		icon = "Interface/ICONS/INV_Misc_Book_09",
 		title = L["Action Bars"],
+		tags = L["actionbar ab buttons hotkeys keybinds"],
 		controls = Join({
 			{ kind = "header", label = L["Global"] },
 			{ kind = "check", label = L["Enable Action Bars"], path = { "ActionBar", "Enable" }, reload = true },
@@ -698,6 +709,7 @@ GUI.schema = {
 		name = "Unitframe",
 		icon = "Interface/ICONS/Achievement_Character_Human_Male",
 		title = L["Unit Frames"],
+		tags = L["uf player target focus pet party raid boss arena"],
 		controls = {
 			{ kind = "header", label = L["Global"], tab = L["General"] },
 			{ kind = "check", label = L["Enable Unit Frames"], path = { "Unitframe", "Enable" }, reload = true },
@@ -936,6 +948,7 @@ GUI.schema = {
 		name = "Auras",
 		icon = "Interface/ICONS/Spell_Nature_MoonGlow",
 		title = L["Buffs and Debuffs"],
+		tags = L["auras buff debuff"],
 		navTitle = L["Auras"],
 		controls = {
 			{ kind = "header", label = L["Player Auras"] },
@@ -958,6 +971,7 @@ GUI.schema = {
 		name = "Cooldown",
 		icon = "Interface/ICONS/Spell_Holy_BorrowedTime",
 		title = L["Cooldowns"],
+		tags = L["cd timer countdown numbers"],
 		controls = {
 			{ kind = "header", label = L["Cooldown Numbers"], fullWidth = true },
 			{ kind = "check", label = L["Enable Cooldown Text"], path = { "Cooldown", "Enable" }, reload = true, tooltip = L["Show the game's own countdown numbers on cooldowns, the only ones that can show now that the game hides cooldown times from addons. Turning this off puts back the game's Show Numbers for Cooldowns setting. If numbers stay, turn that off in the game's Action Bars options."] },
@@ -1050,6 +1064,7 @@ GUI.schema = {
 		name = "Nameplate",
 		icon = "Interface/ICONS/Ability_Hunter_SniperShot",
 		title = L["Nameplates"],
+		tags = L["plates np enemy friendly"],
 		controls = {
 			{ kind = "header", label = L["Nameplates"], tab = L["General"] },
 			{ kind = "check", label = L["Enable Nameplates"], path = { "Nameplate", "Enable" }, reload = true },
@@ -1195,6 +1210,7 @@ GUI.schema = {
 		name = "ExperienceBar",
 		icon = "Interface/ICONS/XP_Icon",
 		title = L["Experience Bar"],
+		tags = L["xp exp leveling reputation rep honor"],
 		controls = {
 			{ kind = "header", label = L["Experience Bar"] },
 			{ kind = "check", label = L["Enable Experience Bar"], path = { "ExpRep", "Enable" }, reload = true, tooltip = L["Replace the game's experience and reputation bar with a movable one. Turn off and reload to bring the game's bar back."] },
@@ -1242,6 +1258,7 @@ GUI.schema = {
 		name = "Loot",
 		icon = "Interface/ICONS/INV_Misc_Bag_10",
 		title = L["Loot and Alerts"],
+		tags = L["roll need greed toast"],
 		controls = {
 			{ kind = "header", label = L["Loot Frame"] },
 			{ kind = "check", label = L["Enable Loot Window"], path = { "Loot", "Enable" }, reload = true, tooltip = L["Replace the stock pick-up list with our own compact loot window."] },
@@ -1389,6 +1406,7 @@ GUI.schema = {
 		name = "Automation",
 		icon = "Interface/ICONS/Ability_Rogue_MasterOfSubtlety",
 		title = L["Automation"],
+		tags = L["auto automatic"],
 		controls = {
 			{ kind = "header", label = L["Automation"], tab = L["General"] },
 			{ kind = "check", label = L["Enable Automation"], path = { "Automation", "Enable" }, reload = true, tooltip = L["Turn off to stop everything on this tab at once. Auto Quest has its own switch."] },
@@ -1445,12 +1463,12 @@ GUI.schema = {
 		title = L["Quality of Life"],
 		controls = {
 			{ kind = "header", label = L["Alerts"], tab = L["Alerts"] },
-			{ kind = "check", label = L["Combat Alert"], path = { "QoL", "CombatAlert" }, reload = true, tooltip = L["Show +Combat and -Combat in the middle of the screen when combat starts and ends."] },
-			{ kind = "check", label = L["Low Durability Warning"], path = { "QoL", "LowDurability" }, reload = true, tooltip = L["Pulse a warning while your most worn piece of gear is below the chosen percentage."] },
+			{ kind = "check", label = L["Combat Alert"], path = { "QoL", "CombatAlert" }, apply = ToggleQoL("CombatAlert"), tooltip = L["Show +Combat and -Combat in the middle of the screen when combat starts and ends."] },
+			{ kind = "check", label = L["Low Durability Warning"], path = { "QoL", "LowDurability" }, apply = ToggleQoL("LowDurability"), tooltip = L["Pulse a warning while your most worn piece of gear is below the chosen percentage."] },
 			{ kind = "slider", label = L["Warn Below"], path = { "QoL", "DurabilityThreshold" }, min = 5, max = 75, step = 5, dependsOn = { "QoL", "LowDurability" }, tooltip = L["Durability percentage that starts the warning."] },
 			{ kind = "check", label = L["Breath Warning"], path = { "QoL", "BreathWarning" }, reload = true, since = "1.1.6", tooltip = L["Count down in the middle of the screen, with a warning sound, when you are about to drown or your fatigue in deep water is about to run out."] },
 			{ kind = "slider", label = L["Warn with Seconds Left"], path = { "QoL", "BreathWarningSeconds" }, min = 5, max = 60, step = 5, since = "1.1.6", dependsOn = { "QoL", "BreathWarning" }, tooltip = L["How many seconds of breath or fatigue are left when the warning starts."] },
-			{ kind = "check", label = L["Group Death Alert"], path = { "QoL", "GroupDeath" }, reload = true, tooltip = L["Show the name of a party or raid member in the middle of the screen when they die."] },
+			{ kind = "check", label = L["Group Death Alert"], path = { "QoL", "GroupDeath" }, apply = ToggleQoL("GroupDeath"), tooltip = L["Show the name of a party or raid member in the middle of the screen when they die."] },
 			{ kind = "slider", label = L["Screen Alert Text Size"], path = { "QoL", "AlertSize" }, min = 14, max = 48, step = 1, apply = ApplyQoL, tooltip = L["Size of the center screen alert text. Drag the alerts from Move UI."] },
 			{ kind = "check", label = L["Rare Alert"], path = { "QoL", "RareAlert" }, reload = true, tooltip = L["Spot rares from the minimap, nameplates, your target and your mouseover, and show a card with where it is, how far, Target and Set Waypoint. An alert in combat waits until the fight ends. Every rare you meet is remembered, see /kk rares and the Rares Seen map pins. Not used inside instances."] },
 			{ kind = "check", label = L["Treasures Too"], path = { "QoL", "RareTreasures" }, since = "1.1.4", dependsOn = { "QoL", "RareAlert" }, tooltip = L["Also alert treasures and other unique objects that show on the minimap."] },
@@ -1525,11 +1543,11 @@ GUI.schema = {
 			end },
 
 			{ kind = "header", label = L["Quiet the Interface"], tab = L["Interface"] },
-			{ kind = "check", label = L["Hide Error Messages"], path = { "QoL", "HideErrors" }, reload = true, tooltip = L["Hide the red error text such as not enough rage. Full bags, a full quest log and group kick messages stay."] },
+			{ kind = "check", label = L["Hide Error Messages"], path = { "QoL", "HideErrors" }, apply = ToggleQoL("HideErrors"), tooltip = L["Hide the red error text such as not enough rage. Full bags, a full quest log and group kick messages stay."] },
 			{ kind = "check", label = L["Hide Tutorials"], path = { "QoL", "HideTips" }, reload = true, tooltip = L["Turn off tutorial pop ups, help tips and the round help buttons on panels."] },
 
 			{ kind = "header", label = L["Milestones"] },
-			{ kind = "check", label = L["Level Announcer"], path = { "QoL", "LevelAnnouncer" }, since = "1.0.0-beta5", reload = true, tooltip = L["Say how long each level took when you ding. The clock is saved per character and keeps running while you are logged out."] },
+			{ kind = "check", label = L["Level Announcer"], path = { "QoL", "LevelAnnouncer" }, since = "1.0.0-beta5", apply = ToggleQoL("LevelAnnouncer"), tooltip = L["Say how long each level took when you ding. The clock is saved per character and keeps running while you are logged out."] },
 			{ kind = "dropdown", label = L["Announce Channel"], path = { "QoL", "LevelChannel" }, since = "1.0.0-beta5", options = {
 				{ text = L["Local Only"], value = "LOCAL" },
 				{ text = L["Party or Raid"], value = "PARTY" },
@@ -1538,7 +1556,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Max Level Message"], path = { "QoL", "LevelMaxMessage" }, since = "1.0.0-beta5", dependsOn = { "QoL", "LevelAnnouncer" }, tooltip = L["Use a special line when you reach the maximum level."] },
 
 			{ kind = "header", label = L["Logging and Screenshots"] },
-			{ kind = "check", label = L["Achievement Screenshot"], path = { "QoL", "AchievementShot" }, reload = true, tooltip = L["Take a screenshot a moment after you earn an achievement."] },
+			{ kind = "check", label = L["Achievement Screenshot"], path = { "QoL", "AchievementShot" }, apply = ToggleQoL("AchievementShot"), tooltip = L["Take a screenshot a moment after you earn an achievement."] },
 			{ kind = "check", label = L["Automatic Combat Logging"], path = { "QoL", "AutoLog" }, reload = true, tooltip = L["Turn combat logging on when you enter a raid and off half a minute after you leave. A log you start yourself is never stopped."] },
 		},
 	},

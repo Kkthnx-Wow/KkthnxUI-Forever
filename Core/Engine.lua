@@ -180,12 +180,23 @@ function moduleMixin:RegisterEvent(event, handler)
 		list = {}
 		handlers[self] = list
 	end
+	-- Inside StartFeature, remember the handler so StopFeature can take it out.
+	-- One that was already registered is marked shared: the feature leans on it
+	-- but did not add it, so its stop leaves it alone, and the feature that did
+	-- add it keeps it while this one still runs.
+	local recording = self.__recording
 	for i = 1, #list do
 		if list[i] == handler then
+			if recording then
+				recording[#recording + 1] = { event, handler, false, true }
+			end
 			return
 		end
 	end
 	list[#list + 1] = handler
+	if recording then
+		recording[#recording + 1] = { event, handler, false }
+	end
 
 	local order = eventOrder[event]
 	if not order then
@@ -292,12 +303,19 @@ function moduleMixin:RegisterUnitEvent(event, handler, unit1, unit2)
 	frame:RegisterUnitEvent(event, unit1, unit2)
 	handler = handler or true
 	local list = frame.handlers
+	local recording = self.__recording
 	for i = 1, #list do
 		if list[i] == handler then
+			if recording then
+				recording[#recording + 1] = { event, handler, true, true }
+			end
 			return
 		end
 	end
 	list[#list + 1] = handler
+	if recording then
+		recording[#recording + 1] = { event, handler, true }
+	end
 end
 
 -- Removes one handler, or all of them for the event when handler is nil.
@@ -343,6 +361,73 @@ function moduleMixin:RegisterEventOnce(event, handler)
 		end
 	end
 	self:RegisterEvent(event, once)
+end
+
+-- A feature inside a module that can be switched on and off without a reload.
+-- StartFeature runs setup and records every event handler it registers on this
+-- module. StopFeature unregisters exactly those handlers. Only events are undone
+-- here: a feature that also hooks Blizzard code, sets a CVar or owns frames with
+-- their own events must undo that itself, or stay reload only.
+function moduleMixin:StartFeature(key, setup, ...)
+	local features = self.__features
+	if not features then
+		features = {}
+		self.__features = features
+	end
+	if features[key] or type(setup) ~= "function" then
+		return
+	end
+	local recorded = {}
+	features[key] = recorded
+	local previous = self.__recording
+	self.__recording = recorded
+	local ok = safeCall(setup, self, ...)
+	self.__recording = previous
+	-- A setup that errored part way must not leave the feature marked running
+	-- with half its handlers live. Undo what it did register.
+	if not ok then
+		self:StopFeature(key)
+	end
+end
+
+-- Another running feature of this module that leans on the same handler. It
+-- becomes the owner, so the handler comes off when that feature stops.
+local function HandOver(features, event, handler, unit)
+	for _, recorded in pairs(features) do
+		for i = 1, #recorded do
+			local entry = recorded[i]
+			if entry[1] == event and entry[2] == handler and entry[3] == unit then
+				entry[4] = nil
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function moduleMixin:StopFeature(key)
+	local features = self.__features
+	local recorded = features and features[key]
+	if not recorded then
+		return false
+	end
+	features[key] = nil
+	for i = 1, #recorded do
+		local entry = recorded[i]
+		-- entry: event, handler, unit event, shared (was there before this feature)
+		if not entry[4] and not HandOver(features, entry[1], entry[2], entry[3]) then
+			if entry[3] then
+				self:UnregisterUnitEvent(entry[1], entry[2])
+			else
+				self:UnregisterEvent(entry[1], entry[2])
+			end
+		end
+	end
+	return true
+end
+
+function moduleMixin:IsFeatureRunning(key)
+	return self.__features ~= nil and self.__features[key] ~= nil
 end
 
 -- Create or fetch a module by name.

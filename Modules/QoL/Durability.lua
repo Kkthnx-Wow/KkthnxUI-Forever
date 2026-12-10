@@ -53,4 +53,12 @@ function Module:SetupDurability()
 	alert = self:RegisterAlert("DurabilityAlert", L["Durability Warning"], "CENTER", 250)
 	self:RegisterEvent("UPDATE_INVENTORY_DURABILITY", Check)
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", Check)
+	-- Switched on live there is no loading screen to wait for, so look now.
+	Check()
+end
+
+function Module:StopDurability()
+	if alert then
+		alert:Clear()
+	end
 end

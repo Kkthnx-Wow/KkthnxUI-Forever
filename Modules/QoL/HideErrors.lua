@@ -53,6 +53,8 @@ end
 -- The "not eligible to kick" line is a format string, so it is matched as a
 -- pattern. Built once, with the format's own placeholder turned into a wildcard.
 local notEligible
+-- True while this module holds UI_ERROR_MESSAGE in place of the game's frame.
+local tookErrors = false
 
 local function IsKept(message)
 	if keep[message] then
@@ -84,6 +86,19 @@ function Module:SetupHideErrors()
 		notEligible = "^" .. escaped:gsub("%%s", ".+") .. "$"
 	end
 
-	UIErrorsFrame:UnregisterEvent("UI_ERROR_MESSAGE")
+	-- Remember whether the game's frame had the event, since a console setting can
+	-- have turned it off on purpose, and only hand back what was taken.
+	if UIErrorsFrame:IsEventRegistered("UI_ERROR_MESSAGE") then
+		tookErrors = true
+		UIErrorsFrame:UnregisterEvent("UI_ERROR_MESSAGE")
+	end
 	self:RegisterEvent("UI_ERROR_MESSAGE", OnError)
+end
+
+-- Turned off live, hand the errors back to the game's own frame.
+function Module:StopHideErrors()
+	if tookErrors then
+		tookErrors = false
+		UIErrorsFrame:RegisterEvent("UI_ERROR_MESSAGE")
+	end
 end

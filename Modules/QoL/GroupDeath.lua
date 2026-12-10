@@ -113,3 +113,14 @@ function Module:SetupGroupDeath()
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", Sync)
 	Sync()
 end
+
+function Module:StopGroupDeath()
+	if ticker then
+		ticker:Cancel()
+		ticker = nil
+	end
+	wipe(wasDead)
+	if alert then
+		alert:Clear()
+	end
+end

@@ -22,7 +22,10 @@ local function OnAchievement(_, _, _, alreadyEarned)
 	queued = true
 	C_Timer.After(DELAY, function()
 		queued = nil
-		Screenshot()
+		-- Turned off live during the delay, so no picture.
+		if Module:IsFeatureRunning("AchievementShot") then
+			Screenshot()
+		end
 	end)
 end
 
