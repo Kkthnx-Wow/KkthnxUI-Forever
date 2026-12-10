@@ -23,6 +23,7 @@ local CreateColor = CreateColor
 local UnitCastingInfo = _G.UnitCastingInfo
 local UnitChannelInfo = UnitChannelInfo
 local IsSecret = K.IsSecret
+local GetNetStats = GetNetStats
 
 -- Blizzard's cast colour language from Core/Palette.lua, gold for a cast, green
 -- for a channel, silver grey for one you cannot interrupt (paired with the
@@ -107,13 +108,17 @@ end
 -- Amalgamation item cast) makes that 0 / 0, a NaN that slips past the cap. The
 -- zone then covered the whole bar and ran out past the icon. Runs after oUF has
 -- sized it, so anything that is not a real width inside the bar is put right.
+-- Under 1ms of latency (a local realm reads 0) there is nothing to show. oUF
+-- sets a width of 0 then, which a texture does not treat as empty, so the zone
+-- drew anyway.
 local function ClampSafeZone(self)
 	local safe = self.SafeZone
 	if not safe then
 		return
 	end
+	local latency = select(4, GetNetStats())
 	local width, barWidth = safe:GetWidth(), self:GetWidth()
-	if width ~= width or width < 0 then
+	if not latency or latency < 1 or width ~= width or width <= 0 then
 		safe:SetWidth(0.001)
 		safe:Hide()
 	elseif width > barWidth then
