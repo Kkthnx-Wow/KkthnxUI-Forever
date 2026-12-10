@@ -348,9 +348,11 @@ local function Retarget(bar)
 
 	-- Full while fighting, and (for mouseover bars) while hovered or while something
 	-- is being dragged. Otherwise the bar rests at the faded alpha. A combat fade bar
-	-- therefore hides out of combat and comes up the moment a fight starts.
+	-- therefore hides out of combat and comes up the moment a fight starts. A
+	-- mouseover bar with Show in Combat off stays hidden through the fight and
+	-- still answers a hover, since only the alpha changes.
 	local reveal = state.mouseover and (state.hovered or gridShown)
-	local want = (inCombat or reveal) and state.target or state.faded
+	local want = ((inCombat and state.combat) or reveal) and state.target or state.faded
 	state.want = want
 
 	if state.current ~= want or state.hovered then
@@ -447,6 +449,9 @@ function Module:SetupFade(bar, cfg)
 		-- configured value for a combat fade that leaves the bar dimly visible.
 		faded = cfg.FadeAlpha or 0,
 		mouseover = cfg.Mouseover and true or false,
+		-- Whether a fight brings the bar up. Always for a combat fade bar, and
+		-- for a mouseover bar unless its Show in Combat is turned off.
+		combat = (cfg.FadeCombat or cfg.MouseoverCombat ~= false) and true or false,
 		hovered = false,
 	}
 	-- A re-run (any re-layout, a mover drop, a font change) carries on from where

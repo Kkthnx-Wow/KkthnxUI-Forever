@@ -166,6 +166,7 @@ local function BarControls(key)
 		{ kind = "slider", label = L["Button Spacing"], path = { "ActionBar", key, "Space" }, min = 0, max = 12, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Bar Opacity"], path = { "ActionBar", key, "Alpha" }, min = 0, max = 1, step = 0.05, apply = apply, dependsOn = dep },
 		{ kind = "check", label = L["Mouseover Only"], path = { "ActionBar", key, "Mouseover" }, apply = apply, dependsOn = dep },
+		{ kind = "check", label = L["Show in Combat"], path = { "ActionBar", key, "MouseoverCombat" }, since = "1.1.9", apply = apply, dependsOn = { "ActionBar", key, "Mouseover" }, tooltip = L["Bring the mouseover bar up while you are in combat. Turn it off to keep the bar hidden in a fight until you point at it. Fade Out of Combat still brings the bar up."] },
 		{ kind = "check", label = L["Fade Out of Combat"], path = { "ActionBar", key, "FadeCombat" }, apply = apply, dependsOn = dep, tooltip = L["Fade the bar while out of combat and show it the moment a fight starts."] },
 		{ kind = "check", label = L["Show Hotkey"], path = { "ActionBar", key, "HotKey" }, apply = apply, dependsOn = dep },
 		{ kind = "check", label = L["Show Macro Name"], path = { "ActionBar", key, "MacroName" }, apply = apply, dependsOn = dep },
@@ -185,6 +186,7 @@ local function AuxBarControls(key, enableTooltip)
 		{ kind = "slider", label = L["Button Spacing"], path = { "ActionBar", key, "Space" }, min = 0, max = 12, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Bar Opacity"], path = { "ActionBar", key, "Alpha" }, min = 0, max = 1, step = 0.05, apply = apply, dependsOn = dep },
 		{ kind = "check", label = L["Mouseover Only"], path = { "ActionBar", key, "Mouseover" }, apply = apply, dependsOn = dep },
+		{ kind = "check", label = L["Show in Combat"], path = { "ActionBar", key, "MouseoverCombat" }, since = "1.1.9", apply = apply, dependsOn = { "ActionBar", key, "Mouseover" }, tooltip = L["Bring the mouseover bar up while you are in combat. Turn it off to keep the bar hidden in a fight until you point at it. Fade Out of Combat still brings the bar up."] },
 		{ kind = "check", label = L["Fade Out of Combat"], path = { "ActionBar", key, "FadeCombat" }, apply = apply, dependsOn = dep, tooltip = L["Fade the bar while out of combat and show it the moment a fight starts."] },
 		{ kind = "check", label = L["Show Hotkey"], path = { "ActionBar", key, "HotKey" }, apply = apply, dependsOn = dep },
 	}
