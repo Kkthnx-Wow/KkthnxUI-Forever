@@ -176,8 +176,8 @@ K.ConfigDefaults = {
 			[8] = { 0.25, 0.72, 0.30 },
 		},
 
-		Player = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = false, Debuffs = true, ClassPower = true, AdditionalPower = true, ShowName = false, ShowLevel = true, PowerTick = true, FiveSecondRule = true, CostPrediction = true, Totems = true, PvPIcon = true },
-		Target = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = true, Debuffs = true, PvPIcon = true, Threat = false },
+		Player = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = false, BuffsAbove = false, Debuffs = true, ClassPower = true, AdditionalPower = true, ShowName = false, ShowLevel = true, PowerTick = true, FiveSecondRule = true, CostPrediction = true, Totems = true, PvPIcon = true },
+		Target = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = true, BuffsAbove = false, Debuffs = true, PvPIcon = true, Threat = false },
 		TargetOfTarget = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true },
 		Pet = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true, Debuffs = false, Happiness = true, FeedMenu = true },
 		Focus = { Enable = true, Width = 204, Height = 34, PowerHeight = 14, ShowPower = true, Debuffs = true },

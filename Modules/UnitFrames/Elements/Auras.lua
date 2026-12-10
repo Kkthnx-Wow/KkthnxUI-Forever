@@ -95,9 +95,39 @@ function Build.Auras(self, cfg)
 	local fit = max(8, floor((width - (perRow - 1) * spacing) / perRow))
 	local debuffSize = min(db.DebuffSize or fit, fit)
 	local buffSize = min(db.BuffSize or fit, fit)
+	local filter = db.OnlyPlayerDebuffs and "HARMFUL|PLAYER" or "HARMFUL"
+
+	-- Buffs above the frame. The containers are secure and never grow to fit what
+	-- they show, so a second row cannot sit on top of the first. One container
+	-- holds both groups instead, debuffs first so they stay nearest the frame,
+	-- and the buffs carry on in the same rows above them.
+	if cfg.Buffs and cfg.BuffsAbove then
+		local slots = {}
+		if cfg.Debuffs then
+			slots[#slots + 1] = { key = "debuffs", filter = filter, max = db.NumDebuffs }
+		end
+		local isPlayer = self.unit == "player"
+		slots[#slots + 1] = { key = "buffs", filter = "HELPFUL", max = db.NumBuffs, cancel = isPlayer }
+		local container = K.CreateAuraContainer(self, {
+			point = { "BOTTOMLEFT", self.__stackUp or self, "TOPLEFT", 0, Module.GAP },
+			size = cfg.Debuffs and debuffSize or buffSize,
+			spacing = spacing,
+			perRow = perRow,
+			anchorPoint = "BOTTOMLEFT",
+			growthH = "Right",
+			growthV = "Up",
+			dispelBorder = cfg.Debuffs,
+			dispelIcon = cfg.Debuffs,
+			cancel = isPlayer,
+			slots = slots,
+		})
+		-- Debuffs is the name test mode previews, so the combined row shows there.
+		self.KKUI_Debuffs = container
+		Track(self, container)
+		return
+	end
 
 	if cfg.Debuffs then
-		local filter = db.OnlyPlayerDebuffs and "HARMFUL|PLAYER" or "HARMFUL"
 		-- Sit 6px above the name gradient (the stack-up anchor) rather than the
 		-- frame's top, so the debuffs clear the name texture cleanly.
 		local anchorTo = self.__stackUp or self

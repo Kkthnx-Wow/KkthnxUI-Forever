@@ -438,6 +438,7 @@ local function UnitControls(key, opts)
 	end
 	if opts.buffs then
 		Add({ kind = "check", label = L["Show Buffs"], path = { "Unitframe", key, "Buffs" }, reload = true, dependsOn = dep })
+		Add({ kind = "check", label = L["Buffs Above the Frame"], path = { "Unitframe", key, "BuffsAbove" }, since = "1.1.9", reload = true, dependsOn = { "Unitframe", key, "Buffs" }, tooltip = L["Put the buffs in the row above the frame, after the debuffs, so nothing hangs below it. Handy when the frame sits right above the action bars."] })
 	end
 	if opts.debuffs then
 		Add({ kind = "check", label = L["Show Debuffs"], path = { "Unitframe", key, "Debuffs" }, reload = true, dependsOn = dep })
