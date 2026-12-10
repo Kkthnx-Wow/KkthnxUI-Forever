@@ -51,6 +51,7 @@ local NEW_COLOR = K.Colors.highlight
 -- simply draws no icon.
 local CATEGORY_ICON = {
 	WhatsNew = "INV_Misc_Note_05",
+	About = "INV_Misc_Book_11",
 	General = "INV_Misc_Gear_01",
 	ActionBar = "INV_Misc_EngGizmos_30",
 	Unitframe = "Achievement_Character_Human_Male",
@@ -76,7 +77,7 @@ local CATEGORY_ICON = {
 
 -- How the page list is grouped. Pages not named here land in a final Other group,
 -- so a page added to the schema is never lost from the list.
-local TOP_PAGES = { "WhatsNew", "General" }
+local TOP_PAGES = { "WhatsNew", "About", "General" }
 local GROUPS = {
 	{ title = L["Combat"], pages = { "Unitframe", "Nameplate", "ActionBar", "Auras", "Cooldown" } },
 	{ title = L["Interface"], pages = { "Minimap", "WorldMap", "Chat", "Tooltip", "Bags", "MicroMenu", "ExperienceBar", "Loot", "Skins" } },

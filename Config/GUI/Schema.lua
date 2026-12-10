@@ -1615,4 +1615,10 @@ GUI.schema = {
 		title = L["What's New"],
 		custom = "WhatsNew",
 	},
+	-- Links and thanks, built in About.lua.
+	{
+		name = "About",
+		title = L["About"],
+		custom = "About",
+	},
 }
