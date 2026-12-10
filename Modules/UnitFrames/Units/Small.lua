@@ -7,9 +7,9 @@
 		unit token.
 
 		They follow the bigger frames at a smaller size: name above the health
-		bar, the health value on it and a portrait beside it. The pet reads
-		left-to-right like the player it belongs to, so its portrait sits on the
-		left, the others sit on the right.
+		bar, the health value on it and a portrait beside it. Each sits outside
+		its parent frame, so the portrait goes on the side facing that frame:
+		the right for the pet, the left for the others.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -36,7 +36,7 @@ Module.Styles.Small = function(self, unit)
 	-- The pet and target of target only need to say how hurt they are, so just
 	-- the percentage.
 	Build.HealthText(self, 12, nil, nil, unit == "targettarget" or unit == "pet")
-	Build.Portrait(self, unit == "pet" and "left" or "right")
+	Build.Portrait(self, unit == "pet" and "right" or "left")
 	Build.Indicators(self, 12)
 	Build.Range(self)
 	if unit == "pet" then

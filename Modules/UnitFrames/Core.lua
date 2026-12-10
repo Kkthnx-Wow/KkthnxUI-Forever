@@ -197,10 +197,10 @@ end
 Module.UnitDefs = {
 	{ unit = "player", key = "Player", style = "Player", mover = "PlayerFrame", point = { "BOTTOM", "UIParent", "BOTTOM", -260, 320 } },
 	{ unit = "target", key = "Target", style = "Target", mover = "TargetFrame", point = { "BOTTOM", "UIParent", "BOTTOM", 260, 320 } },
-	{ unit = "targettarget", key = "TargetOfTarget", style = "Small", mover = "TargetOfTargetFrame", point = { "TOPLEFT", "Target", "BOTTOMRIGHT", 6, -25 } },
-	{ unit = "pet", key = "Pet", style = "Small", mover = "PetFrame", point = { "TOPRIGHT", "Player", "BOTTOMLEFT", -6, -25 } },
+	{ unit = "targettarget", key = "TargetOfTarget", style = "Small", mover = "TargetOfTargetFrame", point = { "TOPLEFT", "Target", "BOTTOMRIGHT", 6, -25 }, portraitShift = 1 },
+	{ unit = "pet", key = "Pet", style = "Small", mover = "PetFrame", point = { "TOPRIGHT", "Player", "BOTTOMLEFT", -6, -25 }, portraitShift = -1 },
 	{ unit = "focus", key = "Focus", style = "Focus", mover = "FocusFrame", point = { "BOTTOMRIGHT", "Player", "TOPLEFT", -60, 200 } },
-	{ unit = "focustarget", key = "FocusTarget", style = "Small", mover = "FocusTargetFrame", point = { "TOPLEFT", "Focus", "BOTTOMRIGHT", 6, -25 } },
+	{ unit = "focustarget", key = "FocusTarget", style = "Small", mover = "FocusTargetFrame", point = { "TOPLEFT", "Focus", "BOTTOMRIGHT", 6, -25 }, portraitShift = 1 },
 }
 
 -- Resolve an anchor token to a real frame.
@@ -235,9 +235,16 @@ function Module:SpawnUnit(def)
 	end
 
 	local point = def.point
+	local x = point[4]
+	-- The companion frames carry their portrait on the side facing their parent.
+	-- Step them out by that portrait's width, so the portrait sits under the
+	-- parent's portrait and clear of the aura rows below the parent's bar.
+	if def.portraitShift and frame.PortraitHolder then
+		x = x + def.portraitShift * (Module.GAP + frame:GetHeight())
+	end
 	-- The key is one word (FocusTarget). Spaced out it reads as a name on the mover.
 	K.CreateMover(frame, def.mover, (def.key:gsub("(%l)(%u)", "%1 %2")), {
-		point[1], self:ResolveAnchor(point[2]), point[3], point[4], point[5],
+		point[1], self:ResolveAnchor(point[2]), point[3], x, point[5],
 	}, frame:GetWidth(), frame:GetHeight())
 
 	self.frames[def.key] = frame
