@@ -5,6 +5,7 @@
 	<Script file="CombatAlert.lua" />
 	<Script file="Durability.lua" />
 	<Script file="BreathWarning.lua" />
+	<Script file="ShutdownWarning.lua" />
 	<Script file="GroupDeath.lua" />
 	<Script file="HideErrors.lua" />
 	<Script file="HideTips.lua" />

@@ -30,6 +30,7 @@
 			FlightLengths.lua    the flown length of each route, used to estimate unflown ones
 			RareCard.lua         the card RareAlert shows, with waypoint and target buttons
 			BreathWarning.lua    a countdown before drowning or fatigue kills you
+			ShutdownWarning.lua  a countdown when the server announces a restart or shutdown
 			CancelBuffs.lua      take off listed buffs such as costumes as soon as they land
 			FishingBar.lua       a fishing bar with pole, lure and cast buttons, and louder fishing sounds
 
@@ -174,6 +175,7 @@ local FEATURES = {
 	{ "CombatAlert", "SetupCombatAlert", "StopCombatAlert" },
 	{ "LowDurability", "SetupDurability", "StopDurability" },
 	{ "BreathWarning", "SetupBreathWarning" },
+	{ "ShutdownWarning", "SetupShutdownWarning", "StopShutdownWarning" },
 	{ "GroupDeath", "SetupGroupDeath", "StopGroupDeath" },
 	{ "HideErrors", "SetupHideErrors", "StopHideErrors" },
 	{ "HideTips", "SetupHideTips" },

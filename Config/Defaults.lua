@@ -613,6 +613,7 @@ K.ConfigDefaults = {
 		DurabilityThreshold = 25, -- warn below this percentage
 		BreathWarning = false, -- countdown and sound before drowning or fatigue runs out
 		BreathWarningSeconds = 15, -- warn with this many seconds left
+		ShutdownWarning = true, -- countdown and sound when the server announces a restart or shutdown
 		GroupDeath = false, -- "name DIED" when a group member dies
 		SecondaryStats = false, -- attack power, spell power, crit, hit and dodge readout, picked by class
 		StatsSize = 13, -- text size of the stats readout
