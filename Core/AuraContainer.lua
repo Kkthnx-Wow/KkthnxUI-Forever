@@ -28,7 +28,9 @@
 			processAura  - optional per-aura callback
 			centred      - read by the config mode stand-ins only
 			slots        - list of { key, filter (string), max, sortMethod,
-			               sortDirection, candidateFilters, cancel }
+			               sortDirection, candidateFilters, cancel, noDispel }
+			               noDispel skips the dispel border and badge for that
+			               group, for buffs sharing a container with debuffs
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -37,6 +39,7 @@ local CreateFrame = CreateFrame
 local CreateColor = CreateColor
 local pcall = pcall
 local ipairs = ipairs
+local pairs = pairs
 local unpack = unpack
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
@@ -549,16 +552,32 @@ function K.CreateAuraContainer(parent, opts)
 	end
 
 	local init = MakeInitializer(opts)
+	-- The dispel border segments are shown only on harmful auras, so a buff group
+	-- in a debuff container would lose its border. Such a group gets the same
+	-- button without the dispel textures. Built once, only if a slot asks.
+	local plainInit
 	local size = opts.size or 26
 	local spacing = opts.spacing or 6
 	-- Groups (not slots). A slot shows a single preferred aura, a group shows many
 	-- (up to maxFrameCount), which is what a buff or debuff row wants.
 	for _, slot in ipairs(opts.slots or {}) do
+		local slotInit = init
+		if slot.noDispel and (opts.dispelBorder or opts.dispelIcon) then
+			if not plainInit then
+				local plain = {}
+				for k, v in pairs(opts) do
+					plain[k] = v
+				end
+				plain.dispelBorder, plain.dispelIcon = nil, nil
+				plainInit = MakeInitializer(plain)
+			end
+			slotInit = plainInit
+		end
 		Guarded(container.AddAuraGroup, container, slot.key, slot.filter, {
 			maxFrameCount = slot.max or 40,
 			sortMethod = slot.sortMethod or AuraContainerSortMethod.Default,
 			sortDirection = slot.sortDirection or (AuraContainerSortDirection and AuraContainerSortDirection.Normal) or nil,
-			initializeFrame = init,
+			initializeFrame = slotInit,
 			candidateFilters = slot.candidateFilters,
 			layout = {
 				elementWidth = size,

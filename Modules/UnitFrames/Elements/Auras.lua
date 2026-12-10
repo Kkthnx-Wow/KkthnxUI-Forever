@@ -107,7 +107,7 @@ function Build.Auras(self, cfg)
 			slots[#slots + 1] = { key = "debuffs", filter = filter, max = db.NumDebuffs }
 		end
 		local isPlayer = self.unit == "player"
-		slots[#slots + 1] = { key = "buffs", filter = "HELPFUL", max = db.NumBuffs, cancel = isPlayer }
+		slots[#slots + 1] = { key = "buffs", filter = "HELPFUL", max = db.NumBuffs, cancel = isPlayer, noDispel = true }
 		local container = K.CreateAuraContainer(self, {
 			point = { "BOTTOMLEFT", self.__stackUp or self, "TOPLEFT", 0, Module.GAP },
 			size = cfg.Debuffs and debuffSize or buffSize,
