@@ -9,7 +9,8 @@
 		Both checks go by the sender's GUID, which cannot be faked by a name that
 		looks like a friend's. An invite whose sender cannot be read is left for you
 		to decide. Nothing is turned away while you have a group finder application
-		or listing, since those invites come from strangers on purpose.
+		or listing, or while LayerWeaver is asking for a layer swap, since those
+		invites come from strangers on purpose.
 
 		Quests a stranger in your group shares can be turned away as well.
 
@@ -55,9 +56,19 @@ local function UsingGroupFinder()
 	return applications ~= nil and #applications > 0
 end
 
+-- A layer swap ask from LayerWeaver draws invites from strangers on purpose,
+-- and LayerWeaver picks which of them to take. Only while the ask still waits
+-- for an invite, so strangers are turned away again once the swap group is
+-- joined. Read at invite time, since it may load after this file or not at all.
+local function AskingForLayerSwap()
+	local weaver = _G.LayerWeaver
+	local waiting = type(weaver) == "table" and weaver.requestAwaitingInvite
+	return type(waiting) == "function" and waiting() == true
+end
+
 -- Someone invites you.
 local function OnInvite(_, _, name, _, _, _, _, _, guid)
-	if not guid or IsSecret(guid) or UsingGroupFinder() or K.IsKnownPlayer(guid) then
+	if not guid or IsSecret(guid) or UsingGroupFinder() or K.IsKnownPlayer(guid) or AskingForLayerSwap() then
 		return
 	end
 	DeclineGroup()
