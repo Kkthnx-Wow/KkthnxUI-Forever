@@ -427,6 +427,27 @@ local function TabLabel(tab)
 	return tab and (tab.Text or (tab.GetName and _G[tab:GetName() .. "Text"]))
 end
 
+-- Tabs after Combat Log share what is left of the dock and can be narrower
+-- than their name, which Blizzard then cuts short. The marked copy has no
+-- width, so it spilled past the tab, and the dock's scroll frame clipped the
+-- opening mark. Shorten the name between the marks until both fit the tab.
+local LAST_CHARACTER = "[%z\1-\127\194-\244][\128-\191]*$"
+
+local function FitMarks(marked, open, name, close, room)
+	marked:SetText(open .. name .. close)
+	if room <= 0 or IsSecret(name) or marked:GetUnboundedStringWidth() <= room then
+		return
+	end
+	local short = name
+	while short ~= "" do
+		short = gsub(short, LAST_CHARACTER, "")
+		marked:SetText(open .. short .. "..." .. close)
+		if marked:GetUnboundedStringWidth() <= room then
+			return
+		end
+	end
+end
+
 -- The marked name is drawn as one string over the label, which is hidden while
 -- it shows. As one string the font spaces the marks like any other letter, so
 -- they sit right against the name whatever its first and last letters are. The
@@ -465,11 +486,18 @@ local function MarkTab(tab, selected)
 		hooksecurefunc(tab, "SetText", function(self)
 			MarkTab(self, self.KKUI_Selected)
 		end)
+		-- The dock colours a tab before it sizes it, so fit the marks again once
+		-- the tab has its new width.
+		tab:HookScript("OnSizeChanged", function(self)
+			if self.KKUI_Selected then
+				MarkTab(self, true)
+			end
+		end)
 	end
 	local glyphs = selected and SELECTOR_MARKS[style]
 	local color = K.ClassColor
 	if glyphs then
-		marks.marked:SetText(glyphs[1] .. (text:GetText() or "") .. glyphs[2])
+		FitMarks(marks.marked, glyphs[1], text:GetText() or "", glyphs[2], tab:GetWidth() - 4)
 		marks.marked:SetTextColor(color.r, color.g, color.b)
 	end
 	marks.marked:SetShown(glyphs and true or false)
