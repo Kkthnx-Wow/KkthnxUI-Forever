@@ -269,7 +269,8 @@ local function BuildCard(host, section, category)
 	return card
 end
 
-local BUTTON_GAP = 8
+-- The same gap across as the 6 between button rows.
+local BUTTON_GAP = GAP
 
 -- Every button in a run sized and placed at once. Two to a row at half width
 -- when every label fits, otherwise one per row at full width, so a run of

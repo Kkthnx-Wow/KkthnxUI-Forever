@@ -192,13 +192,15 @@ end
 local PAD = 8
 local ROW = 22
 local ICON = 24
+-- Space between bordered neighbours, the UI's gap rule.
+local GAP = 6
 
 function Module:BuildPanel(tab)
 	local panel = CreateFrame("Frame", "KKUI_GroupToolsPanel", tab)
 	-- Open below the role bar (which sits under the tab), or the tab if there is none.
 	panel:SetPoint("TOP", self.RoleBar or tab, "BOTTOM", 0, -4)
 	-- Wide enough for the marker rows, eight marks plus a clear button, evenly spaced.
-	panel:SetWidth(9 * ICON + 8 * 4 + PAD * 2)
+	panel:SetWidth(9 * ICON + 8 * GAP + PAD * 2)
 	K.CreateGradientBackground(panel, 0.95)
 	K.CreateBorder(panel)
 	panel:Hide()
@@ -207,7 +209,7 @@ function Module:BuildPanel(tab)
 	self.leaderButtons = {}
 
 	-- Ready check and role check side by side.
-	local half = (panel:GetWidth() - PAD * 2 - 6) / 2
+	local half = (panel:GetWidth() - PAD * 2 - GAP) / 2
 	local ready = TextButton(panel, half, ROW, READY_CHECK or L["Ready Check"], function()
 		if DoReadyCheck then
 			DoReadyCheck()
@@ -247,7 +249,7 @@ function Module:BuildPanel(tab)
 
 	-- Quick pull presets for common timers.
 	local presets = { 3, 5, 8, 10 }
-	local pw = (panel:GetWidth() - PAD * 2 - (#presets - 1) * 4) / #presets
+	local pw = (panel:GetWidth() - PAD * 2 - (#presets - 1) * GAP) / #presets
 	local px = PAD
 	for _, sec in ipairs(presets) do
 		local preset = TextButton(panel, pw, ROW, tostring(sec), function()
@@ -258,7 +260,7 @@ function Module:BuildPanel(tab)
 		preset:SetPoint("TOPLEFT", panel, "TOPLEFT", px, y)
 		SetTip(preset, sec .. "s " .. L["Pull"], L["Start a countdown of this length."])
 		self.leaderButtons[#self.leaderButtons + 1] = preset
-		px = px + pw + 4
+		px = px + pw + GAP
 	end
 	y = y - ROW - PAD
 
@@ -292,7 +294,7 @@ function Module:BuildPanel(tab)
 		button:SetAttribute("type2", "worldmarker")
 		button:SetAttribute("action2", "clear")
 		SetTip(button, MARK_NAME[i], L["Left-click places the marker at your cursor, right-click clears it."])
-		x = x + ICON + 4
+		x = x + ICON + GAP
 	end
 	local wmClear = IconButton(panel, ICON, 0, true)
 	wmClear:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
@@ -321,7 +323,7 @@ function Module:BuildPanel(tab)
 		button:SetAttribute("type1", "raidtarget")
 		button:SetAttribute("marker", i)
 		SetTip(button, MARK_NAME[i], L["Mark your current target."])
-		x = x + ICON + 4
+		x = x + ICON + GAP
 	end
 	local tiClear = IconButton(panel, ICON, 0, true)
 	tiClear:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)

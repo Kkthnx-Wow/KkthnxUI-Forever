@@ -52,7 +52,8 @@ local WIDTH = 268
 -- Tall enough that the remove buttons of two rows do not touch.
 local ROW_HEIGHT = 26
 local ICON_SIZE = 20
-local GAP = 8
+-- Space between bordered neighbours, the UI's gap rule.
+local GAP = 6
 local QUESTION_ICON = 134400 -- the game's question mark icon
 
 -- ---------------------------------------------------------------------------
@@ -334,7 +335,7 @@ local function BuildPage(parent, control, onChanged)
 	end
 
 	-- The entry row fills the page width with an even gap between its parts.
-	local edit = MakeEdit((entry == "npc" or entry == "item") and (entry == "npc" and 98 or 118) or 190)
+	local edit = MakeEdit((entry == "npc" or entry == "item") and (entry == "npc" and 102 or 122) or 192)
 	edit:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -12)
 	edit:SetNumeric(numeric)
 	-- Long numbers save as 1.2e+14 and split into bogus IDs when read back.

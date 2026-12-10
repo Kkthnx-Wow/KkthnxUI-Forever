@@ -96,7 +96,7 @@ function GUI.CustomPanels.Profiles(parent)
 		row.Delete = del
 
 		local export = MakeButton(row, L["Export"], 60)
-		export:SetPoint("RIGHT", del, "LEFT", -4, 0)
+		export:SetPoint("RIGHT", del, "LEFT", -6, 0)
 		export:SetScript("OnClick", function()
 			local name = row.name
 			local str, err = K:ExportProfile(name)
@@ -108,7 +108,7 @@ function GUI.CustomPanels.Profiles(parent)
 		end)
 
 		local copy = MakeButton(row, L["Copy"], 60)
-		copy:SetPoint("RIGHT", export, "LEFT", -4, 0)
+		copy:SetPoint("RIGHT", export, "LEFT", -6, 0)
 		copy:SetScript("OnClick", function()
 			local name = row.name
 			K.Confirm(format(L["Replace the active profile with a copy of %s?"], name), function()
@@ -121,7 +121,7 @@ function GUI.CustomPanels.Profiles(parent)
 		row.Copy = copy
 
 		local use = MakeButton(row, L["Use"], 60)
-		use:SetPoint("RIGHT", copy, "LEFT", -4, 0)
+		use:SetPoint("RIGHT", copy, "LEFT", -6, 0)
 		use:SetScript("OnClick", function()
 			K:SetProfile(row.name)
 			Refresh()
@@ -151,7 +151,8 @@ function GUI.CustomPanels.Profiles(parent)
 			row.name = name
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", 0, y)
-			y = y - 36
+			-- 28 tall rows, 6 apart like every bordered neighbour.
+			y = y - 34
 			row.Label:SetText(name)
 			row.Delete:SetEnabled(name ~= active)
 			row.Copy:SetEnabled(name ~= active)
@@ -179,7 +180,7 @@ function GUI.CustomPanels.Profiles(parent)
 	K.SkinEditBox(edit)
 
 	local create = MakeButton(parent, L["Create"], 90)
-	create:SetPoint("LEFT", edit, "RIGHT", 8, 0)
+	create:SetPoint("LEFT", edit, "RIGHT", 6, 0)
 
 	-- Problems show here beside the box. Chat sits behind the window, where a
 	-- message is easy to miss.
@@ -245,7 +246,7 @@ function GUI.CustomPanels.Profiles(parent)
 	end)
 
 	local reset = MakeButton(parent, L["Reset Active Profile"], 180)
-	reset:SetPoint("TOPLEFT", import, "BOTTOMLEFT", 0, -10)
+	reset:SetPoint("TOPLEFT", import, "BOTTOMLEFT", 0, -6)
 	reset:SetScript("OnClick", function()
 		K.Confirm(L["Put every setting of the active profile back to its default?"], function()
 			K:ResetProfile()

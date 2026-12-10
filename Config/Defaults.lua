@@ -480,7 +480,7 @@ K.ConfigDefaults = {
 		DisabledCategories = {}, -- section key -> true when turned off, its items fall through to the next section
 	},
 
-	-- Movable experience / reputation / honor / house progress bar.
+	-- Movable experience / reputation / honor progress bar.
 	ExpRep = {
 		Enable = true,
 		Width = 400,

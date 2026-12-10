@@ -33,6 +33,11 @@ function GUI.CustomPanels.NameplateColors(parent)
 	K.SetFont(help, 12)
 	help:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	help:SetPoint("TOPLEFT", 12, -8)
+	-- The flyout is narrow, so long lines wrap inside it instead of running
+	-- past its edge.
+	local textWidth = parent:GetWidth() - 24
+	help:SetWidth(textWidth)
+	help:SetJustifyH("LEFT")
 	help:SetText(L["Paint a mob's health bar by npcID, for kill-first or focus targets."])
 
 	-- The colour being staged for the next Add.
@@ -50,7 +55,7 @@ function GUI.CustomPanels.NameplateColors(parent)
 	-- Colour swatch that opens the picker and stores the chosen colour.
 	local swatch = CreateFrame("Button", nil, parent)
 	swatch:SetSize(22, 22)
-	swatch:SetPoint("LEFT", edit, "RIGHT", 8, 0)
+	swatch:SetPoint("LEFT", edit, "RIGHT", 6, 0)
 	K.CreateBorder(swatch)
 	K.AddBorderHover(swatch, K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3], 0.6)
 	local swatchTex = swatch:CreateTexture(nil, "ARTWORK")
@@ -82,7 +87,7 @@ function GUI.CustomPanels.NameplateColors(parent)
 	end)
 
 	local add = MakeButton(parent, L["Add"], 90)
-	add:SetPoint("LEFT", swatch, "RIGHT", 8, 0)
+	add:SetPoint("LEFT", swatch, "RIGHT", 6, 0)
 
 	-- Why an Add did nothing, shown under the box rather than in chat behind
 	-- the window.
@@ -90,15 +95,21 @@ function GUI.CustomPanels.NameplateColors(parent)
 	K.SetFont(status, 11)
 	status:SetTextColor(K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
 	status:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", -6, -6)
+	status:SetWidth(textWidth)
+	status:SetJustifyH("LEFT")
 
 	local empty = parent:CreateFontString(nil, "OVERLAY")
 	K.SetFont(empty, 12)
 	empty:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
-	empty:SetPoint("TOPLEFT", edit, "TOPLEFT", 0, -48)
+	empty:SetPoint("TOPLEFT", edit, "TOPLEFT", -6, -48)
+	empty:SetWidth(textWidth)
+	empty:SetJustifyH("LEFT")
 	empty:SetText(L["No custom colors yet. Type an npcID above, pick a color and press Add."])
 
 	-- Rows are made once and reused, so adding and removing colours does not
-	-- leave hidden frames behind.
+	-- leave hidden frames behind. Each row holds a 22 tall bordered button, so
+	-- rows step 28 to keep those buttons 6 apart.
+	local ROW_STEP = 28
 	local rows = {}
 	local function GetRow(i)
 		local row = rows[i]
@@ -106,8 +117,8 @@ function GUI.CustomPanels.NameplateColors(parent)
 			return row
 		end
 		row = CreateFrame("Frame", nil, parent)
-		row:SetSize(300, 20)
-		row:SetPoint("TOPLEFT", edit, "TOPLEFT", 0, -48 - (i - 1) * 22)
+		row:SetSize(textWidth, 22)
+		row:SetPoint("TOPLEFT", edit, "TOPLEFT", -6, -48 - (i - 1) * ROW_STEP)
 
 		row.box = row:CreateTexture(nil, "ARTWORK")
 		row.box:SetSize(16, 16)
@@ -118,7 +129,7 @@ function GUI.CustomPanels.NameplateColors(parent)
 		row.text:SetPoint("LEFT", row.box, "RIGHT", 8, 0)
 
 		row.remove = MakeButton(row, L["Remove"], 70)
-		row.remove:SetPoint("LEFT", row, "LEFT", 210, 0)
+		row.remove:SetPoint("RIGHT")
 
 		rows[i] = row
 		return row
@@ -156,7 +167,7 @@ function GUI.CustomPanels.NameplateColors(parent)
 		empty:SetShown(#ids == 0)
 		-- Grow with the list. A fixed height cut off rows past about twenty, and
 		-- the scroll frame could not reach them.
-		parent:SetHeight(max(520, 110 + #ids * 22))
+		parent:SetHeight(max(520, 110 + #ids * ROW_STEP))
 	end
 
 	local function Add()
