@@ -545,13 +545,5 @@ function Module:SetupFlightTimes()
 		hooksecurefunc("TaxiNodeOnButtonEnter", OnTaxiButtonEnter)
 	end
 
-	if C_AddOns.IsAddOnLoaded("Blizzard_FlightMap") then
-		HookFlightMap()
-	else
-		self:RegisterEvent("ADDON_LOADED", function(_, _, name)
-			if name == "Blizzard_FlightMap" then
-				HookFlightMap()
-			end
-		end)
-	end
+	K.OnAddOnLoaded("Blizzard_FlightMap", HookFlightMap)
 end

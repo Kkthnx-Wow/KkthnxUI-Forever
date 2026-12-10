@@ -249,16 +249,5 @@ function Module:OnEnable()
 	end
 	RefreshAll("Character")
 
-	if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_InspectUI") then
-		HookInspect()
-	else
-		self:RegisterEvent("ADDON_LOADED")
-	end
-end
-
-function Module:ADDON_LOADED(_, addon)
-	if addon == "Blizzard_InspectUI" then
-		HookInspect()
-		self:UnregisterEvent("ADDON_LOADED")
-	end
+	K.OnAddOnLoaded("Blizzard_InspectUI", HookInspect)
 end

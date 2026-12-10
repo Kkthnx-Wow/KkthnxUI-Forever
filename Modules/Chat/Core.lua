@@ -1180,19 +1180,8 @@ end
 
 -- Run the combat-log skin now if its addon is already up, otherwise wait for it.
 function Module:SetupCombatLog()
-	local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_CombatLog")
-	if loaded then
-		self:StyleCombatLog()
-		return
-	end
-
-	local watcher = CreateFrame("Frame")
-	watcher:RegisterEvent("ADDON_LOADED")
-	watcher:SetScript("OnEvent", function(self2, _, addon)
-		if addon == "Blizzard_CombatLog" then
-			Module:StyleCombatLog()
-			self2:UnregisterEvent("ADDON_LOADED")
-		end
+	K.OnAddOnLoaded("Blizzard_CombatLog", function()
+		Module:StyleCombatLog()
 	end)
 end
 

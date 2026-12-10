@@ -172,6 +172,53 @@ function K.DeferCombat(key, fn)
 end
 
 -- ---------------------------------------------------------------------------
+-- Addons that load later
+-- ---------------------------------------------------------------------------
+-- Run fn(addonName) once the named addon has loaded: right away when it already
+-- has, otherwise on its ADDON_LOADED. One shared frame listens for every waiter
+-- and stops once none is left. A waiter for an addon that never loads (not
+-- installed, or load on demand and never opened) keeps it listening, which costs
+-- one cheap event. Each callback runs once, through the error handler, so one
+-- failing callback does not stop the others.
+local addonFrame = CreateFrame("Frame")
+local addonWaiters = {}
+
+addonFrame:SetScript("OnEvent", function(_, _, addon)
+	local list = addonWaiters[addon]
+	if not list then
+		return
+	end
+	addonWaiters[addon] = nil
+	if not next(addonWaiters) then
+		addonFrame:UnregisterEvent("ADDON_LOADED")
+	end
+	for index = 1, #list do
+		K.SafeCall(list[index], addon)
+	end
+end)
+
+function K.OnAddOnLoaded(addon, fn)
+	if type(addon) ~= "string" or type(fn) ~= "function" then
+		return
+	end
+	-- The first return is also true while the addon's files are still running,
+	-- before its frames exist. The second is true only once it has finished, and
+	-- an addon still loading gets its ADDON_LOADED after this.
+	local _, loaded = C_AddOns.IsAddOnLoaded(addon)
+	if loaded then
+		K.SafeCall(fn, addon)
+		return
+	end
+	local list = addonWaiters[addon]
+	if not list then
+		list = {}
+		addonWaiters[addon] = list
+		addonFrame:RegisterEvent("ADDON_LOADED")
+	end
+	list[#list + 1] = fn
+end
+
+-- ---------------------------------------------------------------------------
 -- Math helpers
 -- ---------------------------------------------------------------------------
 

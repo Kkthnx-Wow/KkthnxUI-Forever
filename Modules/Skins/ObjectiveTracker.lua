@@ -33,7 +33,6 @@ local _G = _G
 local pairs = pairs
 local hooksecurefunc = hooksecurefunc
 local EnumerateFrames = EnumerateFrames
-local C_AddOns = C_AddOns
 local C_Timer_After = C_Timer.After
 
 local CHEVRON = K.MediaFolder .. "Textures\\DropdownArrow.tga"
@@ -338,20 +337,11 @@ function Module:Style()
 	end
 end
 
-function Module:ADDON_LOADED(_, addon)
-	if addon == "Blizzard_ObjectiveTracker" then
-		self:Style()
-		self:UnregisterEvent("ADDON_LOADED")
-	end
-end
-
 function Module:OnEnable()
 	if not C.Skins.ObjectiveTracker then
 		return
 	end
-	if C_AddOns and C_AddOns.IsAddOnLoaded("Blizzard_ObjectiveTracker") then
-		self:Style()
-	else
-		self:RegisterEvent("ADDON_LOADED")
-	end
+	K.OnAddOnLoaded("Blizzard_ObjectiveTracker", function()
+		Module:Style()
+	end)
 end

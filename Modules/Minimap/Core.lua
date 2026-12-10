@@ -14,7 +14,6 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local Module = K:NewModule("Minimap")
 
 local _G = _G
-local C_AddOns = C_AddOns
 local CreateFrame = CreateFrame
 local GetCVar = GetCVar
 local SetCVar = SetCVar
@@ -392,16 +391,7 @@ function Module:OnEnable()
 
 	-- Match the hybrid (digsite) minimap to ours. It is load-on-demand, so style it
 	-- now if present, otherwise wait for its addon.
-	if C_AddOns and C_AddOns.IsAddOnLoaded("Blizzard_HybridMinimap") then
-		self:SetupHybridMinimap()
-	else
-		self:RegisterEvent("ADDON_LOADED")
-	end
-end
-
-function Module:ADDON_LOADED(_, addon)
-	if addon == "Blizzard_HybridMinimap" then
-		self:SetupHybridMinimap()
-		self:UnregisterEvent("ADDON_LOADED")
-	end
+	K.OnAddOnLoaded("Blizzard_HybridMinimap", function()
+		Module:SetupHybridMinimap()
+	end)
 end

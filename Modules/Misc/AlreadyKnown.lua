@@ -26,7 +26,6 @@ local strfind = string.find
 local format = string.format
 local ceil = math.ceil
 
-local C_AddOns = C_AddOns
 local Item = Item
 local SetItemButtonTextureVertexColor = SetItemButtonTextureVertexColor
 local GetMerchantNumItems, GetMerchantItemLink = GetMerchantNumItems, GetMerchantItemLink
@@ -336,14 +335,6 @@ function Module:HookGuildBank()
 	end
 end
 
-function Module:ADDON_LOADED(_, addon)
-	if addon == "Blizzard_AuctionHouseUI" then
-		self:HookAuctionHouse()
-	elseif addon == "Blizzard_GuildBankUI" then
-		self:HookGuildBank()
-	end
-end
-
 function Module:OnEnable()
 	if not IsActive() or self.setupDone then
 		return
@@ -355,12 +346,11 @@ function Module:OnEnable()
 	hooksecurefunc("MerchantFrame_UpdateBuybackInfo", UpdateBuybackInfo)
 
 	-- The AH and Guild Bank are load-on-demand, hook now if present, else wait.
-	if C_AddOns.IsAddOnLoaded("Blizzard_AuctionHouseUI") then
-		self:HookAuctionHouse()
-	end
-	if C_AddOns.IsAddOnLoaded("Blizzard_GuildBankUI") then
-		self:HookGuildBank()
-	end
-	self:RegisterEvent("ADDON_LOADED")
+	K.OnAddOnLoaded("Blizzard_AuctionHouseUI", function()
+		Module:HookAuctionHouse()
+	end)
+	K.OnAddOnLoaded("Blizzard_GuildBankUI", function()
+		Module:HookGuildBank()
+	end)
 
 end

@@ -148,6 +148,11 @@ function Module:ApplyToAll()
 	end
 	if not (Details.skins and Details.skins[SKIN_NAME]) then
 		Install()
+		-- The base skin can be missing from a Details version, and then there is
+		-- no skin of ours to switch a window to.
+		if not (Details.skins and Details.skins[SKIN_NAME]) then
+			return 0
+		end
 	end
 
 	local applied = 0
@@ -161,13 +166,6 @@ function Module:ApplyToAll()
 	return applied
 end
 
-function Module:ADDON_LOADED(_, addon)
-	if addon == "Details" then
-		self:UnregisterEvent("ADDON_LOADED")
-		Install()
-	end
-end
-
 function Module:OnEnable()
 	if not C.Skins.Details then
 		return
@@ -175,9 +173,5 @@ function Module:OnEnable()
 
 	-- Details is a separate addon and may load before or after this one. Take it
 	-- now if it is already there, otherwise wait for it.
-	if _G.Details and _G.Details.InstallSkin then
-		Install()
-	else
-		self:RegisterEvent("ADDON_LOADED", "ADDON_LOADED")
-	end
+	K.OnAddOnLoaded("Details", Install)
 end

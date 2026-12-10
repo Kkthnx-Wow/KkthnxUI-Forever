@@ -144,13 +144,8 @@ function Module:SetupSkins()
 	-- Catch the load-on-demand tooltips, both the ones already in and any that
 	-- arrive later. SkinTooltip is idempotent, so a second pass costs nothing.
 	for addon in pairs(LOD_TOOLTIPS) do
-		if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon) then
-			SkinLoadOnDemand(addon)
-		end
+		K.OnAddOnLoaded(addon, SkinLoadOnDemand)
 	end
-	self:RegisterEvent("ADDON_LOADED", function(_, _, addon)
-		SkinLoadOnDemand(addon)
-	end)
 
 	-- Keep Blizzard from re-adding its backdrop on the tooltips we skinned. Every
 	-- tooltip built from GameTooltipTemplate runs this, including other addons'

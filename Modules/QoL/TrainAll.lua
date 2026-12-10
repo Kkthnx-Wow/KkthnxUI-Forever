@@ -204,17 +204,8 @@ local function Build()
 	UpdateButton()
 end
 
-local function OnAddOnLoaded(_, _, addon)
-	if addon == "Blizzard_TrainerUI" then
-		Build()
-	end
-end
-
 function Module:SetupTrainAll()
-	Build()
-	if not button then
-		self:RegisterEvent("ADDON_LOADED", OnAddOnLoaded)
-	end
+	K.OnAddOnLoaded("Blizzard_TrainerUI", Build)
 	self:RegisterEvent("TRAINER_SHOW", function()
 		Build()
 		UpdateButton()

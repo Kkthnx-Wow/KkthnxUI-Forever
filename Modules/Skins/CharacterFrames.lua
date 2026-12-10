@@ -522,13 +522,6 @@ end
 -- Lifecycle
 -- ---------------------------------------------------------------------------
 
-function Module:ADDON_LOADED(_, addon)
-	if addon == "Blizzard_InspectUI" then
-		StyleInspectFrame()
-		self:UnregisterEvent("ADDON_LOADED")
-	end
-end
-
 function Module:OnEnable()
 	if not Enabled() then
 		return
@@ -536,9 +529,5 @@ function Module:OnEnable()
 
 	StyleCharacterFrame()
 
-	if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_InspectUI") then
-		StyleInspectFrame()
-	else
-		self:RegisterEvent("ADDON_LOADED")
-	end
+	K.OnAddOnLoaded("Blizzard_InspectUI", StyleInspectFrame)
 end
