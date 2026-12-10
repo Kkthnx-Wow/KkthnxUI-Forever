@@ -202,6 +202,18 @@ local function IsKnownFirstName(first)
 	return false
 end
 
+-- The invite window plays the menu close sound (sound kit 851) whenever it
+-- hides, which made a turned away invite audible. That file is muted around
+-- the hide. MuteSoundFile is not in the Forever API docs, so it is checked.
+local CLOSE_SOUND_FILE = 567464
+
+local function UnmuteCloseSound()
+	local unmute = _G.UnmuteSoundFile
+	if unmute then
+		unmute(CLOSE_SOUND_FILE)
+	end
+end
+
 -- The game's invite window declines when it hides without an accept, so hiding
 -- it turns the invite away through the game's own path. This runs a frame after
 -- the invite, so the window has seen the event whichever of us heard it first.
@@ -209,6 +221,11 @@ end
 local function DeclineGuildInvite()
 	local frame = _G.GuildInviteFrame
 	if frame and frame:IsShown() then
+		local mute = _G.MuteSoundFile
+		if mute then
+			mute(CLOSE_SOUND_FILE)
+			C_Timer.After(0.2, UnmuteCloseSound)
+		end
 		frame:Hide()
 	else
 		_G.DeclineGuild()
@@ -230,6 +247,24 @@ local function OnGuildInvite(_, _, inviter, guildName)
 		guildName = UNKNOWN
 	end
 	K.Print(format(L["Declined a guild invite from %s to %s."], Ambiguate(inviter, "none"), guildName))
+end
+
+-- The server also posts "[Name] invites you to join Guild." as a system line.
+-- Our own decline line replaces it, so it is hidden for the same inviters.
+-- Nil where the client language reorders the string, and then it is kept.
+local invitePattern
+
+local function GuildInviteLineFilter(_, _, msg)
+	if not invitePattern or type(msg) ~= "string" or IsSecret(msg) then
+		return false
+	end
+	local inviter = match(msg, invitePattern)
+	if not inviter then
+		return false
+	end
+	-- The first argument is the player link's target, the full name.
+	local first = FirstName(inviter)
+	return first ~= nil and not IsKnownFirstName(first)
 end
 
 local whisperBlocking = false
@@ -362,6 +397,10 @@ end
 function Module:SetupBlockGuildInvites()
 	WatchOutgoing(self)
 	self:RegisterEvent("GUILD_INVITE_REQUEST", OnGuildInvite)
+	invitePattern = K.FormatToPattern(_G.ERR_INVITED_TO_GUILD_SSS)
+	if invitePattern then
+		ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_SYSTEM", GuildInviteLineFilter)
+	end
 end
 
 function Module:SetupBlockWhispers()
