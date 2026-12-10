@@ -18,6 +18,7 @@ local ipairs = ipairs
 local format = string.format
 local gsub = string.gsub
 local IsSecret = K.IsSecret
+local select = select
 
 -- Either colour form, the hex one or the named |cnIQ4: quality token newer
 -- clients write into links.
@@ -45,11 +46,28 @@ local function WithIcon(link)
 	return format("|T%s:12:12:0:0:64:64:5:59:5:59|t%s", icon, link)
 end
 
+-- Blizzard runs a filter once for each window showing the line, one straight
+-- after the other. Each filter keeps its last line, so the second window on
+-- reuses the rewrite instead of looking every link up again. The line ID is the
+-- 11th payload value, the 10th after the text (see CHAT_MSG_SAY).
+local iconLine, iconIn, iconOut
+local levelLine, levelIn, levelOut
+
 local function LootIconFilter(_, _, msg, ...)
 	if type(msg) ~= "string" or IsSecret(msg) then
 		return false
 	end
-	local out = gsub(msg, ITEM_LINK, WithIcon)
+	local lineID = select(10, ...)
+	if IsSecret(lineID) then
+		lineID = nil
+	end
+	local out
+	if lineID and lineID == iconLine and msg == iconIn then
+		out = iconOut
+	else
+		out = gsub(msg, ITEM_LINK, WithIcon)
+		iconLine, iconIn, iconOut = lineID, msg, out
+	end
 	if out == msg then
 		return false
 	end
@@ -75,7 +93,17 @@ local function ItemLevelFilter(_, _, msg, ...)
 	end
 	-- Rewrite only the text inside the brackets, the link data stays untouched so
 	-- hover tooltips and clicks behave as before.
-	local out = gsub(msg, "(|Hitem:[^|]+|h)%[([^%]]+)%](|h)", WithLevel)
+	local lineID = select(10, ...)
+	if IsSecret(lineID) then
+		lineID = nil
+	end
+	local out
+	if lineID and lineID == levelLine and msg == levelIn then
+		out = levelOut
+	else
+		out = gsub(msg, "(|Hitem:[^|]+|h)%[([^%]]+)%](|h)", WithLevel)
+		levelLine, levelIn, levelOut = lineID, msg, out
+	end
 	if out == msg then
 		return false
 	end
