@@ -3,15 +3,16 @@
 	File: Modules/Misc/ExpRep.lua
 	Purpose:
 		One movable bar that replaces the Blizzard status tracker and shows the most
-		relevant progress: levelling experience (with a rested overlay), tracked
-		house favor, watched reputation or honor tracked as experience. Levelling XP
-		wins, then house XP, then reputation, then honor.
+		relevant progress: levelling experience (with rested and quest overlays),
+		the watched reputation or honor tracked as experience. Levelling XP wins,
+		then reputation, then honor.
 		The tooltip lists every applicable section regardless of which one owns the
-		bar. Alt right click reports the visible bar to party chat.
+		bar. Alt right click reports the visible bar to group chat, shift right
+		click resets the session leveling stats.
 
 		Paragon, renown and Azerite power belong to later expansions and are not
-		read here. All the progress reads are plain numbers, so no secret guarding
-		is needed beyond the AFK flag path.
+		read here. Reputation values may come back secret, so that path passes
+		them straight to the bar without math.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -44,6 +45,7 @@ local IsTrialAccount = IsTrialAccount
 local IsVeteranTrialAccount = IsVeteranTrialAccount
 local IsWatchingHonorAsXP = IsWatchingHonorAsXP
 local IsAltKeyDown = IsAltKeyDown
+local IsShiftKeyDown = IsShiftKeyDown
 local IsInGroup = IsInGroup
 local SendChatMessage = C_ChatInfo and C_ChatInfo.SendChatMessage
 local UnitHonor = UnitHonor
@@ -266,6 +268,11 @@ local function ApplyFadeState()
 		return
 	end
 	if hideTimer then
+		-- The leave delay is still running and nothing calls the bar back, so let
+		-- it finish. A bar update right after the pointer left faded it at once.
+		if C.ExpRep.Fade and not isMouseOver and not FadeForced() then
+			return
+		end
 		hideTimer:Cancel()
 	end
 	hideTimer = nil
@@ -363,7 +370,8 @@ end
 
 local function BuildReputationState(data)
 	data = data or (C_Reputation_GetWatchedFactionData and C_Reputation_GetWatchedFactionData())
-	if not data or not data.name then
+	-- Faction 0 is the empty watch slot the game hands back, not a faction.
+	if not data or not data.name or data.factionID == 0 then
 		repState.available = nil
 		return false
 	end
@@ -406,16 +414,19 @@ local function BuildReputationState(data)
 		return true
 	end
 
-	repState.minValue = (nextThreshold == math_huge or curThreshold == nextThreshold) and 0 or curThreshold
-	repState.maxValue = (nextThreshold == math_huge) and 1 or nextThreshold
-	repState.value = standing
+	-- The top standing comes back either with no next threshold or with both
+	-- thresholds equal. Both are a full bar, never a 0 of 1 span.
+	local capped = nextThreshold == math_huge or curThreshold >= nextThreshold
+	repState.minValue = capped and 0 or curThreshold
+	repState.maxValue = capped and 1 or nextThreshold
+	repState.value = capped and 1 or standing
 
-	if nextThreshold == math_huge then
+	if capped then
 		repState.cur, repState.max, repState.percent, repState.remaining, repState.capped = 0, 1, 100, 0, true
 		repState.display = format("%s: [%s]", name, label)
 	else
-		local cur, maxP, pct, capped, remaining = Progress(curThreshold, nextThreshold, standing)
-		repState.cur, repState.max, repState.percent, repState.remaining, repState.capped = cur, maxP, pct, remaining, capped
+		local cur, maxP, pct, full, remaining = Progress(curThreshold, nextThreshold, standing)
+		repState.cur, repState.max, repState.percent, repState.remaining, repState.capped = cur, maxP, pct, remaining, full
 		repState.display = format("%s: %s - %s (%.1f%%) [%s]", name, K.ShortValue(cur), K.ShortValue(maxP), pct, label)
 	end
 	return true
@@ -515,12 +526,66 @@ end
 -- Quest XP comes from the turn-in event, kill XP is read from the combat XP
 -- line the game prints, using its own text, so it works in every language.
 local MIN_RATE_TIME = 300
-local session = { start = GetTime(), xp = 0, quest = 0 }
+-- A gap between gains longer than this counts as idle. Only this much of it is
+-- added to the played time, so AFK or a long stop in town does not drag the
+-- rate down.
+local IDLE_GAP = 300
+local session = {}
 local countXP = K.NewXPCounter()
 local killPatterns
 
+local function ResetSession()
+	local now = GetTime()
+	session.lastGain, session.active = now, 0
+	session.xp, session.quest = 0, 0
+	session.lastKill, session.restRatio = nil, nil
+end
+ResetSession()
+
+-- Seconds of play behind the session's XP, idle gaps cut down to IDLE_GAP.
+local function ActiveTime()
+	return session.active + math_min(GetTime() - session.lastGain, IDLE_GAP)
+end
+
 local function TrackXP()
-	session.xp = session.xp + countXP(UnitLevel("player"), UnitXP("player"), UnitXPMax("player"))
+	local gained = countXP(UnitLevel("player"), UnitXP("player"), UnitXPMax("player"))
+	if gained > 0 then
+		session.active = ActiveTime()
+		session.lastGain = GetTime()
+		session.xp = session.xp + gained
+	end
+end
+
+-- The kill line puts the rested bonus or tired penalty in the third capture as
+-- text such as "+150 exp". Kills To Level uses the kill's base XP, so the bonus
+-- comes off (and a penalty goes back on).
+local function ReadKill(text)
+	for i = 1, #killPatterns do
+		local entry = killPatterns[i]
+		local _, xp, third, fourth = text:match(entry.pattern)
+		xp = tonumber(xp)
+		if xp then
+			if entry.sign == 0 then
+				return xp
+			end
+			-- Some languages put the bonus word before the amount, so take the
+			-- digits from whichever capture has them, without thousands marks.
+			local digits = (third and third:match("%d[%d,%.%s]*")) or (fourth and fourth:match("%d[%d,%.%s]*"))
+			local amount = digits and tonumber((digits:gsub("[^%d]", "")))
+			if amount and amount > 0 then
+				local base = xp - entry.sign * amount
+				if base > 0 then
+					if entry.sign > 0 then
+						session.restRatio = amount / base
+					end
+					return base
+				end
+			end
+			-- A rested or tired kill whose amount could not be read would give a
+			-- wrong base, so keep the last good one instead.
+			return nil
+		end
+	end
 end
 
 local function OnTrackerEvent(_, event, ...)
@@ -532,14 +597,11 @@ local function OnTrackerEvent(_, event, ...)
 	elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
 		local text = ...
 		if type(text) == "string" and not IsSecret(text) then
-			for i = 1, #killPatterns do
-				local _, xp = text:match(killPatterns[i])
-				if xp then
-					session.lastKill = tonumber(xp)
-					break
-				end
-			end
+			session.lastKill = ReadKill(text) or session.lastKill
 		end
+	elseif event == "PLAYER_LEVEL_UP" then
+		-- A kill from the old level is worth a different amount at the new one.
+		session.lastKill = nil
 	else
 		TrackXP()
 	end
@@ -547,34 +609,50 @@ end
 
 local function SetupLevelingStats()
 	killPatterns = {}
-	-- Every kill form with the mob name first, rested (bonus) and tired (penalty),
-	-- solo, group and raid. Each pattern is anchored at both ends.
-	for _, name in ipairs({
-		"COMBATLOG_XPGAIN_EXHAUSTION1_GROUP",
-		"COMBATLOG_XPGAIN_EXHAUSTION1_RAID",
-		"COMBATLOG_XPGAIN_EXHAUSTION1",
-		"COMBATLOG_XPGAIN_EXHAUSTION4_GROUP",
-		"COMBATLOG_XPGAIN_EXHAUSTION4_RAID",
-		"COMBATLOG_XPGAIN_EXHAUSTION4",
-		"COMBATLOG_XPGAIN_FIRSTPERSON_GROUP",
-		"COMBATLOG_XPGAIN_FIRSTPERSON_RAID",
-		"COMBATLOG_XPGAIN_FIRSTPERSON",
+	-- Every kill form with the mob name first, rested (bonus, sign 1) and tired
+	-- (penalty, sign -1), solo, group and raid. Each pattern is anchored at both
+	-- ends, and the longer group and raid forms are tried first.
+	for _, info in ipairs({
+		{ "COMBATLOG_XPGAIN_EXHAUSTION1_GROUP", 1 },
+		{ "COMBATLOG_XPGAIN_EXHAUSTION1_RAID", 1 },
+		{ "COMBATLOG_XPGAIN_EXHAUSTION1", 1 },
+		{ "COMBATLOG_XPGAIN_EXHAUSTION4_GROUP", -1 },
+		{ "COMBATLOG_XPGAIN_EXHAUSTION4_RAID", -1 },
+		{ "COMBATLOG_XPGAIN_EXHAUSTION4", -1 },
+		{ "COMBATLOG_XPGAIN_FIRSTPERSON_GROUP", 0 },
+		{ "COMBATLOG_XPGAIN_FIRSTPERSON_RAID", 0 },
+		{ "COMBATLOG_XPGAIN_FIRSTPERSON", 0 },
 	}) do
-		local pattern = K.FormatToPattern(_G[name])
+		local pattern = K.FormatToPattern(_G[info[1]])
 		if pattern then
-			killPatterns[#killPatterns + 1] = pattern
+			killPatterns[#killPatterns + 1] = { pattern = pattern, sign = info[2] }
 		end
 	end
 	TrackXP()
 	local tracker = CreateFrame("Frame")
 	tracker:RegisterEvent("PLAYER_XP_UPDATE")
+	tracker:RegisterEvent("PLAYER_LEVEL_UP")
 	tracker:RegisterEvent("QUEST_TURNED_IN")
 	tracker:RegisterEvent("CHAT_MSG_COMBAT_XP_GAIN")
 	tracker:SetScript("OnEvent", OnTrackerEvent)
 end
 
+-- While rested, a kill gives its base XP plus ratio times that, and the bonus is
+-- taken from the rested pool. Once the pool runs dry kills give base XP only.
+local function KillsToLevel(remaining, base, rested)
+	local ratio = session.restRatio or 1
+	if rested and rested > 0 and ratio > 0 then
+		local fromRested = rested * (1 + ratio) / ratio
+		if remaining <= fromRested then
+			return math_ceil(remaining / (base * (1 + ratio)))
+		end
+		return math_ceil((remaining - rested) / base)
+	end
+	return math_ceil(remaining / base)
+end
+
 local function AddLevelingLines(remaining)
-	local elapsed = GetTime() - session.start
+	local elapsed = ActiveTime()
 	if elapsed < MIN_RATE_TIME or session.xp <= 0 then
 		return
 	end
@@ -584,7 +662,8 @@ local function AddLevelingLines(remaining)
 	if remaining and remaining > 0 then
 		_G.GameTooltip:AddDoubleLine(L["Time To Level"], _G.SecondsToTime(remaining / perHour * 3600, true, false, 2), 1, 1, 1)
 		if session.lastKill and session.lastKill > 0 then
-			_G.GameTooltip:AddDoubleLine(L["Kills To Level"], format("%d", math_ceil(remaining / session.lastKill)), 1, 1, 1)
+			local kills = KillsToLevel(remaining, session.lastKill, xpState.rested)
+			_G.GameTooltip:AddDoubleLine(L["Kills To Level"], format("%d", kills), 1, 1, 1)
 		end
 	end
 	local fromQuests = math_min(session.quest, session.xp) / session.xp * 100
@@ -677,6 +756,9 @@ local function OnEnter()
 		_G.GameTooltip:AddLine(" ")
 	end
 	_G.GameTooltip:AddLine(INFO_COLOR .. L["Alt + Right-Click to report to party chat."] .. "|r")
+	if C.ExpRep.LevelingStats and xpState.available then
+		_G.GameTooltip:AddLine(INFO_COLOR .. L["Shift + Right-Click to reset leveling stats."] .. "|r")
+	end
 	_G.GameTooltip:Show()
 end
 
@@ -696,6 +778,11 @@ local function OnLeave()
 end
 
 local function OnMouseUp(_, button)
+	if button == "RightButton" and IsShiftKeyDown() and C.ExpRep.LevelingStats then
+		ResetSession()
+		K.Print(L["Leveling stats reset."])
+		return
+	end
 	if not (IsAltKeyDown() and button == "RightButton") then
 		return
 	end
@@ -724,11 +811,8 @@ end
 -- ---------------------------------------------------------------------------
 -- Update / appearance
 -- ---------------------------------------------------------------------------
-local function UpdateBar(_, _, unit)
+local function UpdateBar()
 	if not C.ExpRep.Enable or not bar then
-		return
-	end
-	if unit and unit ~= "player" then
 		return
 	end
 
@@ -751,27 +835,53 @@ local function UpdateBar(_, _, unit)
 	end
 end
 
--- Bursty events (UPDATE_FACTION, gear swaps) coalesce into one end-of-frame rebuild.
-local queueScheduled
-local function QueueBarUpdate()
+local ApplyAppearance
+
+-- Bursty events (UPDATE_FACTION, quest log churn) coalesce into one end-of-frame
+-- rebuild. A scale change also redoes the text size, one frame later so the
+-- core module has applied the new scale first.
+local queueScheduled, appearanceQueued
+local function RunQueuedUpdate()
+	queueScheduled = false
+	if appearanceQueued then
+		appearanceQueued = false
+		ApplyAppearance()
+		-- In combat the core module holds the new scale back until combat ends,
+		-- so the text was just measured at the old scale. Its deferred job was
+		-- queued first, so this one runs after the scale has landed.
+		if InCombatLockdown() then
+			K.DeferCombat("ExpRepAppearance", ApplyAppearance)
+		end
+	end
+	UpdateBar()
+end
+
+local function QueueBarUpdate(withAppearance)
+	if withAppearance then
+		appearanceQueued = true
+	end
 	if queueScheduled then
 		return
 	end
 	queueScheduled = true
-	C_Timer.After(0, function()
-		queueScheduled = false
-		UpdateBar()
-	end)
+	C_Timer.After(0, RunQueuedUpdate)
 end
 
-local function ApplyAppearance()
+function ApplyAppearance()
 	if not bar then
 		return
 	end
 	local cfg = C.ExpRep
 	bar:SetSize(cfg.Width, cfg.Height)
 	bar.spark:SetHeight(cfg.Height + 6)
-	K.SetFont(bar.text, K.FitFontSize(cfg.FontSize, cfg.Height), K.FontOutlineStyle())
+	-- A glyph draws at about 0.7 of its size, so a size up to the bar height still
+	-- sits inside the bar. The old 0.7 cap held every size at 9 on the 14px bar.
+	local size = K.FitFontSize(cfg.FontSize, cfg.Height, 1)
+	-- Reset the scale from the last pass, then undo the small font floor so each
+	-- slider step draws at its own size even at a low UI scale.
+	bar.text:SetTextScale(1)
+	K.SetFont(bar.text, size, K.FontOutlineStyle())
+	K.ShrinkToAskedSize(bar.text, size)
 	-- Keep both edges inside the bar so a long line is cut, not spread past it.
 	bar.text:ClearAllPoints()
 	bar.text:SetPoint("LEFT", bar, "LEFT", 4, 0)
@@ -790,12 +900,16 @@ local EVENTS = {
 	"UPDATE_FACTION",
 	"QUEST_FINISHED",
 	"HONOR_XP_UPDATE",
-	"PLAYER_FLAGS_CHANGED",
-	"PLAYER_EQUIPMENT_CHANGED",
+	"UI_SCALE_CHANGED",
+	"DISPLAY_SIZE_CHANGED",
 }
 
-local function OnBarEvent()
-	QueueBarUpdate()
+local function OnBarEvent(_, event)
+	if event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
+		QueueBarUpdate(true)
+	else
+		QueueBarUpdate()
+	end
 end
 
 -- ---------------------------------------------------------------------------
