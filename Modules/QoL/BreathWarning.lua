@@ -101,15 +101,20 @@ local function Tick()
 	end
 end
 
-local function Watch(timer, scale, paused)
+local function Watch(timer, value, scale, paused)
 	-- A negative scale drains, a positive one fills. A paused timer is not
 	-- running down.
 	if scale and scale < 0 and not (paused and paused ~= 0) then
-		state[timer] = state[timer] or {}
+		if not state[timer] then
+			-- Progress can read 0 in the same frame the timer starts, which looked
+			-- like a nearly empty bar and then like one filling back up. Start
+			-- from the value the game handed over and let the ticker do the
+			-- first read, as the default breath bar does.
+			state[timer] = { last = type(value) == "number" and value or nil }
+		end
 		if not ticker then
 			ticker = C_Timer.NewTicker(TICK, Tick)
 		end
-		Tick()
 	else
 		state[timer] = nil
 		Tick()
@@ -120,9 +125,9 @@ end
 -- without a fresh MIRROR_TIMER_START, so the running timers are read here.
 local function ReadRunning()
 	for i = 1, MIRROR_TIMERS do
-		local timer, _, _, scale, paused = GetMirrorTimerInfo(i)
+		local timer, value, _, scale, paused = GetMirrorTimerInfo(i)
 		if timer and WATCHED[timer] then
-			Watch(timer, scale, paused)
+			Watch(timer, value, scale, paused)
 		end
 	end
 end
@@ -132,8 +137,8 @@ local function OnEvent(_, event, timer, ...)
 		return
 	end
 	if event == "MIRROR_TIMER_START" then
-		local _, _, scale, paused = ...
-		Watch(timer, scale, paused)
+		local value, _, scale, paused = ...
+		Watch(timer, value, scale, paused)
 	elseif event == "MIRROR_TIMER_PAUSE" then
 		local paused = ...
 		if paused and paused ~= 0 then
