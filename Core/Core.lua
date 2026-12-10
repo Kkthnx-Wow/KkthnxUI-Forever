@@ -76,7 +76,12 @@ SlashCmdList.KKTHNXUI = function(msg)
 	msg = (msg or ""):lower():gsub("%s+", "")
 
 	if msg == "reset" then
-		K:ResetProfile()
+		-- One typed word would wipe the whole profile and its frame positions, so
+		-- ask first, then offer the reload that puts the defaults in place.
+		K.Confirm(L["Put every setting of the active profile back to its default?"], function()
+			K:ResetProfile()
+			K.Confirm(L["Reload the UI now to apply this?"], ReloadUI)
+		end)
 		return
 	elseif msg == "rl" or msg == "reload" then
 		ReloadUI()
