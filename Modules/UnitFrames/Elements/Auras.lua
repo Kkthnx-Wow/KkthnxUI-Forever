@@ -104,10 +104,12 @@ function Build.Auras(self, cfg)
 	if cfg.Buffs and cfg.BuffsAbove then
 		local slots = {}
 		if cfg.Debuffs then
-			slots[#slots + 1] = { key = "debuffs", filter = filter, max = db.NumDebuffs }
+			slots[#slots + 1] = { key = "debuffs", filter = filter, max = db.NumDebuffs, size = debuffSize }
 		end
+		-- Only the buffs cancel on right-click. The debuffs stay click-through, so a
+		-- right-click on them still turns the camera.
 		local isPlayer = self.unit == "player"
-		slots[#slots + 1] = { key = "buffs", filter = "HELPFUL", max = db.NumBuffs, cancel = isPlayer, noDispel = true }
+		slots[#slots + 1] = { key = "buffs", filter = "HELPFUL", max = db.NumBuffs, cancel = isPlayer, noDispel = true, size = buffSize }
 		local container = K.CreateAuraContainer(self, {
 			point = { "BOTTOMLEFT", self.__stackUp or self, "TOPLEFT", 0, Module.GAP },
 			size = cfg.Debuffs and debuffSize or buffSize,
@@ -118,7 +120,6 @@ function Build.Auras(self, cfg)
 			growthV = "Up",
 			dispelBorder = cfg.Debuffs,
 			dispelIcon = cfg.Debuffs,
-			cancel = isPlayer,
 			slots = slots,
 		})
 		-- Debuffs is the name test mode previews, so the combined row shows there.

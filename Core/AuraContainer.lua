@@ -28,9 +28,11 @@
 			processAura  - optional per-aura callback
 			centred      - read by the config mode stand-ins only
 			slots        - list of { key, filter (string), max, sortMethod,
-			               sortDirection, candidateFilters, cancel, noDispel }
+			               sortDirection, candidateFilters, cancel, noDispel, size }
 			               noDispel skips the dispel border and badge for that
-			               group, for buffs sharing a container with debuffs
+			               group, for buffs sharing a container with debuffs.
+			               cancel and size, when given, override the container's
+			               for that group only
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -552,26 +554,41 @@ function K.CreateAuraContainer(parent, opts)
 	end
 
 	local init = MakeInitializer(opts)
-	-- The dispel border segments are shown only on harmful auras, so a buff group
-	-- in a debuff container would lose its border. Such a group gets the same
-	-- button without the dispel textures. Built once, only if a slot asks.
-	local plainInit
+	-- A group can differ from its container. The dispel border segments are shown
+	-- only on harmful auras, so a buff group in a debuff container is built
+	-- without them or it would lose its border. A buff group can cancel on
+	-- right-click while the debuffs beside it stay click-through, and each group
+	-- can keep its own icon size. Each different mix gets its own button setup,
+	-- built once.
+	local variants = {}
 	local size = opts.size or 26
 	local spacing = opts.spacing or 6
 	-- Groups (not slots). A slot shows a single preferred aura, a group shows many
 	-- (up to maxFrameCount), which is what a buff or debuff row wants.
 	for _, slot in ipairs(opts.slots or {}) do
+		local plain = slot.noDispel and (opts.dispelBorder or opts.dispelIcon) and true or false
+		local cancel = opts.cancel and true or false
+		if slot.cancel ~= nil then
+			cancel = slot.cancel and true or false
+		end
+		local slotSize = slot.size or size
 		local slotInit = init
-		if slot.noDispel and (opts.dispelBorder or opts.dispelIcon) then
-			if not plainInit then
-				local plain = {}
+		if plain or cancel ~= (opts.cancel and true or false) or slotSize ~= size then
+			local key = (plain and "p" or "") .. (cancel and "c" or "") .. slotSize
+			slotInit = variants[key]
+			if not slotInit then
+				local variant = {}
 				for k, v in pairs(opts) do
-					plain[k] = v
+					variant[k] = v
 				end
-				plain.dispelBorder, plain.dispelIcon = nil, nil
-				plainInit = MakeInitializer(plain)
+				if plain then
+					variant.dispelBorder, variant.dispelIcon = nil, nil
+				end
+				variant.cancel = cancel
+				variant.size = slotSize
+				slotInit = MakeInitializer(variant)
+				variants[key] = slotInit
 			end
-			slotInit = plainInit
 		end
 		Guarded(container.AddAuraGroup, container, slot.key, slot.filter, {
 			maxFrameCount = slot.max or 40,
@@ -580,8 +597,8 @@ function K.CreateAuraContainer(parent, opts)
 			initializeFrame = slotInit,
 			candidateFilters = slot.candidateFilters,
 			layout = {
-				elementWidth = size,
-				elementHeight = size,
+				elementWidth = slotSize,
+				elementHeight = slotSize,
 				elementSpacing = spacing,
 				lineSpacing = spacing,
 			},
