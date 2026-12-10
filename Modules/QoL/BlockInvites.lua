@@ -10,7 +10,8 @@
 		looks like a friend's. An invite whose sender cannot be read is left for you
 		to decide. Nothing is turned away while you have a group finder application
 		or listing, or while LayerWeaver is asking for a layer swap, since those
-		invites come from strangers on purpose.
+		invites come from strangers on purpose. Someone you whispered this session
+		can invite you too, which is how the Forever Group Finder works.
 
 		Quests a stranger in your group shares can be turned away as well.
 
@@ -66,9 +67,59 @@ local function AskingForLayerSwap()
 	return type(waiting) == "function" and waiting() == true
 end
 
+-- First name only, in lower case. A Forever name can carry a surname and a
+-- realm, and the formats differ between events, so names are compared on the
+-- part they all share. A stranger with a friend's first name gets through, a
+-- friend is never turned away.
+local function FirstName(name)
+	if type(name) ~= "string" or IsSecret(name) then
+		return nil
+	end
+	local first = match(name, "^[^%s%-]+")
+	return first and lower(first)
+end
+
+-- People you whispered this session, so their answers and their guild invites
+-- come through. Bounded by the number of people you write to.
+local whisperedName, whisperedFirst, whisperedGUID = {}, {}, {}
+
+local function OnWhisperSent(_, _, ...)
+	local target, guid = select(2, ...), select(12, ...)
+	if type(target) == "string" and not IsSecret(target) then
+		whisperedName[lower(target)] = true
+		local first = FirstName(target)
+		if first then
+			whisperedFirst[first] = true
+		end
+	end
+	if type(guid) == "string" and not IsSecret(guid) and guid ~= "" then
+		whisperedGUID[guid] = true
+	end
+end
+
+local watchingOutgoing = false
+local function WatchOutgoing(module)
+	if not watchingOutgoing then
+		watchingOutgoing = true
+		module:RegisterEvent("CHAT_MSG_WHISPER_INFORM", OnWhisperSent)
+	end
+end
+
+-- Someone you whispered this session. On Forever the Group Finder has no apply
+-- step, you whisper the leader, so their invite is one you asked for.
+local function Whispered(name, guid)
+	if whisperedGUID[guid] then
+		return true
+	end
+	if type(name) == "string" and not IsSecret(name) then
+		return whisperedName[lower(name)] or false
+	end
+	return false
+end
+
 -- Someone invites you.
 local function OnInvite(_, _, name, _, _, _, _, _, guid)
-	if not guid or IsSecret(guid) or UsingGroupFinder() or K.IsKnownPlayer(guid) or AskingForLayerSwap() then
+	if not guid or IsSecret(guid) or UsingGroupFinder() or K.IsKnownPlayer(guid) or Whispered(name, guid) or AskingForLayerSwap() then
 		return
 	end
 	DeclineGroup()
@@ -116,6 +167,7 @@ local function OnQuestDetail()
 end
 
 function Module:SetupBlockInvites()
+	WatchOutgoing(self)
 	self:RegisterEvent("PARTY_INVITE_REQUEST", OnInvite)
 	self:RegisterEvent("GROUP_INVITE_CONFIRMATION", OnRequest)
 	self:RegisterEvent("QUEST_DETAIL", OnQuestDetail)
@@ -124,44 +176,6 @@ end
 -- ---------------------------------------------------------------------------
 -- Guild invites and whispers from strangers
 -- ---------------------------------------------------------------------------
-
--- First name only, in lower case. A Forever name can carry a surname and a
--- realm, and the formats differ between events, so names are compared on the
--- part they all share. A stranger with a friend's first name gets through, a
--- friend is never turned away.
-local function FirstName(name)
-	if type(name) ~= "string" or IsSecret(name) then
-		return nil
-	end
-	local first = match(name, "^[^%s%-]+")
-	return first and lower(first)
-end
-
--- People you whispered this session, so their answers and their guild invites
--- come through. Bounded by the number of people you write to.
-local whisperedName, whisperedFirst, whisperedGUID = {}, {}, {}
-
-local function OnWhisperSent(_, _, ...)
-	local target, guid = select(2, ...), select(12, ...)
-	if type(target) == "string" and not IsSecret(target) then
-		whisperedName[lower(target)] = true
-		local first = FirstName(target)
-		if first then
-			whisperedFirst[first] = true
-		end
-	end
-	if type(guid) == "string" and not IsSecret(guid) and guid ~= "" then
-		whisperedGUID[guid] = true
-	end
-end
-
-local watchingOutgoing = false
-local function WatchOutgoing(module)
-	if not watchingOutgoing then
-		watchingOutgoing = true
-		module:RegisterEvent("CHAT_MSG_WHISPER_INFORM", OnWhisperSent)
-	end
-end
 
 -- Someone you whispered, a friend, or a Battle.net friend playing WoW right now,
 -- with this first name.
