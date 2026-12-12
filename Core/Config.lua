@@ -577,10 +577,22 @@ local function ClampImport(profile)
 		Walk(schema, 0)
 	end
 
+	-- Same channel rule as a colour option above, so a NaN or out of range
+	-- channel never reaches the plate colour calls.
 	local custom = type(profile.Nameplate) == "table" and profile.Nameplate.CustomColors
 	if type(custom) == "table" then
 		for id, color in pairs(custom) do
-			if type(id) ~= "number" or type(color) ~= "table" or type(color[1]) ~= "number" or type(color[2]) ~= "number" or type(color[3]) ~= "number" then
+			local ok = type(id) == "number" and type(color) == "table"
+			if ok then
+				for i = 1, 3 do
+					local channel = color[i]
+					if not Finite(channel) or channel < 0 or channel > 1 then
+						ok = false
+						break
+					end
+				end
+			end
+			if not ok then
 				custom[id] = nil
 			end
 		end

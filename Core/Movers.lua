@@ -170,15 +170,33 @@ end
 
 -- Read a saved position. Older profiles stored a bare { x, y } pair, which always
 -- meant a centre anchor, so those are read back as CENTER.
+-- A hand edited or damaged save can hold NaN, infinity or a point name SetPoint
+-- rejects. Place pulls a far offset back on screen but cannot fix those, so such
+-- an entry is ignored and the default position is used instead.
+local ANCHORS = {
+	CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
+	TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true,
+}
+
+local function Finite(value)
+	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
 local function SavedFor(mover)
 	local saved = Store()[mover.moverKey]
-	if not saved then
+	if type(saved) ~= "table" then
 		return
 	end
-	if saved[1] then
-		return "CENTER", saved[1], saved[2]
+	local point, x, y
+	if saved[1] ~= nil then
+		point, x, y = "CENTER", saved[1], saved[2]
+	else
+		point, x, y = saved.point or "CENTER", saved.x or 0, saved.y or 0
 	end
-	return saved.point or "CENTER", saved.x or 0, saved.y or 0
+	if not ANCHORS[point] or not Finite(x) or not Finite(y) then
+		return
+	end
+	return point, x, y
 end
 
 -- The screen point a mover sits closest to, by which third of the screen its
@@ -1008,7 +1026,8 @@ local windows = {}
 local function PlaceWindow(frame)
 	local saved = Store()[frame.windowKey]
 	local default = frame.windowDefault
-	if saved and saved.point then
+	-- Same rule as SavedFor, a damaged entry falls back to the default spot.
+	if type(saved) == "table" and ANCHORS[saved.point] and Finite(saved.x or 0) and Finite(saved.y or 0) then
 		Place(frame, saved.point, saved.x or 0, saved.y or 0)
 	else
 		frame:ClearAllPoints()
