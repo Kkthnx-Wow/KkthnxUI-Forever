@@ -474,6 +474,7 @@ local function UnitControls(key, opts)
 	end
 	if opts.debuffSize then
 		Add({ kind = "slider", label = L["Debuff Size"], path = { "Unitframe", key, "DebuffSize" }, min = 10, max = 26, step = 1, reload = true, dependsOn = dep })
+		Add({ kind = "slider", label = L["Debuff Count"], path = { "Unitframe", key, "DebuffCount" }, min = 1, max = 6, step = 1, reload = true, dependsOn = dep, since = "1.1.12", tooltip = L["How many debuffs each frame shows in its one row. A count wider than the frame shows as many as fit across it."] })
 	end
 	if opts.portrait then
 		-- The general Show Portrait gates every portrait, so this one only matters

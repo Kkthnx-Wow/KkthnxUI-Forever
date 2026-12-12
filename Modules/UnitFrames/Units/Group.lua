@@ -22,8 +22,6 @@ local IsSecret = K.IsSecret
 local math_max = math.max
 local math_min = math.min
 
-local RAID_DEBUFFS = 3
-
 -- Anchor the raid health bar. It fills from the top down to the power bar when
 -- power is shown, or to the frame bottom when it is not, so a hidden power bar
 -- never leaves a dead gap.
@@ -167,8 +165,8 @@ Module.Styles.Raid = function(self)
 	-- with no debuff up, since the client draws this font larger than asked.
 	local debuffSize, namePad
 	if cfg.Debuffs then
-		local healthHeight = cfg.Height - powerHeight - gap
-		debuffSize = math_max(8, math_min(cfg.DebuffSize or 16, healthHeight - 4))
+		-- Height is the health bar alone, the power bar and its gap sit below it.
+		debuffSize = math_max(8, math_min(cfg.DebuffSize or 16, cfg.Height - 4))
 		namePad = 3
 	end
 
@@ -186,7 +184,8 @@ Module.Styles.Raid = function(self)
 	end
 	Build.AuraWatch(self, 7)
 	if cfg.Debuffs then
-		Build.RaidDebuffs(self, RAID_DEBUFFS, debuffSize)
+		-- The row sits 2 in from the right edge, keep the same at the left.
+		Build.RaidDebuffs(self, cfg.DebuffCount or 3, debuffSize, cfg.Width - 4)
 	end
 end
 

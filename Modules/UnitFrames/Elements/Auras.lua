@@ -226,10 +226,19 @@ end
 -- the soft shadow the nameplate auras use, tinted by dispel school, since a hard
 -- border on a 14 pixel icon left little of the spell art to read. The groups
 -- add up to one row, so a second row never climbs out of the frame.
-function Build.RaidDebuffs(self, count, size)
+function Build.RaidDebuffs(self, count, size, room)
+	-- One row only, so a count wider than the bar is cut to what fits across it.
+	-- Floored, since an imported setting can hold a fraction.
+	count = max(1, floor(count))
+	if room then
+		count = max(1, min(count, floor((room + RAID_DEBUFF_SPACING) / (size + RAID_DEBUFF_SPACING))))
+	end
 	local slots
-	if C.Unitframe.GroupDispelOnly then
-		slots = GroupDebuffSlots(max(1, count - 1), 1)
+	if C.Unitframe.GroupDispelOnly and count == 1 then
+		-- No room for the boss slot beside it, so the one icon is the dispel.
+		slots = { GroupDebuffSlots(1)[1] }
+	elseif C.Unitframe.GroupDispelOnly then
+		slots = GroupDebuffSlots(count - 1, 1)
 	else
 		slots = GroupDebuffSlots(count)
 	end
