@@ -271,8 +271,10 @@ function Module.TopReach(cfg, castbarHeight, nameSize)
 	if C.Unitframe.Portrait and cfg.Portrait and not Module.PortraitOverlay(Module.UnitPortraitStyle(cfg)) then
 		reach = max(reach, Module.StripLift(12))
 	end
+	-- The castbar sits on the name row, so it only adds what it stands above the
+	-- strips, not its whole height.
 	if castbarHeight and cfg.Castbar and C.Unitframe.Castbar.Enable then
-		reach = reach + Module.GAP + castbarHeight
+		reach = max(reach, Module.GAP + castbarHeight)
 	end
 	return reach
 end
@@ -286,7 +288,7 @@ function Module:SpawnBoss()
 	oUF:SetActiveStyle("KkthnxUI_Boss")
 
 	local height = Module.TotalHeight(cfg)
-	local reach = Module.TopReach(cfg, 14)
+	local reach = Module.TopReach(cfg, 18)
 	local step = cfg.Spacing + reach
 	-- The mover takes in the strips and castbar above the first frame too.
 	local holder = CreateFrame("Frame", "KKUI_BossHolder", UIParent)
@@ -319,7 +321,7 @@ function Module:SpawnArena()
 	oUF:SetActiveStyle("KkthnxUI_Arena")
 
 	local height = Module.TotalHeight(cfg)
-	local reach = Module.TopReach(cfg, 14)
+	local reach = Module.TopReach(cfg, 18)
 	local step = cfg.Spacing + reach
 	local holder = CreateFrame("Frame", "KKUI_ArenaHolder", UIParent)
 	holder:SetSize(cfg.Width, reach + height * MAX_ARENA_FRAMES + step * (MAX_ARENA_FRAMES - 1))
@@ -413,7 +415,7 @@ function Module:SpawnParty()
 	if useRaid then
 		partySpacing = C.Unitframe.Raid.Spacing or Module.GAP
 	else
-		partySpacing = (cfg.Spacing or Module.GAP) + Module.TopReach(cfg, 16)
+		partySpacing = (cfg.Spacing or Module.GAP) + Module.TopReach(cfg, 20)
 	end
 	-- Every party member is subgroup 1, so GROUP keeps plain index order. Role
 	-- sorting reads UnitGroupRolesAssigned through the header, and the header

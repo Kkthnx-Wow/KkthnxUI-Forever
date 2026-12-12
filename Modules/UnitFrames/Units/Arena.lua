@@ -47,6 +47,6 @@ Module.Styles.Arena = function(self)
 	end
 
 	if cfg.Castbar then
-		Build.TopCastbar(self, 14, "right")
+		Build.TopCastbar(self, 18, "right")
 	end
 end

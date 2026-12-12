@@ -48,6 +48,6 @@ Module.Styles.Boss = function(self)
 
 	-- The same top castbar the party uses, with its icon slot on the portrait side.
 	if cfg.Castbar then
-		Build.TopCastbar(self, 14, "right")
+		Build.TopCastbar(self, 18, "right")
 	end
 end

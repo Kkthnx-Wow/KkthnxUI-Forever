@@ -118,7 +118,7 @@ Module.Styles.Party = function(self)
 	end
 	if cfg.Castbar then
 		-- A bar above the frame spanning the portrait and health width.
-		Build.TopCastbar(self, 16)
+		Build.TopCastbar(self, 20)
 	end
 	if cfg.DispelHighlight then
 		Build.DispelHighlight(self)

@@ -108,7 +108,9 @@ function Module.GradientLabel(self, anchor, size, yOffset)
 	-- The holder is what the upward stack anchors to, so hand that over rather than
 	-- the shade table, which is not a region.
 	text.BG = holder
-	-- Where the strip's top ends up above the anchor, for the castbar on top.
+	-- Kept so a castbar laid over the strip can fade it out while it runs.
+	text.Shade = shade
+	-- Where the strip's top ends up above the anchor.
 	holder.__kkuiLift = bottom + height
 
 	return text

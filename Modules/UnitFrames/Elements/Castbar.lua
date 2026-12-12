@@ -413,6 +413,21 @@ end
 -- and border, a square spell icon in its own slot beside the bar, name and timer.
 -- side is the portrait side ("right" puts the icon slot on the right, matching a
 -- right-hand portrait), defaulting to a left-hand slot.
+-- Fade the name and level strips, text and gradient both, in or out.
+local function SetLabelsShown(self, shown)
+	local alpha = shown and 1 or 0
+	for _, label in ipairs({ self.Name or false, self.LevelText or false }) do
+		if label then
+			label:SetAlpha(alpha)
+			local shade = label.Shade
+			if shade then
+				shade.Left:SetAlpha(alpha)
+				shade.Right:SetAlpha(alpha)
+			end
+		end
+	end
+end
+
 function Build.TopCastbar(self, height, side)
 	local db = C.Unitframe.Castbar
 	if not db.Enable then
@@ -432,15 +447,10 @@ function Build.TopCastbar(self, height, side)
 	-- The bar leaves a square-plus-gap for the icon on the portrait side and spans to
 	-- the other edge of the frame, a small gap above the top.
 	local outer = self.PortraitHolder or self
-	-- Above the name and level strips, not on them, or a cast hid who it was.
-	local lift = 0
-	for _, label in ipairs({ self.Name or false, self.LevelText or false }) do
-		local strip = label and label.BG
-		if strip and strip.__kkuiLift and strip.__kkuiLift > lift then
-			lift = strip.__kkuiLift
-		end
-	end
-	local y = lift + Module.GAP
+	-- On the name row, the gap rule clear of the health bar. Lifted above the
+	-- strips it stood so close to the frame above that it read as that frame's
+	-- cast. The strips it covers fade out while it runs, see below.
+	local y = Module.GAP
 	if rightSide then
 		cast:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, y)
 		cast:SetPoint("BOTTOMRIGHT", outer, "TOPRIGHT", -(height + Module.GAP), y)
@@ -450,6 +460,14 @@ function Build.TopCastbar(self, height, side)
 	end
 	K.CreateGradientBackground(cast, 0.9)
 	K.CreateBorder(cast)
+	-- The name and level strips sit under the bar, so they fade out while it
+	-- shows, or their ends and the name peek out around it.
+	cast:HookScript("OnShow", function()
+		SetLabelsShown(self, false)
+	end)
+	cast:HookScript("OnHide", function()
+		SetLabelsShown(self, true)
+	end)
 
 	-- Same hold and red interrupt as the other bars. Without a hold oUF hid the
 	-- bar the frame after a kick, so the fail colour was never seen.
@@ -486,13 +504,13 @@ function Build.TopCastbar(self, height, side)
 		cast.Spark = spark
 	end
 
-	local name = Module.NewText(cast, 10)
+	local name = Module.NewText(cast, 11)
 	name:SetPoint("LEFT", cast, "LEFT", 4, 0)
 	name:SetJustifyH("LEFT")
 	cast.Text = name
 
 	if db.ShowTimer then
-		local time = Module.NewText(cast, 10)
+		local time = Module.NewText(cast, 11)
 		time:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
 		time:SetJustifyH("RIGHT")
 		cast.Time = time
