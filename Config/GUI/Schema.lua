@@ -575,6 +575,7 @@ local function UnitControls(key, opts)
 	end
 	if opts.partyPets then
 		Add({ kind = "check", label = L["Show Pets"], path = { "Unitframe", key, "ShowPets" }, reload = true, dependsOn = dep, since = "1.1.6", tooltip = L["Small frames for party pets, including your own. They have their own mover in Move UI."] })
+		Add({ kind = "check", label = L["Show Targets"], path = { "Unitframe", key, "ShowTargets" }, reload = true, dependsOn = dep, since = "1.1.12", tooltip = L["A small frame beside each party member for what they have targeted, level with their row. Click one to target it too. They have their own mover in Move UI."] })
 	end
 	if opts.castbar then
 		Add({ kind = "check", label = L["Show Castbar"], path = { "Unitframe", key, "Castbar" }, reload = true, dependsOn = dep, tooltip = L["Needs Enable Castbar under Elements, Castbar."] })

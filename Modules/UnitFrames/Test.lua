@@ -621,6 +621,7 @@ function Module:EnterConfigMode()
 	end
 	ForceHeader(self.Party)
 	ForceHeader(self.PartyPets)
+	ForceHeader(self.PartyTargets)
 	for _, header in ipairs(self.RaidHeaders or {}) do
 		ForceHeader(header)
 	end
@@ -643,6 +644,7 @@ function Module:ExitConfigMode()
 	end
 	UnforceHeader(self.Party, PartyVisibility())
 	UnforceHeader(self.PartyPets, PartyVisibility())
+	UnforceHeader(self.PartyTargets, PartyVisibility())
 	for _, header in ipairs(self.RaidHeaders or {}) do
 		UnforceHeader(header, "[group:raid] show; hide")
 	end

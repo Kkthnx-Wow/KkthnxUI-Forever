@@ -471,6 +471,60 @@ function Module:SpawnParty()
 	if cfg.ShowPets then
 		self:SpawnPartyPets(cfg, width, visibility, header.KKUI_Mover or header)
 	end
+	if cfg.ShowTargets then
+		-- Only the health bar, the top of each party row, gets a target beside it.
+		local barHeight = useRaid and C.Unitframe.Raid.Height or cfg.Height
+		self:SpawnPartyTargets(cfg, width, height, barHeight, partySpacing, partyGroupBy, partyGroupingOrder, visibility, header.KKUI_Mover or header, useRaid)
+	end
+end
+
+-- Target frames for the party, one bar beside each member's row with their own
+-- mover. The header copies the party header's roster and sort attributes, so the
+-- same member lands in the same row in both, and each bar steps down by the
+-- party's own row height so it stays level with its member. A member with no
+-- target leaves the row empty.
+function Module:SpawnPartyTargets(cfg, partyWidth, partyHeight, barHeight, partySpacing, groupBy, groupingOrder, visibility, partyBlock, useRaid)
+	oUF:SetActiveStyle("KkthnxUI_PartyTarget")
+
+	local width = max(60, floor(partyWidth * 0.6))
+	local height = min(barHeight, partyHeight)
+	-- The gap below one bar that brings the next to the next party row.
+	local gap = partyHeight + partySpacing - height
+	-- unitsuffix makes each child show its member's target (party1 -> party1target,
+	-- player -> playertarget, the same unit as target), the way the game's secure
+	-- buttons resolve units.
+	local header = oUF:SpawnHeader("KKUI_PartyTargets", nil,
+		"showPlayer", cfg.ShowPlayer ~= false,
+		"showSolo", cfg.ShowSolo,
+		"showParty", true,
+		"showRaid", true,
+		"xOffset", 0,
+		"yOffset", -gap,
+		"point", "TOP",
+		"groupBy", groupBy,
+		"groupingOrder", groupingOrder,
+		"sortMethod", "INDEX",
+		"maxColumns", 1,
+		"unitsPerColumn", 5,
+		"columnSpacing", gap,
+		"columnAnchorPoint", "LEFT",
+		"oUF-initialConfigFunction", InitialConfig(width, height) .. [[
+		self:SetAttribute("unitsuffix", "target")
+	]])
+
+	header:SetSize(width, height * 5 + gap * 4)
+	-- Past the party's debuff row when it has one (three icons as tall as the
+	-- health bar, a gap before and between them), so the two never overlap.
+	local offset = Module.GAP
+	if cfg.Debuffs and not useRaid then
+		offset = offset + Module.GAP + 3 * cfg.Height + 2 * Module.GAP
+	end
+	K.CreateMover(header, "PartyTargetFrames", "Party Targets", { "TOPLEFT", partyBlock, "TOPRIGHT", offset, 0 }, width, header:GetHeight())
+	RegisterStateDriver(header, "visibility", visibility)
+
+	header.__testStart = -4
+	self.PartyTargets = header
+	Module.PrecreateButtons(header, 5)
 end
 
 -- Pet frames for the party, one column below the party block with their own

@@ -200,3 +200,17 @@ Module.Styles.PartyPet = function(self)
 	Build.Indicators(self, 10)
 	Build.Range(self)
 end
+
+-- Party targets. What each member has targeted, one bar beside their row, so a
+-- tank or healer sees what the group is hitting without clicking through them.
+-- A target has no unit events of its own, oUF polls these twice a second.
+Module.Styles.PartyTarget = function(self)
+	Module.EnableInteraction(self, "partytarget")
+
+	Build.Health(self)
+	RaidHealthFill(self, false)
+	-- First name only, a player's surname does not fit at this width.
+	Build.NameCenter(self, 10, 0, "[kkui:namecolor][kkui:firstname]")
+	Build.Indicators(self, 10)
+	Build.Range(self)
+end
