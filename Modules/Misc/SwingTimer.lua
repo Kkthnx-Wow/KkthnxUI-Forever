@@ -51,20 +51,16 @@ local BARS = {
 -- The UI's one spacing step, the same 6px the unit frames and the cast bar use
 -- between pieces. It separates the bars and each bar from its icon.
 local GAP = 6
--- The player castbar's default bottom edge (Units/Player.lua). The bars stack
--- from one gap above its top.
-local CASTBAR_Y = 190
-
--- Default mover spots. The bars stack up from the player castbar, ranged lowest,
--- one gap apart at whatever heights are set, centred on the screen.
+-- Default mover spots. The bars hang down from the player castbar's default
+-- bottom edge (Elements/Castbar.lua), main hand first, one gap apart at whatever
+-- heights are set, centred on the screen. Above the castbar sit the unit frames,
+-- below the stack the pet and aspect bars.
 local function DefaultSpots()
 	local swing = C.Unitframe.Swing
-	local cast = C.Unitframe.Castbar
-	local y = CASTBAR_Y + (cast and cast.PlayerHeight or 28) + GAP
-	for i = #BARS, 1, -1 do
-		local info = BARS[i]
+	local y = K:GetModule("UnitFrames").CastColumn()
+	for _, info in ipairs(BARS) do
+		y = y - GAP - swing[info.key].Height
 		info.y = y
-		y = y + swing[info.key].Height + GAP
 	end
 end
 

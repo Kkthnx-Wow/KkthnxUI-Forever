@@ -55,8 +55,10 @@ Module.Styles.Target = function(self)
 
 	BuildMirrored(self, cfg, 12, "target")
 
-	-- Centred between the player and target frames, at their health-bar height.
-	Build.DetachedCastbar(self, "TargetCastbar", "Target Castbar", castbar.TargetWidth, castbar.TargetHeight, { "CENTER", UIParent, "CENTER", 0, -358 }, "right")
+	-- Top of the centre column between the player and target frames, the player
+	-- bar under it.
+	local _, top = Module.CastColumn()
+	Build.DetachedCastbar(self, "TargetCastbar", "Target Castbar", castbar.TargetWidth, castbar.TargetHeight, { "BOTTOM", UIParent, "BOTTOM", 0, top }, "right")
 end
 
 Module.Styles.Focus = function(self)
@@ -65,5 +67,7 @@ Module.Styles.Focus = function(self)
 
 	BuildMirrored(self, cfg, 11, "focus")
 
-	Build.DetachedCastbar(self, "FocusCastbar", "Focus Castbar", castbar.FocusWidth, castbar.FocusHeight, { "BOTTOM", UIParent, "BOTTOM", 0, 520 }, "right")
+	-- Under the focus frame so it reads as focus and follows it when moved. The
+	-- icon goes on the left, the focus target frame hangs below on the right.
+	Build.DetachedCastbar(self, "FocusCastbar", "Focus Castbar", castbar.FocusWidth, castbar.FocusHeight, { "TOPRIGHT", self.Power or self.Health or self, "BOTTOMRIGHT", 0, -Module.GAP }, "left")
 end

@@ -346,9 +346,25 @@ local function CreateBar(self, opts)
 	return cast
 end
 
+-- The player and target bars sit centred between the player and target frames.
+-- The target bar is level with the target's health bar and the player bar sits
+-- PLAYER_DROP under it. Their default widths fill the gap between the frames,
+-- icon included, 6 short of each. 320 is the frame bottom the player and target
+-- movers default to in Core.lua.
+local FRAME_BOTTOM = 320
+local PLAYER_DROP = 18
+function Module.CastColumn()
+	local db = C.Unitframe.Castbar
+	local power = Module.PowerHeight(C.Unitframe.Target)
+	local top = FRAME_BOTTOM + (power > 0 and (power + Module.GAP) or 0)
+	-- Player bar bottom, target bar bottom.
+	return top - PLAYER_DROP - db.PlayerHeight, top
+end
+
 -- A free floating castbar. The bar and its icon live inside a holder parented to
 -- UIParent, which is what the mover grabs. Detaching from the unit frame also
 -- means the bar keeps its own alpha and visibility.
+
 function Build.DetachedCastbar(self, key, label, width, height, point, iconSide)
 	local db = C.Unitframe.Castbar
 	if not db.Enable then

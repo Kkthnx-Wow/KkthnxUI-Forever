@@ -55,6 +55,8 @@ Module.Styles.Player = function(self)
 	Build.Totems(self)
 	Build.Auras(self, cfg)
 
-	-- Sit evenly between the action bars below and the unit frames above.
-	Build.DetachedCastbar(self, "PlayerCastbar", "Player Castbar", castbar.PlayerWidth, castbar.PlayerHeight, { "BOTTOM", UIParent, "BOTTOM", 0, 190 }, "left")
+	-- In the centre column between the player and target frames, under the
+	-- target bar. Lower it sat on the pet and stance row.
+	local bottom = Module.CastColumn()
+	Build.DetachedCastbar(self, "PlayerCastbar", "Player Castbar", castbar.PlayerWidth, castbar.PlayerHeight, { "BOTTOM", UIParent, "BOTTOM", 0, bottom }, "left")
 end
