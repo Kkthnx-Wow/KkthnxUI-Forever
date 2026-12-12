@@ -424,11 +424,6 @@ function Build.Castbar(self, height, iconSide)
 	return cast
 end
 
--- A castbar that sits above the frame, spanning the full width (portrait included)
--- so a compact frame keeps its own bar without a hanging icon. Its own background
--- and border, a square spell icon in its own slot beside the bar, name and timer.
--- side is the portrait side ("right" puts the icon slot on the right, matching a
--- right-hand portrait), defaulting to a left-hand slot.
 -- Fade the name and level strips, text and gradient both, in or out.
 local function SetLabelsShown(self, shown)
 	local alpha = shown and 1 or 0
@@ -444,6 +439,11 @@ local function SetLabelsShown(self, shown)
 	end
 end
 
+-- A castbar on the name row, spanning the full width (portrait included) so a
+-- compact frame keeps its own bar without a hanging icon. Its own background
+-- and border, a square spell icon in its own slot beside the bar, name and timer.
+-- side is the portrait side ("right" puts the icon slot on the right, matching a
+-- right-hand portrait), defaulting to a left-hand slot.
 function Build.TopCastbar(self, height, side)
 	local db = C.Unitframe.Castbar
 	if not db.Enable then
