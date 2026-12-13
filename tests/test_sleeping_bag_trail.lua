@@ -1,7 +1,5 @@
--- World map, the Cozy Sleeping Bag's quest chain: each faction is walked
--- through every quest with a fake quest log, and at each point the map must
--- show only the next hiding place, on the right zone, and nothing once the
--- bag is in hand.
+-- Cozy Sleeping Bag trail: both factions walk the chain on a fake quest log,
+-- and only the next hiding place shows, until the bag is in hand.
 
 sandbox:loadCore()
 sandbox:load("Modules/WorldMap/Core.lua")

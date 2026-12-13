@@ -72,9 +72,8 @@ local KINDS = {
 	-- a little over half that, the size of the map's own pins.
 	spirit = { setting = "TravelSpirit", atlases = { "RaidFrame-Icon-Rez" }, size = 22, fixed = true, file = "Interface\\RaidFrame\\Raid-Icon-Rez" },
 	inn = { setting = "TravelInn", atlases = { "Crosshair_innkeeper_32" }, size = 18, fixed = true, file = "Interface\\Minimap\\Tracking\\Innkeeper" },
-	-- The next hiding place on the Cozy Sleeping Bag's quest chain
-	-- (SleepingBagTrail.lua), drawn with the bag's own item icon, its border
-	-- trimmed.
+	-- The Cozy Sleeping Bag's next hiding place (SleepingBagTrail.lua), in the
+	-- bag's own item icon with its border trimmed.
 	trail = { setting = "TravelTrail", atlases = {}, size = 20, fixed = true, file = 133662, crop = true },
 }
 local FACTION_ATLAS = { A = "Alliance", H = "Horde", N = "Neutral" }
@@ -686,14 +685,18 @@ function Module:SetupTravelPins()
 	hooksecurefunc(map, "OnCanvasScaleChanged", Rescale)
 	map:HookScript("OnShow", Refresh)
 	self:RegisterEvent("CONFIRM_XP_LOSS", LearnSpirit)
-	-- A quest taken or handed in moves the Cozy Sleeping Bag pin on.
+	-- Moves the Cozy Sleeping Bag pin on, a frame later so a quest just handed
+	-- in already reads as completed.
 	local function QuestChanged()
-		if map:IsShown() then
-			Refresh()
-		end
+		C_Timer.After(0, function()
+			if map:IsShown() then
+				Refresh()
+			end
+		end)
 	end
 	self:RegisterEvent("QUEST_ACCEPTED", QuestChanged)
 	self:RegisterEvent("QUEST_TURNED_IN", QuestChanged)
+	self:RegisterEvent("QUEST_REMOVED", QuestChanged)
 	AddFilterMenu()
 	Refresh()
 end

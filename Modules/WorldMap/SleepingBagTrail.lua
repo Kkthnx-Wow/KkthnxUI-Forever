@@ -32,9 +32,8 @@ local START_LEVEL = 14
 local WESTFALL, BARRENS, STONETALON = 1436, 1413, 1442
 local LOCH_MODAN, ARATHI, HILLSBRAD = 1432, 1417, 1424
 
--- Each spot is one or more pins { mapID, x, y, name, note, way }. note is what
--- to do there, shown in the pin's tooltip. way marks a pin that only shows the
--- way to the quest object: no quest is taken or handed in there.
+-- Each spot is one or more pins { mapID, x, y, name, note, way }. A way pin
+-- only shows the way to a quest object; no quest is taken or handed in there.
 local SPOTS = {
 	westfall = {
 		{ WESTFALL, 0.374, 0.506, L["Burned-Out Remains"], L["In the wrecked cart at the Alexston Farmstead."] },
@@ -60,9 +59,8 @@ local SPOTS = {
 	},
 }
 
--- The chain in order, per faction: each quest, where you take it and where
--- you hand it in. The first quest's plank sits by the remains you hand it in
--- at, so Stepping Stones starts at that same spot.
+-- Each quest, where it is taken and where it is handed in. Stepping Stones'
+-- plank sits by the remains the first quest ends at.
 local CHAINS = {
 	A = {
 		{ quest = 79008, from = "westfall", to = "barrens" },
