@@ -163,18 +163,21 @@ local function Tag(parent, label)
 	return tag
 end
 
--- The class icon from the character creation sheet, or the group finder atlas
--- for a class the sheet does not have. False when neither has it.
+-- The player portrait's class icon, else the creation sheet's; false if neither.
+-- Atlas names are CamelCase, so DEATHKNIGHT is DeathKnight.
+local PORTRAIT_CLASS = { DEATHKNIGHT = "DeathKnight", DEMONHUNTER = "DemonHunter" }
+
 local function SetClassIcon(texture, class)
+	local name = PORTRAIT_CLASS[class] or (class:sub(1, 1) .. class:sub(2):lower())
+	local atlas = "UI-HUD-UnitFrame-Player-Portrait-ClassIcon-" .. name
+	if _G.C_Texture and _G.C_Texture.GetAtlasInfo(atlas) then
+		texture:SetAtlas(atlas)
+		return true
+	end
 	local coords = _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[class]
 	if coords then
 		texture:SetTexture(CLASS_SHEET)
 		texture:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
-		return true
-	end
-	local atlas = "groupfinder-icon-class-" .. class:lower()
-	if _G.C_Texture and _G.C_Texture.GetAtlasInfo(atlas) then
-		texture:SetAtlas(atlas)
 		return true
 	end
 	return false
