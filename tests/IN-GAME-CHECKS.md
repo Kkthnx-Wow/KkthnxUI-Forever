@@ -74,6 +74,13 @@ Run `/console scriptErrors 1` and `/console taintLog 1` first; check `Logs/taint
 - Aura Watch: Riptide (shaman, top left), Wild Growth (druid, centre), Prayer of Mending (priest, centre), Light's Vigil (paladin, bottom right) light up on party frames. The centre dot must not cover the name text.
 - Warlock Rain of Fire: count the channel ticks against the castbar marks (thott.bot flags its effect as changed on Forever).
 
+## Cozy Sleeping Bag trail (2026-12-13)
+- Map filter menu and config show "Cozy Sleeping Bag"; turning it off hides the pin at once.
+- A character without the bag sees one bag icon: Alliance at the Westfall Burned-Out Remains (37.4, 50.6), Horde at the Barrens ones (46.4, 73.9). Seen for Alliance on the local server; hovering says "Take the quest here." and where to look.
+- Take the quest: the pin moves to the other continent's remains and says "Hand in your quest here." Each later quest moves it on: Stonetalon camp (with a second pin where the path leaves the road), the mound below it, the Loch Modan dam, then Thoradin's Wall (Arathi, plus the bag and the cart on the Hillsbrad map).
+- The cart pin (Hillsbrad 87.6, 47.8, Arathi 24.1, 20.3) is the spot to climb on, from .gps on it in game. Whole Alliance chain walked with GM quest commands: right spot at every step, nothing after the last.
+- With the Cozy Sleeping Bag in your bags, or the last quest done, no pin shows.
+
 ## Spirit healer and innkeeper pins (2026-12-13)
 - Map filter menu and config show "Spirit Healers" and "Innkeepers"; each switch hides its pins at once.
 - Innkeepers: Goldshire (Elwynn 43.8, 65.8) shows for Alliance, Brill (Tirisfal 61.7, 52.0) for Horde, Booty Bay for both. Icons are small (18) and sharp.

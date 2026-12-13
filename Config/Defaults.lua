@@ -324,6 +324,7 @@ K.ConfigDefaults = {
 		TravelTransport = true, -- boats, zeppelins, trams and portals you captured with /kk mappin
 		TravelSpirit = true, -- spirit healers (thott.bot positions)
 		TravelInn = true, -- innkeepers of your faction (thott.bot positions)
+		TravelTrail = true, -- the next hiding place on the Cozy Sleeping Bag's quest chain
 		TravelRares = true, -- rares you have met, where you last saw each one
 		Waypoints = true, -- /way and Alt+click on the map set the game's own super-tracked waypoint
 		ArrivalTime = true, -- time to arrive under the on-screen navigation distance

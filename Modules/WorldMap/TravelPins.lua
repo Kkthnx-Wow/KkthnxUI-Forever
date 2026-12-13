@@ -19,6 +19,9 @@
 		you stand, kept for the account and shown at once, and /kk mappins hands
 		the list over to copy, so it can be built into the data.
 
+		The Cozy Sleeping Bag's quest chain shows its next hiding place
+		(SleepingBagTrail.lua) until you have the bag.
+
 		Each kind has its own switch in the map's filter menu and in the config.
 		Hovering a pin names it, a left click sets a waypoint there. Dungeon and
 		raid pins show their level, and with the Dungeon Journal addon loaded a
@@ -69,9 +72,13 @@ local KINDS = {
 	-- a little over half that, the size of the map's own pins.
 	spirit = { setting = "TravelSpirit", atlases = { "RaidFrame-Icon-Rez" }, size = 22, fixed = true, file = "Interface\\RaidFrame\\Raid-Icon-Rez" },
 	inn = { setting = "TravelInn", atlases = { "Crosshair_innkeeper_32" }, size = 18, fixed = true, file = "Interface\\Minimap\\Tracking\\Innkeeper" },
+	-- The next hiding place on the Cozy Sleeping Bag's quest chain
+	-- (SleepingBagTrail.lua), drawn with the bag's own item icon, its border
+	-- trimmed.
+	trail = { setting = "TravelTrail", atlases = {}, size = 20, fixed = true, file = 133662, crop = true },
 }
 local FACTION_ATLAS = { A = "Alliance", H = "Horde", N = "Neutral" }
-local KIND_ORDER = { "flight", "dungeon", "raid", "transport", "spirit", "inn", "rare" }
+local KIND_ORDER = { "flight", "dungeon", "raid", "transport", "spirit", "inn", "trail", "rare" }
 
 local CAPTURE_KINDS = { boat = "transport", zeppelin = "transport", tram = "transport", portal = "transport", dungeon = "dungeon", raid = "raid" }
 
@@ -88,6 +95,8 @@ local function KindLabel(kind)
 		return L["Spirit Healers"]
 	elseif kind == "inn" then
 		return L["Innkeepers"]
+	elseif kind == "trail" then
+		return L["Cozy Sleeping Bag"]
 	end
 	return L["Boats and Zeppelins"]
 end
@@ -110,6 +119,11 @@ local function ApplyIcon(pin, kind, faction)
 		end
 	end
 	pin.Icon:SetTexture(info.file)
+	if info.crop then
+		pin.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	else
+		pin.Icon:SetTexCoord(0, 1, 0, 1)
+	end
 	pin:SetSize(info.size, info.size)
 end
 
@@ -521,6 +535,19 @@ local function Refresh()
 		end
 	end
 
+	-- The Cozy Sleeping Bag's next hiding place, until you have the bag.
+	if zone and Enabled("trail") and Module.SleepingBagPins then
+		for _, spot in ipairs(Module.SleepingBagPins(mapID, faction) or {}) do
+			local detail = spot[4]
+			if spot[5] == "in" then
+				detail = L["Hand in your quest here."] .. "\n" .. detail
+			elseif spot[5] == "take" then
+				detail = L["Take the quest here."] .. "\n" .. detail
+			end
+			Place(mapID, spot[1], spot[2], "trail", spot[3], nil, detail)
+		end
+	end
+
 	-- Rares you have met, where you last saw each one.
 	if Enabled("rare") then
 		local qol = K:GetModule("QoL", true)
@@ -659,6 +686,14 @@ function Module:SetupTravelPins()
 	hooksecurefunc(map, "OnCanvasScaleChanged", Rescale)
 	map:HookScript("OnShow", Refresh)
 	self:RegisterEvent("CONFIRM_XP_LOSS", LearnSpirit)
+	-- A quest taken or handed in moves the Cozy Sleeping Bag pin on.
+	local function QuestChanged()
+		if map:IsShown() then
+			Refresh()
+		end
+	end
+	self:RegisterEvent("QUEST_ACCEPTED", QuestChanged)
+	self:RegisterEvent("QUEST_TURNED_IN", QuestChanged)
 	AddFilterMenu()
 	Refresh()
 end
