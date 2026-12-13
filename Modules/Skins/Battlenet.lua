@@ -74,13 +74,8 @@ function Module:OnEnable()
 	-- shows it. Its close button was already parented away by the game.
 	SkinToast(_G.TimeAlertFrame)
 
-	-- The game pins the shard toast 30px right of the chat's alert anchor and
-	-- hangs the 24px minimize button 5px left of it. That anchor is worked out
-	-- from the chat's button strip, which sits left of the window, so with our
-	-- chat 6px from the edge the button landed off screen. Both are pinned to our
-	-- chat holder instead: the button lines up with the chat's left edge, one gap
-	-- before the toast, and the pair sits one gap above the open edit box (26px
-	-- up, 22 tall). The game only places them once, when they load.
+	-- The shard (world refresh) toast and its minimize button. The game places
+	-- them once, off screen with our chat, so they are pinned here instead.
 	local shard = _G.ShardTransferImminentFrame
 	local shardButton = _G.ShardTransferImminentMinimizeButton
 	local chat = _G.KKUI_ChatHolder
@@ -97,7 +92,36 @@ function Module:OnEnable()
 			setOpen(false)
 		end)
 	end
-	if shard and shardButton and chat then
+	-- Above the chat alert stack: the social button and whatever is showing on
+	-- it. The stack re-lays out on every alert, so the toast is re-pinned then.
+	local social = _G.QuickJoinToastButton
+	if shard and shardButton and social then
+		local gap = 6
+		local offsetX = shardButton:GetWidth() + gap
+		local function PinShard()
+			local top, topY = social, social:GetTop()
+			for _, system in ipairs(alerts and alerts.alertFrameSubSystems or {}) do
+				local frame = system.anchorFrame
+				local y = frame and frame ~= social and frame:IsShown() and frame:GetTop()
+				if y and (not topY or y > topY) then
+					top, topY = frame, y
+				end
+			end
+			local socialLeft, topLeft = social:GetLeft(), top:GetLeft()
+			shard:ClearAllPoints()
+			if socialLeft and topLeft then
+				shard:SetPoint("BOTTOMLEFT", top, "TOPLEFT", socialLeft - topLeft + offsetX, gap)
+			else
+				shard:SetPoint("BOTTOMLEFT", social, "TOPLEFT", offsetX, gap)
+			end
+		end
+		PinShard()
+		shardButton:ClearAllPoints()
+		shardButton:SetPoint("TOPRIGHT", shard, "TOPLEFT", -gap, 0)
+		if alerts and alerts.UpdateAnchors then
+			hooksecurefunc(alerts, "UpdateAnchors", PinShard)
+		end
+	elseif shard and shardButton and chat then
 		local gap = 6
 		shard:ClearAllPoints()
 		shard:SetPoint("BOTTOMLEFT", chat, "TOPLEFT", shardButton:GetWidth() + gap, 26 + 22 + gap)
