@@ -3,8 +3,9 @@
 # Positions are thott.bot's community data (seen on Forever, 2026-12-12); the game files hold no NPCs.
 # Spirit healers: thott.bot's Forever spots first, then every spawn of npc 6491 from Wowhead
 # Classic's map data (2026-12-13; spawns closer than 1.5 merged, any near a thott.bot spot dropped).
-# That is Classic Era, so Forever's new or moved graveyards are missing; the map learns those
-# when you resurrect at one (TravelPins.lua).
+# That is Classic Era, and Forever moved some graveyards, so only the Classic spots the
+# WoW Forever Bots server also has are kept (2026-12-13): 18 it lacks were dropped. The
+# map learns any graveyard missing here when you resurrect at it (TravelPins.lua).
 # Innkeeper faction: thott.bot's where it names one, else the side of the town's flight
 # master. Neutral towns (Booty Bay, Gadgetzan, Ratchet, Everlook, Light's Hope, Cenarion
 # Hold, Summit of Eternity, Powderfuse Port) and innkeepers of unknown side are N.
@@ -23,8 +24,6 @@ spirit;6491;Spirit Healer;Badlands;56.8;24.4;N
 spirit;6491;Spirit Healer;Blasted Lands;51;12.2;N
 spirit;6491;Spirit Healer;Swamp of Sorrows;50.2;62.2;N
 spirit;6491;Spirit Healer;Duskwood;20;49.4;N
-spirit;6491;Spirit Healer;Duskwood;44.8;67.2;N
-spirit;6491;Spirit Healer;Duskwood;47.8;45.6;N
 spirit;6491;Spirit Healer;Duskwood;75;59;N
 spirit;6491;Spirit Healer;Wetlands;11.4;43.4;N
 spirit;6491;Spirit Healer;Wetlands;49.4;41.4;N
@@ -47,40 +46,24 @@ spirit;6491;Spirit Healer;Stranglethorn Vale;38.4;8.8;N
 spirit;6491;Spirit Healer;Loch Modan;32.4;46.4;N
 spirit;6491;Spirit Healer;Westfall;51.4;49.8;N
 spirit;6491;Spirit Healer;Deadwind Pass;40;75;N
-spirit;6491;Spirit Healer;Redridge Mountains;20.8;56.4;N
 spirit;6491;Spirit Healer;Arathi Highlands;48.6;55.6;N
 spirit;6491;Spirit Healer;Burning Steppes;63.2;23.4;N
 spirit;6491;Spirit Healer;The Hinterlands;16.8;44.4;N
-spirit;6491;Spirit Healer;The Hinterlands;60.4;38.8;N
-spirit;6491;Spirit Healer;The Hinterlands;62;26.8;N
 spirit;6491;Spirit Healer;The Hinterlands;72.6;68;N
 spirit;6491;Spirit Healer;Searing Gorge;35.4;22.4;N
 spirit;6491;Spirit Healer;Tirisfal Glades;79;40.8;N
 spirit;6491;Spirit Healer;Tirisfal Glades;82;69.4;N
 spirit;6491;Spirit Healer;Silverpine Forest;44.2;41.4;N
-spirit;6491;Spirit Healer;Eastern Plaguelands;38.2;70.4;N
-spirit;6491;Spirit Healer;Eastern Plaguelands;39;92.4;N
-spirit;6491;Spirit Healer;Eastern Plaguelands;47.2;44.2;N
-spirit;6491;Spirit Healer;Eastern Plaguelands;80;64.4;N
-spirit;6491;Spirit Healer;Eastern Plaguelands;96.4;91.4;N
 spirit;6491;Spirit Healer;Teldrassil;56.2;63.2;N
 spirit;6491;Spirit Healer;Teldrassil;58.6;42.4;N
 spirit;6491;Spirit Healer;Darkshore;41.8;36.4;N
 spirit;6491;Spirit Healer;Darkshore;43.4;92.4;N
 spirit;6491;Spirit Healer;Mulgore;42.6;78;N
-spirit;6491;Spirit Healer;Mulgore;46.4;55.4;N
 spirit;6491;Spirit Healer;Hillsbrad Foothills;51.4;52.6;N
 spirit;6491;Spirit Healer;Hillsbrad Foothills;63.4;19.4;N
-spirit;6491;Spirit Healer;Ashenvale;17.8;11;N
-spirit;6491;Spirit Healer;Ashenvale;22.2;28.2;N
 spirit;6491;Spirit Healer;Ashenvale;40.2;53;N
-spirit;6491;Spirit Healer;Ashenvale;51.4;63.2;N
 spirit;6491;Spirit Healer;Ashenvale;80.6;58;N
-spirit;6491;Spirit Healer;Ashenvale;84.2;56.8;N
-spirit;6491;Spirit Healer;Ashenvale;93.2;42.2;N
 spirit;6491;Spirit Healer;Feralas;31.4;48;N
-spirit;6491;Spirit Healer;Feralas;44;7.4;N
-spirit;6491;Spirit Healer;Feralas;50.4;13.4;N
 spirit;6491;Spirit Healer;Feralas;54.8;47.4;N
 spirit;6491;Spirit Healer;Feralas;73;44.8;N
 spirit;6491;Spirit Healer;Felwood;49.4;30.6;N
@@ -101,6 +84,26 @@ spirit;6491;Spirit Healer;Thunder Bluff;56.4;17.4;N
 spirit;6491;Spirit Healer;Thunder Bluff;56.6;19;N
 spirit;6491;Spirit Healer;Darnassus;76.8;27.6;N
 spirit;6491;Spirit Healer;Darnassus;77.6;26;N
+# Spawns from the WoW Forever Bots server's database that no line above has (2026-12-13).
+# Its 81 Eastern Kingdoms and Kalimdor spawns carry no source build; 72 match a line
+# above, which the player confirmed in game. Each zone is the area under the spawn in
+# the server's map files.
+spirit;6491;Spirit Healer;Eastern Plaguelands;40.9;36.0;N
+spirit;6491;Spirit Healer;Eastern Plaguelands;70.4;54.4;N
+spirit;6491;Spirit Healer;Mulgore;45.8;59.6;N
+spirit;6491;Spirit Healer;Redridge Mountains;15.7;56.6;N
+spirit;6491;Spirit Healer;Riverglades;41.1;61.1;N
+spirit;6491;Spirit Healer;Riverglades;59.9;40.1;N
+spirit;6491;Spirit Healer;Riverglades;60.4;81.6;N
+spirit;6491;Spirit Healer;Riverglades;76.6;52.9;N
+spirit;6491;Spirit Healer;Tirisfal Glades;62.2;68.0;N
+# Zephras Isle: spawns from the packet captures the WoW Forever Bots server was built
+# from (Forever builds 70124 and 70338), placed with the client's UiMapAssignment.
+spirit;6491;Spirit Healer;Zephras Isle;55.4;44.9;N
+spirit;6491;Spirit Healer;Zephras Isle;41.1;22.3;N
+spirit;6491;Spirit Healer;Zephras Isle;40.2;63.8;N
+spirit;6491;Spirit Healer;Zephras Isle;55.0;68.2;N
+spirit;6491;Spirit Healer;Zephras Isle;46.7;41.4;N
 inn;295;Innkeeper Farley;Elwynn Forest;43.8;65.8;A
 inn;1247;Innkeeper Belm;Dun Morogh;47.4;52.5;A
 inn;1464;Innkeeper Helbrek;Wetlands;10.7;61.0;A

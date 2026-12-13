@@ -21,6 +21,21 @@ zeppelin;Grom'gol, zeppelin to Orgrimmar;1434;0.3160;0.2910;0;-12406.71;204.36;H
 zeppelin;Grom'gol, zeppelin to Undercity;1434;0.3120;0.3020;0;-12453.51;229.88;H
 tram;Stormwind, Deeprun Tram;1453;0.6200;0.1000;0;-8111.66;645.67;A
 tram;Ironforge, Deeprun Tram;1455;0.7650;0.5100;0;-4838.32;-1318.42;A
+# Forever's new transports. Each dock is a stop (a node that waits) on the
+# transport's own path in the client's TaxiPathNode table, build 1.60.1.71346: the
+# Dalaran Skycutter (path 11398), Mulgore Skycutter (11457), Mistbound (11616) and
+# the Steamwheedle Port boat (11391). Sides from thott.bot's quests: Zephras Isle's
+# Alliance quest leads to Dalaran, its Horde quest to Mulgore. The Lordamere Lake dock
+# shows on Alterac Mountains and Silverpine Forest, like the City of Dalaran.
+zeppelin;Zephras Isle, Dalaran Skycutter to Lordamere Lake;2521;0.6580;0.8380;2991;1848.30;569.10;A
+zeppelin;Lordamere Lake, Dalaran Skycutter to Zephras Isle;1416;0.1280;0.5120;0;544.80;424.20;A
+zeppelin;Lordamere Lake, Dalaran Skycutter to Zephras Isle;1421;0.7200;0.4010;0;544.80;424.20;A
+zeppelin;Zephras Isle, Mulgore Skycutter to Mulgore;2521;0.5780;0.8100;2991;1952.10;1017.10;H
+zeppelin;Mulgore, Mulgore Skycutter to Zephras Isle;1412;0.3430;0.2610;1;-802.00;366.50;H
+boat;Auberdine, Mistbound to Stormwind Harbor;1439;0.3050;0.4090;1;6548.30;942.20;A
+boat;Stormwind Harbor, Mistbound to Auberdine;1453;0.2180;0.5690;0;-8654.50;1344.40;A
+boat;Steamwheedle Port, boat to Powderfuse Port;1446;0.6860;0.2300;1;-6932.60;-4950.80;N
+boat;Powderfuse Port, boat to Steamwheedle Port;2548;0.8060;0.5460;0;-8232.30;-5800.80;N
 # Forever's new dungeons, the nine in the client's own dungeon list. The client
 # has no entrance point for any of them, so each is captured at its portal.
 dungeon;Ruins of Lordaeron;1458;0.7175;0.1142;0;1804.86;184.85
@@ -33,3 +48,12 @@ dungeon;Blackmaw Hold;1447;0.3493;0.2355;1;4545.41;-5048.42
 dungeon;Alcaz Prison;1445;0.7537;0.1398;1;-2522.49;-4931.69
 dungeon;The Drowned City;1434;0.2154;0.2774;0;-12348.85;846.53
 dungeon;The Hall of Thanes;1455;0.2813;0.4769;0;-4820.84;-935.97
+# Forever's raids. The Mount Hyjal way into the Barrow Deeps is Instance Portal
+# 630537 as a live packet capture recorded it (2026-12-10). The Winterspring way in
+# is the barrow tunnel the client labels "The Barrow Deeps", stood at in game
+# (2026-12-13). Hyjal Summit's is the /way spot from the Icy Veins and Warcraft Tavern
+# guides, which a player confirmed in game (2026-12-13). The third Barrow Deeps way in
+# is inside Blackmaw Hold.
+raid;The Barrow Deeps;2482;0.7070;0.6210;1;4867.94;-3377.77
+raid;The Barrow Deeps;1452;0.4986;0.4731;1;6292.00;-3843.75
+raid;Hyjal Summit;2482;0.8981;0.3268;1;5547.80;-4041.90

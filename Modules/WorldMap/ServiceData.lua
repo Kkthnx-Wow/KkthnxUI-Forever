@@ -24,7 +24,7 @@ Module.ServiceData = {
 	[1412] = { -- Mulgore
 		{ 0.459, 0.642, "inn", 6747, "H", "Innkeeper Kauth" },
 		{ 0.426, 0.78, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.464, 0.554, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.458, 0.596, "spirit", 6491, "N", "Spirit Healer" },
 	},
 	[1413] = { -- The Barrens
 		{ 0.456, 0.59, "inn", 7714, "H", "Innkeeper Byula" },
@@ -54,6 +54,7 @@ Module.ServiceData = {
 		{ 0.617, 0.52, "inn", 5688, "H", "Innkeeper Renee" },
 		{ 0.308, 0.649, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.562, 0.494, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.622, 0.68, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.79, 0.408, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.82, 0.694, "spirit", 6491, "N", "Spirit Healer" },
 	},
@@ -69,11 +70,8 @@ Module.ServiceData = {
 		{ 0.718, 0.485, "inn", 16256, "N", "Jessica Chambers" },
 		{ 0.324, 0.594, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.336, 0.806, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.382, 0.704, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.39, 0.924, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.472, 0.442, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.8, 0.644, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.964, 0.914, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.409, 0.36, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.704, 0.544, "spirit", 6491, "N", "Spirit Healer" },
 	},
 	[1424] = { -- Hillsbrad Foothills
 		{ 0.512, 0.589, "inn", 2352, "A", "Innkeeper Anderson" },
@@ -85,8 +83,6 @@ Module.ServiceData = {
 		{ 0.142, 0.416, "inn", 7744, "A", "Innkeeper Thulfram" },
 		{ 0.781, 0.814, "inn", 14731, "H", "Lard" },
 		{ 0.168, 0.444, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.604, 0.388, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.62, 0.268, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.726, 0.68, "spirit", 6491, "N", "Spirit Healer" },
 	},
 	[1426] = { -- Dun Morogh
@@ -113,8 +109,6 @@ Module.ServiceData = {
 	[1431] = { -- Duskwood
 		{ 0.739, 0.444, "inn", 6790, "A", "Innkeeper Trelayne" },
 		{ 0.2, 0.494, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.448, 0.672, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.478, 0.456, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.75, 0.59, "spirit", 6491, "N", "Spirit Healer" },
 	},
 	[1432] = { -- Loch Modan
@@ -123,7 +117,7 @@ Module.ServiceData = {
 	},
 	[1433] = { -- Redridge Mountains
 		{ 0.219, 0.448, "inn", 6727, "A", "Innkeeper Brianna" },
-		{ 0.208, 0.564, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.157, 0.566, "spirit", 6491, "N", "Spirit Healer" },
 	},
 	[1434] = { -- Stranglethorn Vale
 		{ 0.27, 0.773, "inn", 6807, "N", "Innkeeper Skindle" },
@@ -157,13 +151,8 @@ Module.ServiceData = {
 	[1440] = { -- Ashenvale
 		{ 0.37, 0.492, "inn", 6738, "A", "Innkeeper Kimlya" },
 		{ 0.74, 0.606, "inn", 12196, "H", "Innkeeper Kaylisk" },
-		{ 0.178, 0.11, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.222, 0.282, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.402, 0.53, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.514, 0.632, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.806, 0.58, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.842, 0.568, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.932, 0.422, "spirit", 6491, "N", "Spirit Healer" },
 	},
 	[1441] = { -- Thousand Needles
 		{ 0.461, 0.515, "inn", 11116, "H", "Innkeeper Abeqwa" },
@@ -184,8 +173,6 @@ Module.ServiceData = {
 		{ 0.31, 0.435, "inn", 7736, "A", "Innkeeper Shyria" },
 		{ 0.748, 0.452, "inn", 7737, "H", "Innkeeper Greul" },
 		{ 0.314, 0.48, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.44, 0.074, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.504, 0.134, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.548, 0.474, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.73, 0.448, "spirit", 6491, "N", "Spirit Healer" },
 	},
@@ -255,11 +242,20 @@ Module.ServiceData = {
 	[2521] = { -- Zephras Isle
 		{ 0.43, 0.432, "inn", 254089, "N", "Coriella Calmbreeze" },
 		{ 0.622, 0.726, "inn", 255940, "N", "Donaal Downbreeze" },
+		{ 0.402, 0.638, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.411, 0.223, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.467, 0.414, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.55, 0.682, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.554, 0.449, "spirit", 6491, "N", "Spirit Healer" },
 	},
 	[2548] = { -- Riverglades
 		{ 0.58, 0.451, "inn", 256675, "H", "Innkeeper Toka" },
 		{ 0.646, 0.841, "inn", 257595, "A", "Barracks Master Harlan" },
 		{ 0.788, 0.54, "inn", 255894, "N", "Innkeeper Zizplink" },
+		{ 0.411, 0.611, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.599, 0.401, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.604, 0.816, "spirit", 6491, "N", "Spirit Healer" },
+		{ 0.766, 0.529, "spirit", 6491, "N", "Spirit Healer" },
 	},
 	[2652] = { -- Shen'dralas
 		{ 0.424, 0.697, "inn", 252691, "N", "Adarien" },

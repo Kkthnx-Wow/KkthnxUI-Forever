@@ -65,7 +65,7 @@ Run `/console scriptErrors 1` and `/console taintLog 1` first; check `Logs/taint
 - Does Forever's Options > System > Graphics show a UI Scale slider or "Use UI Scale"? thott.bot's option list for build 1.60.1 shows neither; the local Blizzard copy has a 0.65-1.15 slider. If it shows, move it with KkthnxUI loaded: KkthnxUI puts its own scale back on UI_SCALE_CHANGED.
 
 ## Data checked against thott.bot / client data (2026-12-13)
-- Raid entrances, not in any data yet: stand at each entrance and run `/kk mappin raid Hyjal Summit` and `/kk mappin raid The Barrow Deeps` (names exactly so, the pin then gets the raid's ID). Blizzard says the Barrow Deeps has entrances linked to Mount Hyjal, Winterspring and Blackmaw Hold: capture each. Then `/kk mappins`, copy the lines into Tools/travel-extra.csv and run `python Tools/travel-pins.py 1.60.1.71091`.
+- Raid entrances (2026-12-13), all checked in game: The Barrow Deeps from Mount Hyjal (Instance Portal 630537) and from Winterspring (the barrow tunnel at 49.7, 47.4), Hyjal Summit at Mount Hyjal 89.8, 32.7. Each shows a raid pin on its zone map and nowhere else; hovering it names the raid.
 - Alterac Mountains map: a City of Dalaran dungeon pin at about 8.7, 59.4, the same spot as on Silverpine Forest.
 - Rogue with a sharpening stone on and no poison: the poison icon shows. With both on: nothing. `/dump C_Item.GetWeaponEnchantInfo(0)` shows the poison as enchantType 3 (Imbue) and the stone as 2 (Temporary); if the poison reads 2, the reminder logic needs changing.
 - Shaman with an oil and no imbue: the imbue icon shows. With Water Shield up: no Lightning Shield icon.
