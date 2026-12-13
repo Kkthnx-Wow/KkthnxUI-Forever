@@ -373,6 +373,15 @@ local function RangeControls()
 	}
 end
 
+-- Redraw the totem row above the player frame after a change to it.
+local function ApplyTotemRow()
+	local frame = _G.KKUI_Player
+	local totems = frame and frame.Totems
+	if totems and totems.ForceUpdate then
+		totems:ForceUpdate()
+	end
+end
+
 -- Re-apply the custom colour tables and recolour every live frame so a picker
 -- change shows immediately without a reload.
 local function ApplyUnitColors()
@@ -507,7 +516,8 @@ local function UnitControls(key, opts)
 		Add({ kind = "check", label = L["Cast Cost Preview"], path = { "Unitframe", key, "CostPrediction" }, since = "1.1.2", reload = true, dependsOn = dep, tooltip = L["While you cast, the part of your power bar the spell will use is marked at the end of the bar."] })
 	end
 	if opts.totems then
-		Add({ kind = "check", label = L["Show Totems"], path = { "Unitframe", key, "Totems" }, reload = true, dependsOn = dep, tooltip = L["Shamans only. A row of icons under the frame for the totems you have out, with their timers."] })
+		Add({ kind = "check", label = L["Show Totems"], path = { "Unitframe", key, "Totems" }, reload = true, dependsOn = dep, tooltip = L["Shamans only. A row of four bars above the frame, one per element, each draining as its totem runs out. The row fades out while no totem is down."] })
+		Add({ kind = "check", label = L["Totem Icons"], path = { "Unitframe", key, "TotemIcons" }, since = "1.1.15", dependsOn = { "Unitframe", key, "Totems" }, tooltip = L["Show each totem's icon faintly across its bar. Turn it off for plain bars in the element's colour."], apply = ApplyTotemRow })
 	end
 	if opts.happiness then
 		Add({ kind = "check", label = L["Show Pet Happiness"], path = { "Unitframe", key, "Happiness" }, reload = true, dependsOn = dep, tooltip = L["Hunters only. The mood of your pet on its frame."] })

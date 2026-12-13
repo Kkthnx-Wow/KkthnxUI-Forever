@@ -284,12 +284,7 @@ end
 -- The game's creature type for totems (CreatureType.db2).
 local TOTEM_CREATURE_TYPE = 11
 
-Module.TOTEM_ELEMENT_COLORS = {
-	fire = { 0.95, 0.4, 0.18 },
-	earth = { 0.72, 0.52, 0.28 },
-	water = { 0.24, 0.56, 0.95 },
-	air = { 0.62, 0.86, 0.95 },
-}
+Module.TOTEM_ELEMENT_COLORS = K.TotemColors
 
 -- Each totem's first rank by element. A plate is matched by the start of its
 -- name, read from the spell name in the client's language, so every rank (and

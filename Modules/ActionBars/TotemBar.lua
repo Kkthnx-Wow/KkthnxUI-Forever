@@ -28,6 +28,7 @@ local ipairs = ipairs
 local wipe = wipe
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
+local GetTotemInfo = GetTotemInfo
 local setmetatable = setmetatable
 local CreateFrame = CreateFrame
 local UIParent = UIParent
@@ -81,6 +82,56 @@ end
 
 local function ActionButton(index)
 	return _G["MultiCastActionButton" .. index]
+end
+
+-- The game's totem slots by element (FIRE_TOTEM_SLOT and the rest).
+local SLOT_ELEMENT = { "fire", "earth", "water", "air" }
+
+-- Whether a totem is down, or nil when unreadable. GetTotemInfo's first value
+-- only says the element is usable, so the duration decides.
+local function TotemDown(slot)
+	local _, _, _, duration = GetTotemInfo(slot)
+	if K.IsSecret(duration) then
+		return nil
+	end
+	return duration ~= nil and duration > 0
+end
+
+-- The glow frame on each slot, kept here rather than as a key on the game's
+-- secure button.
+local totemGlow = setmetatable({}, { __mode = "k" })
+
+-- A slot glows in its element's colour while its totem is down, and only then.
+-- Its ID is the totem slot it shows, which can change, so colour is set each time.
+function Module:UpdateTotemLights()
+	for i = 1, NUM_SLOTS do
+		local button = SlotButton(i)
+		local border = button and K.GetBorder(button)
+		if border then
+			local slot = button:GetID()
+			local down = slot and slot > 0 and TotemDown(slot)
+			local color = down and K.TotemColors[SLOT_ELEMENT[slot]]
+			local glow = totemGlow[button]
+			if color and not glow then
+				-- Above the action button that sits on the slot.
+				glow = K.CreateHighlightBorder(button)
+				glow:SetFrameLevel(button:GetFrameLevel() + 10)
+				totemGlow[button] = glow
+			end
+			if down == nil and slot and slot > 0 then
+				-- A secret duration in combat: keep the slot as it was.
+			elseif color then
+				K.SetBorderColor(border, color[1], color[2], color[3], 1)
+				K.SetBorderColor(glow.Glow, color[1], color[2], color[3], 0.9)
+				glow:Show()
+			else
+				K.ResetBorderColor(border)
+				if glow then
+					glow:Hide()
+				end
+			end
+		end
+	end
 end
 
 -- The stock art drawn around each button is a ring sized for 30px buttons, so it
@@ -428,8 +479,14 @@ function Module:CreateTotemBar()
 	-- picking a page from the flyout.
 	hooksecurefunc("MultiCastActionBarFrame_Update", function()
 		Module:UpdateTotemVisibility()
+		Module:UpdateTotemLights()
+	end)
+	-- A totem going down, running out or being recalled.
+	self:RegisterEvent("PLAYER_TOTEM_UPDATE", function()
+		Module:UpdateTotemLights()
 	end)
 
 	self:UpdateTotemVisibility()
+	self:UpdateTotemLights()
 	return bar
 end

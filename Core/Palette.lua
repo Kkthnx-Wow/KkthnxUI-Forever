@@ -155,6 +155,15 @@ K.ComboColors = {
 	{ 0.25, 0.72, 0.30 },
 }
 
+-- Shaman totem elements, shared by the nameplate totem badges and the totem row
+-- above the player frame.
+K.TotemColors = {
+	fire = { 0.95, 0.4, 0.18 },
+	earth = { 0.72, 0.52, 0.28 },
+	water = { 0.24, 0.56, 0.95 },
+	air = { 0.62, 0.86, 0.95 },
+}
+
 -- r, g, b for a class file name ("MAGE"). White for an unknown or secret one.
 function K.ClassColorRGB(class)
 	local c = class and not K.IsSecret(class) and K.ClassColors[class]

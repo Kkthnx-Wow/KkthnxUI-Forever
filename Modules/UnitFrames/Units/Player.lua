@@ -49,8 +49,8 @@ Module.Styles.Player = function(self)
 	if cfg.ClassPower then
 		Build.ClassPower(self)
 	end
-	-- Totems hang below the frame. They go first so the buff row, when it is
-	-- switched on, starts under them instead of on top of them. The swing bars
+	-- The totem row sits above the frame, where combo points would. It goes
+	-- before the auras so buffs above the frame stack on top of it. The swing bars
 	-- live in Modules/Misc/SwingTimer.lua on movers of their own.
 	Build.Totems(self)
 	Build.Auras(self, cfg)
