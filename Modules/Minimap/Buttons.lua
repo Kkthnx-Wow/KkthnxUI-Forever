@@ -252,6 +252,11 @@ function Module:CollectButtons()
 	end
 	self.RelayoutMinimapButtons = Layout
 
+	-- Owner Show/Hide and stray SetPoint calls fold into one layout next frame.
+	local function LayoutSoon()
+		K.Coalesce("MinimapButtons.Layout", 0, Layout)
+	end
+
 	local function Scan()
 		for _, child in ipairs({ Minimap:GetChildren() }) do
 			if IsCollectible(child) and not child.__collected then
@@ -265,13 +270,13 @@ function Module:CollectButtons()
 				hooksecurefunc(child, "Hide", function()
 					if not positioning and not ownerHidden[child] then
 						ownerHidden[child] = true
-						C_Timer.After(0, Layout)
+						LayoutSoon()
 					end
 				end)
 				hooksecurefunc(child, "Show", function()
 					if not positioning and ownerHidden[child] then
 						ownerHidden[child] = nil
-						C_Timer.After(0, Layout)
+						LayoutSoon()
 					end
 				end)
 				-- SetShown does not go through Show or Hide.
@@ -280,17 +285,13 @@ function Module:CollectButtons()
 						return
 					end
 					ownerHidden[child] = (not shown) or nil
-					C_Timer.After(0, Layout)
+					LayoutSoon()
 				end)
 				-- Some library buttons yank themselves back to the minimap edge on
 				-- their own events. Re-assert our layout whenever one is moved.
 				hooksecurefunc(child, "SetPoint", function()
-					if not positioning and not child.__relayoutQueued then
-						child.__relayoutQueued = true
-						C_Timer.After(0, function()
-							child.__relayoutQueued = false
-							Layout()
-						end)
+					if not positioning then
+						LayoutSoon()
 					end
 				end)
 			end
@@ -411,16 +412,8 @@ function Module:CollectButtons()
 	-- Buttons can also come much later: a load-on-demand addon, or an icon the
 	-- player switches back on in an addon's settings. LibDBIcon says when it makes
 	-- one, and any addon loading gets one more look, folded into one scan.
-	local queued = false
 	local function ScanSoon()
-		if queued then
-			return
-		end
-		queued = true
-		C_Timer.After(1, function()
-			queued = false
-			Scan()
-		end)
+		K.Coalesce("MinimapButtons.Scan", 1, Scan)
 	end
 	local icons = _G.LibStub and _G.LibStub("LibDBIcon-1.0", true)
 	if icons and icons.RegisterCallback then

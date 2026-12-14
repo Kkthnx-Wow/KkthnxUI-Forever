@@ -170,8 +170,8 @@ end
 -- Each feature file attaches a Setup function. They are started in this order.
 -- A third field marks a feature that switches on and off without a reload: its
 -- events come off through StopFeature, and a Stop method name, when given, undoes
--- the rest. A feature without it hooks Blizzard code or owns frames, so it stays
--- reload only.
+-- the rest. Hooks made with self:SecureHook or self:HookScript come off with the
+-- events. A feature without the field still has something only a reload undoes.
 local FEATURES = {
 	{ "CombatAlert", "SetupCombatAlert", "StopCombatAlert" },
 	{ "LowDurability", "SetupDurability", "StopDurability" },
@@ -180,7 +180,7 @@ local FEATURES = {
 	{ "PetMoodAlert", "SetupPetMoodAlert", "StopPetMoodAlert" },
 	{ "GroupDeath", "SetupGroupDeath", "StopGroupDeath" },
 	{ "HideErrors", "SetupHideErrors", "StopHideErrors" },
-	{ "HideTips", "SetupHideTips" },
+	{ "HideTips", "SetupHideTips", "StopHideTips" },
 	{ "SecondaryStats", "SetupSecondaryStats" },
 	{ "RareAlert", "SetupRareAlert" },
 	{ "BlockInvites", "SetupBlockInvites" },
@@ -190,16 +190,16 @@ local FEATURES = {
 	{ "AchievementShot", "SetupAchievementShot", true },
 	{ "AutoLog", "SetupAutoLog" },
 	{ "LevelAnnouncer", "SetupLevelAnnouncer", true },
-	{ "QuickDelete", "SetupQuickDelete" },
-	{ "TradeInfo", "SetupTradeInfo" },
+	{ "QuickDelete", "SetupQuickDelete", true },
+	{ "TradeInfo", "SetupTradeInfo", "StopTradeInfo" },
 	{ "FastLoot", "SetupFastLoot" },
 	{ "ConfirmBoPSolo", "SetupBoPConfirm" },
 	{ "Reminders", "SetupReminders" },
 	{ "TrainAll", "SetupTrainAll" },
-	{ "QuestLevels", "SetupQuestLevels" },
+	{ "QuestLevels", "SetupQuestLevels", true },
 	{ "FishingBar", "SetupFishingBar" },
 	{ "FishingSounds", "SetupFishingSounds" },
-	{ "FlightTimes", "SetupFlightTimes" },
+	{ "FlightTimes", "SetupFlightTimes", "StopFlightTimes" },
 	{ "CancelBuffs", "SetupCancelBuffs" },
 }
 

@@ -25,9 +25,14 @@ local strmatch = string.match
 local strfind = string.find
 local format = string.format
 local ceil = math.ceil
+local abs = math.abs
+local pairs = pairs
+local setmetatable = setmetatable
+local wipe = wipe
 
 local Item = Item
 local SetItemButtonTextureVertexColor = SetItemButtonTextureVertexColor
+local GetItemButtonIconTexture = GetItemButtonIconTexture
 local GetMerchantNumItems, GetMerchantItemLink = GetMerchantNumItems, GetMerchantItemLink
 local GetNumBuybackItems, GetBuybackItemInfo, GetBuybackItemLink = GetNumBuybackItems, GetBuybackItemInfo, GetBuybackItemLink
 local GetCurrentGuildBankTab, GetGuildBankItemInfo, GetGuildBankItemLink = GetCurrentGuildBankTab, GetGuildBankItemInfo, GetGuildBankItemLink
@@ -64,6 +69,64 @@ local knowns = {}
 
 local function IsActive()
 	return C.AlreadyKnown and C.AlreadyKnown.Enable
+end
+
+local FEATURE = "AlreadyKnown"
+
+-- What this module tinted, kept off the Blizzard frames so turning the option
+-- off can put things back. Item buttons map to the colour Blizzard gave them
+-- (1-3) and the tint put over it (4-6); auction rows are a plain set. Weak, so
+-- frames that go away are not held.
+local tintedButtons = setmetatable({}, { __mode = "k" })
+local tintedRows = setmetatable({}, { __mode = "k" })
+
+local function SameColor(icon, r, g, b)
+	local cr, cg, cb = icon:GetVertexColor()
+	return cr ~= nil and abs(cr - r) < 0.01 and abs(cg - g) < 0.01 and abs(cb - b) < 0.01
+end
+
+-- Tint an item button, first noting the colour Blizzard gave it. A repaint
+-- that finds our own tint still on keeps the colour noted before it.
+local function TintButton(button, r, g, b)
+	local icon = GetItemButtonIconTexture(button)
+	if icon then
+		local saved = tintedButtons[button]
+		if not (saved and SameColor(icon, saved[4], saved[5], saved[6])) then
+			local br, bg, bb = icon:GetVertexColor()
+			saved = { br or 1, bg or 1, bb or 1 }
+			tintedButtons[button] = saved
+		end
+		saved[4], saved[5], saved[6] = r, g, b
+	end
+	SetItemButtonTextureVertexColor(button, r, g, b)
+end
+
+local function ResetAuctionRow(child, button)
+	child.SelectedHighlight:SetVertexColor(1, 1, 1)
+	button.Icon:SetVertexColor(1, 1, 1)
+	button.IconBorder:SetVertexColor(1, 1, 1)
+end
+
+-- Put back what Blizzard showed before the tint. A button Blizzard has painted
+-- again since is left as it is.
+local function ResetTints()
+	for button, saved in pairs(tintedButtons) do
+		local icon = GetItemButtonIconTexture(button)
+		if icon and SameColor(icon, saved[4], saved[5], saved[6]) then
+			SetItemButtonTextureVertexColor(button, saved[1], saved[2], saved[3])
+		end
+	end
+	wipe(tintedButtons)
+	-- The browse list has no selected row, so its highlight is only ever ours.
+	for child in pairs(tintedRows) do
+		local button = child.cells and child.cells[2]
+		if button then
+			ResetAuctionRow(child, button)
+		end
+		child.SelectedHighlight:SetAlpha(1)
+		child.SelectedHighlight:Hide()
+	end
+	wipe(tintedRows)
 end
 
 -- Repaint whatever collection surface is currently open. Forward-declared so the
@@ -193,7 +256,7 @@ local function UpdateMerchantInfo()
 				if info.numAvailable == 0 then
 					r, g, b = r * 0.5, g * 0.5, b * 0.5
 				end
-				SetItemButtonTextureVertexColor(button, r, g, b)
+				TintButton(button, r, g, b)
 			end
 		end
 	end
@@ -212,7 +275,7 @@ local function UpdateBuybackInfo()
 		if button and button:IsShown() then
 			local isUsable = select(6, GetBuybackItemInfo(index))
 			if isUsable and IsAlreadyKnown(GetBuybackItemLink(index)) then
-				SetItemButtonTextureVertexColor(button, TINT.r, TINT.g, TINT.b)
+				TintButton(button, TINT.r, TINT.g, TINT.b)
 			end
 		end
 	end
@@ -244,10 +307,9 @@ local function UpdateAuctionItems(self)
 					child.SelectedHighlight:SetAlpha(0.25)
 					button.Icon:SetVertexColor(TINT.r, TINT.g, TINT.b)
 					button.IconBorder:SetVertexColor(TINT.r, TINT.g, TINT.b)
+					tintedRows[child] = true
 				else
-					child.SelectedHighlight:SetVertexColor(1, 1, 1)
-					button.Icon:SetVertexColor(1, 1, 1)
-					button.IconBorder:SetVertexColor(1, 1, 1)
+					ResetAuctionRow(child, button)
 				end
 			end
 		end
@@ -273,7 +335,7 @@ local function UpdateGuildBank(self)
 			local texture, _, locked = GetGuildBankItemInfo(tab, i)
 			if texture and not locked then
 				if IsAlreadyKnown(GetGuildBankItemLink(tab, i), i) then
-					SetItemButtonTextureVertexColor(button, TINT.r, TINT.g, TINT.b)
+					TintButton(button, TINT.r, TINT.g, TINT.b)
 				else
 					SetItemButtonTextureVertexColor(button, 1, 1, 1)
 				end
@@ -313,44 +375,90 @@ end
 -- ---------------------------------------------------------------------------
 -- Hook installation / lifecycle
 -- ---------------------------------------------------------------------------
+-- The browse list last hooked, so a stop can switch that hook off.
+local auctionScrollBox
+
 function Module:HookAuctionHouse()
-	if self.auctionHooked then
-		return
-	end
 	local ah = _G.AuctionHouseFrame
 	local list = ah and ah.BrowseResultsFrame and ah.BrowseResultsFrame.ItemList
 	if list and list.ScrollBox then
-		hooksecurefunc(list.ScrollBox, "Update", UpdateAuctionItems)
-		self.auctionHooked = true
+		auctionScrollBox = list.ScrollBox
+		self:SecureHook(auctionScrollBox, "Update", UpdateAuctionItems)
 	end
 end
 
 function Module:HookGuildBank()
-	if self.guildBankHooked then
+	if _G.GuildBankFrame then
+		self:SecureHook(_G.GuildBankFrame, "Update", UpdateGuildBank)
+	end
+end
+
+-- The AH and Guild Bank load on demand. A hook made when one loads comes after
+-- the feature's setup, so StopFeature does not know it; StopTints unhooks it.
+local waitersAdded
+local function AddWaiters()
+	if waitersAdded then
 		return
 	end
+	waitersAdded = true
+	K.OnAddOnLoaded("Blizzard_AuctionHouseUI", function()
+		if Module:IsFeatureRunning(FEATURE) then
+			Module:HookAuctionHouse()
+		end
+	end)
+	K.OnAddOnLoaded("Blizzard_GuildBankUI", function()
+		if Module:IsFeatureRunning(FEATURE) then
+			Module:HookGuildBank()
+		end
+	end)
+end
+
+local function SetupTints(self)
+	-- Merchant + Buyback live in base FrameXML, so hook straight away.
+	self:SecureHook("MerchantFrame_UpdateMerchantInfo", UpdateMerchantInfo)
+	self:SecureHook("MerchantFrame_UpdateBuybackInfo", UpdateBuybackInfo)
+	-- Already loaded when turned back on: hook here, inside the feature.
+	self:HookAuctionHouse()
+	self:HookGuildBank()
+end
+
+local function StopTints(self)
+	if auctionScrollBox then
+		self:Unhook(auctionScrollBox, "Update")
+	end
 	if _G.GuildBankFrame then
-		hooksecurefunc(_G.GuildBankFrame, "Update", UpdateGuildBank)
-		self.guildBankHooked = true
+		self:Unhook(_G.GuildBankFrame, "Update")
+	end
+	ResetTints()
+end
+
+-- Returns true when the feature was off and is now running.
+local function StartTints(self)
+	if self:IsFeatureRunning(FEATURE) then
+		return false
+	end
+	self:StartFeature(FEATURE, SetupTints)
+	if not self:IsFeatureRunning(FEATURE) then
+		return false
+	end
+	AddWaiters()
+	return true
+end
+
+-- Start or stop the tinting to match the option, without a reload. A window
+-- already open is painted at once.
+function Module:ApplyEnable()
+	if IsActive() then
+		if StartTints(self) then
+			RefreshVisibleItems()
+		end
+	elseif self:StopFeature(FEATURE) then
+		StopTints(self)
 	end
 end
 
 function Module:OnEnable()
-	if not IsActive() or self.setupDone then
-		return
+	if IsActive() then
+		StartTints(self)
 	end
-	self.setupDone = true
-
-	-- Merchant + Buyback live in base FrameXML, so hook straight away.
-	hooksecurefunc("MerchantFrame_UpdateMerchantInfo", UpdateMerchantInfo)
-	hooksecurefunc("MerchantFrame_UpdateBuybackInfo", UpdateBuybackInfo)
-
-	-- The AH and Guild Bank are load-on-demand, hook now if present, else wait.
-	K.OnAddOnLoaded("Blizzard_AuctionHouseUI", function()
-		Module:HookAuctionHouse()
-	end)
-	K.OnAddOnLoaded("Blizzard_GuildBankUI", function()
-		Module:HookGuildBank()
-	end)
-
 end

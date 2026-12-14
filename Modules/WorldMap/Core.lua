@@ -217,6 +217,9 @@ function Module:OnEnable()
 	if not map then
 		return
 	end
+	-- The parts below that switch live (reveal, zone levels, travel pins) only
+	-- do so once this is set.
+	self.mapTweaks = true
 	scale = C.WorldMap.Scale or 0.9
 
 	if C.WorldMap.SmallerMap then
@@ -268,12 +271,12 @@ function Module:OnEnable()
 	end
 
 	-- Level range under the hovered zone on a continent map (ZoneLevels.lua).
-	if self.SetupZoneLevels then
-		self:SetupZoneLevels()
+	if self.ApplyZoneLevels then
+		self:ApplyZoneLevels()
 	end
 
 	-- Flight masters, entrances and transports on the map (TravelPins.lua).
-	if self.SetupTravelPins then
-		self:SetupTravelPins()
+	if self.ApplyTravelPins then
+		self:ApplyTravelPins()
 	end
 end

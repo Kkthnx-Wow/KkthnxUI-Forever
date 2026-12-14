@@ -127,10 +127,8 @@ end
 -- same effect by re-reading enchants on every aura update.
 local RECHECK_TRIES = 10
 local recheckLeft = 0
-local recheckPending = false
 
 local function Recheck()
-	recheckPending = false
 	Module:UpdateWeaponEnchants()
 end
 
@@ -139,12 +137,11 @@ local function ScheduleRecheck(untimed)
 		recheckLeft = RECHECK_TRIES
 		return
 	end
-	if recheckPending or recheckLeft <= 0 then
+	if K.IsCoalescePending("WeaponEnchant.Recheck") or recheckLeft <= 0 then
 		return
 	end
 	recheckLeft = recheckLeft - 1
-	recheckPending = true
-	C_Timer.After(1, Recheck)
+	K.Coalesce("WeaponEnchant.Recheck", 1, Recheck)
 end
 
 local function ArmExpiry(soonest)

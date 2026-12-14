@@ -440,14 +440,8 @@ function Module:UpdateSendButton()
 end
 
 -- Coalesce a burst of window and bag events into one update next frame.
-local queued = false
 function Module:QueueSendUpdate()
-	if queued then
-		return
-	end
-	queued = true
-	C_Timer.After(0, function()
-		queued = false
+	K.Coalesce("Bags.SendUpdate", 0, function()
 		Module:UpdateSendButton()
 	end)
 end

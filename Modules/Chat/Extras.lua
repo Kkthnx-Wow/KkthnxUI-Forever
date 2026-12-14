@@ -43,7 +43,6 @@ local strupper = string.upper
 local tremove = table.remove
 local tonumber = tonumber
 local CreateFrame = CreateFrame
-local C_Timer = C_Timer
 local hooksecurefunc = hooksecurefunc
 local UnitGUID = UnitGUID
 local UnitLevel = UnitLevel
@@ -307,16 +306,8 @@ local function ApplyColors()
 	end)
 end
 
-local applyQueued = false
 local function QueueApply()
-	if applyQueued then
-		return
-	end
-	applyQueued = true
-	C_Timer.After(1, function()
-		applyQueued = false
-		ApplyColors()
-	end)
+	K.Coalesce("Chat.ApplyColors", 1, ApplyColors)
 end
 
 local function OnColorEvent(_, event, chatType, r, g, b)
@@ -426,12 +417,6 @@ local function ReadFriends()
 	end
 end
 
-local guildQueued = false
-local function ReadGuildQueued()
-	guildQueued = false
-	ReadGuild()
-end
-
 local function OnLevelEvent(_, event, unit)
 	if event == "PLAYER_LEVEL_UP" then
 		-- The new level is in the event. UnitLevel can still give the old one here.
@@ -439,10 +424,7 @@ local function OnLevelEvent(_, event, unit)
 	elseif event == "GUILD_ROSTER_UPDATE" then
 		-- Roster updates come in bursts and a big guild is a long walk, so a burst
 		-- is read once.
-		if not guildQueued then
-			guildQueued = true
-			C_Timer.After(2, ReadGuildQueued)
-		end
+		K.Coalesce("Chat.ReadGuild", 2, ReadGuild)
 	elseif event == "FRIENDLIST_UPDATE" then
 		ReadFriends()
 	elseif event == "PLAYER_TARGET_CHANGED" then

@@ -499,7 +499,15 @@ end
 -- Placed against UIParent, never anchored to the dialog: popup frames are
 -- reused, and an anchored button would follow the next popup (an invite, a
 -- summons) shown in the same frame. The dialog's position is only read here.
-local hookedDialogs = setmetatable({}, { __mode = "k" })
+
+-- When the death popup closes (release, resurrection), move to the spot that
+-- does not depend on it. The frame is reused by other popups, so this only acts
+-- while the button is up.
+local function OnDialogHide()
+	if Module.deathButton and Module.deathButton:IsShown() then
+		Module:PlaceDeathButton()
+	end
+end
 
 local function DialogBottom(dialog)
 	if type(dialog) ~= "table" or not (dialog.IsShown and dialog:IsShown()) then
@@ -532,15 +540,10 @@ function Module:PlaceDeathButton()
 	local bottom = DialogBottom(dialog)
 	if bottom then
 		button:SetPoint("TOP", UIParent, "BOTTOM", 0, bottom - 6)
-		-- When the death popup closes (release, resurrection), move to the spot
-		-- that does not depend on it. A plain hook: the popup is not protected.
-		if not hookedDialogs[dialog] and dialog.HookScript then
-			hookedDialogs[dialog] = true
-			dialog:HookScript("OnHide", function()
-				if Module.deathButton and Module.deathButton:IsShown() then
-					Module:PlaceDeathButton()
-				end
-			end)
+		-- A plain hook: the popup is not protected. Made from an event, outside
+		-- the feature, so turning the log off leaves it on; it does nothing then.
+		if dialog.HookScript and not self:IsHooked(dialog, "OnHide") then
+			self:HookScript(dialog, "OnHide", OnDialogHide)
 		end
 	else
 		button:SetPoint("TOP", UIParent, "TOP", 0, -170)

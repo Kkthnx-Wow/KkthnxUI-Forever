@@ -56,10 +56,29 @@ local function Update()
 	end
 end
 
+-- Runs as a live feature. The label is built once; turning the option off
+-- switches the hook and event off and StopTradeInfo blanks the label.
 function Module:SetupTradeInfo()
-	if label or not TradeFrame or not TradeFrameRecipientNameText then
+	if not TradeFrame or not TradeFrameRecipientNameText then
 		return
 	end
+	if not label then
+		self:BuildTradeInfo()
+	end
+	self:HookScript(TradeFrame, "OnShow", Update)
+	self:RegisterEvent("TRADE_SHOW", Update)
+	if TradeFrame:IsShown() then
+		Update()
+	end
+end
+
+function Module:StopTradeInfo()
+	if label then
+		label:SetText("")
+	end
+end
+
+function Module:BuildTradeInfo()
 	-- Our own frame, high enough to sit over the window's title art the way the
 	-- name it labels does. Nothing is written onto the trade window itself.
 	local holder = CreateFrame("Frame", nil, TradeFrame)
@@ -68,9 +87,6 @@ function Module:SetupTradeInfo()
 	label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	label:SetPoint("TOPLEFT", TradeFrameRecipientNameText, "BOTTOMLEFT", 0, -4)
 	label:SetJustifyH("LEFT")
-
-	TradeFrame:HookScript("OnShow", Update)
-	self:RegisterEvent("TRADE_SHOW", Update)
 end
 
 -- Exposed for testing. Shows the label for any unit without opening a trade.

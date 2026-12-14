@@ -56,7 +56,6 @@ local lastSent = {}
 local replyTimers = {}
 local announced -- the newest version already announced, parsed
 local pending = {}
-local retryQueued = false
 
 -- ---------------------------------------------------------------------------
 -- Version comparison
@@ -125,13 +124,9 @@ end
 local function Queue(channel)
 	pending[channel] = true
 	Module:RegisterEvent("PLAYER_REGEN_ENABLED", "FlushPending")
-	if not retryQueued then
-		retryQueued = true
-		C_Timer.After(RETRY, function()
-			retryQueued = false
-			Module:FlushPending()
-		end)
-	end
+	K.Coalesce("VersionCheck.Retry", RETRY, function()
+		Module:FlushPending()
+	end)
 end
 
 local function Send(channel)

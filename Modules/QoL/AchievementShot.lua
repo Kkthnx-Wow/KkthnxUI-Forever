@@ -13,15 +13,11 @@ local Module = K:GetModule("QoL")
 
 local DELAY = 1.2
 
-local queued
-
 local function OnAchievement(_, _, _, alreadyEarned)
-	if alreadyEarned or queued then
+	if alreadyEarned then
 		return
 	end
-	queued = true
-	C_Timer.After(DELAY, function()
-		queued = nil
+	K.Coalesce("AchievementShot", DELAY, function()
 		-- Turned off live during the delay, so no picture.
 		if Module:IsFeatureRunning("AchievementShot") then
 			Screenshot()

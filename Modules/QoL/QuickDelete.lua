@@ -16,11 +16,10 @@
 		click on Yes.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K = KkthnxUI[1]
 
 local Module = K:GetModule("QoL")
 
-local hooksecurefunc = hooksecurefunc
 local StaticPopup_FindVisible = StaticPopup_FindVisible
 
 -- The two dialogs that ask for the typed word. Their gamepad versions are
@@ -31,7 +30,7 @@ local TYPED = {
 }
 
 local function OnPopupShown(which)
-	if not TYPED[which] or not C.QoL.QuickDelete then
+	if not TYPED[which] then
 		return
 	end
 	local dialog = StaticPopup_FindVisible(which)
@@ -45,12 +44,10 @@ local function OnPopupShown(which)
 	end
 end
 
+-- Runs as a live feature: StopFeature switches the hook off and a later start
+-- switches it back on.
 function Module:SetupQuickDelete()
-	if self.quickDeleteHooked then
-		return
-	end
-	self.quickDeleteHooked = true
 	-- A post hook. StaticPopup_Show has already built and shown the dialog by
 	-- the time this runs, and nothing it returns or does is changed.
-	hooksecurefunc("StaticPopup_Show", OnPopupShown)
+	self:SecureHook("StaticPopup_Show", OnPopupShown)
 end

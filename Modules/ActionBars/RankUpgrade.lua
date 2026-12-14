@@ -15,7 +15,6 @@ local Module = K:GetModule("ActionBars")
 
 local C_Spell = C_Spell
 local C_SpellBook = C_SpellBook
-local C_Timer = C_Timer
 local ClearCursor = ClearCursor
 local GetActionInfo = GetActionInfo
 local GetCursorInfo = GetCursorInfo
@@ -34,7 +33,6 @@ local MAX_RETRIES = 3
 
 -- New spell IDs waiting for a safe moment, mapped to how often we retried.
 local pending = {}
-local retryQueued = false
 
 local function RankOf(spellID)
 	local subtext = C_Spell.GetSpellSubtext(spellID)
@@ -94,12 +92,7 @@ local function UpgradeSlots(newID)
 end
 
 local function QueueRetry()
-	if retryQueued then
-		return
-	end
-	retryQueued = true
-	C_Timer.After(1, function()
-		retryQueued = false
+	K.Coalesce("RankUpgrade.Retry", 1, function()
 		Module:ProcessRankUpgrades()
 	end)
 end

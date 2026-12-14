@@ -22,7 +22,6 @@ local _G = _G
 local pcall = pcall
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
-local C_Timer_After = C_Timer.After
 local GetItemButtonIconTexture = GetItemButtonIconTexture
 local GetInventoryItemCount = GetInventoryItemCount
 local band = bit.band
@@ -270,16 +269,8 @@ end
 
 -- Coalesces bursts (every item pickup fires OnExpandChanged) into one re-layout
 -- that runs after Blizzard's own Layout has finished.
-local relayoutQueued
 local function QueueRelayout()
-	if relayoutQueued then
-		return
-	end
-	relayoutQueued = true
-	C_Timer_After(0, function()
-		relayoutQueued = false
-		RelayoutNow()
-	end)
+	K.Coalesce("BagBar.Relayout", 0, RelayoutNow)
 end
 
 local function Skin(btn, name)

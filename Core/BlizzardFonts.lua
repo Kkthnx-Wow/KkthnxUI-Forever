@@ -24,7 +24,6 @@ local _G = _G
 local gsub = string.gsub
 local lower = string.lower
 local next = next
-local C_Timer = C_Timer
 local pcall = pcall
 local setmetatable = setmetatable
 local type = type
@@ -33,7 +32,6 @@ local done = setmetatable({}, { __mode = "k" }) -- font objects already swapped
 -- Tables already found not to be fonts, so later scans skip them too.
 local notFont = setmetatable({}, { __mode = "k" })
 local face -- the font file to use, nil when there is nothing to do
-local pending = false
 
 -- Font paths compare without case, and with either slash.
 local function Path(file)
@@ -81,7 +79,6 @@ end
 -- One pass over the globals, swapping every standard-face font not seen yet.
 -- Returns how many fonts it looked at, for the test.
 local function Scan()
-	pending = false
 	if not face then
 		return 0
 	end
@@ -99,9 +96,8 @@ K.ScanBlizzardFonts = Scan
 
 -- Blizzard addons arrive in bursts, so one scan on the next frame covers them all.
 local function OnAddonLoaded(_, _, name)
-	if face and not pending and type(name) == "string" and name:find("^Blizzard_") then
-		pending = true
-		C_Timer.After(0, Scan)
+	if face and type(name) == "string" and name:find("^Blizzard_") then
+		K.Coalesce("BlizzardFonts.Scan", 0, Scan)
 	end
 end
 

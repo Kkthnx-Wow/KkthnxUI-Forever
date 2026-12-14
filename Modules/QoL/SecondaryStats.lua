@@ -46,7 +46,6 @@ local FIRST_SCHOOL, LAST_SCHOOL = 2, 7
 local DELAY = 0.2
 
 local frame
-local queued
 local shown
 local values = {}
 
@@ -183,16 +182,12 @@ local function Render()
 end
 
 local function Refresh()
-	queued = nil
 	Collect()
 	Render()
 end
 
 local function Queue()
-	if not queued then
-		queued = true
-		C_Timer.After(DELAY, Refresh)
-	end
+	K.Coalesce("SecondaryStats.Refresh", DELAY, Refresh)
 end
 
 function Module:RestyleStats()

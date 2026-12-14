@@ -28,7 +28,6 @@ local CreateFrame = CreateFrame
 local GetCVar = GetCVar
 local SetCVar = SetCVar
 local InCombatLockdown = InCombatLockdown
-local C_Timer = C_Timer
 local pcall = pcall
 local pairs = pairs
 local tonumber = tonumber
@@ -51,7 +50,6 @@ local OTHER_KEEPERS = { "ForeverLootSparkles" }
 
 local watcher
 local writing = false
-local recheckQueued = false
 local shownThisSession = false
 
 local function OtherKeeperLoaded()
@@ -99,14 +97,7 @@ end
 
 -- A preset change writes several settings in a row. Look again once it settles.
 local function QueueRecheck()
-	if recheckQueued then
-		return
-	end
-	recheckQueued = true
-	C_Timer.After(1, function()
-		recheckQueued = false
-		Apply()
-	end)
+	K.Coalesce("LootSparkle.Recheck", 1, Apply)
 end
 
 local function OnEvent(_, event, name)

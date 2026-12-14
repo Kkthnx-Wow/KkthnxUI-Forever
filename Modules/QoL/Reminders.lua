@@ -62,7 +62,6 @@ local UnitOnTaxi = UnitOnTaxi
 local GetInventoryItemID = GetInventoryItemID
 local C_ClassTalents = C_ClassTalents
 local GetPetHappiness = C_PetInfo and C_PetInfo.GetPetHappiness
-local C_Timer_After = C_Timer.After
 local C_PaperDollInfo = C_PaperDollInfo
 local C_Spell = C_Spell
 local C_SpellBook = C_SpellBook
@@ -919,21 +918,14 @@ local function Refresh()
 end
 
 -- Aura and bag events come in bursts, so one refresh covers a whole burst.
-local queued = false
-local function RunQueued()
-	queued = false
-	Refresh()
-end
-
 -- Refresh does nothing in combat and PLAYER_REGEN_ENABLED queues one after, so
 -- pet health and aura ticks in a fight start no timers. Group changes wait a
 -- little longer: a raid's auras and ranges change all the time out of combat.
 local function QueueRefresh(delay)
-	if queued or InCombatLockdown() then
+	if InCombatLockdown() then
 		return
 	end
-	queued = true
-	C_Timer_After(type(delay) == "number" and delay or REFRESH_DELAY, RunQueued)
+	K.Coalesce("Reminders.Refresh", type(delay) == "number" and delay or REFRESH_DELAY, Refresh)
 end
 
 local function QueueGroupRefresh()

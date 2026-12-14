@@ -118,8 +118,6 @@ local function OnAccepted(_, _, questID)
 	Say(format(L["Accepted: %s"], Title(questID)))
 end
 
-local queued
-
 -- quest id -> { [objective index] = count fulfilled }, what was last seen.
 local progress = {}
 
@@ -155,7 +153,6 @@ local function CheckObjectives(questID, settled)
 end
 
 local function Scan()
-	queued = nil
 	local settled = GetTime() - startTime > SETTLE_TIME
 	local wantProgress = C.QoL.QuestProgress and C.QoL.QuestProgress ~= "OFF"
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
@@ -176,10 +173,7 @@ end
 
 -- The log event comes in bursts, so one look a moment after it settles is enough.
 local function OnLogChanged()
-	if not queued then
-		queued = true
-		C_Timer.After(0.5, Scan)
-	end
+	K.Coalesce("QuestAnnounce.Scan", 0.5, Scan)
 end
 
 function Module:SetupQuestAnnounce()

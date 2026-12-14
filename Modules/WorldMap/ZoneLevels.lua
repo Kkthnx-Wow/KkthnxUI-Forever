@@ -30,7 +30,6 @@ local _G = _G
 local C_Map = C_Map
 local UnitLevel = UnitLevel
 local format = string.format
-local hooksecurefunc = hooksecurefunc
 local pairs = pairs
 
 -- uiMapID = { min, max }
@@ -120,15 +119,18 @@ local function IsContinentShown()
 	return info and Enum.UIMapType and info.mapType == Enum.UIMapType.Continent
 end
 
-function Module:SetupZoneLevels()
-	if not C.WorldMap.ZoneLevels or self.zoneLevelsHooked then
-		return
+-- The area label and our line under it, built once and kept, so switching the
+-- option off and on again reuses them.
+local label, line
+
+local function BuildLine()
+	if line then
+		return true
 	end
 	local map = _G.WorldMapFrame
 	if not (map and map.dataProviders) then
-		return
+		return false
 	end
-	local label
 	for provider in pairs(map.dataProviders) do
 		if provider.Label and provider.Label.Name and provider.Label.Description then
 			label = provider.Label
@@ -136,33 +138,64 @@ function Module:SetupZoneLevels()
 		end
 	end
 	if not label then
-		return
+		return false
 	end
-	self.zoneLevelsHooked = true
-
-	local line = label:CreateFontString(nil, "OVERLAY")
+	line = label:CreateFontString(nil, "OVERLAY")
 	line:SetFontObject(label.Description:GetFontObject() or _G.GameFontNormal)
 	line:SetPoint("TOP", label.Description, "BOTTOM", 0, -2)
 	line:Hide()
+	return true
+end
 
-	-- The name text only changes when the hovered area does, so this runs once
-	-- per new zone, not every frame.
-	hooksecurefunc(label.Name, "SetText", function(_, name)
-		local mapID = name and name ~= "" and IsContinentShown() and ZoneByName(name)
-		local range = mapID and LEVELS[mapID]
-		if not range then
-			line:Hide()
-			return
+-- The name text only changes when the hovered area does, so this runs once
+-- per new zone, not every frame.
+local function OnNameSet(_, name)
+	local mapID = name and name ~= "" and IsContinentShown() and ZoneByName(name)
+	local range = mapID and LEVELS[mapID]
+	if not range then
+		line:Hide()
+		return
+	end
+	-- The game already shows its own range when it has one.
+	local low, high = C_Map.GetMapLevels(mapID)
+	if low and high and low > 0 and high > 0 then
+		line:Hide()
+		return
+	end
+	local color = RangeColor(range[1], range[2])
+	line:SetTextColor(color.r or color[1], color.g or color[2], color.b or color[3])
+	line:SetText(format("%s %d-%d", _G.LEVEL or "Level", range[1], range[2]))
+	line:Show()
+end
+
+-- Runs as a live feature: StopFeature switches the hook off.
+function Module:SetupZoneLevels()
+	if not BuildLine() then
+		return
+	end
+	self:SecureHook(label.Name, "SetText", OnNameSet)
+	-- Switched on while a zone is already hovered: label it now.
+	if label:IsShown() then
+		OnNameSet(label.Name, label.Name:GetText())
+	end
+end
+
+-- Match the feature to C.WorldMap.ZoneLevels, at load and from the options
+-- window. Does nothing while the map tweaks are off.
+function Module:ApplyZoneLevels()
+	if not self.mapTweaks then
+		return
+	end
+	if C.WorldMap.ZoneLevels then
+		self:StartFeature("ZoneLevels", self.SetupZoneLevels)
+		-- No label to hook yet: leave it stopped so a later apply tries again.
+		if not line then
+			self:StopFeature("ZoneLevels")
 		end
-		-- The game already shows its own range when it has one.
-		local low, high = C_Map.GetMapLevels(mapID)
-		if low and high and low > 0 and high > 0 then
+	else
+		self:StopFeature("ZoneLevels")
+		if line then
 			line:Hide()
-			return
 		end
-		local color = RangeColor(range[1], range[2])
-		line:SetTextColor(color.r or color[1], color.g or color[2], color.b or color[3])
-		line:SetText(format("%s %d-%d", _G.LEVEL or "Level", range[1], range[2]))
-		line:Show()
-	end)
+	end
 end

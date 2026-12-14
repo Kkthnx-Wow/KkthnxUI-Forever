@@ -1064,12 +1064,7 @@ end
 -- slot button never points at a slot that just filled. AcquireSlot defers what
 -- would need a new button to the end of combat.
 function Module:MarkDirty()
-	if self.dirty then
-		return
-	end
-	self.dirty = true
-	C_Timer.After(0, function()
-		self.dirty = false
+	K.Coalesce("Bags.Refresh", 0, function()
 		self:UpdateAll()
 	end)
 end
@@ -1180,7 +1175,7 @@ end
 
 function Module:BagsSettled()
 	-- A full relayout already queued covers this change too.
-	if self.dirty or not next(changedBags) then
+	if K.IsCoalescePending("Bags.Refresh") or not next(changedBags) then
 		wipe(changedBags)
 		self:MarkDirty()
 		return
@@ -1608,7 +1603,7 @@ function Module:HookBlizzard()
 		end
 	end
 	watcher:SetScript("OnEvent", function()
-		C_Timer.After(0, Reread)
+		K.Coalesce("Bags.Reread", 0, Reread)
 	end)
 
 	-- Escape closes our window itself, so with Blizzard's bags already closed it

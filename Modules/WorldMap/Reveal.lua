@@ -176,6 +176,9 @@ local function DrawReveal(pin)
 	HideFrom(tiles, used + 1)
 end
 
+-- The map's own title bar checkbox, once built.
+local revealCheck
+
 -- The pins are created when the map first draws, so hooking may need a retry on
 -- the first show. Runs once successfully.
 --
@@ -198,8 +201,38 @@ local function HookPins()
 	end
 end
 
+-- Draw or clear our own tiles for the current settings, Reveal and RevealDim.
+-- Takes the hook the first time reveal goes on. Blizzard's refresh is not called.
+local function ApplyReveal()
+	local on = C.WorldMap.Reveal and true or false
+	if revealCheck then
+		revealCheck:SetChecked(on)
+	end
+	if on then
+		HookPins()
+	end
+	for pin in pairs(tilesByPin) do
+		DrawReveal(pin)
+	end
+	if on and WorldMapFrame.EnumeratePinsByTemplate then
+		for pin in WorldMapFrame:EnumeratePinsByTemplate("MapExplorationPinTemplate") do
+			if not tilesByPin[pin] then
+				DrawReveal(pin)
+			end
+		end
+	end
+end
+
+-- For the options window, after it changed Reveal or RevealDim. Does nothing
+-- until SetupReveal has run, which needs the map tweaks on.
+function Module:ApplyReveal()
+	if revealCheck then
+		ApplyReveal()
+	end
+end
+
 function Module:SetupReveal()
-	if not Module.RawMapData then
+	if not Module.RawMapData or revealCheck then
 		return
 	end
 
@@ -244,25 +277,10 @@ function Module:SetupReveal()
 	-- Quick toggle. Flip the saved setting and show or hide what is already drawn,
 	-- so it applies instantly without waiting for the next map redraw.
 	check:SetScript("OnClick", function(self)
-		local on = self:GetChecked() and true or false
 		-- Through SetConfig so the choice lands in the saved profile, not only the
 		-- live table, which is rebuilt from the profile on every reload.
-		K:SetConfig({ "WorldMap", "Reveal" }, on)
-		-- Take the hook the first time it goes on, then draw or clear our own
-		-- tiles on the pins already there. Blizzard's refresh is not called.
-		if on then
-			HookPins()
-		end
-		for pin in pairs(tilesByPin) do
-			DrawReveal(pin)
-		end
-		if on and WorldMapFrame.EnumeratePinsByTemplate then
-			for pin in WorldMapFrame:EnumeratePinsByTemplate("MapExplorationPinTemplate") do
-				if not tilesByPin[pin] then
-					DrawReveal(pin)
-				end
-			end
-		end
+		K:SetConfig({ "WorldMap", "Reveal" }, self:GetChecked() and true or false)
+		ApplyReveal()
 	end)
 
 	check:SetScript("OnEnter", function(self)
@@ -274,6 +292,8 @@ function Module:SetupReveal()
 	check:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
+
+	revealCheck = check
 
 	HookPins()
 	WorldMapFrame:HookScript("OnShow", HookPins)

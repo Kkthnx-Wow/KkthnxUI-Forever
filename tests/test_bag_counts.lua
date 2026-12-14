@@ -47,10 +47,11 @@ local function window()
 end
 
 local function settle()
-	Bags.dirty = true -- skips the work, only clears the changed bags
+	-- A queued refresh skips the work, only clears the changed bags.
+	K.Coalesce("Bags.Refresh", 0, function() end)
 	Bags.MarkDirty = function() end
 	Bags:BagsSettled()
-	Bags.dirty = false
+	K.CancelCoalesce("Bags.Refresh")
 end
 
 put(0, 1, 2589, 5)

@@ -67,12 +67,10 @@ local styledItems = setmetatable({}, { __mode = "k" })
 -- Hooks only record what they were handed. One timer applies it after the pass.
 local pendingBars = {}
 local pendingItems = {}
-local flushQueued = false
 
 local StyleItemButton
 
 local function Flush()
-	flushQueued = false
 	for bar in pairs(pendingBars) do
 		pendingBars[bar] = nil
 		ReskinBar(bar)
@@ -84,10 +82,7 @@ local function Flush()
 end
 
 local function QueueFlush()
-	if not flushQueued then
-		flushQueued = true
-		C_Timer_After(0, Flush)
-	end
+	K.Coalesce("ObjectiveTracker.Flush", 0, Flush)
 end
 
 -- ---------------------------------------------------------------------------

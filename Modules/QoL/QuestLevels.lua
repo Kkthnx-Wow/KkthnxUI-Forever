@@ -14,17 +14,24 @@
 		the title's own colour. These windows are parchment, where every
 		difficulty colour is too faint to read. Every change is a post hook on
 		text the game has just set, so nothing it does or reads is altered.
+
+		Switches on and off without a reload. Titles already prefixed keep the
+		prefix until the window draws them again.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K = KkthnxUI[1]
 
 local Module = K:GetModule("QoL")
 
 local _G = _G
 local format = string.format
-local hooksecurefunc = hooksecurefunc
+local setmetatable = setmetatable
 
 local C_QuestLog = C_QuestLog
+
+-- Text each title had after the prefix went on, kept here rather than on
+-- Blizzard's buttons.
+local prefixed = setmetatable({}, { __mode = "k" })
 
 -- "[12] " or "[12+] ".
 local function Prefix(questID, level)
@@ -43,6 +50,10 @@ end
 -- ---------------------------------------------------------------------------
 
 local function OnGossipButton(_, button, elementData)
+	-- The callback cannot be taken off, so it checks the feature instead.
+	if not Module:IsFeatureRunning("QuestLevels") then
+		return
+	end
 	local info = elementData and elementData.info
 	if not info or not info.questID or not (elementData.availableQuestButton or elementData.activeQuestButton) then
 		return
@@ -56,12 +67,18 @@ local function OnGossipButton(_, button, elementData)
 	end
 end
 
+local gossipHooked = false
+
 local function HookGossip()
+	if gossipHooked then
+		return
+	end
 	local gossip = _G.GossipFrame
 	local scrollBox = gossip and gossip.GreetingPanel and gossip.GreetingPanel.ScrollBox
 	if not scrollBox or not scrollBox.RegisterCallback or not ScrollBoxListMixin then
 		return
 	end
+	gossipHooked = true
 	scrollBox:RegisterCallback(ScrollBoxListMixin.Event.OnInitializedFrame, OnGossipButton, Module)
 end
 
@@ -87,9 +104,9 @@ local function OnGreetingShow()
 		local text = button:GetText()
 		-- The panel can be refreshed in place, so a title already carrying the
 		-- prefix is left as it is.
-		if prefix and text and text ~= button.__kkuiLevelText then
+		if prefix and text and text ~= prefixed[button] then
 			button:SetText(prefix .. text)
-			button.__kkuiLevelText = button:GetText()
+			prefixed[button] = button:GetText()
 		end
 	end
 end
@@ -112,30 +129,28 @@ local function OnShowTitle()
 	end
 	local prefix = questID and questID > 0 and Prefix(questID)
 	local text = header:GetText()
-	if prefix and text and text ~= header.__kkuiLevelText then
+	if prefix and text and text ~= prefixed[header] then
 		header:SetText(prefix .. text)
-		header.__kkuiLevelText = header:GetText()
+		prefixed[header] = header:GetText()
 	end
 end
 
+-- Runs as a live feature: StopFeature switches the hooks off and a later start
+-- switches them back on.
 function Module:SetupQuestLevels()
-	if self.questLevelsHooked or not C.QoL.QuestLevels then
-		return
-	end
-	self.questLevelsHooked = true
 	HookGossip()
 	-- The panel's XML OnShow holds the function itself, so the script is hooked
 	-- for that path and the global for the refresh the quest frame calls by name.
 	local greeting = _G.QuestFrameGreetingPanel
 	if greeting then
-		greeting:HookScript("OnShow", OnGreetingShow)
+		self:HookScript(greeting, "OnShow", OnGreetingShow)
 	end
 	if _G.QuestFrameGreetingPanel_OnShow then
-		hooksecurefunc("QuestFrameGreetingPanel_OnShow", OnGreetingShow)
+		self:SecureHook("QuestFrameGreetingPanel_OnShow", OnGreetingShow)
 	end
 	-- The title is drawn from a layout table that holds QuestInfo_ShowTitle
 	-- itself, so the hook goes on the call that runs the whole layout.
 	if _G.QuestInfo_Display then
-		hooksecurefunc("QuestInfo_Display", OnShowTitle)
+		self:SecureHook("QuestInfo_Display", OnShowTitle)
 	end
 end

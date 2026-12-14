@@ -596,8 +596,11 @@ end
 -- after the burst settles, refreshes the plates once.
 local questWatcher
 local RefreshQuestPlates
-local questRefreshQueued
 local QUEST_REFRESH_DELAY = 0.3
+
+local function QueueQuestRefresh()
+	K.Coalesce("Nameplates.QuestRefresh", QUEST_REFRESH_DELAY, RefreshQuestPlates)
+end
 
 local function EnsureQuestWatcher()
 	if questWatcher then
@@ -611,9 +614,8 @@ local function EnsureQuestWatcher()
 	questWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	questWatcher:SetScript("OnEvent", function(_, event)
 		BumpQuestEpoch()
-		if event ~= "PLAYER_ENTERING_WORLD" and not questRefreshQueued then
-			questRefreshQueued = true
-			C_Timer.After(QUEST_REFRESH_DELAY, RefreshQuestPlates)
+		if event ~= "PLAYER_ENTERING_WORLD" then
+			QueueQuestRefresh()
 		end
 	end)
 end
@@ -625,10 +627,7 @@ Questie.OnUpdate(function()
 		return
 	end
 	BumpQuestEpoch()
-	if not questRefreshQueued then
-		questRefreshQueued = true
-		C_Timer.After(QUEST_REFRESH_DELAY, RefreshQuestPlates)
-	end
+	QueueQuestRefresh()
 end)
 
 local function CachedQuestProgress(unit, force)
@@ -1108,7 +1107,6 @@ local function RefreshQuestPlatesNow()
 end
 
 function RefreshQuestPlates()
-	questRefreshQueued = nil
 	local run = Module.ProfileRun
 	if run then
 		run("quest refresh (all plates)", RefreshQuestPlatesNow)
@@ -1121,6 +1119,7 @@ end
 -- answers are dropped and the shown plates read again.
 function Module:RefreshQuestOptions()
 	BumpQuestEpoch()
+	K.CancelCoalesce("Nameplates.QuestRefresh")
 	RefreshQuestPlates()
 end
 

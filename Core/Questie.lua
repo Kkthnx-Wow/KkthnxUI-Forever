@@ -28,7 +28,6 @@ local strsplit = strsplit
 local tinsert = table.insert
 local ipairs = ipairs
 local CreateFrame = CreateFrame
-local C_Timer_After = C_Timer.After
 
 local IsSecret = K.IsSecret
 
@@ -37,7 +36,6 @@ K.Questie = Bridge
 
 local ready = false
 local listeners = {}
-local notifyQueued = false
 
 -- The public API table, only once the addon says its data is valid.
 local function API()
@@ -86,17 +84,13 @@ function Bridge.OnUpdate(callback)
 end
 
 local function Notify()
-	notifyQueued = false
 	for _, callback in ipairs(listeners) do
 		callback()
 	end
 end
 
 local function QueueNotify()
-	if not notifyQueued then
-		notifyQueued = true
-		C_Timer_After(0.2, Notify)
-	end
+	K.Coalesce("Questie.Notify", 0.2, Notify)
 end
 
 -- Our nameplate marker uses the helper's icons only when our plates and our
@@ -142,6 +136,7 @@ local function OnReady()
 	if api and api.RegisterForQuestUpdates then
 		api.RegisterForQuestUpdates(QueueNotify)
 	end
+	K.CancelCoalesce("Questie.Notify")
 	Notify()
 end
 

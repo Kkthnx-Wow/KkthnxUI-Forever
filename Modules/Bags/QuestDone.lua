@@ -288,7 +288,6 @@ function Module:ShouldFadeQuestDone()
 end
 
 function Module:SetupQuestDone()
-	local retryQueued = false
 	local function Refresh(what)
 		QuestDone.MarkStale(what)
 		if BagsOpen() then
@@ -319,10 +318,8 @@ function Module:SetupQuestDone()
 	-- A sweep that had to wait (combat, the abandon prompt) tries again when the
 	-- bags are open and the reason is gone.
 	local function Retry()
-		if ownedStale and needs.loaded and BagsOpen() and not retryQueued then
-			retryQueued = true
-			C_Timer.After(QuestDone.RETRY, function()
-				retryQueued = false
+		if ownedStale and needs.loaded and BagsOpen() then
+			K.Coalesce("QuestDone.Retry", QuestDone.RETRY, function()
 				if ownedStale and BagsOpen() then
 					Module:MarkDirty()
 				end

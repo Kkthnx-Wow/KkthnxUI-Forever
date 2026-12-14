@@ -46,7 +46,6 @@ local GameTooltip = GameTooltip
 local GetRealZoneText = _G.GetRealZoneText
 local concat = table.concat
 local format = string.format
-local hooksecurefunc = hooksecurefunc
 local ipairs = ipairs
 local math_max = math.max
 local math_min = math.min
@@ -650,7 +649,8 @@ local function AddFilterMenu()
 	end
 	_G.Menu.ModifyMenu("MENU_WORLD_MAP_TRACKING", function(_, root)
 		-- Blizzard's own filter menu still opens in combat, just without ours.
-		if K.MenuBlocked(true) then
+		-- A menu edit cannot be taken back, so with the pins off it adds nothing.
+		if not C.WorldMap.TravelPins or K.MenuBlocked(true) then
 			return
 		end
 		root:CreateDivider()
@@ -667,36 +667,72 @@ local function AddFilterMenu()
 	end)
 end
 
+-- Moves the Cozy Sleeping Bag pin on, a frame later so a quest just handed in
+-- already reads as completed.
+local function QuestChanged()
+	C_Timer.After(0, function()
+		local map = _G.WorldMapFrame
+		if map and map:IsShown() then
+			Refresh()
+		end
+	end)
+end
+
+local menuAdded
+
+-- Runs as a live feature: StopFeature switches the hooks and events off and
+-- StopTravelPins hides what is drawn. The holder and the pin frames are built
+-- once and kept for the next start.
 function Module:SetupTravelPins()
-	if not C.WorldMap.TravelPins or holder then
-		return
-	end
 	local map = _G.WorldMapFrame
 	if not (map and map.GetCanvas and map.GetMapID) then
 		return
 	end
-	local canvas = map:GetCanvas()
-	holder = CreateFrame("Frame", nil, canvas)
-	holder:SetAllPoints(canvas)
-	-- Pin frame levels are absolute and start well above the canvas, so the
-	-- real level is set on every refresh, just over the exploration pin.
-
-	hooksecurefunc(map, "OnMapChanged", Refresh)
-	hooksecurefunc(map, "OnCanvasScaleChanged", Rescale)
-	map:HookScript("OnShow", Refresh)
-	self:RegisterEvent("CONFIRM_XP_LOSS", LearnSpirit)
-	-- Moves the Cozy Sleeping Bag pin on, a frame later so a quest just handed
-	-- in already reads as completed.
-	local function QuestChanged()
-		C_Timer.After(0, function()
-			if map:IsShown() then
-				Refresh()
-			end
-		end)
+	if not holder then
+		local canvas = map:GetCanvas()
+		holder = CreateFrame("Frame", nil, canvas)
+		holder:SetAllPoints(canvas)
+		-- Pin frame levels are absolute and start well above the canvas, so the
+		-- real level is set on every refresh, just over the exploration pin.
 	end
+	holder:Show()
+
+	self:SecureHook(map, "OnMapChanged", Refresh)
+	self:SecureHook(map, "OnCanvasScaleChanged", Rescale)
+	self:HookScript(map, "OnShow", Refresh)
+	self:RegisterEvent("CONFIRM_XP_LOSS", LearnSpirit)
 	self:RegisterEvent("QUEST_ACCEPTED", QuestChanged)
 	self:RegisterEvent("QUEST_TURNED_IN", QuestChanged)
 	self:RegisterEvent("QUEST_REMOVED", QuestChanged)
-	AddFilterMenu()
+	if not menuAdded then
+		menuAdded = true
+		AddFilterMenu()
+	end
 	Refresh()
+end
+
+function Module:StopTravelPins()
+	if not holder then
+		return
+	end
+	-- Refresh hides every pin and keeps none while the option is off.
+	Refresh()
+	holder:Hide()
+end
+
+-- Match the feature to C.WorldMap.TravelPins, at load and from the options
+-- window. Does nothing while the map tweaks are off.
+function Module:ApplyTravelPins()
+	if not self.mapTweaks then
+		return
+	end
+	if C.WorldMap.TravelPins then
+		self:StartFeature("TravelPins", self.SetupTravelPins)
+		-- No map canvas yet: leave it stopped so a later apply tries again.
+		if not holder then
+			self:StopFeature("TravelPins")
+		end
+	elseif self:StopFeature("TravelPins") then
+		self:StopTravelPins()
+	end
 end

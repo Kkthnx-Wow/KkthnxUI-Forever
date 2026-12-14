@@ -882,9 +882,8 @@ local ApplyAppearance
 -- Bursty events (UPDATE_FACTION, quest log churn) coalesce into one end-of-frame
 -- rebuild. A scale change also redoes the text size, one frame later so the
 -- core module has applied the new scale first.
-local queueScheduled, appearanceQueued
+local appearanceQueued
 local function RunQueuedUpdate()
-	queueScheduled = false
 	if appearanceQueued then
 		appearanceQueued = false
 		ApplyAppearance()
@@ -902,11 +901,7 @@ local function QueueBarUpdate(withAppearance)
 	if withAppearance then
 		appearanceQueued = true
 	end
-	if queueScheduled then
-		return
-	end
-	queueScheduled = true
-	C_Timer.After(0, RunQueuedUpdate)
+	K.Coalesce("ExpRep.Update", 0, RunQueuedUpdate)
 end
 
 function ApplyAppearance()

@@ -1643,9 +1643,7 @@ end
 -- old screen puts it where it was. Run a frame later so the pixel size has been
 -- read again for the new scale, and after combat since secure frames hang off
 -- the boxes.
-local replacePending
 local function ReplaceSaved()
-	replacePending = nil
 	if InCombatLockdown() then
 		K.DeferCombat("MoverReplace", ReplaceSaved)
 		return
@@ -1673,9 +1671,6 @@ combat:SetScript("OnEvent", function(_, event)
 			-- The screen changed size, so the grid is drawn again for it.
 			BuildGrid()
 		end
-		if not replacePending then
-			replacePending = true
-			C_Timer.After(0, ReplaceSaved)
-		end
+		K.Coalesce("Movers.Replace", 0, ReplaceSaved)
 	end
 end)

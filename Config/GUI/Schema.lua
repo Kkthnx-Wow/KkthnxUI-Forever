@@ -298,6 +298,24 @@ local function TrailArtOptions(list)
 end
 
 -- Swing bars. Everything but the master switch applies live.
+-- Known collectible tints switch on and off live.
+local function ApplyAlreadyKnown()
+	local m = K:GetModule("AlreadyKnown", true)
+	if m and m.ApplyEnable then
+		m:ApplyEnable()
+	end
+end
+
+-- Live on and off for the world map parts that can stop without a reload.
+local function ToggleWorldMap(method)
+	return function()
+		local m = K:GetModule("WorldMap", true)
+		if m and m[method] then
+			m[method](m)
+		end
+	end
+end
+
 -- The travel pin layers are read when the pins are drawn, so a toggle redraws them.
 local function ApplyTravelPins()
 	local m = K:GetModule("WorldMap", true)
@@ -949,9 +967,9 @@ GUI.schema = {
 				{ text = L["Top Left"], value = "TOPLEFT" },
 				{ text = L["Top Right"], value = "TOPRIGHT" },
 			}, reload = true, dependsOn = { "WorldMap", "Coordinates" } },
-			{ kind = "check", label = L["Map Reveal"], path = { "WorldMap", "Reveal" }, reload = true, dependsOn = { "WorldMap", "Enable" }, tooltip = L["Draw the parts of a zone you have not explored yet. Also toggleable from a checkbox on the map itself."] },
-			{ kind = "check", label = L["Dim Revealed Areas"], path = { "WorldMap", "RevealDim" }, reload = true, dependsOn = { "WorldMap", "Reveal" }, tooltip = L["Shade the revealed areas so the ground you have actually explored still stands out."] },
-			{ kind = "check", label = L["Travel Pins"], path = { "WorldMap", "TravelPins" }, since = "1.1.4", reload = true, dependsOn = { "WorldMap", "Enable" }, tooltip = L["Flight masters of your faction, dungeon and raid entrances, and boats and zeppelins on the world map. Click a pin to set a waypoint. Each kind also has a switch in the map's filter menu."] },
+			{ kind = "check", label = L["Map Reveal"], path = { "WorldMap", "Reveal" }, apply = ToggleWorldMap("ApplyReveal"), dependsOn = { "WorldMap", "Enable" }, tooltip = L["Draw the parts of a zone you have not explored yet. Also toggleable from a checkbox on the map itself."] },
+			{ kind = "check", label = L["Dim Revealed Areas"], path = { "WorldMap", "RevealDim" }, apply = ToggleWorldMap("ApplyReveal"), dependsOn = { "WorldMap", "Reveal" }, tooltip = L["Shade the revealed areas so the ground you have actually explored still stands out."] },
+			{ kind = "check", label = L["Travel Pins"], path = { "WorldMap", "TravelPins" }, since = "1.1.4", apply = ToggleWorldMap("ApplyTravelPins"), dependsOn = { "WorldMap", "Enable" }, tooltip = L["Flight masters of your faction, dungeon and raid entrances, and boats and zeppelins on the world map. Click a pin to set a waypoint. Each kind also has a switch in the map's filter menu."] },
 			{ kind = "check", label = L["Flight Masters"], path = { "WorldMap", "TravelFlight" }, since = "1.1.4", dependsOn = { "WorldMap", "TravelPins" }, apply = ApplyTravelPins },
 			{ kind = "check", label = L["Dungeon Entrances"], path = { "WorldMap", "TravelDungeon" }, since = "1.1.4", dependsOn = { "WorldMap", "TravelPins" }, apply = ApplyTravelPins },
 			{ kind = "check", label = L["Raid Entrances"], path = { "WorldMap", "TravelRaid" }, since = "1.1.4", dependsOn = { "WorldMap", "TravelPins" }, apply = ApplyTravelPins },
@@ -961,7 +979,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Cozy Sleeping Bag"], path = { "WorldMap", "TravelTrail" }, since = "1.1.15", dependsOn = { "WorldMap", "TravelPins" }, tooltip = L["The next hiding place on the quest chain that rewards the Cozy Sleeping Bag, with what to do there. It moves on as you take and hand in each quest, and goes away once you have the bag."], apply = ApplyTravelPins },
 			{ kind = "check", label = L["Rares Seen"], path = { "WorldMap", "TravelRares" }, since = "1.1.4", dependsOn = { "WorldMap", "TravelPins" }, tooltip = L["Pin every rare the rare alert has spotted where you last saw it, with when and how often. Needs Rare Alert under Quality of Life."], apply = ApplyTravelPins },
 			{ kind = "description", label = L["To add a pin, stand at a dock or a new dungeon and type /kk mappin boat Menethil Harbor. /kk mappins copies them all."] },
-			{ kind = "check", label = L["Zone Levels"], path = { "WorldMap", "ZoneLevels" }, since = "1.1.4", reload = true, dependsOn = { "WorldMap", "Enable" }, tooltip = L["On a continent map, show the level range of the zone under the cursor, colored by how it compares to your level."] },
+			{ kind = "check", label = L["Zone Levels"], path = { "WorldMap", "ZoneLevels" }, since = "1.1.4", apply = ToggleWorldMap("ApplyZoneLevels"), dependsOn = { "WorldMap", "Enable" }, tooltip = L["On a continent map, show the level range of the zone under the cursor, colored by how it compares to your level."] },
 
 			{ kind = "header", label = L["Waypoints"] },
 			{ kind = "check", label = L["Waypoints"], path = { "WorldMap", "Waypoints" }, since = "1.1.0", reload = true, tooltip = L["Type /way 45 60 for a waypoint in your zone, /way Westfall 45 60 for another zone, or /way clear to remove it. Alt+click the world map to set one there. The game's own pin and arrow guide you to it."] },
@@ -1425,7 +1443,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Track Currencies"], path = { "Bags", "ShowCurrencies" }, apply = ApplyBags, dependsOn = { "Bags", "Enable" }, tooltip = L["Show your pinned currencies along the bottom of the window."] },
 
 			{ kind = "header", label = L["Known Items"] },
-			{ kind = "check", label = L["Tint Known Collectibles"], path = { "AlreadyKnown", "Enable" }, reload = true, tooltip = L["Tint already-known recipes, pets, toys, mounts, cosmetics, and housing decor green at vendors, the Auction House, and the Guild Bank."] },
+			{ kind = "check", label = L["Tint Known Collectibles"], path = { "AlreadyKnown", "Enable" }, apply = ApplyAlreadyKnown, tooltip = L["Tint already-known recipes, pets, toys, mounts, cosmetics, and housing decor green at vendors, the Auction House, and the Guild Bank."] },
 		},
 	},
 
@@ -1574,7 +1592,7 @@ GUI.schema = {
 					m:UpdateLootSparkle()
 				end
 			end, tooltip = L["Keep the game's sparkle on quest items you can loot, even after a graphics preset turns it off. Quest givers sparkle too, the game uses one setting for both. Turning this off puts your old setting back, and the sparkles go after a game restart."] },
-			{ kind = "check", label = L["Quest Levels at NPCs"], path = { "QoL", "QuestLevels" }, since = "1.0.0-beta7", reload = true, tooltip = L["Show the quest level in an NPC's quest list and at the top of the quest text, in the same [12] style the quest log uses, with a + for elite."] },
+			{ kind = "check", label = L["Quest Levels at NPCs"], path = { "QoL", "QuestLevels" }, since = "1.0.0-beta7", apply = ToggleQoL("QuestLevels"), tooltip = L["Show the quest level in an NPC's quest list and at the top of the quest text, in the same [12] style the quest log uses, with a + for elite."] },
 			{ kind = "check", label = L["Announce Quests to Group"], path = { "QoL", "QuestAnnounce" }, reload = true, tooltip = L["Tell your party or raid when you accept or finish a quest. World quests are left out."] },
 			{ kind = "dropdown", label = L["Objective Progress"], path = { "QoL", "QuestProgress" }, since = "1.1.2", dependsOn = { "QoL", "QuestAnnounce" }, options = {
 				{ text = L["Finished Objectives"], value = "DONE" },
@@ -1583,7 +1601,7 @@ GUI.schema = {
 			}, tooltip = L["Also tell the group how your quest objectives are going. Finished Objectives says when one is done, Every Step says each kill or item. Messages are spaced out and a burst is cut short, so chat is never flooded."] },
 
 			{ kind = "header", label = L["Shortcuts"], tab = L["Interface"] },
-			{ kind = "check", label = L["Quick Item Delete"], path = { "QoL", "QuickDelete" }, since = "1.0.0-beta6", reload = true, tooltip = L["Fill in DELETE for you when destroying a good or quest item, so it only takes a click on Yes. The dialog still asks first."] },
+			{ kind = "check", label = L["Quick Item Delete"], path = { "QoL", "QuickDelete" }, since = "1.0.0-beta6", apply = ToggleQoL("QuickDelete"), tooltip = L["Fill in DELETE for you when destroying a good or quest item, so it only takes a click on Yes. The dialog still asks first."] },
 			{ kind = "check", label = L["Train All Button"], path = { "QoL", "TrainAll" }, since = "1.0.0-beta7", reload = true, tooltip = L["Add a Train All button beside Train. It learns everything available that you can afford. New professions and pet training are left to you."] },
 			{ kind = "check", label = L["Max Camera Distance"], path = { "QoL", "MaxCameraDistance" }, since = "1.1.0", apply = function()
 				local m = K:GetModule("QoL", true)
@@ -1601,7 +1619,7 @@ GUI.schema = {
 					m:UpdateInteractIcons()
 				end
 			end, tooltip = L["Show the game's own interact icon over the herb, ore node, chest or NPC you are facing. Sets the game's Interact Key Icons option to Show All and puts your old choice back when turned off. Needs Enable Interact Key on in the game's Controls settings, which this leaves to you."] },
-			{ kind = "check", label = L["Flight Times"], path = { "QoL", "FlightTimes" }, since = "1.1.2", reload = true, tooltip = L["Time every flight you take and remember it on this account. The flight map then shows how long each flight takes, and a bar counts down while you fly. A route you have not flown yet is timed the first time you take it. Move the bar from Move UI, and type /kk flighttest to preview it."] },
+			{ kind = "check", label = L["Flight Times"], path = { "QoL", "FlightTimes" }, since = "1.1.2", apply = ToggleQoL("FlightTimes"), tooltip = L["Time every flight you take and remember it on this account. The flight map then shows how long each flight takes, and a bar counts down while you fly. A route you have not flown yet is timed the first time you take it. Move the bar from Move UI, and type /kk flighttest to preview it."] },
 
 			{ kind = "header", label = L["Strangers"], tab = L["Interface"] },
 			{ kind = "check", label = L["Block Stranger Invites"], path = { "QoL", "BlockInvites" }, reload = true, tooltip = L["Turn away group invites from anyone who is not a friend, Battle.net friend or guild member. Not used while you have a group finder application or listing."] },
@@ -1609,7 +1627,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Block Shared Quests"], path = { "QoL", "BlockSharedQuests" }, since = "1.1.2", dependsOn = { "QoL", "BlockInvites" }, tooltip = L["Also turn away quests that a stranger in your group shares with you. Auto quest leaves them alone too."] },
 			{ kind = "check", label = L["Block Stranger Guild Invites"], path = { "QoL", "BlockGuildInvites" }, since = "1.1.6", reload = true, tooltip = L["Turn away guild invites unless the inviter is a friend, a Battle.net friend playing WoW or someone you whispered this session. The invite only names the inviter, so a stranger who shares a friend's first name still gets through."] },
 			{ kind = "check", label = L["Hide Stranger Whispers"], path = { "QoL", "BlockWhispers" }, since = "1.1.6", reload = true, tooltip = L["Hide whispers from anyone who is not a friend, guild member, group member or someone you whispered first. GMs always get through, and so does everyone while you have a group finder application or listing. A line in chat says when one was hidden, and /kk whispers shows them."] },
-			{ kind = "check", label = L["Trade Partner Info"], path = { "QoL", "TradeInfo" }, since = "1.0.0-beta6", reload = true, tooltip = L["Show under the trade partner's name whether they are a friend, a Battle.net friend, a guild member or a stranger."] },
+			{ kind = "check", label = L["Trade Partner Info"], path = { "QoL", "TradeInfo" }, since = "1.0.0-beta6", apply = ToggleQoL("TradeInfo"), tooltip = L["Show under the trade partner's name whether they are a friend, a Battle.net friend, a guild member or a stranger."] },
 
 			{ kind = "header", label = L["Reminders"], tab = L["Alerts"] },
 			{ kind = "check", label = L["Enable Reminders"], path = { "QoL", "Reminders" }, since = "1.0.0-beta7", reload = true, tooltip = L["A row of icons for what your character is missing, shown out of combat. Click an icon to fix it. Move the row from Move UI."] },
@@ -1637,7 +1655,7 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Quiet the Interface"], tab = L["Interface"] },
 			{ kind = "check", label = L["Hide Error Messages"], path = { "QoL", "HideErrors" }, apply = ToggleQoL("HideErrors"), tooltip = L["Hide the red error text such as not enough rage. Full bags, a full quest log and group kick messages stay."] },
-			{ kind = "check", label = L["Hide Tutorials"], path = { "QoL", "HideTips" }, reload = true, tooltip = L["Turn off tutorial pop ups, help tips and the round help buttons on panels."] },
+			{ kind = "check", label = L["Hide Tutorials"], path = { "QoL", "HideTips" }, apply = ToggleQoL("HideTips"), tooltip = L["Turn off tutorial pop ups, help tips and the round help buttons on panels."] },
 
 			{ kind = "header", label = L["Milestones"] },
 			{ kind = "check", label = L["Level Announcer"], path = { "QoL", "LevelAnnouncer" }, since = "1.0.0-beta5", apply = ToggleQoL("LevelAnnouncer"), tooltip = L["Say how long each level took when you ding. The clock is saved per character and keeps running while you are logged out."] },

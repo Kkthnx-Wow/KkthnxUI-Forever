@@ -20,6 +20,9 @@
 		Forever can open either the old taxi frame or the newer flight map, so
 		the tooltip is added to both. TakeTaxiNode is the one call both use to
 		start a flight, so the timing starts from a hook on it.
+
+		Switches on and off without a reload. Turning it off hides the bar and
+		drops a flight being timed, so that flight is not recorded.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -47,7 +50,6 @@ local GameTooltip = GameTooltip
 local GetTime = GetTime
 local UIParent = UIParent
 local UnitOnTaxi = UnitOnTaxi
-local hooksecurefunc = hooksecurefunc
 local C_TaxiMap = _G.C_TaxiMap
 local GetTaxiMapID = _G.GetTaxiMapID
 local NumTaxiNodes = _G.NumTaxiNodes
@@ -70,7 +72,6 @@ local origin -- the node the flight master stands at
 local flight -- the flight being timed
 local bar
 local elapsedSinceUpdate = 0
-local flightMapHooked = false
 
 -- Tall enough that 12 point text sits inside with room to spare.
 -- Wide enough for the caption line under it to fit a long start name beside
@@ -273,19 +274,47 @@ local function OnTaxiButtonEnter(button)
 end
 
 local function OnFlightPinEnter(pin)
+	-- The flight map can load after the feature started, outside what
+	-- StopFeature switches off, so this checks the feature itself.
+	if not Module:IsFeatureRunning("FlightTimes") then
+		return
+	end
 	local data = pin.taxiNodeData
 	if data then
 		AddTimeLine(data.slotIndex)
 	end
 end
 
+local PIN_TEMPLATE = "FlightMap_FlightPointPinTemplate"
+
+-- The map pools its pins, and a new pin's OnEnter script is set to the
+-- OnMouseEnter it had when it was made (Blizzard_MapCanvas AcquirePin). A pin
+-- made before the mixin was hooked, on an earlier visit with the option off,
+-- keeps the plain one for good, so its script is hooked instead. Pins made
+-- after the mixin hook already carry it.
+local function HookOldPins()
+	local map, mixin = _G.FlightMapFrame, _G.FlightMap_FlightPointPinMixin
+	if not (map and map.EnumeratePinsByTemplate and mixin) then
+		return
+	end
+	for pin in map:EnumeratePinsByTemplate(PIN_TEMPLATE) do
+		if pin:GetScript("OnEnter") ~= mixin.OnMouseEnter then
+			Module:HookScript(pin, "OnEnter", OnFlightPinEnter)
+		end
+	end
+end
+
 local function HookFlightMap()
 	local mixin = _G.FlightMap_FlightPointPinMixin
-	if mixin and not flightMapHooked then
-		flightMapHooked = true
-		-- Pins copy the mixin's methods when they are made, which happens the
-		-- first time the map opens, after the addon has loaded.
-		hooksecurefunc(mixin, "OnMouseEnter", OnFlightPinEnter)
+	if mixin then
+		-- Hooking again reuses the first hook.
+		Module:SecureHook(mixin, "OnMouseEnter", OnFlightPinEnter)
+	end
+	local map = _G.FlightMapFrame
+	if map then
+		-- The map acquires its pins in its own OnShow, before this runs.
+		Module:HookScript(map, "OnShow", HookOldPins)
+		HookOldPins()
 	end
 end
 
@@ -534,16 +563,23 @@ function Module:SetupFlightTimes()
 	_G.KkthnxUIDB.flightTimes = _G.KkthnxUIDB.flightTimes or {}
 	times = _G.KkthnxUIDB.flightTimes
 
+	-- Builds once; a later start finds the bar already there.
 	CreateBar()
 
 	self:RegisterEvent("TAXIMAP_OPENED", ReadNodes)
-	hooksecurefunc("TakeTaxiNode", OnTakeTaxiNode)
+	self:SecureHook("TakeTaxiNode", OnTakeTaxiNode)
 	if _G.TaxiRequestEarlyLanding then
-		hooksecurefunc("TaxiRequestEarlyLanding", OnEarlyLanding)
+		self:SecureHook("TaxiRequestEarlyLanding", OnEarlyLanding)
 	end
 	if _G.TaxiNodeOnButtonEnter then
-		hooksecurefunc("TaxiNodeOnButtonEnter", OnTaxiButtonEnter)
+		self:SecureHook("TaxiNodeOnButtonEnter", OnTaxiButtonEnter)
 	end
 
 	K.OnAddOnLoaded("Blizzard_FlightMap", HookFlightMap)
+end
+
+-- Runs after StopFeature has switched the taxi hooks off. A test flight from
+-- /kk flighttest goes too, since it shares the bar.
+function Module:StopFlightTimes()
+	StopFlight()
 end

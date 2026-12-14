@@ -64,7 +64,6 @@ local TEST_ICON = 134400
 
 local button
 local scanTicker
-local scanQueued = false
 local testing = false
 
 -- ---------------------------------------------------------------------------
@@ -179,7 +178,6 @@ local function Apply(index, link)
 end
 
 local function Scan()
-	scanQueued = false
 	if testing then
 		return
 	end
@@ -208,11 +206,7 @@ local function Scan()
 end
 
 local function QueueScan()
-	if scanQueued then
-		return
-	end
-	scanQueued = true
-	C_Timer.After(EVENT_DELAY, Scan)
+	K.Coalesce("QuestButton.Scan", EVENT_DELAY, Scan)
 end
 
 -- ---------------------------------------------------------------------------
