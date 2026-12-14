@@ -137,6 +137,7 @@ local BORDER_STYLES = {
 	{ text = "KkthnxUI", value = "KkthnxUI" },
 	{ text = L["Pixel"], value = "KkthnxUI_Pixel" },
 	{ text = L["Blank"], value = "KkthnxUI_Blank" },
+	{ text = L["Test"], value = "KkthnxUI_Test" },
 	{ text = L["Beveled"], value = "AzeriteUI" },
 }
 

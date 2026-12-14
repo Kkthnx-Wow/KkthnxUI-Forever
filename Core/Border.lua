@@ -56,6 +56,7 @@ local STYLES = {
 	KkthnxUI_Pixel = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 } }, -- band 0.87
 	AzeriteUI = { size = 10, offset = -3, gold = { 1, 0.738, 0.4, 1 } }, -- band 0.45
 	KkthnxUI_Blank = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 } },
+	KkthnxUI_Test = { size = 24, offset = -8, gold = { 0.96, 0.709, 0.384, 1 } }, -- band 0.53
 }
 
 -- The style is read when it is used, not when this file loads, because the
