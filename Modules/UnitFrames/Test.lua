@@ -602,6 +602,22 @@ local function PartyVisibility()
 	return visibility
 end
 
+-- The group headers the preview forces on: the party and its pets and targets,
+-- the raid, or the big raid set (the raid when that set is off).
+local function PreviewedHeaders(self)
+	local group = self.testGroup
+	if group == "raid" or group == "bigraid" then
+		return (group == "bigraid" and self.BigRaidHeaders) or self.RaidHeaders or {}
+	end
+	local list = {}
+	for _, header in ipairs({ self.Party or false, self.PartyPets or false, self.PartyTargets or false }) do
+		if header then
+			list[#list + 1] = header
+		end
+	end
+	return list
+end
+
 -- ---------------------------------------------------------------------------
 -- Enter / exit
 -- ---------------------------------------------------------------------------
@@ -619,10 +635,9 @@ function Module:EnterConfigMode()
 			ForceFrame(frame)
 		end
 	end
-	ForceHeader(self.Party)
-	ForceHeader(self.PartyPets)
-	ForceHeader(self.PartyTargets)
-	for _, header in ipairs(self.RaidHeaders or {}) do
+	-- One group kind at a time. Party and raid share a corner of the screen and
+	-- never show together in play, so previewing both at once stacked them.
+	for _, header in ipairs(PreviewedHeaders(self)) do
 		ForceHeader(header)
 	end
 	if self.UpdateRaidGroupLabels then
@@ -642,11 +657,8 @@ function Module:ExitConfigMode()
 			UnforceFrame(frame)
 		end
 	end
-	UnforceHeader(self.Party, PartyVisibility())
-	UnforceHeader(self.PartyPets, PartyVisibility())
-	UnforceHeader(self.PartyTargets, PartyVisibility())
-	for _, header in ipairs(self.RaidHeaders or {}) do
-		UnforceHeader(header, "[group:raid] show; hide")
+	for _, header in ipairs(PreviewedHeaders(self)) do
+		UnforceHeader(header, header.__visibility or PartyVisibility())
 	end
 	if self.UpdateRaidGroupLabels then
 		self:UpdateRaidGroupLabels()

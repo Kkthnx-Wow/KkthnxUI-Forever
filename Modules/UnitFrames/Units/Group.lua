@@ -165,8 +165,12 @@ Module.Styles.Raid = function(self)
 	-- with no debuff up, since the client draws this font larger than asked.
 	local debuffSize, namePad
 	if cfg.Debuffs then
-		-- Height is the health bar alone, the power bar and its gap sit below it.
-		debuffSize = math_max(8, math_min(cfg.DebuffSize or 16, cfg.Height - 4))
+		-- The health bar alone, the power bar and its gap sit below it. Read from
+		-- the frame, which the header has sized by now, because the big raid set
+		-- is shorter than the Height setting says.
+		local frameHeight = self:GetHeight() or 0
+		local healthHeight = frameHeight > 0 and (frameHeight - gap - powerHeight) or cfg.Height
+		debuffSize = math_max(8, math_min(cfg.DebuffSize or 16, healthHeight - 4))
 		namePad = 3
 	end
 

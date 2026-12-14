@@ -127,10 +127,11 @@ SlashCmdList.KKTHNXUI = function(msg)
 			K.ToggleButtonPreview()
 		end
 		return
-	elseif msg == "test" then
+	elseif msg == "test" or msg == "testparty" or msg == "testraid" or msg == "testbigraid" then
+		-- Spaces are gone by here, so "test raid" arrives as "testraid".
 		local uf = K:GetModule("UnitFrames", true)
 		if uf and uf.ToggleTest then
-			uf:ToggleTest()
+			uf:ToggleTest(msg:match("^test(%a+)$"))
 		end
 		return
 	elseif msg == "nptest" then

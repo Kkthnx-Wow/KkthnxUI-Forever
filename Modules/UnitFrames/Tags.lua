@@ -125,7 +125,7 @@ function K.FormatName(name)
 end
 
 function K.FormatRaidName(name)
-	return TrimName(name, C.Unitframe.Raid.NameLength or 5, false)
+	return TrimName(name, C.Unitframe.Raid.NameLength or 7, false)
 end
 
 oUF.Tags.Methods["kkui:name"] = function(unit)

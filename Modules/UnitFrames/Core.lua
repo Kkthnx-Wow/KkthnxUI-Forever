@@ -563,9 +563,107 @@ function Module:SpawnPartyPets(cfg, partyWidth, visibility, partyBlock)
 	Module.PrecreateButtons(header, 5)
 end
 
--- The corner a raid grid grows from, for its orientation entry.
+-- Growth. Which corner the grid builds from and which way a group runs. The Down
+-- and Up choices keep each group a column of five (pillars) and set the columns
+-- side by side. Right and Left turn each group into a row of five and stack the
+-- rows. point and column are the secure header's own point and
+-- columnAnchorPoint for that layout.
+local RAID_ORIENT = {
+	DOWN_RIGHT = { down = true, ltr = true },
+	DOWN_LEFT = { down = true, ltr = false },
+	UP_RIGHT = { down = false, ltr = true },
+	UP_LEFT = { down = false, ltr = false },
+	RIGHT_DOWN = { down = true, ltr = true, rows = true },
+	RIGHT_UP = { down = false, ltr = true, rows = true },
+	LEFT_DOWN = { down = true, ltr = false, rows = true },
+	LEFT_UP = { down = false, ltr = false, rows = true },
+}
+for _, o in pairs(RAID_ORIENT) do
+	local vertical = o.down and "TOP" or "BOTTOM"
+	local horizontal = o.ltr and "LEFT" or "RIGHT"
+	o.point = o.rows and horizontal or vertical
+	o.column = o.rows and vertical or horizontal
+end
+
+function Module.RaidOrient(key)
+	return RAID_ORIENT[key] or RAID_ORIENT.DOWN_RIGHT
+end
+
+-- The corner a raid grid grows from.
 function Module.RaidAnchorCorner(orient)
-	return (orient.down and "TOP" or "BOTTOM") .. (orient.column == "LEFT" and "LEFT" or "RIGHT")
+	return (orient.down and "TOP" or "BOTTOM") .. (orient.ltr and "LEFT" or "RIGHT")
+end
+
+-- Room a group number takes beside its group, the label plus its gap.
+local LABEL_ROOM = 16
+
+-- A raid this size or bigger switches to the big raid frames, when they are on.
+-- The macro condition below names the same unit, raid21.
+Module.BIG_RAID = 21
+local BIG_RAID_VISIBILITY = "[group:raid,@raid21,exists] show; hide"
+local SMALL_RAID_VISIBILITY = "[group:raid,@raid21,noexists] show; hide"
+local RAID_VISIBILITY = "[group:raid] show; hide"
+
+-- How the columns are keyed. GROUP keeps raid groups together (the classic
+-- look). CLASS stacks each class. ROLE sorts by assigned role using Blizzard's
+-- ASSIGNEDROLE grouping, so tanks, then healers, then damage.
+local GROUP_ATTR = { GROUP = "GROUP", CLASS = "CLASS", ROLE = "ASSIGNEDROLE" }
+local GROUPING_ORDER = {
+	GROUP = "1,2,3,4,5,6,7,8",
+	CLASS = "WARRIOR,PALADIN,ROGUE,DRUID,HUNTER,MAGE,WARLOCK,PRIEST,SHAMAN",
+	ROLE = "TANK,HEALER,DAMAGER",
+}
+
+-- Where group g's block sits, as distances from the corner the raid grows from.
+-- Pillars fill a line of `cols` groups side by side, then open a new line below
+-- (or above). Rows stack `cols` groups, then open a new column beside them. The
+-- group number's room sits on the side each group grows from.
+function Module.RaidGroupSlot(g, cols, blockWidth, blockHeight, spacing, labelRoom, rows)
+	local index = g - 1
+	local along, line = index % cols, floor(index / cols)
+	if rows then
+		return labelRoom + line * (labelRoom + blockWidth + spacing), along * (blockHeight + spacing)
+	end
+	return along * (blockWidth + spacing), labelRoom + line * (labelRoom + blockHeight + spacing)
+end
+
+-- The size of one group's block and of the frame holding all eight.
+function Module.RaidGroupGrid(cols, width, height, spacing, labelRoom, rows)
+	local lines = ceil(8 / cols)
+	if rows then
+		local blockWidth = width * 5 + spacing * 4
+		return blockWidth, height, lines * (labelRoom + blockWidth) + (lines - 1) * spacing, cols * height + (cols - 1) * spacing
+	end
+	local blockHeight = height * 5 + spacing * 4
+	return width, blockHeight, cols * width + (cols - 1) * spacing, lines * (labelRoom + blockHeight) + (lines - 1) * spacing
+end
+
+-- The settings both raid layouts share, read once.
+local function RaidLayout(cfg)
+	local groupByCfg = cfg.GroupBy or "GROUP"
+	local orient = Module.RaidOrient(cfg.Orientation)
+	local spacing = cfg.Spacing or Module.GAP
+	local step = (orient.rows and orient.ltr or (not orient.rows and not orient.down)) and spacing or -spacing
+	return {
+		cfg = cfg,
+		cols = min(cfg.GroupsPerRow, 8),
+		orient = orient,
+		spacing = spacing,
+		-- Units in a group step sideways in rows and up or down in pillars. A
+		-- non-zero offset on the other axis would stagger every frame.
+		xOffset = orient.rows and step or 0,
+		yOffset = orient.rows and 0 or step,
+		groupBy = GROUP_ATTR[groupByCfg] or "GROUP",
+		groupingOrder = GROUPING_ORDER[groupByCfg] or GROUPING_ORDER.GROUP,
+		-- Raid-wide sorting spreads the whole raid across the lines as one sorted
+		-- list. Off keeps each raid group in its own block of five. Class and role
+		-- grouping have no per-group meaning, so they force raid-wide on.
+		raidWide = cfg.RaidWide or groupByCfg ~= "GROUP",
+		-- Order within a group. Ascending (index order) or descending (reversed).
+		sortDir = cfg.SortDirection == "DESC" and "DESC" or "ASC",
+		sortMethod = cfg.SortBy == "NAME" and "NAME" or "INDEX",
+		labels = cfg.ShowGroupNumber,
+	}
 end
 
 function Module:SpawnRaid()
@@ -581,198 +679,201 @@ function Module:SpawnRaid()
 	local mode = cfg.PowerMode or "All"
 	local powerHeight = (mode ~= "None") and (cfg.PowerHeight or 0) or 0
 	local gap = powerHeight > 0 and (cfg.PowerGap or 6) or 0
-	local height = cfg.Height + gap + powerHeight
-	local cols = min(cfg.GroupsPerRow, 8)
+	local layout = RaidLayout(cfg)
 
-	-- How the columns are keyed. GROUP keeps raid groups together (the classic
-	-- look). CLASS stacks each class. ROLE sorts by assigned role using Blizzard's
-	-- ASSIGNEDROLE grouping, so tanks, then healers, then damage.
-	local GROUP_ATTR = { GROUP = "GROUP", CLASS = "CLASS", ROLE = "ASSIGNEDROLE" }
-	local GROUPING_ORDER = {
-		GROUP = "1,2,3,4,5,6,7,8",
-		CLASS = "WARRIOR,PALADIN,ROGUE,DRUID,HUNTER,MAGE,WARLOCK,PRIEST,SHAMAN",
-		ROLE = "TANK,HEALER,DAMAGER",
-	}
-	local groupByCfg = cfg.GroupBy or "GROUP"
-	local groupBy = GROUP_ATTR[groupByCfg] or "GROUP"
-	local groupingOrder = GROUPING_ORDER[groupByCfg] or GROUPING_ORDER.GROUP
+	-- Big raids can get shorter frames. That is a second full set built at the
+	-- other height, and a macro condition hands over between the two, which the
+	-- game checks in combat too, where a secure frame can no longer be resized.
+	-- Only a shorter height splits: one mover places both sets, sized for the
+	-- normal one, so a taller big set would hang out past it.
+	local bigHeight = cfg.BigRaid and cfg.BigRaidHeight
+	local split = bigHeight and bigHeight < cfg.Height
 
-	-- Raid-wide sorting spreads the whole raid across GroupsPerRow columns as one
-	-- sorted list. Off keeps each raid group as its own column of five. Class and
-	-- role grouping have no per-group meaning, so they force raid-wide on.
-	local raidWide = cfg.RaidWide or groupByCfg ~= "GROUP"
+	local frame, headers = self:BuildRaidLayout(layout, cfg.Height + gap + powerHeight, "")
+	-- The header shrinks to the members it shows, so pin it by the corner the grid
+	-- grows from, or an upward or right-to-left raid drifts as people join.
+	local corner = Module.RaidAnchorCorner(layout.orient)
+	K.CreateMover(frame, "RaidFrames", "Raid", { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, frame:GetWidth(), frame:GetHeight(), corner)
+	self.RaidHeaders = headers
+	self:FinishRaidLayout(frame, layout, headers, split and SMALL_RAID_VISIBILITY or RAID_VISIBILITY, split and "small" or nil)
 
-	-- Growth. Which corner the grid builds from. All four keep vertical columns, so
-	-- only the anchor point, the column direction, and the vertical step change.
-	local ORIENT = {
-		DOWN_RIGHT = { point = "TOP", column = "LEFT", down = true },
-		DOWN_LEFT = { point = "TOP", column = "RIGHT", down = true },
-		UP_RIGHT = { point = "BOTTOM", column = "LEFT", down = false },
-		UP_LEFT = { point = "BOTTOM", column = "RIGHT", down = false },
-	}
-	local orient = ORIENT[cfg.Orientation] or ORIENT.DOWN_RIGHT
-	local spacing = cfg.Spacing or Module.GAP
-	local yOffset = orient.down and -spacing or spacing
+	if split then
+		local bigFrame, bigHeaders = self:BuildRaidLayout(layout, bigHeight + gap + powerHeight, "Big")
+		-- One mover places both, from the corner they grow out of.
+		bigFrame:ClearAllPoints()
+		bigFrame:SetPoint(corner, frame.KKUI_Mover, corner, 0, 0)
+		self.BigRaidHeaders = bigHeaders
+		self:FinishRaidLayout(bigFrame, layout, bigHeaders, BIG_RAID_VISIBILITY, "big")
+	end
+end
 
-	-- Order within a column. Ascending (index order) or descending (reversed).
-	local sortDir = cfg.SortDirection == "DESC" and "DESC" or "ASC"
-	local sortMethod = cfg.SortBy == "NAME" and "NAME" or "INDEX"
+-- Build one raid layout at the given frame height. Returns the frame to place,
+-- the single header (raid-wide) or the holder of the per-group headers, and the
+-- list of headers. Nothing is shown yet, so a mover can read the full size.
+function Module:BuildRaidLayout(layout, height, suffix)
+	local cfg, orient, spacing = layout.cfg, layout.orient, layout.spacing
+	local width = cfg.Width
 
-	if not raidWide then
-		self:SpawnRaidGroups(cfg, cols, height, spacing, yOffset, orient, sortMethod, sortDir)
-		return
+	if not layout.raidWide then
+		return self:BuildRaidGroups(layout, width, height, suffix)
 	end
 
-	local perColumn = ceil(40 / cols)
-	local rows = perColumn
-
-	-- Single header, the whole raid as one sorted list. Vertical layout, units
-	-- stack along a column, so the per-unit offset is vertical only (xOffset 0) and
-	-- columnSpacing opens the gap between columns. A non-zero xOffset here
-	-- staggers every frame sideways.
-	local header = oUF:SpawnHeader("KKUI_Raid", nil,
+	-- Single header, the whole raid as one sorted list across `cols` lines.
+	local lines = layout.cols
+	local perLine = ceil(40 / lines)
+	local header = oUF:SpawnHeader("KKUI_Raid" .. suffix, nil,
 		"showPlayer", true,
 		"showParty", false,
 		"showRaid", true,
 		"showSolo", false,
-		"xOffset", 0,
-		"yOffset", yOffset,
+		"xOffset", layout.xOffset,
+		"yOffset", layout.yOffset,
 		"point", orient.point,
-		"groupBy", groupBy,
-		"groupingOrder", groupingOrder,
-		"sortMethod", sortMethod,
-		"sortDir", sortDir,
-		"maxColumns", cols,
-		"unitsPerColumn", perColumn,
+		"groupBy", layout.groupBy,
+		"groupingOrder", layout.groupingOrder,
+		"sortMethod", layout.sortMethod,
+		"sortDir", layout.sortDir,
+		"maxColumns", lines,
+		"unitsPerColumn", perLine,
 		"columnSpacing", spacing,
 		"columnAnchorPoint", orient.column,
-		"oUF-initialConfigFunction", InitialConfig(cfg.Width, height))
+		"oUF-initialConfigFunction", InitialConfig(width, height))
 
-	header:SetSize(cols * cfg.Width + (cols - 1) * spacing, height * rows + spacing * (rows - 1))
-	-- The header shrinks to the members it shows, so pin it by the corner the grid
-	-- grows from, or an upward or right-to-left raid drifts as people join.
-	K.CreateMover(header, "RaidFrames", "Raid", { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, header:GetWidth(), header:GetHeight(), Module.RaidAnchorCorner(orient))
-
-	-- Only up inside a raid, the party header covers 5-man groups.
-	RegisterStateDriver(header, "visibility", "[group:raid] show; hide")
-
-	-- Config mode shows the full configured grid as phantom frames.
-	header.__testStart = -(min(40, cols * perColumn) + 1)
-	self.RaidHeaders = { header }
-	Module.PrecreateButtons(header, min(40, cols * perColumn))
-end
-
--- Room a group number takes beside its group, the label plus its gap.
-local LABEL_ROOM = 16
-
--- Where group g sits in the grid of groups. Groups fill a row of `cols` group
--- columns, then start the next row. Returns the slot's left edge and its start
--- edge measured from the holder's top (growing down) or bottom (growing up).
-function Module.RaidGroupSlot(g, cols, width, spacing, groupHeight, rowGap, leftToRight)
-	local index = g - 1
-	local col = index % cols
-	local row = floor(index / cols)
-	if not leftToRight then
-		col = cols - 1 - col
+	if orient.rows then
+		header:SetSize(perLine * width + (perLine - 1) * spacing, lines * height + (lines - 1) * spacing)
+	else
+		header:SetSize(lines * width + (lines - 1) * spacing, perLine * height + (perLine - 1) * spacing)
 	end
-	return col * (width + spacing), row * (groupHeight + rowGap)
+	-- Config mode shows the full configured grid as phantom frames.
+	header.__testStart = -(min(40, lines * perLine) + 1)
+	header.__precreate = min(40, lines * perLine)
+	return header, { header }
 end
 
 -- One secure header per raid group. A single header fills its columns five at a
 -- time in roster order and never starts a new column where a group ends, so with
 -- part-full groups players from two groups shared a column and the numbers above
--- them were wrong. A header per group keeps every group in its own column, in a
+-- them were wrong. A header per group keeps every group in its own block, in a
 -- fixed spot, with open slots left open.
-function Module:SpawnRaidGroups(cfg, cols, height, spacing, yOffset, orient, sortMethod, sortDir)
-	local width = cfg.Width
-	local labels = cfg.ShowGroupNumber
-	local groupHeight = height * 5 + spacing * 4
-	local labelRoom = labels and LABEL_ROOM or 0
-	local rowGap = spacing + labelRoom
-	local groupRows = ceil(8 / cols)
-	local holderWidth = cols * width + (cols - 1) * spacing
-	-- The first row's numbers get room inside the holder too, so the mover box
-	-- covers them and dragging it places the whole block.
-	local holderHeight = labelRoom + groupRows * groupHeight + (groupRows - 1) * rowGap
-	local down = orient.point == "TOP"
-	local leftToRight = orient.column == "LEFT"
-	local edge = down and "TOPLEFT" or "BOTTOMLEFT"
+function Module:BuildRaidGroups(layout, width, height, suffix)
+	local orient, spacing, cols = layout.orient, layout.spacing, layout.cols
+	local labelRoom = layout.labels and LABEL_ROOM or 0
+	local blockWidth, blockHeight, holderWidth, holderHeight = Module.RaidGroupGrid(cols, width, height, spacing, labelRoom, orient.rows)
+	local corner = Module.RaidAnchorCorner(orient)
+	local xSign = orient.ltr and 1 or -1
+	local ySign = orient.down and -1 or 1
 
-	-- A plain frame the mover places. The headers hang inside it in a fixed grid.
-	local holder = CreateFrame("Frame", "KKUI_RaidHolder", UIParent)
+	-- A plain frame the mover places. The headers hang inside it in a fixed grid,
+	-- the group numbers' room included, so dragging it places the whole block.
+	local holder = CreateFrame("Frame", "KKUI_Raid" .. suffix .. "Holder", UIParent)
 	holder:SetSize(holderWidth, holderHeight)
-	K.CreateMover(holder, "RaidFrames", "Raid", { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, holderWidth, holderHeight)
 
 	local headers = {}
 	for g = 1, 8 do
-		local header = oUF:SpawnHeader("KKUI_RaidGroup" .. g, nil,
+		local header = oUF:SpawnHeader("KKUI_Raid" .. suffix .. "Group" .. g, nil,
 			"showPlayer", true,
 			"showParty", false,
 			"showRaid", true,
 			"showSolo", false,
 			"groupFilter", tostring(g),
-			"xOffset", 0,
-			"yOffset", yOffset,
+			"xOffset", layout.xOffset,
+			"yOffset", layout.yOffset,
 			"point", orient.point,
-			"sortMethod", sortMethod,
-			"sortDir", sortDir,
+			"sortMethod", layout.sortMethod,
+			"sortDir", layout.sortDir,
 			"maxColumns", 1,
 			"unitsPerColumn", 5,
 			"columnSpacing", spacing,
 			"columnAnchorPoint", orient.column,
 			"oUF-initialConfigFunction", InitialConfig(width, height))
-		header:SetSize(width, groupHeight)
+		header:SetSize(blockWidth, blockHeight)
 
-		local x, offset = Module.RaidGroupSlot(g, cols, width, spacing, groupHeight, rowGap, leftToRight)
-		offset = offset + labelRoom
+		local x, y = Module.RaidGroupSlot(g, cols, blockWidth, blockHeight, spacing, labelRoom, orient.rows)
 		header:ClearAllPoints()
-		header:SetPoint(edge, holder, edge, x, down and -offset or offset)
-		RegisterStateDriver(header, "visibility", "[group:raid] show; hide")
+		header:SetPoint(corner, holder, corner, xSign * x, ySign * y)
 		-- Config mode shows the group's full five as phantom frames.
 		header.__testStart = -4
+		header.__precreate = 5
 		header.__raidGroup = g
 		headers[g] = header
-		Module.PrecreateButtons(header, 5)
 	end
-	self.RaidHeaders = headers
 
-	if labels then
-		self:BuildRaidGroupLabels(holder, cols, width, spacing, groupHeight, rowGap, labelRoom, down, leftToRight)
+	holder.__blockWidth = blockWidth
+	holder.__blockHeight = blockHeight
+	holder.__labelRoom = labelRoom
+	return holder, headers
+end
+
+-- Show rules, the buttons made up front, and the group numbers. Call after the
+-- mover read the layout's size. `size` is nil when there is one raid layout, or
+-- "small" / "big" for the two halves of a split.
+function Module:FinishRaidLayout(frame, layout, headers, visibility, size)
+	for _, header in ipairs(headers) do
+		header.__visibility = visibility
+		RegisterStateDriver(header, "visibility", visibility)
+		Module.PrecreateButtons(header, header.__precreate)
+	end
+	if layout.labels and not layout.raidWide then
+		self:BuildRaidGroupLabels(frame, layout, size)
 	end
 end
 
 -- The group number beside the start of each group, on the side its frames grow
 -- from. Shown only for groups that have members, refreshed on roster changes.
-function Module:BuildRaidGroupLabels(holder, cols, width, spacing, groupHeight, rowGap, top, down, leftToRight)
-	local labels = {}
+function Module:BuildRaidGroupLabels(holder, layout, size)
+	local orient, cols, spacing = layout.orient, layout.cols, layout.spacing
+	local blockWidth, blockHeight, labelRoom = holder.__blockWidth, holder.__blockHeight, holder.__labelRoom
+	local corner = Module.RaidAnchorCorner(orient)
+	local xSign = orient.ltr and 1 or -1
+	local ySign = orient.down and -1 or 1
+
+	local labels = { size = size }
 	for g = 1, 8 do
 		local fs = holder:CreateFontString(nil, "OVERLAY")
 		K.SetFont(fs, 12, K.FontOutlineStyle())
 		fs:SetTextColor(K.Colors.info[1], K.Colors.info[2], K.Colors.info[3])
 		fs:SetText(g)
-		local x, offset = Module.RaidGroupSlot(g, cols, width, spacing, groupHeight, rowGap, leftToRight)
-		x = x + width * 0.5
-		offset = offset + top
-		if down then
-			fs:SetPoint("BOTTOM", holder, "TOPLEFT", x, -offset + 3)
+		local x, y = Module.RaidGroupSlot(g, cols, blockWidth, blockHeight, spacing, labelRoom, orient.rows)
+		if orient.rows then
+			-- Level with the row, in the room before its first frame.
+			fs:SetPoint(orient.ltr and "RIGHT" or "LEFT", holder, corner, xSign * (x - 3), ySign * (y + blockHeight * 0.5))
 		else
-			fs:SetPoint("TOP", holder, "BOTTOMLEFT", x, offset - 3)
+			-- Centred over (or under) the column, in the room before its first frame.
+			fs:SetPoint(orient.down and "BOTTOM" or "TOP", holder, corner, xSign * (x + blockWidth * 0.5), ySign * (y - 3))
 		end
 		fs:Hide()
 		labels[g] = fs
 	end
-	self.raidGroupLabels = labels
 
-	self:RegisterEvent("GROUP_ROSTER_UPDATE", "UpdateRaidGroupLabels")
-	self:RegisterEvent("PLAYER_ENTERING_WORLD", "UpdateRaidGroupLabels")
+	if not self.raidGroupLabels then
+		self.raidGroupLabels = {}
+		self:RegisterEvent("GROUP_ROSTER_UPDATE", "UpdateRaidGroupLabels")
+		self:RegisterEvent("PLAYER_ENTERING_WORLD", "UpdateRaidGroupLabels")
+	end
+	self.raidGroupLabels[#self.raidGroupLabels + 1] = labels
 	self:UpdateRaidGroupLabels()
 end
 
 local occupied = {}
 
+-- Whether a set of group numbers belongs to the raid frames on screen now. With
+-- the big raid frames on, the small set stands down at 21 players and the big
+-- set takes over, the same switch the frames make.
+local function LabelsActive(self, size, members)
+	if self.testMode then
+		return self.testGroup == (size == "big" and "bigraid" or "raid")
+	end
+	if size == "small" then
+		return members < Module.BIG_RAID
+	elseif size == "big" then
+		return members >= Module.BIG_RAID
+	end
+	return true
+end
+
 function Module:UpdateRaidGroupLabels()
-	local labels = self.raidGroupLabels
-	if not labels then
+	local sets = self.raidGroupLabels
+	if not sets then
 		return
 	end
 
@@ -785,10 +886,12 @@ function Module:UpdateRaidGroupLabels()
 		end
 	end
 
-	-- Test mode fills every group, so every number shows with it.
-	local all = self.testMode
-	for g, fs in ipairs(labels) do
-		fs:SetShown(all or occupied[g] == true)
+	-- Test mode fills every group, so every number of the previewed set shows.
+	for _, labels in ipairs(sets) do
+		local active = LabelsActive(self, labels.size, members)
+		for g, fs in ipairs(labels) do
+			fs:SetShown(active and (self.testMode or occupied[g] == true))
+		end
 	end
 end
 
@@ -880,30 +983,49 @@ end
 -- solo. It is enough to position and style the frames without a group. Toggling
 -- is out of combat only, since it changes secure header attributes.
 
-function Module:ToggleTest()
+-- The previews to pick from. Party is the default, the raid ones show the raid
+-- grid alone so it can be judged without the party frames on top of it.
+local TEST_GROUPS = { party = true, raid = true, bigraid = true }
+local TEST_MESSAGES = {
+	party = L["Unit frame test mode on. Every frame is forced on with your data so you can position them. /kk test raid shows the raid frames instead of the party."],
+	raid = L["Unit frame test mode on, with the raid frames in place of the party. /kk test turns it off."],
+	bigraid = L["Unit frame test mode on, with the big raid frames in place of the party. /kk test turns it off."],
+}
+
+-- group is "party", "raid" or "bigraid", or nil for a plain toggle. Naming a
+-- different preview while one is on switches to it, anything else turns it off.
+function Module:ToggleTest(group)
 	if InCombatLockdown() then
 		K.Print("Cannot toggle test mode in combat.")
 		return
 	end
+	group = TEST_GROUPS[group] and group or nil
+	-- With no big raid set the big preview is the normal raid, so say that.
+	if group == "bigraid" and not self.BigRaidHeaders then
+		group = "raid"
+	end
 
-	self.testMode = not self.testMode
-	local on = self.testMode
+	if self.testMode then
+		self.testMode = false
+		self:ExitConfigMode()
+		if not group or group == self.testGroup then
+			self:UnregisterEvent("PLAYER_REGEN_DISABLED", "EndTestForCombat")
+			K.Print(L["Unit frame test mode off."])
+			return
+		end
+	end
 
 	-- Force the real frames to show with the player's data (Test.lua), so what
 	-- you position and judge is the actual frame and styling, not a mock.
-	if on then
-		self:EnterConfigMode()
-		-- Forced frames point at the player with the mouse off, which leaves no
-		-- usable target or party frames in a fight and cannot be undone once
-		-- locked. This event fires just before the lockdown starts, so the
-		-- frames can still be put back here.
-		self:RegisterEvent("PLAYER_REGEN_DISABLED", "EndTestForCombat")
-		K.Print(L["Unit frame test mode on. Every frame is forced on with your data so you can position them."])
-	else
-		self:UnregisterEvent("PLAYER_REGEN_DISABLED", "EndTestForCombat")
-		self:ExitConfigMode()
-		K.Print(L["Unit frame test mode off."])
-	end
+	self.testMode = true
+	self.testGroup = group or "party"
+	self:EnterConfigMode()
+	-- Forced frames point at the player with the mouse off, which leaves no
+	-- usable target or party frames in a fight and cannot be undone once
+	-- locked. This event fires just before the lockdown starts, so the
+	-- frames can still be put back here.
+	self:RegisterEvent("PLAYER_REGEN_DISABLED", "EndTestForCombat")
+	K.Print(TEST_MESSAGES[self.testGroup])
 end
 
 function Module:EndTestForCombat()

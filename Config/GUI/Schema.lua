@@ -544,7 +544,7 @@ local function UnitControls(key, opts)
 		Add({ kind = "check", label = L["Dispel Highlight"], path = { "Unitframe", key, "DispelHighlight" }, reload = true, dependsOn = dep, tooltip = L["Color the border of any member with a debuff you can dispel, and wash their health bar in the same color."] })
 	end
 	if opts.groupsPerRow then
-		Add({ kind = "slider", label = L["Groups per Row"], path = { "Unitframe", key, "GroupsPerRow" }, min = 1, max = 8, step = 1, reload = true, dependsOn = dep, tooltip = L["How many raid groups sit side by side before the next row starts. Each group keeps its own column of five, so a group with open slots leaves them open. With raid-wide sorting it is the number of columns the whole list spreads across."] })
+		Add({ kind = "slider", label = L["Groups per Row"], path = { "Unitframe", key, "GroupsPerRow" }, min = 1, max = 8, step = 1, reload = true, dependsOn = dep, tooltip = L["How many raid groups sit side by side before the next row starts. Each group keeps its own column of five, so a group with open slots leaves them open. When groups grow right or left as rows, it is how many rows stack before the next column starts. With raid-wide sorting it is the number of columns, or rows, the whole list spreads across."] })
 	end
 	if opts.groupBy then
 		Add({ kind = "dropdown", label = L["Group By"], path = { "Unitframe", key, "GroupBy" }, options = {
@@ -571,7 +571,13 @@ local function UnitControls(key, opts)
 			{ text = L["Down, then Left"], value = "DOWN_LEFT" },
 			{ text = L["Up, then Right"], value = "UP_RIGHT" },
 			{ text = L["Up, then Left"], value = "UP_LEFT" },
-		}, reload = true, dependsOn = dep })
+			{ text = L["Right, then Down"], value = "RIGHT_DOWN" },
+			{ text = L["Right, then Up"], value = "RIGHT_UP" },
+			{ text = L["Left, then Down"], value = "LEFT_DOWN" },
+			{ text = L["Left, then Up"], value = "LEFT_UP" },
+		}, reload = true, dependsOn = dep, tooltip = L["Down and Up keep each group a column of five. Right and Left make each group a row of five. The second word is where the next column or row goes."] })
+		Add({ kind = "check", label = L["Shorter Frames in Big Raids"], path = { "Unitframe", key, "BigRaid" }, reload = true, dependsOn = dep, since = "1.1.16", tooltip = L["From 21 players up, the raid frames switch to their own health height so a 40 person raid takes less room. Width and everything else stay the same. /kk test bigraid shows them."] })
+		Add({ kind = "slider", label = L["Big Raid Health Height"], path = { "Unitframe", key, "BigRaidHeight" }, min = 12, max = 80, step = 1, reload = true, dependsOn = { "Unitframe", key, "BigRaid" }, since = "1.1.16", tooltip = L["The health bar height used from 21 players up. It only applies when it is below Health Height."] })
 	end
 	if opts.spacing then
 		Add({ kind = "slider", label = L["Frame Spacing"], path = { "Unitframe", key, "Spacing" }, min = 0, max = 40, step = 1, reload = true, dependsOn = dep, tooltip = L["The gap between frames, above the name and castbar of the frame below."] })
@@ -811,6 +817,12 @@ GUI.schema = {
 				local uf = K:GetModule("UnitFrames", true)
 				if uf and uf.ToggleTest then
 					uf:ToggleTest()
+				end
+			end },
+			{ kind = "button", label = L["Toggle Raid Test Frames"], since = "1.1.16", tooltip = L["Show the raid frames alone, filled with placeholder data, so you can judge their size and layout without a raid. The same as /kk test raid."], onClick = function()
+				local uf = K:GetModule("UnitFrames", true)
+				if uf and uf.ToggleTest then
+					uf:ToggleTest("raid")
 				end
 			end },
 
