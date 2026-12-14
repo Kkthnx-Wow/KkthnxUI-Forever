@@ -21,6 +21,11 @@ local Build = Module.Build
 
 local CreateFrame = CreateFrame
 local UnitClass = UnitClass
+local UnitGUID = UnitGUID
+local UnitIsConnected = UnitIsConnected
+local UnitIsVisible = UnitIsVisible
+local C_Timer = C_Timer
+local GetTime = GetTime
 local IsSecret = K.IsSecret
 local math_floor = math.floor
 
@@ -74,6 +79,120 @@ local function PaintClassIcon(element, unit, hasStateChanged)
 	end
 end
 
+-- oUF reloads a 3D model (ClearModel, then SetUnit) on every model or portrait
+-- event, and the box is blank until the model is back. Some units fire these
+-- events constantly: a bot in a raid sent about 31 of each a second (seen in
+-- game, 2026-12-13), so a portrait on it flickered and paid for a model load
+-- each time. Any reload blanks the box for a frame or two, SetUnit without
+-- ClearModel as well (both tried in game), so the model is reloaded as rarely
+-- as possible:
+--   * a different unit, or one going offline or out of sight, loads at once
+--     (a target change, oUF's timer on eventless units, a connection change);
+--   * the first model event within MODEL_READY seconds of a load reloads at
+--     once, because a model that was not ready when SetUnit ran stays blank
+--     until it is loaded again, and that event is the sign it is ready;
+--   * after that, a burst of model events reloads once it has been quiet for
+--     MODEL_SETTLE seconds, or after MODEL_MAX_WAIT at most, so a unit that
+--     never goes quiet still shows a real change (a shapeshift, a mount) and
+--     a blank model still recovers.
+-- A model event never means a different unit, so it is throttled even when the
+-- GUID is secret and cannot be compared.
+local MODEL_EVENTS = { UNIT_MODEL_CHANGED = true, UNIT_PORTRAIT_UPDATE = true, PORTRAITS_UPDATED = true }
+local MODEL_READY = 2
+local MODEL_SETTLE = 0.5
+local MODEL_MAX_WAIT = 3
+
+local function LoadModel(element, unit, isAvailable, fresh)
+	element.__kkuiReadyBy = fresh and GetTime() + MODEL_READY or nil
+	element.__kkuiBurstStart = nil
+	element.__kkuiGuid = UnitGUID(unit)
+	element.__kkuiAvailable = isAvailable
+	if not isAvailable then
+		element:SetCamDistanceScale(0.25)
+		element:SetPortraitZoom(0)
+		element:SetPosition(0, 0, 0.25)
+		element:ClearModel()
+		element:SetModel([[Interface\Buttons\TalkToMeQuestionMark.m2]])
+	else
+		element:SetCamDistanceScale(1)
+		element:SetPortraitZoom(1)
+		element:SetPosition(0, 0, 0)
+		element:ClearModel()
+		element:SetUnit(unit)
+	end
+end
+
+-- One timer per portrait at a time. A new event in the burst only moves the
+-- due time, and the timer checks it when it runs, so a storm of events does not
+-- make a timer each.
+local function SettleModel(self)
+	local element = self.Portrait
+	element.__kkuiSettle = nil
+	local start = element.__kkuiBurstStart
+	if not start then
+		-- A load since the burst began already did the work.
+		return
+	end
+	local now = GetTime()
+	local left = element.__kkuiDue - now
+	-- A sliver of time left counts as due, rather than a timer for almost nothing.
+	if left > 0.05 and now - start < MODEL_MAX_WAIT then
+		element.__kkuiSettle = C_Timer.NewTimer(left, function()
+			SettleModel(self)
+		end)
+		return
+	end
+	local unit = self.__unit
+	if not unit or not element:IsVisible() then
+		element.__kkuiBurstStart = nil
+		return
+	end
+	LoadModel(element, unit, UnitIsConnected(unit) and UnitIsVisible(unit), false)
+end
+
+-- Replaces oUF's update for model portraits, same results apart from the wait.
+local function UpdateModel(self, event)
+	local unit = self.__unit
+	if not unit then
+		return
+	end
+	local element = self.Portrait
+	local isAvailable = UnitIsConnected(unit) and UnitIsVisible(unit)
+	local sameAvailable = element.__kkuiAvailable == isAvailable
+
+	if event == "OnUpdate" then
+		-- As oUF: reload on a change of visibility or of GUID, and a secret GUID,
+		-- which cannot be compared, counts as no change.
+		local guid = UnitGUID(unit)
+		local comparable = not IsSecret(guid) and not IsSecret(element.__kkuiGuid)
+		if sameAvailable and (not comparable or element.__kkuiGuid == guid) then
+			return
+		end
+	elseif MODEL_EVENTS[event] and sameAvailable then
+		if not isAvailable then
+			-- The question mark has nothing to refresh.
+			return
+		end
+		local now = GetTime()
+		if element.__kkuiReadyBy and now < element.__kkuiReadyBy then
+			LoadModel(element, unit, isAvailable, false)
+			return
+		end
+		element.__kkuiDue = now + MODEL_SETTLE
+		if not element.__kkuiBurstStart then
+			element.__kkuiBurstStart = now
+		end
+		if not element.__kkuiSettle then
+			element.__kkuiSettle = C_Timer.NewTimer(MODEL_SETTLE, function()
+				SettleModel(self)
+			end)
+		end
+		return
+	end
+
+	LoadModel(element, unit, isAvailable, true)
+end
+
 -- The faded model on the health bar. A model is a frame, so it draws over the
 -- bar's own text, which FinishOverlayPortrait moves back on top once the frame is built.
 local function BuildOverlay(self)
@@ -85,6 +204,7 @@ local function BuildOverlay(self)
 	clip:SetFrameLevel(health:GetFrameLevel() + 1)
 	local portrait = CreateFrame("PlayerModel", nil, clip)
 	portrait:SetAllPoints(clip)
+	portrait.Override = UpdateModel
 	-- A model ignores the alpha of the frame it sits in, so it fades itself.
 	local alpha = C.Unitframe.PortraitOverlayAlpha or 0.35
 	if portrait.SetModelAlpha then
@@ -173,6 +293,7 @@ function Build.Portrait(self, side, width, style)
 
 	if style == "3D" then
 		portrait = CreateFrame("PlayerModel", nil, holder)
+		portrait.Override = UpdateModel
 		portrait:SetPoint("TOPLEFT", holder, "TOPLEFT", 1, -1)
 		portrait:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -1, 1)
 
