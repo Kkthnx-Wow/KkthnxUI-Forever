@@ -29,8 +29,7 @@ local setmetatable = setmetatable
 
 local C_QuestLog = C_QuestLog
 
--- Text each title had after the prefix went on, kept here rather than on
--- Blizzard's buttons.
+-- Each title's prefixed text, kept here rather than on Blizzard's buttons.
 local prefixed = setmetatable({}, { __mode = "k" })
 
 -- "[12] " or "[12+] ".
@@ -135,8 +134,7 @@ local function OnShowTitle()
 	end
 end
 
--- Runs as a live feature: StopFeature switches the hooks off and a later start
--- switches them back on.
+-- Live feature: StopFeature switches the hooks off.
 function Module:SetupQuestLevels()
 	HookGossip()
 	-- The panel's XML OnShow holds the function itself, so the script is hooked

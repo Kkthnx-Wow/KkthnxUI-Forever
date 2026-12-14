@@ -138,8 +138,7 @@ function Module:SetupHideTips()
 	end
 end
 
--- Runs after StopFeature has switched the hooks off. Drops the scan still
--- waiting and gives the hidden buttons back their look and their clicks.
+-- Runs after StopFeature has switched the hooks off.
 function Module:StopHideTips()
 	K.CancelCoalesce(DRAIN_KEY)
 	for index = #queuedPanels, 1, -1 do

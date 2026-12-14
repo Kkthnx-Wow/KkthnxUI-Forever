@@ -119,8 +119,7 @@ local function IsContinentShown()
 	return info and Enum.UIMapType and info.mapType == Enum.UIMapType.Continent
 end
 
--- The area label and our line under it, built once and kept, so switching the
--- option off and on again reuses them.
+-- The area label and our line under it, built once and reused across toggles.
 local label, line
 
 local function BuildLine()

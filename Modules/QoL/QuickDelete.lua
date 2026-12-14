@@ -44,8 +44,7 @@ local function OnPopupShown(which)
 	end
 end
 
--- Runs as a live feature: StopFeature switches the hook off and a later start
--- switches it back on.
+-- Live feature: StopFeature switches the hook off.
 function Module:SetupQuickDelete()
 	-- A post hook. StaticPopup_Show has already built and shown the dialog by
 	-- the time this runs, and nothing it returns or does is changed.

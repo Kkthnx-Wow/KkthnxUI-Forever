@@ -274,8 +274,7 @@ local function OnTaxiButtonEnter(button)
 end
 
 local function OnFlightPinEnter(pin)
-	-- The flight map can load after the feature started, outside what
-	-- StopFeature switches off, so this checks the feature itself.
+	-- The flight map can load after the feature started, outside StopFeature's reach.
 	if not Module:IsFeatureRunning("FlightTimes") then
 		return
 	end
@@ -287,11 +286,8 @@ end
 
 local PIN_TEMPLATE = "FlightMap_FlightPointPinTemplate"
 
--- The map pools its pins, and a new pin's OnEnter script is set to the
--- OnMouseEnter it had when it was made (Blizzard_MapCanvas AcquirePin). A pin
--- made before the mixin was hooked, on an earlier visit with the option off,
--- keeps the plain one for good, so its script is hooked instead. Pins made
--- after the mixin hook already carry it.
+-- AcquirePin fixes a pooled pin's OnEnter to its OnMouseEnter at creation, so pins made
+-- before the mixin was hooked (an earlier visit with the option off) get the script hooked.
 local function HookOldPins()
 	local map, mixin = _G.FlightMapFrame, _G.FlightMap_FlightPointPinMixin
 	if not (map and map.EnumeratePinsByTemplate and mixin) then

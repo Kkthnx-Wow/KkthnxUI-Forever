@@ -56,8 +56,7 @@ local function Update()
 	end
 end
 
--- Runs as a live feature. The label is built once; turning the option off
--- switches the hook and event off and StopTradeInfo blanks the label.
+-- Live feature. The label is built once and kept; StopTradeInfo blanks it.
 function Module:SetupTradeInfo()
 	if not TradeFrame or not TradeFrameRecipientNameText then
 		return

@@ -27,7 +27,7 @@ K.Version = C_AddOns.GetAddOnMetadata(AddOnName, "Version") or "dev"
 -- Build tag for tracking day to day changes while the public Version stays put.
 -- Bump this every time you push a change so a bug report can be pinned to an exact
 -- build. Format is YYYY.MM.DD.N, N being the build number for that day.
-K.Build = "2026.12.13.4"
+K.Build = "2026.12.14.1"
 
 -- oUF embeds itself onto our shared addon namespace, so it is reachable here
 -- because every file in the addon receives the same private table.
@@ -84,11 +84,8 @@ K.SafeCall = safeCall
 -- ---------------------------------------------------------------------------
 -- Merged updates
 -- ---------------------------------------------------------------------------
--- K.Coalesce(key, delay, fn) runs fn once, delay seconds after the first call
--- (0 means the next frame). Calls made before it runs only swap in the newer fn,
--- so a burst of requests costs one run. The job is taken off before fn runs, so
--- fn may queue the key again for a later run. fn should read live state when it
--- runs, not what was true when it was queued.
+-- K.Coalesce(key, delay, fn) runs the latest fn once, delay seconds after the first call.
+-- fn may queue the key again, and should read live state, not what held when queued.
 local coalesceJobs = {}
 
 local function coalesce(key, delay, fn)
@@ -103,8 +100,7 @@ local function coalesce(key, delay, fn)
 	job = { fn = fn }
 	coalesceJobs[key] = job
 	C_Timer_After(delay or 0, function()
-		-- A cancel, or a cancel and a new call, leaves another job (or none) under
-		-- the key. This timer then belongs to nothing and must not run it early.
+		-- After a cancel this timer is stale and must not run a newer job early.
 		if coalesceJobs[key] ~= job then
 			return
 		end
@@ -410,25 +406,19 @@ function moduleMixin:RegisterEventOnce(event, handler)
 	self:RegisterEvent(event, once)
 end
 
--- Feature records hold { event, handler, unit event, shared }. Hooks and buckets
--- go in the same list with their record in the event slot and one of these in
--- the unit slot, so HandOver below needs no special case for them.
+-- Feature records hold { event, handler, unit event, shared }. Hooks and buckets put their
+-- record in the event slot and one of these in the unit slot, so HandOver needs no special case.
 local HOOK, BUCKET = "hook", "bucket"
 
 -- ---------------------------------------------------------------------------
 -- Hooks that can be switched off
 -- ---------------------------------------------------------------------------
--- hooksecurefunc and HookScript cannot be undone. Each module hooks a function
--- through one wrapper that checks a switch, so Unhook turns the switch off and a
--- later hook turns it back on with a new handler. The wrapper is made once per
--- module and hooked function, so switching a hook on and off never stacks
--- wrappers. A handler that errors goes to the error handler and does not break
--- the hooked call.
+-- hooksecurefunc and HookScript cannot be undone, so each module and target gets one wrapper
+-- with a switch: Unhook turns it off, hooking again turns it back on without stacking.
 --   module:SecureHook(table, "method", handler)
 --   module:SecureHook("GlobalFunction", handler)
 --   module:HookScript(frame, "OnShow", handler)
--- handler is a function, called with the hooked call's own arguments as
--- hooksecurefunc calls it, or a method name, called as module:name(...).
+-- handler is a function (gets the hooked call's arguments) or a method name (module:name(...)).
 
 local GLOBAL = {}
 -- kind ("func" or "script") -> target -> method or script -> module -> record.
@@ -469,8 +459,7 @@ local function Hook(module, kind, target, method, handler)
 	local recording = module.__recording
 	local record = FindHook(kind, target, method, module)
 	if record and record.active then
-		-- Already on. A feature that hooks it again leans on it but did not add
-		-- it, so its stop leaves the hook on (as with events).
+		-- Already on: a feature hooking it again did not add it, so its stop leaves it on.
 		record.handler = handler
 		if recording then
 			recording[#recording + 1] = { record, nil, HOOK, true }
@@ -563,12 +552,8 @@ end
 -- ---------------------------------------------------------------------------
 -- Event buckets
 -- ---------------------------------------------------------------------------
--- module:RegisterBucketEvent(events, interval, handler) collects every fire of
--- one event or a list of them for interval seconds from the first, then calls
--- handler(module, args) once. args counts each first event argument seen in that
--- window (a unit token, a bag id), so handler can update only what changed. A
--- secret or non-key argument is left out of args but still opens the window.
--- handler is a function or a method name. Returns a handle for UnregisterBucket.
+-- module:RegisterBucketEvent(events, interval, handler) calls handler(module, args) once per window.
+-- args counts first event arguments (unit, bag id); a secret one is left out of args.
 
 local function FireBucket(bucket)
 	if not bucket.live then
@@ -632,10 +617,8 @@ function moduleMixin:UnregisterBucket(bucket)
 end
 
 -- A feature inside a module that can be switched on and off without a reload.
--- StartFeature runs setup and records every event handler, bucket and hook
--- (SecureHook, HookScript) it registers on this module. StopFeature undoes
--- exactly those. A feature that also sets a CVar, reparents frames or owns
--- frames with their own events must undo that itself, or stay reload only.
+-- StopFeature undoes the events, buckets and hooks that setup registered on this module.
+-- CVars, reparented frames and frames with their own events need their own undo, or a reload.
 function moduleMixin:StartFeature(key, setup, ...)
 	local features = self.__features
 	if not features then

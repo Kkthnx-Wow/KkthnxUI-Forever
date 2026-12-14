@@ -680,9 +680,7 @@ end
 
 local menuAdded
 
--- Runs as a live feature: StopFeature switches the hooks and events off and
--- StopTravelPins hides what is drawn. The holder and the pin frames are built
--- once and kept for the next start.
+-- Live feature: StopTravelPins hides what is drawn; the holder and pin frames are kept.
 function Module:SetupTravelPins()
 	local map = _G.WorldMapFrame
 	if not (map and map.GetCanvas and map.GetMapID) then

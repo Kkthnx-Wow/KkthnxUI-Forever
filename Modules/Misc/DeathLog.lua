@@ -500,9 +500,8 @@ end
 -- reused, and an anchored button would follow the next popup (an invite, a
 -- summons) shown in the same frame. The dialog's position is only read here.
 
--- When the death popup closes (release, resurrection), move to the spot that
--- does not depend on it. The frame is reused by other popups, so this only acts
--- while the button is up.
+-- When the death popup closes, move to the spot that does not depend on it.
+-- Other popups reuse the frame, so this only acts while the button is up.
 local function OnDialogHide()
 	if Module.deathButton and Module.deathButton:IsShown() then
 		Module:PlaceDeathButton()

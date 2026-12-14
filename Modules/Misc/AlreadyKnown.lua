@@ -73,10 +73,8 @@ end
 
 local FEATURE = "AlreadyKnown"
 
--- What this module tinted, kept off the Blizzard frames so turning the option
--- off can put things back. Item buttons map to the colour Blizzard gave them
--- (1-3) and the tint put over it (4-6); auction rows are a plain set. Weak, so
--- frames that go away are not held.
+-- What we tinted, kept off Blizzard's frames so turning the option off can undo it.
+-- Buttons map to Blizzard's colour (1-3) and our tint (4-6); auction rows are a plain set.
 local tintedButtons = setmetatable({}, { __mode = "k" })
 local tintedRows = setmetatable({}, { __mode = "k" })
 
@@ -445,8 +443,7 @@ local function StartTints(self)
 	return true
 end
 
--- Start or stop the tinting to match the option, without a reload. A window
--- already open is painted at once.
+-- Match the option without a reload; a window already open is painted at once.
 function Module:ApplyEnable()
 	if IsActive() then
 		if StartTints(self) then
