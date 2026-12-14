@@ -34,6 +34,19 @@ local styledWindows = setmetatable({}, { __mode = "k" })
 local EDGE_ALPHA = 0.9
 local TROUGH_ALPHA = 0.6
 
+-- With the UI's bar backdrop on (Unit Frames), the empty part of a bar takes a
+-- dark shade of its own colour, the same numbers the unit frames use, so a
+-- meter bar and a health bar read alike.
+local BACKDROP_TINT = 0.22
+local BACKDROP_ALPHA = 0.9
+
+-- Room between the breakdown window and the list, the UI's usual gap between
+-- bordered pieces, so the two borders never touch.
+local WINDOW_GAP = 6
+
+-- Each bar's trough, keyed by its entry.
+local troughs = setmetatable({}, { __mode = "k" })
+
 local function RestyleFont(fontString)
 	if not fontString then
 		return
@@ -72,6 +85,21 @@ local function StyleIcon(holder)
 	icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -px, px)
 end
 
+-- Shade the trough from the colour the game just gave the bar. The colours are
+-- the game's own class and type colours, never secret.
+local function TintTrough(entry, color)
+	local trough = troughs[entry]
+	if not trough then
+		return
+	end
+	if C.Unitframe.BarBackdrop and color and color.GetRGB then
+		local r, g, b = color:GetRGB()
+		trough:SetVertexColor(r * BACKDROP_TINT, g * BACKDROP_TINT, b * BACKDROP_TINT, BACKDROP_ALPHA)
+	else
+		trough:SetVertexColor(K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], TROUGH_ALPHA)
+	end
+end
+
 -- Runs after every UpdateStyle, which puts back the edge art and the anchors.
 local function AfterEntryStyle(entry)
 	local bar = entry.StatusBar
@@ -82,10 +110,14 @@ local function AfterEntryStyle(entry)
 	if not styledEntries[entry] then
 		styledEntries[entry] = true
 
-		bar:SetStatusBarTexture(K.GetTexture(C.Unitframe.Texture))
+		-- The UI's own bar texture, on the fill and on the trough under it, the way
+		-- a unit frame bar is built.
+		local texture = K.GetTexture(C.Unitframe.Texture)
+		bar:SetStatusBarTexture(texture)
 		local trough = bar:CreateTexture(nil, "BACKGROUND", nil, -7)
 		trough:SetAllPoints(bar)
-		trough:SetColorTexture(K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], TROUGH_ALPHA)
+		K.SetTextureAsset(trough, texture)
+		troughs[entry] = trough
 		AddEdge(bar, "BACKGROUND", -8)
 
 		StyleIcon(entry.Icon)
@@ -97,6 +129,7 @@ local function AfterEntryStyle(entry)
 		if color and color.GetRGB then
 			bar:GetStatusBarTexture():SetVertexColor(color:GetRGB())
 		end
+		TintTrough(entry, color)
 	end
 
 	-- Blizzard's shadow art is re-anchored on every style change, and the edge
@@ -128,8 +161,12 @@ local function HookEntry(entry)
 		return
 	end
 	hookedEntries[entry] = true
-	if entry.UpdateStyle ~= _G.DamageMeterEntryMixin.UpdateStyle then
+	local mixin = _G.DamageMeterEntryMixin
+	if entry.UpdateStyle ~= mixin.UpdateStyle then
 		hooksecurefunc(entry, "UpdateStyle", AfterEntryStyle)
+	end
+	if entry.SetStatusBarColor and entry.SetStatusBarColor ~= mixin.SetStatusBarColor then
+		hooksecurefunc(entry, "SetStatusBarColor", TintTrough)
 	end
 	if entry.StatusBar then
 		AfterEntryStyle(entry)
@@ -252,9 +289,13 @@ local function AddChevron(button)
 	end)
 end
 
--- The title's menu button, left in the strip, with the title beside it. The
--- session timer stays in front of it as the game has it, and the button only
--- moves over for the timer while the timer has text.
+-- The title's menu button sits at the left of the strip with the title beside
+-- it, and the session timer at the right, before the session button. The
+-- timer's text comes back secret in a fight, so nothing here reads it: the
+-- title simply ends where the timer starts, and an empty timer takes no room.
+-- The timer lives on the strip, which would otherwise draw over it.
+local TIMER_COLOR = { 0.8, 0.8, 0.8 }
+
 local function LayoutTitle(window, strip, session)
 	local button = window.DamageMeterTypeDropdown
 	local timer = window.SessionTimer
@@ -264,29 +305,19 @@ local function LayoutTitle(window, strip, session)
 	button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
 	K.SkinButton(button)
 	AddChevron(button)
+	button:ClearAllPoints()
+	button:SetPoint("LEFT", strip, "LEFT", BUTTON_INSET, 0)
 
+	timer:SetParent(strip)
+	timer:SetDrawLayer("OVERLAY")
+	timer:SetJustifyH("RIGHT")
+	timer:SetTextColor(TIMER_COLOR[1], TIMER_COLOR[2], TIMER_COLOR[3])
 	timer:ClearAllPoints()
-	timer:SetPoint("LEFT", strip, "LEFT", BUTTON_INSET, 0)
-
-	local hadText
-	local function Place()
-		local text = timer:GetText()
-		local hasText = text ~= nil and not K.IsSecret(text) and text ~= ""
-		if hasText == hadText then
-			return
-		end
-		hadText = hasText
-		button:ClearAllPoints()
-		-- An empty font string still takes up a pixel, so without a timer the
-		-- button goes on the strip itself, level with the right side.
-		if hasText then
-			button:SetPoint("LEFT", timer, "RIGHT", BUTTON_GAP, 0)
-		else
-			button:SetPoint("LEFT", strip, "LEFT", BUTTON_INSET, 0)
-		end
+	if session then
+		timer:SetPoint("RIGHT", session, "LEFT", -BUTTON_GAP, 0)
+	else
+		timer:SetPoint("RIGHT", strip, "RIGHT", -BUTTON_INSET, 0)
 	end
-	Place()
-	hooksecurefunc(timer, "SetText", Place)
 
 	-- The game hangs the title off its own arrow art, which is now hidden and
 	-- smaller than our button, so the title is moved past the button.
@@ -294,9 +325,7 @@ local function LayoutTitle(window, strip, session)
 	if title then
 		title:ClearAllPoints()
 		title:SetPoint("LEFT", button, "RIGHT", TITLE_GAP, 0)
-		if session then
-			title:SetPoint("RIGHT", session, "LEFT", -BUTTON_GAP, 0)
-		end
+		title:SetPoint("RIGHT", timer, "LEFT", -TITLE_GAP, 0)
 	end
 end
 
@@ -350,6 +379,26 @@ local function SkinSourceWindow(window)
 
 	SkinPanelTexture(window.Background)
 	K.CreateBorder(window)
+
+	-- The game puts the window flush against the list, on whichever side has
+	-- more room. Each time, move it one gap further out so the borders stand
+	-- apart. Only offsets change, the game's own points and sides stay.
+	if window.AnchorToSessionWindow then
+		hooksecurefunc(window, "AnchorToSessionWindow", function(self, sessionWindow)
+			local points = {}
+			for i = 1, self:GetNumPoints() do
+				points[i] = { self:GetPoint(i) }
+			end
+			self:ClearAllPoints()
+			for _, p in ipairs(points) do
+				local point, relativeTo, relativePoint, x, y = p[1], p[2], p[3], p[4] or 0, p[5] or 0
+				if relativeTo == sessionWindow then
+					x = x + (point:find("LEFT") and WINDOW_GAP or -WINDOW_GAP)
+				end
+				self:SetPoint(point, relativeTo, relativePoint, x, y)
+			end
+		end)
+	end
 	if window.CloseButton then
 		K.SkinCloseButton(window.CloseButton)
 	end
@@ -457,8 +506,12 @@ local function Setup()
 		return
 	end
 
-	-- Every entry made from here on runs our pass after its style is applied.
+	-- Every entry made from here on runs our pass after its style is applied,
+	-- and shades its trough whenever its colour changes.
 	hooksecurefunc(entryMixin, "UpdateStyle", AfterEntryStyle)
+	if entryMixin.SetStatusBarColor then
+		hooksecurefunc(entryMixin, "SetStatusBarColor", TintTrough)
+	end
 
 	hooksecurefunc(meter, "SetupSessionWindow", function(_, _, windowData)
 		SkinSessionWindow(windowData and windowData.sessionWindow)
