@@ -31,6 +31,7 @@ local CreateFrame = CreateFrame
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
 local UnitClass = UnitClass
+local CreateColor = CreateColor
 local UnitGUID = UnitGUID
 local C_Timer = C_Timer
 local IsSecret = K.IsSecret
@@ -82,9 +83,11 @@ local function Wide()
 	return C.Skins and C.Skins.CharacterFramesWide
 end
 
--- Our own edited dressing room art, one file per class in Media\Skins, named
--- DressingRoom<Class>.blp. The painting fills the top left 480 by 502 of each
--- 512 square file. A class with no file of ours keeps Blizzard's atlas.
+-- Our own dressing room art, one file per class in Media\Skins, named
+-- DressingRoom<Class>.blp. Each is a 512 square file with the painting in its
+-- top left 458 by 428, the size the model area has in game with the wide
+-- window, so it shows unstretched. A class with no file of ours keeps
+-- Blizzard's atlas. Tools\png2blp.py writes the files.
 local SKIN_ART = K.MediaFolder .. "Skins\\DressingRoom"
 local SKIN_ART_FILES = {
 	DRUID = "Druid",
@@ -97,22 +100,72 @@ local SKIN_ART_FILES = {
 	WARLOCK = "Warlock",
 	WARRIOR = "Warrior",
 }
-local SKIN_ART_RIGHT = 480 / 512
-local SKIN_ART_BOTTOM = 502 / 512
--- Our art is dimmed a little so the lit stonework does not outshine the
--- character, and it sits closer to the dark stats pane beside it. Picked by eye
--- in game against 100 and 65 percent.
+local SKIN_ART_RIGHT = 458 / 512
+local SKIN_ART_BOTTOM = 428 / 512
+-- Our art is dimmed a little so it does not outshine the character and sits
+-- closer to the dark stats pane beside it. The priest chapel is far paler than
+-- the rest, so it is dimmed more. A touch of colour comes out too, so the
+-- paintings read as backdrop next to the coloured gear.
 local SKIN_ART_SHADE = 0.8
+local SKIN_ART_CLASS_SHADE = { PRIEST = 0.65 }
+local SKIN_ART_DESATURATION = 0.2
+
+-- Dark fades around the art. The top one blends it into the level bar (detail
+-- at a painting's top edge looked cut off there), the side ones sit behind the
+-- slot columns, the bottom one behind the weapon row.
+local EDGE_FADES = {
+	{ "TOP", 40, 0.85 },
+	{ "LEFT", 70, 0.6 },
+	{ "RIGHT", 70, 0.6 },
+	{ "BOTTOM", 50, 0.6 },
+}
+
+local function AddEdgeFades(art, sublevel)
+	local parent = art:GetParent()
+	local fades = {}
+	for _, spec in ipairs(EDGE_FADES) do
+		local side, size, alpha = spec[1], spec[2], spec[3]
+		local dark = CreateColor(0, 0, 0, alpha)
+		local clear = CreateColor(0, 0, 0, 0)
+		local fade = parent:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+		fade:SetColorTexture(1, 1, 1)
+		if side == "TOP" or side == "BOTTOM" then
+			fade:SetPoint(side .. "LEFT", art)
+			fade:SetPoint(side .. "RIGHT", art)
+			fade:SetHeight(size)
+			-- A vertical gradient runs from the bottom colour to the top one.
+			if side == "TOP" then
+				fade:SetGradient("VERTICAL", clear, dark)
+			else
+				fade:SetGradient("VERTICAL", dark, clear)
+			end
+		else
+			fade:SetPoint("TOP" .. side, art)
+			fade:SetPoint("BOTTOM" .. side, art)
+			fade:SetWidth(size)
+			if side == "LEFT" then
+				fade:SetGradient("HORIZONTAL", dark, clear)
+			else
+				fade:SetGradient("HORIZONTAL", clear, dark)
+			end
+		end
+		fades[#fades + 1] = fade
+	end
+	return fades
+end
 
 local function SetClassArt(texture, class)
 	local file = SKIN_ART_FILES[class]
 	if file then
 		texture:SetTexture(SKIN_ART .. file)
 		texture:SetTexCoord(0, SKIN_ART_RIGHT, 0, SKIN_ART_BOTTOM)
-		texture:SetVertexColor(SKIN_ART_SHADE, SKIN_ART_SHADE, SKIN_ART_SHADE)
+		local shade = SKIN_ART_CLASS_SHADE[class] or SKIN_ART_SHADE
+		texture:SetVertexColor(shade, shade, shade)
+		texture:SetDesaturation(SKIN_ART_DESATURATION)
 	else
 		texture:SetTexCoord(0, 1, 0, 1)
 		texture:SetVertexColor(1, 1, 1)
+		texture:SetDesaturation(0)
 		texture:SetAtlas(CLASS_ART .. class)
 	end
 end
@@ -256,6 +309,7 @@ local function StyleCharacterFrame()
 		local art = scene:CreateTexture(nil, "BACKGROUND", nil, -8)
 		art:SetAllPoints()
 		SetClassArt(art, class)
+		AddEdgeFades(art, -7)
 	end
 
 	if Wide() then
@@ -284,7 +338,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local inspectStyled
-local inspectArt, inspectLevel, inspectShade, inspectClass
+local inspectArt, inspectFades, inspectLevel, inspectShade, inspectClass
 
 local function ApplyInspectWidth(frame)
 	if InCombatLockdown() then
@@ -308,7 +362,11 @@ end
 -- the stock inset.
 local function RefreshInspectInfo(frame)
 	local paperDoll = _G.InspectPaperDollFrame
-	inspectArt:SetShown(paperDoll and paperDoll:IsShown() or false)
+	local shown = paperDoll and paperDoll:IsShown() or false
+	inspectArt:SetShown(shown)
+	for _, fade in ipairs(inspectFades) do
+		fade:SetShown(shown)
+	end
 
 	local unit = frame.unit
 	if not unit then
@@ -432,6 +490,7 @@ local function StyleInspectFrame()
 	-- Class art sits over the inset's marble, so the marble is never touched.
 	inspectArt = inset:CreateTexture(nil, "BACKGROUND", nil, -4)
 	inspectArt:SetAllPoints()
+	inspectFades = AddEdgeFades(inspectArt, -3)
 	local _, class = UnitClass("player")
 	if class then
 		SetClassArt(inspectArt, class)
