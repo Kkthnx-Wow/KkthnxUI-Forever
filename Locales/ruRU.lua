@@ -1189,7 +1189,7 @@ K:RegisterLocale("ruRU", {
 	["Objective Progress"] = "Прогресс целей",
 	["Finished Objectives"] = "Выполненные цели",
 	["Every Step"] = "Каждый шаг",
-	["Also tell the group how your quest objectives are going. Finished Objectives says when one is done, Every Step says each kill or item. Messages are spaced out and a burst is cut short, so chat is never flooded."] = "Также сообщает группе, как идут цели задания. «Выполненные цели» сообщает о завершении цели, «Каждый шаг» — о каждом убийстве или предмете. Сообщения идут с интервалом, а серия обрезается, так что чат не засоряется.",
+	["Also tell the group how your quest objectives are going. Milestones checks in a few times along the way, at 2 and 4 of 4 or at 3, 6 and 9 of 9. Finished Objectives says when one is done, Every Step says each kill or item. Messages are spaced out and a burst is cut short, so chat is never flooded."] = "Также сообщает группе, как идут цели задания. «Вехи» сообщает несколько раз по ходу дела: на 2 и 4 из 4 или на 3, 6 и 9 из 9. «Выполненные цели» сообщает о завершении цели, «Каждый шаг» — о каждом убийстве или предмете. Сообщения идут с интервалом, а серия обрезается, так что чат не засоряется.",
 	["Shortcuts"] = "Быстрые действия",
 	["Quick Item Delete"] = "Быстрое удаление",
 	["Fill in DELETE for you when destroying a good or quest item, so it only takes a click on Yes. The dialog still asks first."] = "Вписывает слово подтверждения за вас при уничтожении ценного предмета или предмета для задания, остается только нажать «Да». Окно все равно спрашивает.",

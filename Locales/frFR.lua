@@ -1189,7 +1189,7 @@ K:RegisterLocale("frFR", {
 	["Objective Progress"] = "Progression des objectifs",
 	["Finished Objectives"] = "Objectifs terminés",
 	["Every Step"] = "Chaque étape",
-	["Also tell the group how your quest objectives are going. Finished Objectives says when one is done, Every Step says each kill or item. Messages are spaced out and a burst is cut short, so chat is never flooded."] = "Informe aussi le groupe de l'avancée de vos objectifs de quête. Objectifs terminés annonce chaque objectif fini, Chaque étape annonce chaque victime ou objet. Les messages sont espacés et les rafales écourtées, la discussion n'est jamais inondée.",
+	["Also tell the group how your quest objectives are going. Milestones checks in a few times along the way, at 2 and 4 of 4 or at 3, 6 and 9 of 9. Finished Objectives says when one is done, Every Step says each kill or item. Messages are spaced out and a burst is cut short, so chat is never flooded."] = "Informe aussi le groupe de l'avancée de vos objectifs de quête. « Étapes » fait quelques points en cours de route, à 2 et 4 sur 4 ou à 3, 6 et 9 sur 9. Objectifs terminés annonce chaque objectif fini, Chaque étape annonce chaque victime ou objet. Les messages sont espacés et les rafales écourtées, la discussion n'est jamais inondée.",
 	["Shortcuts"] = "Raccourcis",
 	["Quick Item Delete"] = "Destruction rapide d'objet",
 	["Fill in DELETE for you when destroying a good or quest item, so it only takes a click on Yes. The dialog still asks first."] = "Saisit le mot de confirmation pour vous quand vous détruisez un bon objet ou un objet de quête, il ne reste qu'à cliquer sur Oui. La fenêtre demande toujours confirmation.",

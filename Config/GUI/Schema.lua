@@ -1595,11 +1595,12 @@ GUI.schema = {
 			end, tooltip = L["Keep the game's sparkle on quest items you can loot, even after a graphics preset turns it off. Quest givers sparkle too, the game uses one setting for both. Turning this off puts your old setting back, and the sparkles go after a game restart."] },
 			{ kind = "check", label = L["Quest Levels at NPCs"], path = { "QoL", "QuestLevels" }, since = "1.0.0-beta7", apply = ToggleQoL("QuestLevels"), tooltip = L["Show the quest level in an NPC's quest list and at the top of the quest text, in the same [12] style the quest log uses, with a + for elite."] },
 			{ kind = "check", label = L["Announce Quests to Group"], path = { "QoL", "QuestAnnounce" }, reload = true, tooltip = L["Tell your party or raid when you accept or finish a quest. World quests are left out."] },
-			{ kind = "dropdown", label = L["Objective Progress"], path = { "QoL", "QuestProgress" }, since = "1.1.2", dependsOn = { "QoL", "QuestAnnounce" }, options = {
+			{ kind = "dropdown", label = L["Objective Progress"], path = { "QoL", "QuestProgress" }, since = "1.1.17", dependsOn = { "QoL", "QuestAnnounce" }, options = {
+				{ text = L["Milestones"], value = "MILESTONE" },
 				{ text = L["Finished Objectives"], value = "DONE" },
 				{ text = L["Every Step"], value = "EVERY" },
 				{ text = L["None"], value = "OFF" },
-			}, tooltip = L["Also tell the group how your quest objectives are going. Finished Objectives says when one is done, Every Step says each kill or item. Messages are spaced out and a burst is cut short, so chat is never flooded."] },
+			}, tooltip = L["Also tell the group how your quest objectives are going. Milestones checks in a few times along the way, at 2 and 4 of 4 or at 3, 6 and 9 of 9. Finished Objectives says when one is done, Every Step says each kill or item. Messages are spaced out and a burst is cut short, so chat is never flooded."] },
 
 			{ kind = "header", label = L["Shortcuts"], tab = L["Interface"] },
 			{ kind = "check", label = L["Quick Item Delete"], path = { "QoL", "QuickDelete" }, since = "1.0.0-beta6", apply = ToggleQoL("QuickDelete"), tooltip = L["Fill in DELETE for you when destroying a good or quest item, so it only takes a click on Yes. The dialog still asks first."] },

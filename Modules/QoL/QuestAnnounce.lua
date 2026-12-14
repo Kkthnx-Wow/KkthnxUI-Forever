@@ -5,8 +5,8 @@
 		Tell the group when you accept or finish a quest, with a clickable quest
 		link, so a party working through the same story stays in step. Nothing is
 		said while solo, and world quests and profession quests are left out.
-		Objective progress can be told too, each finished objective or every
-		step, from the same look at the log.
+		Objective progress can be told too: each finished objective, every step,
+		or a few milestones sized to how many the objective needs.
 
 		Accepting is told from the accept event. Finishing is told when a quest in
 		the log turns complete, found by checking the log when it changes and
@@ -24,6 +24,7 @@ local Module = K:GetModule("QoL")
 
 local format = string.format
 local ipairs = ipairs
+local ceil = math.ceil
 local type = type
 local tonumber = tonumber
 local strsplit = strsplit
@@ -120,11 +121,38 @@ end
 
 -- quest id -> { [objective index] = count fulfilled }, what was last seen.
 local progress = {}
+-- quest id -> { [objective index] = highest count seen }, so losing items and
+-- getting them back does not repeat a milestone.
+local peaks = {}
 
--- Objective steps since the last look. With "DONE" only an objective that has
--- just been finished is told, with "EVERY" each step is. Nothing is told for a
--- quest that finished in this same look, its Completed line says it all, and
--- the first look at a quest only records where it stands.
+-- The last milestone reached at count out of need. Up to 2 needed, every step;
+-- up to 5, halfway; up to 12, thirds; past that, quarters. Points round up.
+local function Milestone(count, need)
+	if count >= need then
+		return need
+	end
+	local parts = need <= 2 and need or need <= 5 and 2 or need <= 12 and 3 or 4
+	for k = parts - 1, 1, -1 do
+		local point = ceil(need * k / parts)
+		if count >= point then
+			return point
+		end
+	end
+	return 0
+end
+
+local function ReachedMilestone(objective, peak, count)
+	local need = objective.numRequired
+	if type(need) ~= "number" or IsSecret(need) or need < 1 then
+		return objective.finished
+	end
+	return Milestone(count, need) > Milestone(peak, need)
+end
+
+-- Objective steps since the last look: "DONE" tells a newly finished objective,
+-- "EVERY" each step, "MILESTONE" a step that reaches a new milestone. A quest
+-- that finished in this look gets only its Completed line, and the first look
+-- at a quest only records where it stands.
 local function CheckObjectives(questID, settled)
 	local mode = C.QoL.QuestProgress
 	local objectives = C_QuestLog.GetQuestObjectives(questID)
@@ -136,15 +164,19 @@ local function CheckObjectives(questID, settled)
 	if first then
 		seen = {}
 		progress[questID] = seen
+		peaks[questID] = {}
 	end
+	local peak = peaks[questID]
 	for i, objective in ipairs(objectives) do
 		local count = objective.numFulfilled
 		if type(count) == "number" and not IsSecret(count) then
 			local before = seen[i]
 			seen[i] = count
+			local highest = peak[i] or before or count
+			peak[i] = count > highest and count or highest
 			local text = objective.text
 			if settled and not first and before and count > before and type(text) == "string" and not IsSecret(text) and text ~= "" then
-				if mode == "EVERY" or (mode == "DONE" and objective.finished) then
+				if mode == "EVERY" or (mode == "DONE" and objective.finished) or (mode == "MILESTONE" and ReachedMilestone(objective, highest, count)) then
 					Say(format("%s: %s", Title(questID), ResolvePlurals(text)), true)
 				end
 			end
@@ -182,5 +214,6 @@ function Module:SetupQuestAnnounce()
 	self:RegisterEvent("QUEST_REMOVED", function(_, _, questID)
 		done[questID] = nil
 		progress[questID] = nil
+		peaks[questID] = nil
 	end)
 end
