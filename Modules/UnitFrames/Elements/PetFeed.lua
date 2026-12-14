@@ -112,6 +112,10 @@ local function CreateFoodButton(index)
 	-- Up only. A mouse press acts on release, and PostClick hides the row, so
 	-- a down click that hid it would leave the release with nothing to land on.
 	button:RegisterForClicks("AnyUp")
+	-- With the ActionButtonUseKeyDown CVar on (the default), the secure code
+	-- acts only on the press, so a release-only button would never cast.
+	-- Seen in game: the click ran and the row closed, but the pet never ate.
+	button:SetAttribute("useOnKeyDown", false)
 
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetPoint("TOPLEFT", 1, -1)
@@ -206,11 +210,15 @@ local function MenuOnHide(self)
 	self:UnregisterAllEvents()
 end
 
+-- The anchor must be a frame, and so must everything it hangs from: the game
+-- refuses to place a secure button whose anchors lead to a texture, even
+-- through frames in between ("Cannot anchor protected frames to regions").
+-- So the row hangs from the health bar, not from the happiness icon on it.
 local function CreateMenu(anchor)
 	menu = CreateFrame("Frame", "KKUI_PetFeedMenu", UIParent)
 	menu:SetFrameStrata("DIALOG")
 	menu:SetClampedToScreen(true)
-	menu:SetPoint("BOTTOM", anchor, "TOP", 0, SPACING)
+	menu:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, SPACING)
 	menu:Hide()
 	menu:SetScript("OnEvent", MenuOnEvent)
 	menu:SetScript("OnShow", MenuOnShow)
@@ -285,7 +293,7 @@ function Module.AttachPetFeed(frame, icon)
 		return
 	end
 
-	CreateMenu(icon)
+	CreateMenu(frame.Health)
 
 	-- A plain button over the icon. It is not secure, so it may show and hide
 	-- in combat along with the icon, and it only opens the row out of combat.
