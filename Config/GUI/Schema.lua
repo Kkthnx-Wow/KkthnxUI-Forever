@@ -515,7 +515,7 @@ local function UnitControls(key, opts)
 			{ text = L["3D Model"], value = "3D" },
 			{ text = L["2D Portrait"], value = "2D" },
 			{ text = L["Class Icon"], value = "Class" },
-			{ text = L["Painted Class Icon"], value = "ClassArt" },
+			{ text = L["Class Icon v2"], value = "ClassArt" },
 		}, reload = true, dependsOn = dep, enabledWhen = function()
 			return SharedPortraitOn() and C.Unitframe[key].Portrait and true or false
 		end, whenReason = L["Turn on Show Portrait here and in the general unit frame settings."], since = "1.1.4", tooltip = L["The portrait look for these frames alone. Follow General uses the Portrait Style from the general unit frame settings."] })
@@ -800,7 +800,7 @@ GUI.schema = {
 				{ text = L["3D Model"], value = "3D" },
 				{ text = L["2D Portrait"], value = "2D" },
 				{ text = L["Class Icon"], value = "Class" },
-				{ text = L["Painted Class Icon"], value = "ClassArt" },
+				{ text = L["Class Icon v2"], value = "ClassArt" },
 			}, reload = true, dependsOn = { "Unitframe", "Portrait" } },
 			{ kind = "dropdown", label = L["Portrait Position"], path = { "Unitframe", "PortraitPosition" }, since = "1.1.7", options = {
 				{ text = L["Beside the Frame"], value = "Beside" },
