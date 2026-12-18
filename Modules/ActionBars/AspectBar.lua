@@ -221,6 +221,10 @@ local function CreateAspectButton(bar, index, id, name)
 	button:SetScript("OnLeave", HideTooltip)
 
 	Module:StyleAuxButton(button)
+	-- The pet bar sits right below and marks its active buttons in gold, so the
+	-- active aspect takes the class colour to stand apart.
+	local color = K.ClassColor
+	K.SetCheckedColor(button, color.r, color.g, color.b)
 	button:Hide()
 
 	spellOf[button] = { id = id, name = name, order = index, known = false }

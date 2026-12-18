@@ -212,9 +212,59 @@ local oldMover, oldStyle = K.CreateMover, AB.StyleAuxButton
 K.CreateMover = function() end
 -- The skin itself is covered elsewhere and wants the full button template.
 AB.StyleAuxButton = function() end
+-- The pet bar sits right below with the shared gold mark, so the active aspect
+-- is marked in the class colour instead.
+local oldCheckedColor, marked = K.SetCheckedColor, {}
+K.SetCheckedColor = function(button, r, g, b)
+	marked[button] = { r, g, b }
+end
 local aspect = AB:CreateAspectBar()
-K.CreateMover, AB.StyleAuxButton = oldMover, oldStyle
+K.CreateMover, AB.StyleAuxButton, K.SetCheckedColor = oldMover, oldStyle, oldCheckedColor
 check(aspect ~= nil, "the aspect bar builds for a hunter")
+local classMarked = #aspect.buttons > 0
+for _, button in ipairs(aspect.buttons) do
+	local m = marked[button]
+	classMarked = classMarked and m and m[1] == K.ClassColor.r and m[2] == K.ClassColor.g and m[3] == K.ClassColor.b
+end
+check(classMarked, "every aspect button is marked in the class colour")
+
+-- The colour reaches both parts of the mark, and only on that button.
+do
+	local washes, tints = {}, {}
+	-- Every unknown field of a sandbox frame reads as a function, which
+	-- CreateBorder takes for a border it already made.
+	local oldBorder = K.CreateBorder
+	K.CreateBorder = function(frame)
+		return frame:CreateTexture()
+	end
+	local function NewButton()
+		local button = env.CreateFrame("CheckButton", nil, env.UIParent)
+		local create = button.CreateTexture
+		rawset(button, "CreateTexture", function(...)
+			local texture = create(...)
+			rawset(texture, "SetColorTexture", function(_, r, g, b)
+				washes[button] = { r, g, b }
+			end)
+			return texture
+		end)
+		K.StyleButtonStates(button, 1)
+		return button
+	end
+	local plain, own = NewButton(), NewButton()
+	K.CreateBorder = oldBorder
+	local gold = washes[plain] and washes[plain][1]
+	local oldTint = K.SetBorderColor
+	K.SetBorderColor = function(_, r, g, b)
+		tints[#tints + 1] = { r, g, b }
+	end
+	if K.SetCheckedColor then
+		K.SetCheckedColor(own, 0.1, 0.2, 0.3)
+	end
+	K.SetBorderColor = oldTint
+	check(washes[own] and washes[own][1] == 0.1 and washes[own][3] == 0.3, "a checked colour reaches the wash")
+	check(#tints == 1 and tints[1][1] == 0.1 and tints[1][3] == 0.3, "a checked colour reaches the lit border")
+	check(gold and gold ~= 0.1 and washes[plain][1] == gold, "other buttons keep the shared gold")
+end
 
 local auraFrame
 for _, frame in ipairs(sandbox.frames) do

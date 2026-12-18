@@ -516,6 +516,16 @@ local function LightWhenChecked(button, inset)
 	SyncChecked(button)
 end
 
+-- Gives one button its own checked colour in place of the shared gold. Call it
+-- after K.StyleButtonStates. A button with no checked look is left alone.
+function K.SetCheckedColor(button, r, g, b)
+	local glow = checkedGlow[button]
+	if glow then
+		checkedWash[button]:SetColorTexture(r, g, b, CHECKED_WASH)
+		K.SetBorderColor(glow.Glow, r, g, b, 1)
+	end
+end
+
 function K.StyleButtonStates(button, inset)
 	inset = inset or 1
 	-- The border itself lights on hover too. The inner glow alone is only a
