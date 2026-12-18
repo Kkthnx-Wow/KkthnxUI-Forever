@@ -1,98 +1,46 @@
-# KkthnxUI 1.1.18
+# KkthnxUI 1.1.19
 
 ## New
 
-### Scrolling combat text
-
-Off until you turn it on under Combat Text. While it is on, the game's own floating combat text is off, and turning ours off puts your old setting back.
-
-- Damage and heals you take rise left of centre, your hits and heals on your target rise on the right, and alerts sit above. Move UI moves all three areas.
-- Spell icons beside your hits, colours by spell school, and optional gold crits. A crit is drawn larger, stays up longer and lands with a short punch.
-- Short Numbers shows 12.3K in place of 12,345.
-- Misses and Dodges shows a word when an attack misses or is dodged, parried, blocked, resisted, absorbed, evaded, deflected or reflected, and when it meets an immunity.
-- Your hits are hidden in a group unless Show in Groups is on, because the game does not say whose hit it was.
-- Alerts for +Combat and -Combat, Low Health and Cooldown Ready on spells you pick. +Combat and -Combat show only when the Quality of Life Combat Alert is off, and -Combat is skipped when you die. Low Health warns once and again after you recover.
-- Each area can arc, rise straight or stack in place. Test Combat Text shows sample lines in every area.
-
 ### Chat
 
-- Short System Lines (the old loot option, renamed, off by default) also shortens reputation, skill-ups, quests accepted and completed, AFK and DND, friends coming online and going offline, and new zones discovered.
-- Group Learned Spells (on by default): when a trainer teaches you several spells at once, you get one "Learned:" line listing them all.
-- Copy Chat and `/find` turn coin icons back into "5 Gold" text, so copied lines keep their amounts and `/find gold` still finds money lines.
-
-### Coin icons
-
-- Coin Icons (on by default, General page) puts new gold, silver and copper icons on money across the UI: chat, the bag window and its gold tooltip, the Sell Junk button and junk shelf, the bank tab cost, item sell prices in tooltips, the merchant, mail and trainer windows, the AFK screen, the Delete Cheapest Junk prompt and KkthnxUI's own messages.
-- Coin images in chat lines from the game and other addons are swapped for the new icons too.
+- `/tt` and a message whispers your target. `/tt` on its own opens the chat box on a whisper to them.
+- Web addresses without `www.` or `https://` are links now, such as `wowhead.com` and `discord.gg/abc`.
+- Watch Your Name (on by default) decides whether your own name counts as a keyword. Turn it off if your name is a common word.
+- Hold Ctrl and turn the mouse wheel over the chat to move a page at a time.
+- Guild chat from a linked Discord channel gets the short channel tag, links, emojis and keywords.
 
 ### Looks
 
-- Four new bar textures: KkthnxUI Blizzard, KkthnxUI Metallic, KkthnxUI Minimal and Neal.
-- The Test border style is now called Rounded, with redrawn, thinner art. A profile that used Test moves to Rounded by itself.
-- Skin Profession Bars (on by default, Skins page): the skill bars in the professions window use your bar texture, with a colour for each profession.
-- New icons in the options window for the dropdown arrows, slider handles, padlocks, reload and changed-from-default marks, the list gear buttons, the resize corner and the Move UI arrows. Each has a soft dark outline so it stays readable on any background.
-- Class Icons for Players Only (on by default): with a class icon portrait style, players show their class icon and NPCs show their portrait.
-- The class icons are repainted, and the style is now called Class Icon v2.
+- Class Icon Crayon is a new Portrait Style. Players show their class, NPCs keep their face.
+- The character and inspect windows have a new painted background for each of the nine classes. They are cropped to fit, so a wider or taller window no longer stretches them.
+- Buff and debuff timers by the minimap sit on the bottom border and grow with the icon. Stack counts moved to the top right corner.
+- Class Colored Timer Letters (on by default) colors the m, h and d after each of those timers.
 
-### Languages
+### Reminders
 
-- Korean, Simplified Chinese and Traditional Chinese translations.
-- Missing strings are filled in across all six languages, among them the profile messages, aura and mover labels, and the loot roll test messages.
+Both are part of the reminder row, which is off until you turn on Enable Reminders.
+
+- Gathering Tracking: with Herbalism or Mining, an icon while nothing is tracked on the minimap. Click it to cast Find Herbs or Find Minerals. It stays away in cities, inns and instances.
+- Low Ammo: for hunters, an icon with the count while you have less than one stack of your equipped ammo.
 
 ## Changed
 
-- The "KkthnxUI" bar texture is now called KkthnxUI Blizzard. A profile that used it switches to the new name by itself.
-- KkthnxUI Forever, the default bar, is redrawn at a higher resolution so it stays sharp on wide bars.
-- These options now take effect without a reload: Show IDs, Enable Cooldown Text (a change made in combat waits for the fight to end), the Low Durability Warn Below slider, and the aspect bar's mana tint.
-- Use Forever Gold and Border Color now ask for a reload, since a few buttons kept the old colour until one.
-- The pet, target of target and focus target frames have their portrait on the same outer side as their parent frame's, and their bars start at the parent portrait's inner edge. Saved positions are kept; only the default spot moved.
-- Nameplate switches you change with the game's own keys or options (enemy plates with Ctrl-V, friendly NPC plates, show all, enemy minions) now stay as you set them through loading screens. KkthnxUI sets them only at login or a reload. Enemy Combat Only still hides enemy plates outside combat.
-- The Toggle Bag Bar button folds the bag slot strip and the bank tab bar together, and a click in either window updates both.
-- Selling search matches at a vendor no longer sells equipment set pieces or items you starred as favourites.
-- The Focus frame's labels read "Focus Frame", with their own translation apart from the hunter's Focus resource.
-- The setup wizard no longer offers the floating combat text tweak while KkthnxUI Combat Text is on.
-- The Skip Gossip tooltip now says it never acts in dungeons as well as raids.
-- Death log numbers use your language's thousands separator.
-- World map cursor coordinates go blank when the mouse is over the map window but off the map itself.
+- The active aspect on the aspect bar is marked in your class color, so it no longer looks like an active pet ability on the bar below it.
+- Spell flyouts list only the highest rank you know, and leave out Call Pet slots with no pet in them.
 
 ## Fixed
 
-- No more "secret value" errors from the aspect bar in combat. A sweep of the whole UI fixed the same kind of check in about 240 other places, among them the swing timer, `/pull` in dungeons, raid frame range, buff tooltips, aura cooldowns, the GCD bar and whisper invites.
-- Selling junk is safer. Starting a sharpening stone, poison or enchant mid-sale stops the sale instead of feeding the next item to the spell. The same guard covers Delete Cheapest Junk, bag transfers and stacking.
-- The Sell Junk amount, the junk shelf value and the bag Bind on Equip labels count items the game had not loaded yet, so the amount on the button matches what a click sells.
-- Chat lines that KkthnxUI shortens no longer taint the chat window, the same kind of taint that once broke the battleground summary.
-- Shortened chat lines no longer error on translations with extra placeholders, and reputation lines with a decimal bonus are shortened too.
-- The chat input's character counter no longer counts the hidden colour code inside linked items.
-- Your own buff tooltips show spell IDs, icon cropping and mount sources.
-- Tooltip icon cropping leaves sprite-sheet icons such as raid markers and role icons alone, so they show the right picture.
-- The "Blank" font is gone. Picking it made all KkthnxUI text invisible, the options window included.
-- The rare alert no longer goes off after combat for a rare you already killed.
-- Gem and enchant icons on the character sheet no longer show as a cut-off piece after you change a socket.
-- The inspect window's class art follows a new player inspected in the same window, and the window resizes in combat.
-- The smaller world map keeps cursor coordinates and Alt+click waypoints working.
-- The AFK screen no longer shows levelling facts at the level cap.
-- Keybind mode opens when Bar 1 is turned off, as long as another KkthnxUI bar is on.
-- With the aura preview on, weapon enchant buttons keep their stand-ins.
-- Aura watch indicators stop reading a unit's auras when the game won't let them, instead of trying all 40 on every change.
-- Group Tools no longer keeps an empty row for battle-res charges.
-- Borders tile correctly down the left and right edges of tall frames, and very small frames no longer turn their border inside out.
-- Fonts on the pet and stance buttons are fixed.
-- In the options window, a spell or item list closes when the setting it needs is turned off, NEW labels inside list pages clear, and deleting the profile picked for the next reload clears its notice.
-
-## Faster
-
-- Font sliders no longer rebind every action bar key on each step, and the options window does less while you drag a slider.
-- Setting a focus redraws only the two nameplates involved.
-- Bag search runs once per frame from cached item info. Closed bags no longer lay themselves out on quest changes, and the Sell Junk value is worked out only while the bags are open.
-- Party and raid range fading follows the game's range updates instead of checking five times a second.
-- The raid buff reminder caches more of its work.
-- Hovering a unit no longer asks the mount journal about every buff; mount lookups are kept for the session.
-- The mana tick spark listens for power updates only while it is shown.
-- The fishing bar ignores bag changes while no fishing pole is equipped.
-- The world map works out unexplored areas once per map, and the navigation arrow idles when no marker is shown.
-- Loot roll chat parsing, the minimap button drawer and the inspect window's class art do less work.
-
-## Removed
-
-- The `/kkroll` debugging commands `hit`, `width`, `blend` and `cut`. `/kkroll test` and `/kkroll clear` remain.
-- Unused art: the old Test border files, the Blank font and an unused glow texture.
+- Party and raid frames switch correctly when a group forms or becomes a raid during combat.
+- Action buttons follow changes to your pet and its abilities.
+- The pet bar shows the corners on abilities that can autocast again.
+- Class Colored Names covers numbered channels such as General and Trade, emotes and communities. Turning it off takes the colors away again.
+- The raid Power Bar settings Mana Only and Healers Only work again. Since 1.1.18 they showed every bar.
+- Turning off Hide Friendly Plates in Combat during a fight no longer leaves friendly NPC plates hidden. NPC plates you switched off in the game's options stay off after a fight.
+- The buff row lines up with your weapon enchants when one drops and comes back during combat.
+- Flight times are right when you land while the UI is hidden, on the AFK screen or with Alt-Z. A route saved too long corrects itself the next time you fly it.
+- Take All on a mail asks for its gold once, and Collect Gold stops when you cancel the question about gold from a stranger.
+- The warlock demon reminder offers the Imp when you have no Soul Shard for the others.
+- The loot window checks for a target without reading its name, which the game can hide in dungeons.
+- Map pins for both Ahn'Qiraj raids, Hyjal Summit and The Barrow Deeps show their level.
+- The Health Bar Value tooltip says what the option shows: current and maximum health.

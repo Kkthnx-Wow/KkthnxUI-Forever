@@ -259,3 +259,33 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - Click the Unlearn button (cancel the popup) and the spell buttons on the book page in and out of combat. Nothing in `Logs/taint.log` names KkthnxUI.
 - `/dump C_TradeSkillUI.GetProfessionInfoBySkillLineID(393).profession` gives 11 on Forever. If it gives nil, the colour still comes from the skill line.
 - Turn the option off and `/reload`: Blizzard's own bars come back.
+
+## Chat gaps and class backgrounds (2026-12-18)
+- Say `discord.gg/abc`, `wowhead.com` and `wp.gg`. The first two are links that open the copy box, the last is plain text.
+- Turn Class Colored Names off and `/reload`: names lose their class color in say, party and numbered channels. Turn it on and `/reload`: they get it back, General and Trade included.
+- `/tt hello` with a player targeted whispers them. `/tt` alone opens the chat box on a whisper to them. With no player targeted it prints one line.
+- Ctrl and the mouse wheel over the chat moves a page, Shift jumps to the top or bottom.
+- Turn Watch Your Name off: your own name is no longer colored in chat, your other keywords are.
+- Linked guild Discord, if you have one: links, emojis and keywords work, and the channel tag reads [D].
+- Open the character window, then inspect players of other classes. Each shows its own painted background, not stretched, with the details pane open and closed. Check the gear slots still read well over it.
+
+## Minimap buff and debuff timers (2026-12-18)
+- `/kk auras` fills both blocks. Each timer sits centered on the bottom border, over it and not behind it, and the second row does not touch the timers above.
+- Debuff timers are larger than buff timers. Change Buff Size, `/reload`, and the timer follows.
+- The m, h and d are in your class color, the number is white. Under a minute shows a bare number. Turn Class Colored Timer Letters off and `/reload`: the letters go white.
+- A real buff and debuff match the preview, in and out of combat. A stacking one shows its count top right, a magic or poison debuff its badge top left.
+- Use a sharpening stone, oil or poison: its timer matches the buffs beside it and stays on the border as it counts down.
+- Target, party and nameplate icons look the same as before.
+
+## Combat review fixes (2026-12-18)
+- In a raid, set the raid Power Bar to Mana Only and `/reload`: warriors and rogues have no power bar and their health fills the frame. Healers Only does the same for everyone without the healer role.
+- With Friendly NPC Names and Hide Friendly Plates in Combat on, open the options, start a fight and turn the hide off. NPC names come back when the fight ends.
+- `/dump KkthnxUI[1]:GetModule("Auras").Buffs:IsProtected()` in combat. If it says true, the buff row waits for combat to end before it moves for a weapon enchant. If false, it moves at once.
+
+## Reminders, mail and flights (2026-12-18)
+- Turn on Enable Reminders. With Herbalism or Mining and nothing tracked, out in the world, the icon shows and a click starts tracking. It goes away on its own. Turn on Track Beasts instead: no icon. Walk into an inn: no icon.
+- As a hunter, drop under 200 arrows or bullets: the ammo icon shows with the count. Take the ammo off: the icon still shows.
+- As a warlock with no Soul Shard and no demon, the icon offers the Imp.
+- With Flight Times on, go AFK in the air and come back after landing. `/kk flights` shows the real flight time.
+- With Enhanced Mail on, press Take All on a mail with gold from a stranger and cancel the question. It does not come back. Accepting it takes the gold.
+- In a dungeon, loot a mob while an NPC is targeted. The loot window lists its items.
