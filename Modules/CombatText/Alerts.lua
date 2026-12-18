@@ -2,7 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/CombatText/Alerts.lua
 	Purpose:
-		Low health, cooldown ready and combat enter and leave messages in the Alerts area.
+		Cooldown ready and combat enter and leave messages in the Alerts area, and a
+		low health warning under them.
+
+		Health is a secret value, so nothing here can tell that it is low. The
+		warning is always there and a curve turns the health into its alpha:
+		shown below the chosen percentage, invisible above it.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -14,18 +19,22 @@ local format = string.format
 local tonumber = tonumber
 local wipe = wipe
 
-local UnitHealth = UnitHealth
-local UnitHealthMax = UnitHealthMax
+local GetTime = GetTime
+local UnitHealthPercent = UnitHealthPercent
 local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 local IsReadable = K.IsReadable
 local IsSecret = K.IsSecret
+local next = next
 local pairs = pairs
 
 -- Used when the cooldown info has no isActive or no isOnGCD: a readable cooldown
 -- longer than this is a real one, shorter reads are the global cooldown.
 local GCD_LIMIT = 1.5
--- Health has to climb this many points past the threshold before the alert can fire again.
-local REARM_MARGIN = 15
+-- How often a cooling spell is looked at in between events, which may not come
+-- when a cooldown simply runs out.
+local POLL = 0.25
+-- How long the Test button shows the low health warning.
+local PREVIEW_TIME = 3
 
 local watched = {}
 local watchedCount = 0
@@ -33,7 +42,11 @@ local resolved = {}
 -- Keyed by the listed spell ID, so a rebuilt list keeps what is cooling.
 local cooling = {}
 local listText
-local armed = true
+local poller
+
+local warning
+local curve, curvePercent
+local previewUntil = 0
 
 local function OnCombatStart()
 	if C.CombatText.CombatState and not C.QoL.CombatAlert then
@@ -51,27 +64,64 @@ local function OnCombatEnd()
 	end
 end
 
-local function OnHealth()
-	local o = C.CombatText
-	if not o.LowHealth then
+-- Health fraction to alpha, with a steep ramp at the threshold rather than a
+-- step, so it does not matter how a step curve snaps.
+local function LowHealthCurve()
+	local percent = C.CombatText.LowHealthPercent
+	if curvePercent ~= percent and C_CurveUtil and C_CurveUtil.CreateCurve and Enum.LuaCurveType then
+		curve = C_CurveUtil.CreateCurve()
+		curve:SetType(Enum.LuaCurveType.Linear)
+		curve:AddPoint(0, 1)
+		curve:AddPoint(percent / 100 - 0.0001, 1)
+		curve:AddPoint(percent / 100, 0)
+		curve:AddPoint(1, 0)
+		curvePercent = percent
+	end
+	return curve
+end
+
+local function UpdateLowHealth()
+	if not warning then
 		return
 	end
-	if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
+	if Module:IsRunning() and GetTime() < previewUntil then
+		warning:SetAlpha(1)
+		warning:Show()
 		return
 	end
-	local health, maxHealth = UnitHealth("player"), UnitHealthMax("player")
-	if not IsReadable(health) or not IsReadable(maxHealth) or maxHealth <= 0 or health <= 0 then
+	local alpha = Module:IsRunning() and C.CombatText.LowHealth and UnitHealthPercent and LowHealthCurve()
+	if not alpha or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
+		warning:Hide()
 		return
 	end
-	local percent = health / maxHealth * 100
-	if armed then
-		if percent < o.LowHealthPercent then
-			armed = false
-			Module:Spawn("Alerts", { text = L["Low Health"], color = K.Colors.warning, crit = true })
-		end
-	elseif percent >= o.LowHealthPercent + REARM_MARGIN then
-		armed = true
+	warning:SetAlpha(UnitHealthPercent("player", true, alpha))
+	warning:Show()
+end
+
+-- Crit sized, just below the spot where the alerts start.
+function Module:RefreshLowHealth()
+	local area = self.Areas and self.Areas.Alerts
+	if not area then
+		return
 	end
+	if not warning then
+		warning = area.frame:CreateFontString(nil, "OVERLAY")
+		warning:SetPoint("TOP", area.frame, "BOTTOM", 0, 6)
+		warning:SetTextColor(K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
+		self.LowHealthText = warning
+	end
+	K.SetFont(warning, self.FontSizeFor(true), K.FontOutlineStyle())
+	warning:SetText(L["Low Health"])
+	UpdateLowHealth()
+end
+
+function Module:PreviewLowHealth()
+	if not C.CombatText.LowHealth then
+		return
+	end
+	previewUntil = GetTime() + PREVIEW_TIME
+	UpdateLowHealth()
+	K.Coalesce("CombatTextPreview", PREVIEW_TIME + 0.1, UpdateLowHealth)
 end
 
 local function IsKnown(id)
@@ -94,9 +144,15 @@ local function Resolve(id)
 	end
 end
 
+-- Two listed ranks can resolve to the same spell, which is then watched once.
 local function ResolveList()
+	local taken = {}
 	for i = 1, watchedCount do
-		resolved[i] = Resolve(watched[i]) or false
+		local id = Resolve(watched[i])
+		resolved[i] = id and not taken[id] and id or false
+		if id then
+			taken[id] = true
+		end
 	end
 end
 
@@ -159,8 +215,17 @@ local function IsCooling(info)
 	end
 end
 
-local function OnCooldown()
-	if not C.CombatText.CooldownAlerts or watchedCount == 0 then
+-- Also run by the poller. isOnGCD is only good inside the event, so in between
+-- a spell can only be found ready, by no longer being active at all.
+local function OnCooldown(_, event)
+	-- The poller is not an event, so it still runs once after combat text stops.
+	local on = Module:IsRunning() and C.CombatText.CooldownAlerts
+	if not on then
+		-- What finishes while the alert is off is old news when it comes back on.
+		wipe(cooling)
+	end
+	if not on or watchedCount == 0 then
+		poller:Hide()
 		return
 	end
 	for i = 1, watchedCount do
@@ -168,7 +233,12 @@ local function OnCooldown()
 		local info = id and C_Spell.GetSpellCooldown(id)
 		if info then
 			local key = watched[i]
-			local isCooling = IsCooling(info)
+			local isCooling
+			if event then
+				isCooling = IsCooling(info)
+			elseif IsReadable(info.isActive) and not info.isActive then
+				isCooling = false
+			end
 			if isCooling then
 				cooling[key] = true
 			elseif isCooling == false and cooling[key] then
@@ -177,17 +247,30 @@ local function OnCooldown()
 			end
 		end
 	end
+	poller:SetShown(next(cooling) ~= nil)
 end
 
 function Module:SetupAlerts()
-	armed = true
+	if not poller then
+		poller = CreateFrame("Frame")
+		poller:Hide()
+		K.NewTicker(poller, POLL, function()
+			OnCooldown()
+		end)
+	end
+	-- A cooldown that ended while the module was off is not announced now.
+	wipe(cooling)
 	self:RefreshCooldownList()
 	-- The list may not have changed, but the spells known may have while the
 	-- module was off.
 	ResolveList()
 	self:RegisterEvent("PLAYER_REGEN_DISABLED", OnCombatStart)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", OnCombatEnd)
-	self:RegisterUnitEvent("UNIT_HEALTH", OnHealth, "player")
+	self:RegisterUnitEvent("UNIT_HEALTH", UpdateLowHealth, "player")
+	self:RegisterUnitEvent("UNIT_MAXHEALTH", UpdateLowHealth, "player")
+	self:RegisterEvent("PLAYER_DEAD", UpdateLowHealth)
+	self:RegisterEvent("PLAYER_ALIVE", UpdateLowHealth)
+	self:RegisterEvent("PLAYER_UNGHOST", UpdateLowHealth)
 	self:RegisterEvent("SPELL_UPDATE_COOLDOWN", OnCooldown)
 	self:RegisterEvent("SPELLS_CHANGED", ResolveList)
 end

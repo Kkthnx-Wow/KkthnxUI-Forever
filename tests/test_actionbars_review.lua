@@ -70,6 +70,7 @@ end
 
 sandbox:load("Modules/ActionBars/Core.lua")
 sandbox:load("Modules/ActionBars/ButtonStyle.lua")
+sandbox:load("Modules/ActionBars/Masque.lua")
 sandbox:load("Modules/ActionBars/Bars.lua")
 sandbox:load("Modules/ActionBars/BindMode.lua")
 local AB = sandbox:module("ActionBars")

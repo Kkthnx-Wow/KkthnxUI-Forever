@@ -1,6 +1,6 @@
--- Combat text alerts (CombatText/Alerts.lua): combat state, low health once
--- with a re-arm, cooldown ready once. Pins secret health and cooldown reads
--- and the stop/start of the feature.
+-- Combat text alerts (CombatText/Alerts.lua): combat state, the low health
+-- warning driven by a curve, cooldown ready once. Pins secret cooldown reads and
+-- the stop/start of the feature.
 
 local env = sandbox.env
 env.GetCVar = function()
@@ -26,11 +26,31 @@ env.BreakUpLargeNumbers = function(v)
 end
 
 local health, healthMax = 100, 100
-env.UnitHealth = function()
-	return health
-end
-env.UnitHealthMax = function()
-	return healthMax
+-- A stand-in for the game's curve: straight lines between its points.
+env.C_CurveUtil = {
+	CreateCurve = function()
+		local points = {}
+		return {
+			SetType = function() end,
+			AddPoint = function(_, x, y)
+				points[#points + 1] = { x, y }
+			end,
+			At = function(_, x)
+				for i = 2, #points do
+					local from, to = points[i - 1], points[i]
+					if x <= to[1] then
+						return from[2] + (to[2] - from[2]) * (x - from[1]) / (to[1] - from[1])
+					end
+				end
+				return points[#points][2]
+			end,
+		}
+	end,
+}
+env.Enum = env.Enum or {}
+env.Enum.LuaCurveType = { Linear = 0 }
+env.UnitHealthPercent = function(_, _, curve)
+	return curve:At(health / healthMax)
 end
 
 local dead = false
@@ -58,6 +78,10 @@ local K = sandbox:loadCore()
 sandbox:setupConfig({})
 sandbox:load("Modules/CombatText/Core.lua")
 sandbox:load("Modules/CombatText/Engine.lua")
+local poll = {}
+sandbox.K.NewTicker = function(frame, _, fn)
+	poll.frame, poll.fn = frame, fn
+end
 sandbox:load("Modules/CombatText/Alerts.lua")
 local Module = sandbox:module("CombatText")
 local C = env.KkthnxUI[2]
@@ -107,37 +131,47 @@ sandbox:fire("PLAYER_REGEN_DISABLED")
 check(count() == 0, "combat state option off")
 C.CombatText.CombatState = true
 
--- Low health.
+-- Low health. The value is secret, so the warning is drawn all the time and its
+-- alpha comes from a curve over the health.
 reset()
+local warning = Module.LowHealthText
+check(warning and warning:GetText() == "Low Health", "the warning is built")
+local function lowHealth()
+	sandbox:fire("UNIT_HEALTH", "player")
+	return warning:IsShown() and warning:GetAlpha() or 0
+end
 health = 30
-sandbox:fire("UNIT_HEALTH", "player")
-check(count() == 1 and last().text == "Low Health" and last().color == K.Colors.warning and last().crit == true, "low health fires")
-health = 25
-sandbox:fire("UNIT_HEALTH", "player")
-check(count() == 1, "low health does not repeat")
-health = 55
-sandbox:fire("UNIT_HEALTH", "player")
-check(count() == 1, "55 percent is above the threshold, no message")
-health = 20
-sandbox:fire("UNIT_HEALTH", "player")
-check(count() == 2, "low health fires again after a re-arm")
-reset()
-health = 100
-sandbox:fire("UNIT_HEALTH", "player")
-health = SECRET
-sandbox:fire("UNIT_HEALTH", "player")
-health = 100
-healthMax = SECRET
-sandbox:fire("UNIT_HEALTH", "player")
-healthMax = 100
-check(count() == 0 and #sandbox.errors == 0, "secret health: nothing, no errors")
+check(lowHealth() == 1, "shown below the threshold")
+health = 35
+check(lowHealth() == 0, "gone at the threshold")
+health = 34
+check(lowHealth() == 1 and count() == 0, "back below it, without a line of its own")
+C.CombatText.LowHealthPercent = 20
+Module:Apply()
+check(lowHealth() == 0, "a new threshold is used at once")
+C.CombatText.LowHealthPercent = 35
+Module:Apply()
+check(lowHealth() == 1, "and the old one again")
+dead = true
+check(lowHealth() == 0, "not over a corpse")
+dead = false
+check(lowHealth() == 1, "back when alive and still low")
 C.CombatText.LowHealth = false
-health = 10
-sandbox:fire("UNIT_HEALTH", "player")
-check(count() == 0, "low health option off")
+Module:Apply()
+check(lowHealth() == 0, "low health option off")
 C.CombatText.LowHealth = true
+C.CombatText.Enable = false
+Module:Apply()
+check(not warning:IsShown(), "hidden when the module stops")
+C.CombatText.Enable = true
+Module:Apply()
 health = 100
-sandbox:fire("UNIT_HEALTH", "player")
+check(lowHealth() == 0, "full health shows nothing")
+Module:PreviewLowHealth()
+check(warning:IsShown() and warning:GetAlpha() == 1, "the Test button shows it at full health")
+sandbox.clock = sandbox.clock + 5
+sandbox:runTimers()
+check(warning:GetAlpha() == 0, "for a moment only")
 
 -- Cooldown ready.
 reset()
@@ -280,21 +314,57 @@ env.C_Spell.GetSpellInfo = nil
 C.CombatText.CooldownList = "12345"
 Module:RefreshCooldownList()
 
--- Dying is not low health.
+-- Two listed ranks of one spell: one alert.
 reset()
-health = 100
-sandbox:fire("UNIT_HEALTH", "player")
-health = 0
-sandbox:fire("UNIT_HEALTH", "player")
-check(count() == 0, "zero health at death shows nothing")
-health = 100
-sandbox:fire("UNIT_HEALTH", "player")
-dead = true
-health = 10
-sandbox:fire("UNIT_HEALTH", "player")
-check(count() == 0, "dead or ghost shows nothing")
-dead = false
-health = 100
+knownIDs = { [200] = true }
+env.C_SpellBook.IsSpellKnown = function(id)
+	return knownIDs[id] or false
+end
+env.C_Spell.GetSpellInfo = function()
+	return { spellID = 200 }
+end
+C.CombatText.CooldownList = "100, 200"
+Module:RefreshCooldownList()
+cooldown = { startTime = 10, duration = 30, isActive = true, isOnGCD = false }
+sandbox:fire("SPELL_UPDATE_COOLDOWN")
+cooldown = { startTime = 0, duration = 0, isActive = false, isOnGCD = false }
+sandbox:fire("SPELL_UPDATE_COOLDOWN")
+check(count() == 1, "two ranks of one spell alert once")
+env.C_SpellBook.IsSpellKnown = function()
+	return true
+end
+env.C_Spell.GetSpellInfo = nil
+C.CombatText.CooldownList = "12345"
+Module:RefreshCooldownList()
+
+-- A cooldown that ends without an event is found by the poller, which only
+-- trusts isActive, since isOnGCD is not reliable outside the event.
+reset()
+check(not poll.frame:IsShown(), "no polling with nothing cooling")
+cooldown = { startTime = SECRET, duration = SECRET, isActive = true, isOnGCD = false }
+sandbox:fire("SPELL_UPDATE_COOLDOWN")
+check(poll.frame:IsShown(), "polling while a spell cools")
+cooldown = { startTime = SECRET, duration = SECRET, isActive = true, isOnGCD = true }
+poll.fn()
+check(count() == 0, "a poll does not read isOnGCD")
+cooldown = { startTime = 0, duration = 0, isActive = false, isOnGCD = false }
+poll.fn()
+check(count() == 1 and not poll.frame:IsShown(), "a poll finds it ready, then stops")
+
+-- What ends while the module or the option is off is not announced later.
+for _, option in ipairs({ "Enable", "CooldownAlerts" }) do
+	reset()
+	cooldown = { startTime = 10, duration = 30, isActive = true, isOnGCD = false }
+	sandbox:fire("SPELL_UPDATE_COOLDOWN")
+	C.CombatText[option] = false
+	Module:Apply()
+	cooldown = { startTime = 0, duration = 0, isActive = false, isOnGCD = false }
+	sandbox:fire("SPELL_UPDATE_COOLDOWN")
+	C.CombatText[option] = true
+	Module:Apply()
+	sandbox:fire("SPELL_UPDATE_COOLDOWN")
+	check(count() == 0, "no old Ready after " .. option .. " was off")
+end
 
 -- Stopping removes the handlers; starting again registers them once.
 reset()
@@ -306,9 +376,15 @@ Module.Spawn = function(self, ...)
 end
 sandbox:fire("PLAYER_REGEN_DISABLED")
 check(spawns == 1, "one spawn while running")
+cooldown = { startTime = SECRET, duration = SECRET, isActive = true, isOnGCD = false }
+sandbox:fire("SPELL_UPDATE_COOLDOWN")
+check(poll.frame:IsShown(), "a spell is cooling as combat text goes off")
 C.CombatText.Enable = false
 Module:Apply()
 spawns = 0
+cooldown = { startTime = 0, duration = 0, isActive = false, isOnGCD = false }
+poll.fn()
+check(spawns == 0 and not poll.frame:IsShown(), "no Ready from the poller after stop")
 sandbox:fire("PLAYER_REGEN_DISABLED")
 health = 10
 sandbox:fire("UNIT_HEALTH", "player")

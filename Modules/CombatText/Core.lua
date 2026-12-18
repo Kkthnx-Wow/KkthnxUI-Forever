@@ -34,6 +34,8 @@ local CVARS = {
 
 local running = false
 local waiting = false
+-- Set while logging out, when the CVars go back for whoever plays next.
+local leaving = false
 
 -- A CVar the game will not read or write gives nil or false here instead of
 -- an error, so a refusal never stops the module halfway.
@@ -45,14 +47,27 @@ local function ReadCVar(cvar)
 end
 
 local function WriteCVar(cvar, value)
-	local ok, success = pcall(SetCVar, cvar, value)
-	return ok and success ~= false
+	pcall(SetCVar, cvar, value)
+end
+
+-- Undo our zero. True once the value is back, read again because a refused
+-- write may not say so, or when the player has changed it since.
+local function PutBack(cvar, value)
+	local current = ReadCVar(cvar)
+	if current == "0" and value ~= "0" then
+		WriteCVar(cvar, value)
+		current = ReadCVar(cvar)
+		return current ~= nil and current ~= "0"
+	end
+	return current ~= nil
 end
 
 -- Turn Blizzard's combat text CVars off while the module runs and put them back
--- when it stops. The player's values are saved once, only when no saved set
--- exists, so a second start or a login with the module on never saves our own
--- zeros as theirs. The set lives in K.DB, account wide like the CVars.
+-- when it stops. Each value is saved before it is zeroed: one that is on is
+-- always the player's, and a zero only counts as theirs when nothing is saved
+-- for it yet, so our own zeros are never saved. The game keeps two of these in
+-- Config.wtf, which every account on the computer shares, so logging out puts
+-- them back (OnLogout) and the next login zeroes them again.
 -- Stopping undoes only our zeros: a value the player changed since stays. An
 -- entry is dropped once written back or overruled, so a refused write is tried
 -- again on the next sync.
@@ -63,16 +78,15 @@ local function SyncCVars()
 		return
 	end
 	if running then
-		if db.combatTextRestore == nil then
-			local saved = {}
-			for _, cvar in ipairs(CVARS) do
-				saved[cvar] = ReadCVar(cvar)
-			end
-			db.combatTextRestore = saved
-		end
+		local saved = db.combatTextRestore or {}
+		db.combatTextRestore = saved
 		for _, cvar in ipairs(CVARS) do
-			if ReadCVar(cvar) ~= "0" then
-				WriteCVar(cvar, 0)
+			local current = ReadCVar(cvar)
+			if current ~= nil and (current ~= "0" or saved[cvar] == nil) then
+				saved[cvar] = current
+			end
+			if current ~= "0" then
+				WriteCVar(cvar, "0")
 			end
 		end
 	else
@@ -82,8 +96,7 @@ local function SyncCVars()
 			for _, cvar in ipairs(CVARS) do
 				local value = saved[cvar]
 				if value ~= nil then
-					local current = ReadCVar(cvar)
-					if current ~= nil and (current ~= "0" or WriteCVar(cvar, value)) then
+					if PutBack(cvar, value) then
 						saved[cvar] = nil
 					else
 						left = true
@@ -119,7 +132,7 @@ end
 -- new value is what comes back when ours is turned off. Our own zeros also
 -- fire this event and are passed over.
 local function OnCVarUpdate(_, _, name, value)
-	if type(name) ~= "string" or type(value) ~= "string" or IsSecret(name) or IsSecret(value) or value == "0" then
+	if leaving or type(name) ~= "string" or type(value) ~= "string" or IsSecret(name) or IsSecret(value) or value == "0" then
 		return
 	end
 	local cvar = WATCHED[strlower(name)]
@@ -132,7 +145,23 @@ local function OnCVarUpdate(_, _, name, value)
 	RequestSync()
 end
 
+-- The saved set is kept: if the game does not hold on to the write, the next
+-- login still knows the player's values.
+local function OnLogout()
+	local saved = K.DB and K.DB.combatTextRestore
+	if not saved then
+		return
+	end
+	leaving = true
+	for _, cvar in ipairs(CVARS) do
+		if saved[cvar] ~= nil then
+			PutBack(cvar, saved[cvar])
+		end
+	end
+end
+
 function Module:SetupCVarGuard()
+	self:RegisterEvent("PLAYER_LOGOUT", OnLogout)
 	self:RegisterEvent("CVAR_UPDATE", OnCVarUpdate)
 end
 
@@ -175,6 +204,9 @@ function Module:Stop()
 		self:ClearAreas()
 		self:SetMoversEnabled(false)
 	end
+	if self.RefreshLowHealth then
+		self:RefreshLowHealth()
+	end
 end
 
 -- Later files hook in here: the alerts re-read the spell list when it changed,
@@ -185,6 +217,9 @@ function Module:Refresh()
 	end
 	if self.RefreshAreas then
 		self:RefreshAreas()
+	end
+	if self.RefreshLowHealth then
+		self:RefreshLowHealth()
 	end
 end
 
@@ -213,7 +248,10 @@ function Module:Test()
 	self:Spawn("Outgoing", { fmt = "%s", value = "2,310", color = K.SchoolColor(4), icon = icon })
 	local crit = C.CombatText.CritHighlight and K.Colors.highlight or K.SchoolColor(4)
 	self:Spawn("Outgoing", { fmt = "%s", value = "4,675", color = crit, icon = icon, crit = true })
-	self:Spawn("Alerts", { text = L["Low Health"], color = K.Colors.warning, crit = true })
+	self:Spawn("Alerts", { text = L["+Combat"], color = K.Colors.accent })
+	if self.PreviewLowHealth then
+		self:PreviewLowHealth()
+	end
 end
 
 function Module:OnEnable()

@@ -10,8 +10,20 @@
 - Hold Ctrl and turn the mouse wheel over the chat to move a page at a time.
 - Guild chat from a linked Discord channel gets the short channel tag, links, emojis and keywords.
 
+### Button panels
+
+- Guild button: the number of guild members online sits on the button. Hover it for the message of the day and a list with class, level, zone and rank. Your own zone is green and comes first. Click a heading to sort, a name to whisper, or right-click to invite. Point at a row to read its note.
+- Social button (by the chat window): hover it for the friends who are online, split into WoW Forever, other games and the Battle.net app, with their character, level and zone.
+- Character button: hover it for item level, durability, bag space and experience, what you earned and spent this session and where, a chart of the last seven days, and the gold of your characters.
+- Each has its own switch under Micro Menu.
+
 ### Looks
 
+- Snow falls in the options window in December, along with the lights and the snowman. It stays behind the text, swirls away from your mouse and piles up on the panels while you browse. Click the snowman. Falling Snow on the General page turns it off.
+- New gold, silver and copper coins.
+- Coin Icons (General page) now reaches every price in a tooltip, the auction house, crafting orders, and the boxes you type gold into for mail, trade and popups. Those still showed the game's coins.
+- The loss of control alert in the middle of the screen (stunned, silenced, feared) has the KkthnxUI look. Test Loss of Control under Skins shows it for a few seconds.
+- Masque support for the action, pet and stance bars. With the Masque addon installed, each gets its own entry in its options, so you can skin them separately. They are skinned from the start; switch one off there to keep the KkthnxUI look.
 - New Border Style: ShestakUI, a thin muted line between two black ones with square corners, after the look of that UI.
 - Target Arrows: a pair of arrows points at the health bar of your target. Pick Chevrons, Barbed, Arrowheads or Off, set their size, and color them gold or in your class color.
 - Class Icon Crayon is a new Portrait Style. Players show their class, NPCs keep their face.
@@ -33,6 +45,11 @@ Both are part of the reminder row, which is off until you turn on Enable Reminde
 
 ## Fixed
 
+- Combat Text: the Low Health warning works. The game hides your health from addons, so it never showed. It now stays up for as long as you are below the percentage.
+- Combat Text: hits that are fully absorbed, blocked or resisted show the word instead of a zero. Partly absorbed ones show both.
+- Combat Text: hits close together sit side by side, and a hit no longer runs through the crit above it.
+- Combat Text: Cooldown Ready no longer announces a cooldown that ended while it was off, or one spell twice when two ranks are listed.
+- Combat Text: the game's own floating text gets its settings back when you log out, so other accounts on the computer keep theirs.
 - Party and raid frames switch correctly when a group forms or becomes a raid during combat.
 - Action buttons follow changes to your pet and its abilities.
 - The pet bar shows the corners on abilities that can autocast again.

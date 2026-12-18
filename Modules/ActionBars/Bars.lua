@@ -160,6 +160,7 @@ function Module:LayoutAuxGrid(bar, cfg, shown)
 		button:ClearAllPoints()
 		button:SetPoint("TOPLEFT", bar, "TOPLEFT", col * (size + space), -row * (size + space))
 	end
+	self:SkinBar(bar, size)
 
 	local mover = bar.KKUI_Mover
 	if mover then

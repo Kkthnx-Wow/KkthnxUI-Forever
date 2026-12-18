@@ -32,6 +32,7 @@ local function CreateEmptySlot(bar, button)
 	slot:SetPoint("BOTTOMRIGHT", backing, "BOTTOMRIGHT", 2, -2)
 	slot:SetAtlas("UI-HUD-ActionBar-IconFrame-Slot")
 
+	Module.SlotArt[backing] = slot
 	K.CreateBorder(backing)
 	return backing
 end
@@ -45,6 +46,7 @@ function Module:CreatePetBar()
 	local bar = CreateFrame("Frame", "KKUI_PetBar", UIParent, "SecureHandlerStateTemplate")
 	bar.key = "PetBar"
 	bar.buttons = {}
+	bar.backings = {}
 
 	for i = 1, NUM_PET_SLOTS do
 		local button = _G["PetActionButton" .. i]
@@ -52,7 +54,7 @@ function Module:CreatePetBar()
 			button:SetParent(bar)
 			self:StyleAuxButton(button)
 			if C.ActionBar.ShowGrid then
-				CreateEmptySlot(bar, button)
+				bar.backings[i] = CreateEmptySlot(bar, button)
 			end
 			bar.buttons[i] = button
 		end

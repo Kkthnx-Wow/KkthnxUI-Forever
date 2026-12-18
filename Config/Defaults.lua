@@ -82,6 +82,7 @@ K.ConfigDefaults = {
 		FontOutline = true,
 		BlizzardFonts = false, -- Blizzard's own windows take the font above (typeface only)
 		WelcomeMessage = true,
+		HolidaySnow = true, -- snow falls in the options window in December
 		VersionCheck = true, -- tell me when a guild or group member runs a newer version
 		CoordPrecision = "Game", -- Game follows the game's coordinates setting, Tenths and Whole force one
 	},
@@ -452,6 +453,7 @@ K.ConfigDefaults = {
 		GearInfo = true, -- red marker for a missing enchant and the gems beside each slot
 		CharacterSlots = true, -- our slot look, quality border and item level on the character and inspect frames
 		SocialColors = true, -- class/difficulty colour the Friends and Who panels
+		LossOfControl = true, -- the stun, silence and fear alert in the middle of the screen
 		MirrorTimers = true, -- breath, fatigue and feign death bars and the start countdown bar in our style
 		GameMenu = true, -- skin the pause menu and add a KkthnxUI options button
 		ObjectiveTracker = false, -- tidy the quest tracker header/minimise and recolour its bars, off while the scenario tracker taint reports are open
@@ -469,6 +471,13 @@ K.ConfigDefaults = {
 		Orientation = "HORIZONTAL", -- HORIZONTAL or VERTICAL
 		Order = "DEFAULT", -- DEFAULT or REVERSE
 		HideStock = true, -- hide the game's own micro menu while ours is off
+	},
+
+	-- What the guild, social and character buttons show on hover.
+	MicroInfo = {
+		Guild = true, -- members online on the button, the list on hover
+		Friends = true, -- the friends list on the social button by the chat window
+		Character = true, -- gear, gold earned and spent, every character's gold
 	},
 
 	-- Movable, reskinned bag bar.

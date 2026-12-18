@@ -4,6 +4,7 @@
 	<Script file="Core.lua" />
 	<Script file="Keybind.lua" />
 	<Script file="ButtonStyle.lua" />
+	<Script file="Masque.lua" />
 	<Script file="Bars.lua" />
 	<Script file="BindMode.lua" />
 	<Script file="PetBar.lua" />

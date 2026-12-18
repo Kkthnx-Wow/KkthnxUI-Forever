@@ -1077,6 +1077,9 @@ local function BuildWindow()
 	content:SetPoint("BOTTOMRIGHT", -12, 44)
 	K.CreateBackground(content, PANEL[1], PANEL[2], PANEL[3], 0.85)
 	K.CreateBorder(content)
+	if GUI.AddHolidaySnow then
+		GUI.AddHolidaySnow(window, { nav, content }, { banner.group, info, close })
+	end
 
 	-- Section title so it is always clear which page is open.
 	local contentTitle = content:CreateFontString(nil, "OVERLAY")
@@ -1093,7 +1096,7 @@ local function BuildWindow()
 	-- the page it acts on.
 	local resetSection = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
 	resetSection:SetSize(112, 20)
-	resetSection:SetPoint("TOPRIGHT", content, "TOPRIGHT", -10, -5)
+	resetSection:SetPoint("TOPRIGHT", content, "TOPRIGHT", -10, -6)
 	resetSection:SetText(L["Reset Section"])
 	K.SkinButton(resetSection)
 	local resetFont = resetSection:GetFontString()

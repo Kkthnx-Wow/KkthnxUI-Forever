@@ -33,6 +33,11 @@ local AVOIDS = {
 	REFLECT = L["Reflect"],
 }
 
+-- A hit that was taken in full still arrives as damage, of zero, with one of
+-- these flags. The game's own text shows the word for them too.
+local SOAKED = { ABSORB = true, BLOCK = true, RESIST = true }
+
+-- The icon may be a secret value, so only its time says whether there is one.
 local lastIcon, lastIconTime
 
 -- Outgoing text may show only alone, or in a group when the player allows it.
@@ -54,6 +59,23 @@ local function FormatAmount(amount)
 	return amount
 end
 
+-- The word for a hit that was absorbed, blocked or resisted, or nil.
+local function SoakedWord(flagText)
+	if not IsSecret(flagText) and SOAKED[flagText] then
+		return AVOIDS[flagText]
+	end
+end
+
+-- The amount in front of that word, empty when it is zero. A secret cannot be
+-- compared with zero, so the game's own string functions do it.
+local function SoakedAmount(amount, prefix)
+	local util = C_StringUtil
+	if util and util.TruncateWhenZero and util.WrapString then
+		return util.WrapString(util.TruncateWhenZero(amount), prefix, " ")
+	end
+	return ""
+end
+
 local function IsCrit(flagText)
 	return not IsSecret(flagText) and flagText == "CRITICAL"
 end
@@ -66,7 +88,7 @@ local function CanAttackTarget()
 end
 
 local function CurrentIcon()
-	if C.CombatText.Icons and lastIcon and lastIconTime and GetTime() - lastIconTime <= ICON_WINDOW then
+	if C.CombatText.Icons and lastIconTime and GetTime() - lastIconTime <= ICON_WINDOW then
 		return lastIcon
 	end
 end
@@ -74,7 +96,11 @@ end
 local function Incoming(action, flagText, amount, school)
 	local o = C.CombatText
 	local crit = IsCrit(flagText)
-	if action == "WOUND" then
+	local word = action == "WOUND" and SoakedWord(flagText)
+	if word and o.IncomingAvoids then
+		local value = o.IncomingDamage and SoakedAmount(amount, "-") or ""
+		Module:Spawn("Incoming", { fmt = "%s" .. word, value = value, color = K.Colors.muted })
+	elseif action == "WOUND" then
 		if o.IncomingDamage then
 			local color = crit and o.CritHighlight and K.Colors.highlight or K.Colors.negative
 			Module:Spawn("Incoming", { fmt = "-%s", value = FormatAmount(amount), color = color, crit = crit })
@@ -97,6 +123,11 @@ local function Outgoing(action, flagText, amount, school)
 		if not CanAttackTarget() then
 			return
 		end
+		local word = SoakedWord(flagText)
+		if word then
+			Module:Spawn("Outgoing", { fmt = "%s" .. word, value = SoakedAmount(amount, ""), color = K.Colors.muted, icon = CurrentIcon() })
+			return
+		end
 		color = o.SchoolColors and K.SchoolColor(school) or K.Colors.text
 	elseif action == "HEAL" and UnitIsFriend("player", "target") then
 		color = K.Colors.positive
@@ -115,6 +146,13 @@ local function Outgoing(action, flagText, amount, school)
 	Module:Spawn("Outgoing", { fmt = "%s", value = FormatAmount(amount), color = color, crit = crit, icon = CurrentIcon() })
 end
 
+-- Hits on a self target already show as incoming. A secret answer counts as
+-- someone else.
+local function TargetIsSelf()
+	local isSelf = UnitIsUnit("target", "player")
+	return not IsSecret(isSelf) and isSelf
+end
+
 local function OnUnitCombat(_, _, unit, action, flagText, amount, school)
 	if IsSecret(action) then
 		return
@@ -122,18 +160,19 @@ local function OnUnitCombat(_, _, unit, action, flagText, amount, school)
 	if unit == "player" then
 		Incoming(action, flagText, amount, school)
 	elseif unit == "target" then
-		if Module.OutgoingAllowed() and not UnitIsUnit("target", "player") then
+		if Module.OutgoingAllowed() and not TargetIsSelf() then
 			Outgoing(action, flagText, amount, school)
 		end
 	end
 end
 
 local function OnCastSucceeded(_, _, unit, _, spellID)
-	if IsSecret(unit) or unit ~= "player" or IsSecret(spellID) or not spellID then
+	if IsSecret(unit) or unit ~= "player" or not (IsSecret(spellID) or spellID) then
 		return
 	end
+	-- A secret spell ID still gives its icon, which is then secret as well.
 	local texture = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)
-	if texture then
+	if IsSecret(texture) or texture then
 		lastIcon, lastIconTime = texture, GetTime()
 	end
 end

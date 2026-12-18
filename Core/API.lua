@@ -516,6 +516,15 @@ function K.IsReadable(value)
 	return not IsSecret(value) and value ~= nil
 end
 
+-- First name and surname, the way the game shows a Forever name.
+function K.PlayerFullName()
+	local first, surname = UnitName("player")
+	if surname and surname ~= "" then
+		return first .. " " .. surname
+	end
+	return first
+end
+
 -- A friend, a Battle.net friend or a guild member, going by GUID so a look-alike
 -- name cannot pass. False for a missing or secret GUID.
 function K.IsKnownPlayer(guid)

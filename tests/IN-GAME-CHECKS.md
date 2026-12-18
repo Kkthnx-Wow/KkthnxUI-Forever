@@ -196,7 +196,13 @@ Run `/console scriptErrors 1` and `/console taintLog 1` first; check `Logs/taint
 - [ ] Resize the window wider and narrower: bulbs fill the new width and stay off the title and buttons.
 - [ ] The snowman stands on the top-left of the window in front of the lights; drag the window to the top of the screen and he stays on screen.
 - [ ] Game menu (Esc) in December: the tauren and gnome scene sits on the top border, its icicles hanging over both ends, the "Game Menu" header still readable.
-- [ ] Set the clock past January 1st (or wait): neither shows.
+- [ ] Snow falls in the options window, behind all text, checkboxes, the title and the close button, and melts away above the footer.
+- [ ] It moves smoothly, is already falling when the window opens, and fills a window made wider or taller.
+- [ ] Flakes move out of the way of the mouse, and a gust blows them sideways every half minute or so.
+- [ ] Snow builds up along the top of both panels over a minute and a half, resting on the border line from corner to corner, with no seam where it repeats or where the ends join. It is still there after closing and opening the window.
+- [ ] Clicking the snowman brings a blizzard for about nine seconds, the extra flakes fall away after it, and the frame rate holds.
+- [ ] Falling Snow on the General page turns it off and on at once, with no reload. The panels look the same without it.
+- [ ] Set the clock past January 1st (or wait): none of it shows.
 
 ## Release 1.1.13 review follow-ups
 
@@ -221,7 +227,12 @@ Run `/console scriptErrors 1` and `/console taintLog 1` first; check `Logs/taint
 - Holy and Shadow spells: right colours? (the school can come back swapped on this client).
 - Spell icon on a hit right after a cast; a white swing shows none. Watch whether PLAYER_SWING or UNIT_COMBAT arrives first.
 - Add a 30 s+ cooldown to Spells to Watch, cast it in combat, stay in combat: one "<Spell> Ready". `/dump C_Spell.GetSpellCooldown(<id>)` in combat: are isActive and isOnGCD there? Does SPELL_UPDATE_COOLDOWN fire on expiry?
-- Below 35% health: one "Low Health". `/run print(issecretvalue(UnitHealth("player")))` in combat.
+- Below 35% health: "Low Health" stays up under the alerts, and goes once you are above it or dead. Test shows it for three seconds.
+- With Combat Text on: `/eventtrace`, filter UNIT_COMBAT, hit something. The event still comes with the game's own text off.
+- Take hits under a shield that absorbs all of it, then part of it: "Absorb", then "-120 Absorb". Never "-0".
+- Several hits at once, and a hit right after a crit: every number can be read.
+- A watched cooldown that ends while you stand still: "Ready" comes on time.
+- Log out and in again with Combat Text on: no text of the game's own next to ours. Type `/reload` in combat as well.
 - Untick Enable mid-fight, `/reload` before combat ends: Blizzard's text comes back after the reload.
 - Move UI: three Combat Text movers while on, none while off. Each style (Arc, Straight, Static) at font size 12 and 32, and the Test button.
 
@@ -242,6 +253,10 @@ The Coin Icons switch is now on the General page and covers more than chat. With
 - Item tooltips: hover a grey or white item in your bags. The sell price line has our coins, sized to the line.
 - Merchant: the price under each item, the buyback tab and your money at the bottom of the window. Repair cost in the Auto Repair chat line and the Sell Junk line.
 - Bags: the money line at the bottom of the bag window, the Sell Junk button, the junk section header and the gold tooltip with each character's money. Bank tab cost tooltip. Delete Cheapest confirm text.
+- New art (restart the game, not `/reload`): flat yellow, pale blue and orange coins, as tall as the numbers beside them.
+- Flight cost on the flight map, and the repair cost on a worn item at a smith.
+- Trade window, mail and a split money box: the coins inside the boxes you type in.
+- Auction house: prices in the list, the sell and bid boxes, your money at the bottom. Check that coins come back right after sorting and scrolling.
 - Mail: the C.O.D. and attached money on an open letter, the money field when you send, and the Waiting tooltip on the mail icon.
 - Trainer: the cost of each spell, the Train All tooltip and its `Learned N for ...` line.
 - AFK screen: the gold row and the money fact.
@@ -302,3 +317,27 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - Pick ShestakUI under Border Style and reload: every frame has one thin grey line with a black line on both sides, the same thickness on all four sides.
 - An uncommon or better item in the bags has its quality color at full strength. Forever Gold and a Border Color of your own replace the grey.
 - Hover and press an action button, and turn on a stance: the glow follows the line.
+
+## Masque on the bars (2026-12-18)
+- Without Masque: the bars look as before.
+- With Masque: /msq lists KkthnxUI with Action Bars, Pet Bar and Stance Bar. Each skin shows on all three, with one border and no second slot or hover glow of ours.
+- Hover, press and toggle a button, start an attack, equip an item that is on a bar, and cast something with a cooldown and with charges.
+- Key, count and macro text stays readable and inside the button. Change a bar's button size: the skin follows.
+- A round skin: icons, cooldown and empty slots are round. Note how the proc glow, the pet autocast ring and the swing sweep look on it.
+- Switch one group off in Masque: one question to reload, and after it that bar has our look back. Switch to a Masque profile where a group is off: the same question.
+- Gloss and Backdrop on in Masque: an empty action slot and an empty pet slot look empty, and a filled pet button looks like a filled action button.
+- A round skin: cast from the bar. Do the cast fill and its flash spill past the circle?
+- Pet bar in combat with Show Grid on, and a stance change in combat: no errors, empty pet slots have the skin's border.
+
+## Button panels
+- Guild button: the number matches the guild window. Is it readable over the tabard, at small button sizes too?
+- `/run print(issecretvalue((GetGuildRosterInfo(1))), GetNumGuildMembers())` in a city, then during a boss fight.
+- The message of the day shows after a login, and is still there after `/reload`.
+- Move the mouse from the button onto the panel: it stays. Wheel scrolls, headings sort, a click whispers, right-click invites. After a whisper from the panel, check `Logs/taint.log`.
+- Social button: a friend in WoW Forever, one in another game, one in the app. The game's own tooltip returns while the button announces a group.
+- Character button: sell, repair, buy, send and take mail, train, fly, trade, turn in a quest. Each lands under its own name. Bank deposits are not counted.
+- Session survives `/reload` and starts at zero after a login.
+
+## Loss of control
+- Options, Skins, Test Loss of Control: the text does not touch the icon, the lines fade out at both ends, the number counts down.
+- The real one (a duel with a rogue, a fearing mob): same look and same place as the test, the border returns once the icon has landed, no Lua error.

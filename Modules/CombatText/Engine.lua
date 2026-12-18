@@ -19,10 +19,10 @@
 		A crit is drawn larger, lives a little longer and lands with a short
 		punch: it starts oversized and settles to its size. A line that arrives
 		before the previous one has risen clear takes the next sideways slot, so
-		a burst or a fast weapon fans out instead of piling onto one spot.
+		a burst or a fast weapon sits side by side instead of on one spot.
 
-		The amount in a message may be a secret value. The engine never looks at
-		it: it only hands it to SetFormattedText.
+		The amount and the icon in a message may be secret values. The engine
+		never looks at them: it only hands them to SetFormattedText and SetTexture.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -33,7 +33,9 @@ local CreateFrame = CreateFrame
 local GetTime = GetTime
 local UIParent = UIParent
 local floor = math.floor
+local max = math.max
 local min = math.min
+local IsSecret = K.IsSecret
 local tremove = table.remove
 
 local MAX_PER_AREA = 12
@@ -60,15 +62,16 @@ local RISE = 150
 local ARC_WIDTH = 60
 
 -- A line spawned while the area's newest line has risen less than this many
--- of its font sizes counts as a burst: it takes the next sideways offset and a
--- slightly wider arc. Rising alone would leave hits 0.1 s apart only about ten
--- pixels apart, which reads as one smeared line.
-local CLEAR_LINES = 1.1
--- Sideways offsets in units of 1/18 of the font size, so neighbouring slots sit
--- at least a font size apart at any size.
-local STAGGER_X = { 0, 18, -18, 36, -36, 9, -9, 27 }
-local STAGGER_UNIT = 18
-local STAGGER_Y = 7
+-- of its font sizes counts as a burst: it takes the next slot, middle, right,
+-- left, then the same three a line lower. Rising alone would leave hits 0.1 s
+-- apart only about ten pixels apart, which reads as one smeared line.
+-- Lines close up by a third as they slow down, hence more than one line.
+local CLEAR_LINES = 1.6
+local SLOTS = { 0, 1, -1 }
+-- The step between slots in font sizes: room for a five character number, and
+-- for the icon beside it.
+local SLOT_WIDTH = 2.6
+local SLOT_WIDTH_ICON = 3.8
 
 -- Static lanes: line spacing as a share of the font size, and how fast a pushed
 -- line slides to its new lane (per second, exponential approach).
@@ -103,6 +106,21 @@ local function FontSizeFor(crit)
 		size = size * (db.CritScale or 1.5)
 	end
 	return floor(size + 0.5)
+end
+
+Module.FontSizeFor = FontSizeFor
+
+local function WantsIcon(msg)
+	return C.CombatText.Icons and (IsSecret(msg.icon) or msg.icon ~= nil) and true or false
+end
+
+-- How far a line has risen after t seconds: a little quicker at first, easing
+-- near the top but never stopping. It runs on time alone, so lines spawned one after
+-- another keep their spacing and a hit never catches up with the longer lived
+-- crit above it.
+local function Risen(t)
+	local p = t / LIFE
+	return RISE * p * (1.2 - 0.2 * p)
 end
 
 -- Icon and text are centred together: with the icon shown, the text moves
@@ -243,13 +261,11 @@ local function UpdateHolder(area, holder, t, elapsed)
 		return
 	end
 
-	-- Quick off the mark, easing near the top but never stopping, so lines
-	-- spawned one after another keep their spacing.
-	local y = START_Y + holder.oy + RISE * p * (1.4 - 0.4 * p)
+	local y = START_Y + holder.oy + Risen(t)
 	local x = holder.ox
 	if style == "ARC" then
-		local out = 1 - (1 - p) * (1 - p)
-		x = x + holder.dir * ARC_WIDTH * holder.fan * out
+		local left = 1 - min(1, t / LIFE)
+		x = x + holder.dir * ARC_WIDTH * (1 - left * left)
 	end
 	SetPosition(area, holder, x, y)
 end
@@ -336,7 +352,6 @@ function Module:RefreshAreas()
 	if not self.Areas then
 		return
 	end
-	local showIcons = C.CombatText.Icons
 	for _, area in ipairs(areaList) do
 		local style = StyleFor(area.option)
 		local wasStatic = area.style == "STATIC"
@@ -347,7 +362,7 @@ function Module:RefreshAreas()
 		end
 		for _, holder in ipairs(area.active) do
 			SetHolderFont(holder, FontSizeFor(holder.crit))
-			SetIconShown(holder, showIcons and holder.msg.icon ~= nil and true or false)
+			SetIconShown(holder, WantsIcon(holder.msg))
 			if style == "STATIC" and not wasStatic then
 				holder.y = nil
 			end
@@ -430,18 +445,15 @@ function Module:Spawn(areaKey, msg)
 	-- The texture is set even with icons off, so turning them on later shows the
 	-- right one on lines already moving.
 	local icon = holder.icon
-	if msg.icon then
+	if IsSecret(msg.icon) or msg.icon then
 		icon:SetTexture(msg.icon)
 	end
-	SetIconShown(holder, msg.icon ~= nil and C.CombatText.Icons and true or false)
+	local hasIcon = WantsIcon(msg)
+	SetIconShown(holder, hasIcon)
 
-	-- How far the newest line has risen, on the same curve as UpdateHolder.
 	local newest = area.newest
-	local crowded = false
-	if newest then
-		local p = (now - newest.start) / newest.life
-		crowded = RISE * p * (1.4 - 0.4 * p) < CLEAR_LINES * newest.size
-	end
+	local crowded = newest and newest.oy + Risen(now - newest.start) < CLEAR_LINES * newest.size
+	local widest = max(size, crowded and newest.size or 0)
 	if crowded then
 		area.burst = area.burst + 1
 	else
@@ -449,9 +461,8 @@ function Module:Spawn(areaKey, msg)
 	end
 	area.newest = holder
 	local burst = area.burst
-	holder.ox = STAGGER_X[burst % #STAGGER_X + 1] * size / STAGGER_UNIT
-	holder.oy = -(burst % 3) * STAGGER_Y
-	holder.fan = 1 + (burst % 4) * 0.2
+	holder.ox = SLOTS[burst % #SLOTS + 1] * widest * (hasIcon and SLOT_WIDTH_ICON or SLOT_WIDTH)
+	holder.oy = -(floor(burst / #SLOTS) % 2) * size * LANE_SPACING
 
 	local dir = area.dir
 	if dir == 0 then

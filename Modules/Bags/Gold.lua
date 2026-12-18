@@ -20,7 +20,6 @@ local tsort = table.sort
 local time = time
 
 local GetMoney = GetMoney
-local UnitName = UnitName
 local UnitClass = UnitClass
 local UnitFactionGroup = UnitFactionGroup
 local CoinString = K.CoinString
@@ -38,15 +37,6 @@ local function DB()
 	root.goldTracker = root.goldTracker or { chars = {} }
 	root.goldTracker.chars = root.goldTracker.chars or {}
 	return root.goldTracker
-end
-
--- First name and surname, the way the game shows a Forever name.
-local function FullName()
-	local first, surname = UnitName("player")
-	if surname and surname ~= "" then
-		return first .. " " .. surname
-	end
-	return first
 end
 
 -- The stored name, or the name part of an entry still under an old key.
@@ -70,7 +60,7 @@ function Module:CaptureGold()
 	-- own key at its next login.
 	local key = K.DropLegacyCharEntry(db.chars)
 	db.chars[key] = {
-		name = FullName(),
+		name = K.PlayerFullName(),
 		gold = GetMoney(),
 		class = class,
 		faction = UnitFactionGroup("player"),
@@ -96,9 +86,23 @@ local function OnlineMark()
 	return onlineMark
 end
 
-local function ShowGoldTooltip(anchor, point)
+-- Every character's gold, richest first, and the sum.
+function Module:GoldList()
+	local list, total = {}, 0
 	local db = DB()
-	if not db then
+	local current = K.GetCharKey()
+	for key, data in pairs(db and db.chars or {}) do
+		list[#list + 1] = { key = key, name = DisplayName(key, data), gold = data.gold or 0, class = data.class, online = key == current }
+		total = total + (data.gold or 0)
+	end
+	tsort(list, function(a, b)
+		return a.gold > b.gold
+	end)
+	return list, total
+end
+
+local function ShowGoldTooltip(anchor, point)
+	if not DB() then
 		return
 	end
 
@@ -106,17 +110,7 @@ local function ShowGoldTooltip(anchor, point)
 	GameTooltip:AddLine(L["Gold"], 1, 1, 1)
 	GameTooltip:AddLine(" ")
 
-	-- Sort characters by gold, richest first.
-	local list, total = {}, 0
-	local current = K.GetCharKey()
-	for key, data in pairs(db.chars) do
-		list[#list + 1] = { name = DisplayName(key, data), gold = data.gold or 0, class = data.class, online = key == current }
-		total = total + (data.gold or 0)
-	end
-	tsort(list, function(a, b)
-		return a.gold > b.gold
-	end)
-
+	local list, total = Module:GoldList()
 	for _, entry in ipairs(list) do
 		local name = K.ClassColorText(entry.class, entry.name)
 		GameTooltip:AddDoubleLine(

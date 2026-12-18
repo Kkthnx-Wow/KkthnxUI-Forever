@@ -566,6 +566,25 @@ function K.StyleButtonStates(button, inset)
 	end
 end
 
+-- Puts away everything this file drew on a button, for a button another addon
+-- skins from here on (Masque). The checked marks are forgotten, so nothing
+-- brings them back.
+function K.ReleaseButtonArt(button)
+	local border = K.GetBorder(button)
+	if border then
+		border:Hide()
+	end
+	-- Shown by its own hover script, so it is made invisible instead of hidden.
+	if button.KKUI_HoverGlow then
+		button.KKUI_HoverGlow:SetAlpha(0)
+	end
+	if checkedGlow[button] then
+		checkedGlow[button]:Hide()
+		checkedWash[button]:Hide()
+		checkedGlow[button], checkedWash[button] = nil, nil
+	end
+end
+
 -- Light a control's border while the mouse is over it, for controls that are
 -- not square icon buttons (checkboxes, dropdowns, swatches, sliders, edit
 -- boxes). hoverFrame is what the mouse is over when that is not the bordered

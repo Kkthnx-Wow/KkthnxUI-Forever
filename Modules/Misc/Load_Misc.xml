@@ -11,6 +11,9 @@
 	<Script file="BugReport.lua" />
 	<Script file="AlreadyKnown.lua" />
 	<Script file="MicroMenu.lua" />
+	<Script file="InfoPanel.lua" />
+	<Script file="MicroInfo.lua" />
+	<Script file="GoldLedger.lua" />
 	<Script file="ButtonPreview.lua" />
 	<Script file="CursorTrail.lua" />
 	<Script file="GCDBar.lua" />

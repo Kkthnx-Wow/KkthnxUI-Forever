@@ -13,6 +13,10 @@ local Module = K:GetModule("ActionBars")
 
 local _G = _G
 
+-- button -> the slot art behind its icon, for Masque.lua to put away. Kept here
+-- because some of these are the game's own buttons.
+Module.SlotArt = setmetatable({}, { __mode = "k" })
+
 -- The border set's button states, so every button reads the same, a soft
 -- inner glow on hover, an inner shadow while pressed, and a gold inner ring
 -- while checked (active stance, toggled-on pet ability). Shared by the library
@@ -94,6 +98,7 @@ function Module:StyleAuxButton(button, noSlot)
 		slot:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
 		slot:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
 		slot:SetAtlas("UI-HUD-ActionBar-IconFrame-Slot")
+		self.SlotArt[button] = slot
 	end
 
 	local cooldown = button.cooldown or (name and _G[name .. "Cooldown"])
@@ -178,7 +183,7 @@ function Module:StyleButton(button)
 	slot:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
 	slot:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
 	slot:SetAtlas("UI-HUD-ActionBar-IconFrame-Slot")
-	button.KKUI_Slot = slot
+	self.SlotArt[button] = slot
 
 	-- Crop the icon inside our border and keep it above the slot art.
 	if icon then

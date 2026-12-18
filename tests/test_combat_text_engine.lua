@@ -155,6 +155,53 @@ end
 C.CombatText.FontSize = 18
 Module:RefreshAreas()
 
+-- A hit after a crit never catches up with it, although the crit lives longer.
+-- Six lines in one frame each get room for a five character number.
+local function apart(one, two, size)
+	local ax, ay = point(one)
+	local bx, by = point(two)
+	return math.abs(ax - bx) >= 2.5 * size or math.abs(ay - by) >= size
+end
+for _, style in ipairs({ "STRAIGHT", "ARC" }) do
+	C.CombatText.OutgoingStyle = style
+	Module:RefreshAreas()
+	for _, wait in ipairs({ 0.05, 0.1, 0.2, 0.25, 0.3, 0.4, 0.6 }) do
+		Module:Spawn("Outgoing", msg(1, true))
+		local crit = Areas.Outgoing.active[1]
+		tick(wait)
+		Module:Spawn("Outgoing", msg(2))
+		local hit = Areas.Outgoing.active[2]
+		local clear = true
+		for _ = 1, 50 do
+			tick(0.03)
+			clear = clear and apart(crit, hit, 18)
+		end
+		check(clear, style .. ": a hit " .. wait .. " s after a crit stays clear of it")
+		tick(3)
+	end
+	for i = 1, 6 do
+		Module:Spawn("Outgoing", msg(i))
+	end
+	tick(0.5)
+	local live, clear = Areas.Outgoing.active, true
+	for i = 1, 6 do
+		for j = i + 1, 6 do
+			clear = clear and apart(live[i], live[j], 18)
+		end
+	end
+	check(clear, style .. ": six lines in one frame do not overlap")
+	tick(3)
+end
+
+-- A used line comes back clean: size, scale, color, icon and fade.
+Module:Spawn("Outgoing", { fmt = "%s", value = 1, color = K.Colors.negative, icon = 135274, crit = true })
+local used = Areas.Outgoing.active[1]
+tick(3)
+Module:Spawn("Outgoing", msg(2))
+check(Areas.Outgoing.active[1] == used, "the line is used again")
+check(used.size == 18 and used.content:GetScale() == 1 and not used.icon:IsShown() and not used.cut, "without the old size, punch, icon or fade")
+tick(3)
+
 -- crit lives longer and pows
 C.CombatText.IncomingStyle = "STRAIGHT"
 Module:RefreshAreas()

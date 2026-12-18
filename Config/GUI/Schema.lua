@@ -104,6 +104,16 @@ local function ApplyExpRep()
 	end
 end
 
+-- Live apply for the panels on the guild, social and character buttons.
+local function RefreshMicroInfo()
+	for _, name in ipairs({ "MicroInfo", "GoldLedger" }) do
+		local m = K:GetModule(name, true)
+		if m and m.Refresh then
+			m:Refresh()
+		end
+	end
+end
+
 -- Live apply for the centre screen alert size.
 local function RefreshReminders()
 	local m = K:GetModule("QoL", true)
@@ -670,6 +680,11 @@ GUI.schema = {
 			-- installed at login, so a change needs a reload.
 			{ kind = "check", label = L["Coin Icons"], path = { "Chat", "CoinIcons" }, since = "1.1.18", reload = true, tooltip = L["Show gold, silver and copper with the KkthnxUI coin icons in chat, bags, tooltips and merchant money."] },
 			{ kind = "check", label = L["Welcome Message"], path = { "General", "WelcomeMessage" }, tooltip = L["Print the version and a short tip in chat when you log in."] },
+			{ kind = "check", label = L["Falling Snow"], path = { "General", "HolidaySnow" }, since = "1.1.19", apply = function()
+				if K.GUI.UpdateHolidaySnow then
+					K.GUI.UpdateHolidaySnow()
+				end
+			end, tooltip = L["Let it snow in this window during December."] },
 			{ kind = "check", label = L["New Version Notice"], path = { "General", "VersionCheck" }, reload = true, since = "1.1.3", tooltip = L["Print one line in chat when someone in your guild or group runs a newer KkthnxUI. Your version is shared with them the same way, outside combat."] },
 			{ kind = "button", label = L["Run Setup"], since = "1.1.3", tooltip = L["Open the setup wizard for this character. Each character gets it once on its first login. Also /kk install."], onClick = function()
 				if K.GUI and K.GUI.Hide then
@@ -1459,6 +1474,11 @@ GUI.schema = {
 			{ kind = "slider", label = L["Button Size"], path = { "MicroMenu", "ButtonSize" }, min = 20, max = 40, step = 1, reload = true, dependsOn = { "MicroMenu", "Enable" } },
 			{ kind = "slider", label = L["Button Spacing"], path = { "MicroMenu", "Spacing" }, min = 0, max = 12, step = 1, reload = true, dependsOn = { "MicroMenu", "Enable" } },
 
+			{ kind = "header", label = L["Button Panels"] },
+			{ kind = "check", label = L["Guild Panel"], path = { "MicroInfo", "Guild" }, since = "1.1.19", apply = RefreshMicroInfo, tooltip = L["Show how many guild members are online on the guild button. Hover it for the list with class, level, zone and rank. Click a heading to sort, click a name to whisper, right-click to invite."] },
+			{ kind = "check", label = L["Friends Panel"], path = { "MicroInfo", "Friends" }, since = "1.1.19", apply = RefreshMicroInfo, tooltip = L["Hover the social button by the chat window to see which friends are online, what they play and where they are. Click a name to whisper, right-click to invite."] },
+			{ kind = "check", label = L["Character Panel"], path = { "MicroInfo", "Character" }, since = "1.1.19", apply = RefreshMicroInfo, tooltip = L["Hover the character button for item level, durability, bag space and experience, the gold you earned and spent and where, the last week by day, and the gold of all your characters. Gold is only counted while this is on."] },
+
 			{ kind = "header", label = L["Bag Bar"] },
 			{ kind = "check", label = L["Enable Bag Bar"], path = { "BagBar", "Enable" }, reload = true, tooltip = L["A movable, restyled bag bar with the free slot count on the backpack."] },
 			{ kind = "check", label = L["Hide Blizzard Bag Bar"], path = { "BagBar", "HideStock" }, reload = true, disabledWhen = { "BagBar", "Enable" }, tooltip = L["Hide the game's own bag bar while ours is off. The bags still open from their keybinds."] },
@@ -1662,12 +1682,12 @@ GUI.schema = {
 			{ kind = "check", label = L["Misses and Dodges"], path = { "CombatText", "IncomingAvoids" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show a word when an attack on you misses or is dodged, parried, blocked, resisted, absorbed, evaded, deflected or reflected, and when you are immune to it."] },
 
 			{ kind = "header", label = L["Outgoing"] },
-			{ kind = "check", label = L["Show Outgoing"], path = { "CombatText", "Outgoing" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show the damage and healing you deal to your target."] },
+			{ kind = "check", label = L["Show Outgoing"], path = { "CombatText", "Outgoing" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show the damage and healing on your target. The game does not say whose it was, so your pet's and other players' hits show too."] },
 			{ kind = "check", label = L["Show in Groups"], path = { "CombatText", "OutgoingInGroup" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["The game does not say whose hit it was, so your pet's hits on your target show as yours. In a group, your groupmates' hits on your target show too."] },
 
 			{ kind = "header", label = L["Alerts"] },
 			{ kind = "check", label = L["Combat Start and End"], path = { "CombatText", "CombatState" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show +Combat and -Combat when a fight starts and ends. The Combat Alert under Quality of Life takes precedence when it is on."] },
-			{ kind = "check", label = L["Low Health"], path = { "CombatText", "LowHealth" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show a warning when your health drops below the chosen percentage. It shows once, then again after you recover."] },
+			{ kind = "check", label = L["Low Health"], path = { "CombatText", "LowHealth" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show a warning for as long as your health is below the chosen percentage."] },
 			{ kind = "slider", label = L["Warn Below"], path = { "CombatText", "LowHealthPercent" }, min = 10, max = 60, step = 5, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "LowHealth" }, tooltip = L["Health percentage that starts the warning."] },
 			{ kind = "check", label = L["Cooldown Ready"], path = { "CombatText", "CooldownAlerts" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show a line when a spell on the list below is ready to use again."] },
 			{ kind = "list", entry = "spell", name = "List_CombatTextCooldowns", label = L["Spells to Watch"], path = { "CombatText", "CooldownList" }, since = "1.1.18", dependsOn = { "CombatText", "CooldownAlerts" }, tooltip = L["Spells that show a line when their cooldown ends."], help = L["Type a spell ID."], apply = function()
@@ -1809,6 +1829,13 @@ GUI.schema = {
 			{ kind = "check", label = L["Gems and Enchant Markers"], path = { "Skins", "GearInfo" }, reload = true, dependsOn = { "Skins", "CharacterSlots" }, tooltip = L["Show a red marker beside a slot that is missing an enchant, and the gems socketed in each item."] },
 
 			{ kind = "header", label = L["Windows"] },
+			{ kind = "check", label = L["Loss of Control Alert"], path = { "Skins", "LossOfControl" }, since = "1.1.19", reload = true, tooltip = L["Restyle the alert in the middle of the screen that shows when you are stunned, silenced or feared. Move it with the game's Edit Mode."] },
+			{ kind = "button", label = L["Test Loss of Control"], since = "1.1.19", dependsOn = { "Skins", "LossOfControl" }, tooltip = L["Show the alert for a few seconds where the real one appears."], onClick = function()
+				local module = K:GetModule("LossOfControl", true)
+				if module then
+					module:Test()
+				end
+			end },
 			{ kind = "check", label = L["Timer Bars"], path = { "Skins", "MirrorTimers" }, since = "1.0.0-beta7", reload = true, tooltip = L["Restyle the breath, fatigue and feign death bars to match the UI, with a color for each and the seconds left. Move them with the game's Edit Mode. The battleground and arena start countdown bar gets the same look."] },
 			{ kind = "check", label = L["Social Class Colors"], path = { "Skins", "SocialColors" }, reload = true, tooltip = L["Class colored names, and levels colored by difficulty, in the Friends and Who panels."] },
 			{ kind = "check", label = L["Skin Game Menu"], path = { "Skins", "GameMenu" }, reload = true, tooltip = L["Restyle the pause menu and add a KkthnxUI button that opens these options."] },

@@ -11,6 +11,7 @@ local cvars = {
 	floatingCombatTextCombatHealing_v2 = "0",
 }
 local setThrows = false
+local refused
 local writes = {}
 env.GetCVar = function(name)
 	return cvars[name]
@@ -18,6 +19,10 @@ end
 env.SetCVar = function(name, value)
 	if setThrows then
 		error("SetCVar refused")
+	end
+	-- Refused without saying so.
+	if name == refused then
+		return
 	end
 	writes[#writes + 1] = name
 	cvars[name] = tostring(value)
@@ -247,3 +252,44 @@ writes = {}
 sandbox:fire("CVAR_UPDATE", "enableFloatingCombatText", "1")
 check(#writes == 0, "nothing is watched while the module is off")
 check(#sandbox.errors == 0, "no errors in the guard checks")
+
+-- One refused write on the way out: the values that did come back are saved
+-- again at the next start instead of being lost to our zeros.
+local ALL = { "enableFloatingCombatText", "floatingCombatTextCombatDamage_v2", "floatingCombatTextCombatHealing_v2" }
+local function setAll(value)
+	for _, name in ipairs(ALL) do
+		cvars[name] = value
+	end
+end
+local function all(value)
+	for _, name in ipairs(ALL) do
+		if cvars[name] ~= value then
+			return false
+		end
+	end
+	return true
+end
+local function enable(on)
+	C.CombatText.Enable = on
+	Module:Apply()
+end
+setAll("1")
+enable(true)
+check(all("0"), "all off while running")
+refused = "enableFloatingCombatText"
+enable(false)
+check(cvars.enableFloatingCombatText == "0" and K.DB.combatTextRestore.enableFloatingCombatText == "1", "a silently refused value stays saved")
+refused = nil
+enable(true)
+enable(false)
+check(all("1") and K.DB.combatTextRestore == nil, "every value comes back after a refused write")
+
+-- Two of the CVars are shared by every account on the computer, so logging out
+-- gives them back, and the next login takes them again.
+enable(true)
+sandbox:fire("PLAYER_LOGOUT")
+check(all("1"), "logging out puts the game's text back")
+check(K.DB.combatTextRestore and K.DB.combatTextRestore.enableFloatingCombatText == "1", "the saved values are kept in case the write is lost")
+sandbox:fire("CVAR_UPDATE", "enableFloatingCombatText", "1")
+check(all("1"), "our own write on the way out is not undone")
+check(#sandbox.errors == 0, "no errors in the added checks")

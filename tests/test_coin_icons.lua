@@ -83,6 +83,12 @@ local function NewTexture()
 	function t:SetTexCoord(...)
 		self.coords = { ... }
 	end
+	function t:GetSize()
+		return self.w or 13, self.h or 13
+	end
+	function t:GetAtlas()
+		return self.atlas
+	end
 	return t
 end
 local function NewButton()
@@ -109,6 +115,40 @@ env.GetMoneyFrame = function(frameOrName)
 		return env[frameOrName]
 	end
 	return frameOrName
+end
+
+-- A window with a gold box on a child frame, there before we are.
+local function NewWindow(atlas, children)
+	local region = NewTexture()
+	region.atlas = atlas
+	local w = { region = region }
+	function w:IsForbidden() return self.forbidden end
+	function w:GetRegions() return region end
+	function w:GetChildren() return unpack(children or {}) end
+	return w
+end
+local goldBox, other = NewWindow("coin-gold"), NewWindow("some-border")
+env.TradeFrame = NewWindow("coin-copper", { goldBox, other })
+env.CoinPickupCopperIcon = NewTexture()
+env.CoinPickupCopperIcon.atlas = "coin-silver"
+env.MoneyDenominationDisplayMixin = { UpdateDisplayType = function(self)
+	self.Icon.atlas, self.Icon.w, self.Icon.h = "coin-silver", 12, 14
+end }
+env.C_AddOns = env.C_AddOns or {}
+env.C_AddOns.IsAddOnLoaded = function()
+	return false, false
+end
+-- A tooltip that keeps its lines the way the game does.
+local tip = { lines = {} }
+function tip:IsForbidden() return false end
+function tip:GetName() return "FakeTip" end
+function tip:NumLines() return #self.lines end
+env.GameTooltip_AddColoredLine = function(tooltip, text)
+	local line = { text = text }
+	function line:GetText() return self.text end
+	function line:SetText(t) self.text = t end
+	tooltip.lines[#tooltip.lines + 1] = line
+	env["FakeTipTextLeft" .. #tooltip.lines] = line
 end
 
 sandbox:load("Modules/Skins/MoneyFrames.lua")
@@ -148,3 +188,39 @@ C.Chat.CoinIcons = true
 -- A frame without coin buttons, such as a half-built one, is skipped quietly.
 env.MoneyFrame_Update({}, 1)
 check(#sandbox.errors == 0, "no errors from the money frame hook")
+
+-- ---------------------------------------------------------------------------
+-- The places this client draws money without a money frame
+-- ---------------------------------------------------------------------------
+local function Atlas(coin)
+	return "|A:coin-" .. coin .. ":14:14:2:0|a"
+end
+check(K.CoinMarkup("12" .. Atlas("gold") .. " 3" .. Atlas("copper")) == "12" .. GOLD .. " 3" .. COPPER, "atlas coins in text become ours")
+check(K.CoinMarkup("|A:some-icon:14:14|a") == "|A:some-icon:14:14|a", "another atlas is left alone")
+
+env.GameTooltip_AddColoredLine(tip, "Iron Bar")
+env.GameTooltip_AddColoredLine(tip, "Sell Price: 2" .. Atlas("silver") .. " 50" .. Atlas("copper"))
+check(tip.lines[1].text == "Iron Bar", "a tooltip line without money is untouched")
+check(tip.lines[2].text == "Sell Price: 2" .. SILVER .. " 50" .. COPPER, "the sell price shows our coins: " .. tip.lines[2].text)
+env.GameTooltip_AddColoredLine(tip, { secret = true })
+check(#sandbox.errors == 0, "a hidden line is not read")
+
+check(goldBox.region.path == MEDIA .. "Coin_Gold.tga" and env.TradeFrame.region.path == MEDIA .. "Coin_Copper.tga", "gold boxes in a window are found")
+check(other.region.path == nil, "other textures in it are not")
+check(env.CoinPickupCopperIcon.path == MEDIA .. "Coin_Copper.tga", "splitting copper shows copper")
+
+local display = { Icon = NewTexture() }
+env.MoneyDenominationDisplayMixin.UpdateDisplayType(display)
+check(display.Icon.path == MEDIA .. "Coin_Silver.tga", "an auction house price made later shows our coin")
+local l, r = display.Icon.coords[1], display.Icon.coords[2]
+check(math.abs((r - l) - 12 / 14) < 1e-6 and math.abs(l + r - 1) < 1e-6, "and is not squeezed into its narrow texture")
+
+env.AuctionHouseFrame = NewWindow("coin-gold")
+sandbox:fire("ADDON_LOADED", "Blizzard_AuctionHouseUI")
+check(env.AuctionHouseFrame.region.path == MEDIA .. "Coin_Gold.tga", "a window that loads later is searched then")
+
+C.Chat.CoinIcons = false
+env.GameTooltip_AddColoredLine(tip, "1" .. Atlas("gold"))
+check(tip.lines[#tip.lines].text == "1" .. Atlas("gold"), "icons off leaves tooltip money alone")
+C.Chat.CoinIcons = true
+check(#sandbox.errors == 0, "no errors from any of it")

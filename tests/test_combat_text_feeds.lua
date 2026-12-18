@@ -216,3 +216,69 @@ check(last("Outgoing").value == "short-secret", "on: a secret amount is shortene
 C.CombatText.ShortNumbers = false
 check(#sandbox.errors == 0, "no errors in the short number checks")
 
+-- A hit that was absorbed, blocked or resisted arrives as damage with a flag. In
+-- full it is zero and only the word shows, in part the number stands before it.
+env.C_StringUtil = {
+	TruncateWhenZero = function(v)
+		return v == SECRET and "900" or v == 0 and "" or tostring(v)
+	end,
+	WrapString = function(text, prefix, suffix)
+		return text == "" and "" or prefix .. text .. suffix
+	end,
+}
+local function shown(key)
+	local msg = last(key)
+	return string.format(msg.fmt, msg.value)
+end
+C.CombatText.ShortNumbers = false
+for flag, word in pairs({ ABSORB = "Absorb", BLOCK = "Block", RESIST = "Resist" }) do
+	reset()
+	sandbox:fire("UNIT_COMBAT", "player", "WOUND", flag, 0, 1)
+	sandbox:fire("UNIT_COMBAT", "target", "WOUND", flag, 0, 4)
+	check(shown("Incoming") == word and shown("Outgoing") == word, flag .. " in full shows the word")
+	sandbox:fire("UNIT_COMBAT", "player", "WOUND", flag, 120, 1)
+	sandbox:fire("UNIT_COMBAT", "target", "WOUND", flag, 120, 4)
+	check(shown("Incoming") == "-120 " .. word and shown("Outgoing") == "120 " .. word, flag .. " in part shows both")
+end
+sandbox:fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", SECRET, 1)
+check(shown("Incoming") == "-900 Absorb", "a secret amount works too")
+C.CombatText.IncomingDamage = false
+sandbox:fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", 120, 1)
+check(shown("Incoming") == "Absorb", "no number with Incoming Damage off")
+C.CombatText.IncomingDamage = true
+C.CombatText.IncomingAvoids = false
+sandbox:fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", 120, 1)
+check(last("Incoming").fmt == "-%s", "no word with Misses and Dodges off")
+reset()
+sandbox:fire("UNIT_COMBAT", "player", "DODGE", "", 0, 1)
+check(count("Incoming") == 0, "Misses and Dodges off hides a dodge")
+C.CombatText.IncomingAvoids = true
+C.CombatText.IncomingDamage = false
+sandbox:fire("UNIT_COMBAT", "player", "WOUND", "", 9, 1)
+check(count("Incoming") == 0, "Incoming Damage off hides a hit")
+C.CombatText.IncomingDamage = true
+C.CombatText.Outgoing = false
+sandbox:fire("UNIT_COMBAT", "target", "WOUND", "", 9, 4)
+check(count("Outgoing") == 0, "Show Outgoing off hides a hit")
+C.CombatText.Outgoing = true
+C.CombatText.SchoolColors = false
+sandbox:fire("UNIT_COMBAT", "target", "WOUND", "", 9, 4)
+check(last("Outgoing").color == K.Colors.text, "Color by School off uses the text color")
+C.CombatText.SchoolColors = true
+
+-- A secret spell ID still gives its icon, which is secret as well.
+reset()
+env.C_Spell.GetSpellTexture = function(id)
+	return id == SECRET and SECRET or 135812
+end
+sandbox:fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", SECRET)
+sandbox:fire("UNIT_COMBAT", "target", "WOUND", "", 9, 4)
+check(last("Outgoing").icon == SECRET, "secret spell: the icon is passed on")
+check(Module.Areas.Outgoing.active[1].icon:IsShown(), "and shown")
+
+-- While unit comparison is secret the target counts as someone else.
+reset()
+selfTarget = SECRET
+sandbox:fire("UNIT_COMBAT", "target", "WOUND", "", 9, 4)
+check(count("Outgoing") == 1, "secret self check: shown as outgoing")
+check(#sandbox.errors == 0, "no errors in the added checks")

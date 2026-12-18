@@ -9,6 +9,7 @@
 	<Script file="ObjectiveTracker.lua" />
 	<Script file="Details.lua" />
 	<Script file="MirrorTimers.lua" />
+	<Script file="LossOfControl.lua" />
 	<Script file="DamageMeter.lua" />
 	<Script file="MoneyFrames.lua" />
 	<Script file="Professions.lua" />

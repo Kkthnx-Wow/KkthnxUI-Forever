@@ -688,7 +688,7 @@ local function ShortenNewest(frame, text)
 	if type(text) ~= "string" or IsSecret(text) then
 		return
 	end
-	if not (text:find("|Hchannel:", 1, true) or text:find("|Hplayer:", 1, true) or (C.Chat.CoinIcons and text:find("|T", 1, true))) then
+	if not (text:find("|Hchannel:", 1, true) or text:find("|Hplayer:", 1, true) or (C.Chat.CoinIcons and (text:find("|T", 1, true) or text:find("|A", 1, true)))) then
 		return
 	end
 	local buffer = frame.historyBuffer

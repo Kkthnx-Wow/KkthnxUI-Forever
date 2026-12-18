@@ -218,10 +218,14 @@ end
 -- line's text. A class with no entry there falls back to the round group finder
 -- icon, and an unknown one gives nil. Cached per class and size.
 local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
+-- Each picture has a frame painted around it, about 5 of its 64 pixels, which
+-- turns into a muddy edge at text size. Cut a little past it, since a small icon
+-- is drawn from a blurred copy that carries the frame further in.
+local CLASS_ICON_CROP = 7
 local classIconCache = {}
 
-local function SheetPixel(v)
-	return floor(v * 256 + 0.5)
+local function SheetPixel(v, crop)
+	return floor(v * 256 + 0.5) + crop
 end
 
 function K.ClassIconMarkup(class, size)
@@ -234,7 +238,7 @@ function K.ClassIconMarkup(class, size)
 	if markup == nil then
 		local coords = _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[class]
 		if coords then
-			markup = format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d|t", CLASS_SHEET, size, size, SheetPixel(coords[1]), SheetPixel(coords[2]), SheetPixel(coords[3]), SheetPixel(coords[4]))
+			markup = format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d|t", CLASS_SHEET, size, size, SheetPixel(coords[1], CLASS_ICON_CROP), SheetPixel(coords[2], -CLASS_ICON_CROP), SheetPixel(coords[3], CLASS_ICON_CROP), SheetPixel(coords[4], -CLASS_ICON_CROP))
 		else
 			local atlas = "groupfinder-icon-class-" .. class:lower()
 			markup = (_G.C_Texture and _G.C_Texture.GetAtlasInfo(atlas)) and format("|A:%s:%d:%d|a", atlas, size, size) or false
@@ -242,6 +246,27 @@ function K.ClassIconMarkup(class, size)
 		classIconCache[key] = markup
 	end
 	return markup or nil
+end
+
+-- The same picture on a texture, for rows where it has a place of its own.
+-- Returns false when there is none for the class.
+function K.SetClassIcon(texture, class)
+	if type(class) ~= "string" or K.IsSecret(class) then
+		return false
+	end
+	local coords = _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[class]
+	if coords then
+		local crop = CLASS_ICON_CROP / 256
+		texture:SetTexture(CLASS_SHEET)
+		texture:SetTexCoord(coords[1] + crop, coords[2] - crop, coords[3] + crop, coords[4] - crop)
+		return true
+	end
+	local atlas = "groupfinder-icon-class-" .. class:lower()
+	if _G.C_Texture and _G.C_Texture.GetAtlasInfo(atlas) then
+		texture:SetAtlas(atlas)
+		return true
+	end
+	return false
 end
 
 -- Wrap text in a class colour.

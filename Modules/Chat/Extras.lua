@@ -47,7 +47,6 @@ local type = type
 local format = string.format
 local gsub = string.gsub
 local match = string.match
-local strlower = string.lower
 local strupper = string.upper
 local tconcat = table.concat
 local tremove = table.remove
@@ -359,31 +358,7 @@ local function BuildCoins()
 	end
 end
 
--- Blizzard's coin pictures, as the game's money formatters and other addons
--- write them: |TInterface\MoneyFrame\UI-GoldIcon:14:14:2:0|t and the
--- like. The path is matched in lower case with either slash, so any spelling,
--- size or offset arguments and a .blp ending all count.
-local BLIZZARD_COINS = {
-	goldicon = "Gold",
-	silvericon = "Silver",
-	coppericon = "Copper",
-}
-
-local function SwapCoinMarkup(inner)
-	local path = strlower(match(inner, "^[^:]*"))
-	local kind = match(path, "moneyframe[\\/]ui%-(%a+)")
-	local coin = kind and BLIZZARD_COINS[kind]
-	if coin then
-		return "|T" .. K.CoinTextures[coin] .. ":0|t"
-	end
-end
-
-local function CoinMarkup(text)
-	if not text:find("|T", 1, true) then
-		return text
-	end
-	return (gsub(text, "|T([^|]-)|t", SwapCoinMarkup))
-end
+local CoinMarkup = K.CoinMarkup
 Module.CoinMarkup = CoinMarkup
 
 local function CoinText(text)

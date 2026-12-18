@@ -367,7 +367,11 @@ function Sandbox.new(loadList)
 		if type(a) == "string" then
 			tbl, key, fn = env, a, b
 		end
+		-- A widget method comes from the metatable, not from the frame itself.
 		local old = rawget(tbl, key)
+		if old == nil and tbl ~= env then
+			old = tbl[key]
+		end
 		if type(old) == "function" then
 			rawset(tbl, key, function(...)
 				local r = { old(...) }

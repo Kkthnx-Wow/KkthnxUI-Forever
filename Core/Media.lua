@@ -232,6 +232,39 @@ function K.CoinString(copper)
 	return text
 end
 
+-- Blizzard's coin pictures in text, as the game's money formatters and other
+-- addons write them: |TInterface\MoneyFrame\UI-GoldIcon:14:14:2:0|t, and the
+-- atlas form this client uses in tooltips, |A:coin-gold:14:14:2:0|a. Matched in
+-- lower case with either slash, so any spelling, size or offset counts.
+local BLIZZARD_COINS = {
+	goldicon = GOLD_ICON,
+	silvericon = SILVER_ICON,
+	coppericon = COPPER_ICON,
+	["coin-gold"] = GOLD_ICON,
+	["coin-silver"] = SILVER_ICON,
+	["coin-copper"] = COPPER_ICON,
+}
+
+local function SwapFileCoin(inner)
+	local kind = inner:match("^[^:]*"):lower():match("moneyframe[\\/]ui%-(%a+)")
+	return kind and BLIZZARD_COINS[kind]
+end
+
+local function SwapAtlasCoin(atlas)
+	return BLIZZARD_COINS[atlas:lower()]
+end
+
+-- The text with our coins in place of Blizzard's. Not for secret text.
+function K.CoinMarkup(text)
+	if text:find("|T", 1, true) then
+		text = text:gsub("|T([^|]-)|t", SwapFileCoin)
+	end
+	if text:find("|A", 1, true) then
+		text = text:gsub("|A:([^:|]+)[^|]*|a", SwapAtlasCoin)
+	end
+	return text
+end
+
 -- Resolve a statusbar texture by name, falling back to LSM then our default.
 function K.GetTexture(name)
 	if statusbars[name] then
