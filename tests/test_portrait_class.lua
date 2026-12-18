@@ -81,3 +81,27 @@ C.Unitframe.ClassIconPlayersOnly = true
 -- The 2D style has no class check at all.
 local face = Build("2D")
 check(rawget(face, "PreUpdate") == nil and not rawget(face, "showClass"), "the 2D style never shows a class")
+
+-- The crayon style is the painted one with the other sheet.
+unit.player = true
+local crayon = Build("ClassCrayon")
+local drawn, coord
+rawset(crayon, "SetTexture", function(_, file)
+	drawn = file
+end)
+rawset(crayon, "SetTexCoord", function(_, a)
+	coord = a
+end)
+rawset(crayon, "GetAtlas", function() end)
+check(type(rawget(crayon, "PreUpdate")) == "function", "the crayon style checks the unit before each update")
+crayon:PreUpdate("target")
+crayon:PostUpdate("target", true)
+check(drawn and drawn:find("ClassIconsCrayon.tga", 1, true), "a player gets the crayon class icon")
+check(coord and coord ~= 0.15, "the crayon icon is cut from its cell, not cropped like a face")
+check(textures[1]:find("ClassIcons.tga", 1, true), "the painted style keeps its own sheet")
+
+drawn, coord = nil, nil
+unit.player = false
+crayon:PreUpdate("target")
+crayon:PostUpdate("target", true)
+check(drawn == nil and coord == 0.15, "an NPC shows its face in the crayon style")

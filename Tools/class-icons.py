@@ -1,9 +1,9 @@
-"""Cut the painted class icons out of Tools/art/class-icons.jpg into
-Media/Textures/ClassIcons.tga.
+"""Cut the class icons out of the sheets in Tools/art into Media/Textures: the
+painted set into ClassIcons.tga, the crayon set into ClassIconsCrayon.tga.
 
-The source is a 3 x 3 grid of unframed icons that touch each other, in the
+Each source is a 3 x 3 grid of unframed icons that touch each other, in the
 order of SOURCE_ORDER. Each icon is cut a few pixels inside its tile (the JPEG
-bleeds across the seams), scaled down to 64 x 64 and placed in a 256 x 256
+bleeds across the seams, and the crayon set has a rough black line there), scaled down to 64 x 64 and placed in a 256 x 256
 sheet, alphabetical by class, row by row.
 Modules/UnitFrames/Elements/Portrait.lua reads them in that order.
 
@@ -15,11 +15,15 @@ import os
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCE = os.path.join(ROOT, "Tools", "art", "class-icons.jpg")
-OUT = os.path.join(ROOT, "Media", "Textures", "ClassIcons.tga")
+ART = os.path.join(ROOT, "Tools", "art")
+TEXTURES = os.path.join(ROOT, "Media", "Textures")
+# Source, sheet, and how many pixels to cut off each tile edge to clear the seam.
+SETS = [
+	("class-icons.jpg", "ClassIcons.tga", 4),
+	("class-icons-crayon.jpg", "ClassIconsCrayon.tga", 10),
+]
 SPANS = [(0, 341), (341, 683), (683, 1024)]  # the tiles, edge to edge
-INSET = 4  # clears the JPEG bleed at the seams
-# Where each class sits in the source, reading order.
+# Where each class sits in both sources, reading order.
 SOURCE_ORDER = ["WARRIOR", "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK"]
 SHEET_ORDER = sorted(SOURCE_ORDER)
 # The game draws UI textures with no mipmaps, so shrinking a big icon on screen
@@ -30,18 +34,24 @@ ICON = 64
 SHEET = 256
 
 
-def main():
-	src = Image.open(SOURCE).convert("RGB")
+def build(source, out, inset):
+	src = Image.open(os.path.join(ART, source)).convert("RGB")
 	sheet = Image.new("RGBA", (SHEET, SHEET), (0, 0, 0, 0))
 	for i, cls in enumerate(SHEET_ORDER):
 		src_i = SOURCE_ORDER.index(cls)
 		x0, x1 = SPANS[src_i % 3]
 		y0, y1 = SPANS[src_i // 3]
-		icon = src.crop((x0 + INSET, y0 + INSET, x1 - INSET, y1 - INSET))
+		icon = src.crop((x0 + inset, y0 + inset, x1 - inset, y1 - inset))
 		icon = icon.resize((ICON, ICON), Image.Resampling.LANCZOS).convert("RGBA")
 		sheet.paste(icon, ((i % 3) * ICON, (i // 3) * ICON))
-	sheet.save(OUT, compression=None)
-	print("wrote", OUT)
+	path = os.path.join(TEXTURES, out)
+	sheet.save(path, compression=None)
+	print("wrote", path)
+
+
+def main():
+	for source, out, inset in SETS:
+		build(source, out, inset)
 
 
 if __name__ == "__main__":

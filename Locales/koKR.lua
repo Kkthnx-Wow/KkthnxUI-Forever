@@ -187,6 +187,7 @@ K:RegisterLocale("koKR", {
 	["2D Portrait"] = "2D 초상화",
 	["Class Icon"] = "직업 아이콘",
 	["Class Icon v2"] = "직업 아이콘 v2",
+	["Class Icon Crayon"] = "직업 아이콘 크레용",
 	["Turn on Show Portrait here and in the general unit frame settings."] = "여기와 일반 유닛 프레임 설정에서 초상화 표시를 켜세요.",
 	["The portrait look for these frames alone. Follow General uses the Portrait Style from the general unit frame settings."] = "이 프레임에만 적용할 초상화 모양입니다. 일반 설정 따르기는 일반 유닛 프레임 설정의 초상화 스타일을 사용합니다.",
 	["Raid-Style Frames"] = "공격대 스타일 프레임",

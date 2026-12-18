@@ -5,10 +5,11 @@
 		The detached portrait box. It sits beside the unit and spans the whole
 		frame height (health, gap, power), squared by the spawn pass.
 
-		Four styles: a 3D model, the flat 2D face texture, the game's class icon,
-		or the painted class icon from Media/Textures/ClassIcons.tga. The two
-		class styles show a class for players only, and NPCs and mobs get their
-		2D face, unless Class Icons for Players Only is turned off.
+		Five styles: a 3D model, the flat 2D face texture, the game's class icon,
+		or our own class icons, painted (Media/Textures/ClassIcons.tga) or in
+		crayon (ClassIconsCrayon.tga). The three class styles show a class for
+		players only, and NPCs and mobs get their 2D face, unless Class Icons for
+		Players Only is turned off.
 
 		Portrait Position Overlay puts the 3D model on the health bar instead,
 		faded, so the frame loses the box. Only the model goes over the bar. A
@@ -32,12 +33,15 @@ local GetTime = GetTime
 local IsSecret = K.IsSecret
 local math_floor = math.floor
 
--- The painted class icons: a 3 x 3 grid of 64 pixel icons on a 256 sheet,
--- alphabetical, made by Tools/class-icons.py. They are stored at about the size
--- a portrait is drawn, because UI textures get no mipmaps and a big icon
--- shrunk on screen turns jagged. Each square stops half a texel
--- short of its cell edge, so filtering never picks up the next icon.
-local CLASS_ART_FILE = K.MediaFolder .. "Textures\\ClassIcons.tga"
+-- Our class icons, one sheet per style: a 3 x 3 grid of 64 pixel icons on a
+-- 256 sheet, alphabetical, made by Tools/class-icons.py. They are stored at
+-- about the size a portrait is drawn, because UI textures get no mipmaps and a
+-- big icon shrunk on screen turns jagged. Each square stops half a texel short
+-- of its cell edge, so filtering never picks up the next icon.
+local CLASS_ART_FILES = {
+	ClassArt = K.MediaFolder .. "Textures\\ClassIcons.tga",
+	ClassCrayon = K.MediaFolder .. "Textures\\ClassIconsCrayon.tga",
+}
 local CLASS_ART = {}
 do
 	local order = { "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }
@@ -77,11 +81,11 @@ local function ShowClassForPlayers(element, unit)
 	element.showClass = not IsSecret(player) and player and true or false
 end
 
--- The painted style runs oUF's class icon path, then swaps the game's class
--- atlas for the painted one. oUF only sets the texture when the unit changes,
--- so that is when the swap happens too. A class the sheet has no icon for keeps
--- the game's, and a unit with no class, or not a player, keeps its face,
--- cropped as usual.
+-- The painted and crayon styles run oUF's class icon path, then swap the game's
+-- class atlas for the icon from their own sheet. oUF only sets the texture when
+-- the unit changes, so that is when the swap happens too. A class the sheet has
+-- no icon for keeps the game's, and a unit with no class, or not a player, keeps
+-- its face, cropped as usual.
 local function PaintClassIcon(element, unit, hasStateChanged)
 	if hasStateChanged then
 		local _, class
@@ -91,7 +95,7 @@ local function PaintClassIcon(element, unit, hasStateChanged)
 		local coords = not IsSecret(class) and class and CLASS_ART[class]
 		element.__kkuiClassArt = coords and true or false
 		if coords then
-			element:SetTexture(CLASS_ART_FILE)
+			element:SetTexture(element.__kkuiClassSheet)
 			element:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
 		end
 	end
@@ -329,10 +333,12 @@ function Build.Portrait(self, side, width, style)
 		portrait = holder:CreateTexture(nil, "ARTWORK")
 		portrait:SetPoint("TOPLEFT", holder, "TOPLEFT", 1, -1)
 		portrait:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -1, 1)
-		if style == "Class" or style == "ClassArt" then
+		local sheet = CLASS_ART_FILES[style]
+		if style == "Class" or sheet then
 			portrait.PreUpdate = ShowClassForPlayers
 		end
-		portrait.PostUpdate = style == "ClassArt" and PaintClassIcon or CropPortrait
+		portrait.__kkuiClassSheet = sheet
+		portrait.PostUpdate = sheet and PaintClassIcon or CropPortrait
 		K.CreateBorder(holder)
 	end
 

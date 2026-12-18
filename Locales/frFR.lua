@@ -187,6 +187,7 @@ K:RegisterLocale("frFR", {
 	["2D Portrait"] = "Portrait 2D",
 	["Class Icon"] = "Icône de classe",
 	["Class Icon v2"] = "Icône de classe v2",
+	["Class Icon Crayon"] = "Icône de classe au crayon",
 	["Turn on Show Portrait here and in the general unit frame settings."] = "Activez « Afficher le portrait » ici et dans les réglages généraux des cadres d'unité.",
 	["The portrait look for these frames alone. Follow General uses the Portrait Style from the general unit frame settings."] = "L'aspect du portrait pour ces cadres seulement. « Suivre Général » utilise le Style du portrait des réglages généraux des cadres d'unité.",
 	["Raid-Style Frames"] = "Cadres style raid",

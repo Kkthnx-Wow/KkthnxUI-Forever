@@ -187,6 +187,7 @@ K:RegisterLocale("zhTW", {
 	["2D Portrait"] = "2D頭像",
 	["Class Icon"] = "職業圖示",
 	["Class Icon v2"] = "職業圖示v2",
+	["Class Icon Crayon"] = "職業圖示蠟筆版",
 	["Turn on Show Portrait here and in the general unit frame settings."] = "請在此處與一般單位框架設定中開啟「顯示頭像」。",
 	["The portrait look for these frames alone. Follow General uses the Portrait Style from the general unit frame settings."] = "僅用於這些框架的頭像外觀。「依照一般」使用一般單位框架設定中的「頭像樣式」。",
 	["Raid-Style Frames"] = "團隊樣式框架",

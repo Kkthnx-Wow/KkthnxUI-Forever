@@ -187,6 +187,7 @@ K:RegisterLocale("deDE", {
 	["2D Portrait"] = "2D-Porträt",
 	["Class Icon"] = "Klassensymbol",
 	["Class Icon v2"] = "Klassensymbol v2",
+	["Class Icon Crayon"] = "Klassensymbol Wachsmalstift",
 	["Turn on Show Portrait here and in the general unit frame settings."] = "Schalte „Porträt anzeigen“ hier und in den allgemeinen Einheitenfenster-Einstellungen ein.",
 	["The portrait look for these frames alone. Follow General uses the Portrait Style from the general unit frame settings."] = "Das Porträtaussehen nur für diese Fenster. „Wie Allgemein“ nutzt den Porträtstil aus den allgemeinen Einheitenfenster-Einstellungen.",
 	["Raid-Style Frames"] = "Schlachtzugsfenster-Stil",

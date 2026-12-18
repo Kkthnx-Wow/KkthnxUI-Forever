@@ -187,6 +187,7 @@ K:RegisterLocale("zhCN", {
 	["2D Portrait"] = "2D头像",
 	["Class Icon"] = "职业图标",
 	["Class Icon v2"] = "职业图标v2",
+	["Class Icon Crayon"] = "职业图标蜡笔版",
 	["Turn on Show Portrait here and in the general unit frame settings."] = "请在此处和常规单位框体设置中开启“显示头像”。",
 	["The portrait look for these frames alone. Follow General uses the Portrait Style from the general unit frame settings."] = "仅用于这些框体的头像样式。“跟随常规”使用常规单位框体设置中的“头像样式”。",
 	["Raid-Style Frames"] = "团队样式框体",

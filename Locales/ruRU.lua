@@ -187,6 +187,7 @@ K:RegisterLocale("ruRU", {
 	["2D Portrait"] = "2D-портрет",
 	["Class Icon"] = "Значок класса",
 	["Class Icon v2"] = "Значок класса v2",
+	["Class Icon Crayon"] = "Значок класса (мелки)",
 	["Turn on Show Portrait here and in the general unit frame settings."] = "Включите «Портрет» здесь и в общих настройках рамок юнитов.",
 	["The portrait look for these frames alone. Follow General uses the Portrait Style from the general unit frame settings."] = "Вид портрета только для этих рамок. «Как в общих» берет «Стиль портрета» из общих настроек рамок юнитов.",
 	["Raid-Style Frames"] = "Рамки в стиле рейда",
