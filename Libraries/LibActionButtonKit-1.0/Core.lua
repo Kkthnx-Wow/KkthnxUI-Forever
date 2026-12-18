@@ -9,7 +9,7 @@
 	Design and the source each rule rests on: README.md next to this file.
 -----------------------------------------------------------------------------]]
 
-local MAJOR, MINOR = "LibActionButtonKit-1.0", 2
+local MAJOR, MINOR = "LibActionButtonKit-1.0", 3
 
 local Kit = LibStub:NewLibrary(MAJOR, MINOR)
 if not Kit then

@@ -36,6 +36,7 @@ local SecureHandlerSetFrameRef = SecureHandlerSetFrameRef
 local GetNumFlyouts, GetFlyoutID = GetNumFlyouts, GetFlyoutID
 local GetFlyoutInfo, GetFlyoutSlotInfo = GetFlyoutInfo, GetFlyoutSlotInfo
 local GetSpellTexture = C_Spell.GetSpellTexture
+local GetSpellLevelLearned = C_Spell.GetSpellLevelLearned
 local GameTooltip = GameTooltip
 
 local Flyout = {}
@@ -197,8 +198,20 @@ end
 -- Spell data
 -- ---------------------------------------------------------------------------
 
+-- True for a Call Pet spell whose stable slot holds no pet.
+local function IsEmptyPetSlot(spellID)
+	local GetCallPetSpellInfo = _G.GetCallPetSpellInfo
+	if not GetCallPetSpellInfo then
+		return false
+	end
+	local petIndex, petName = GetCallPetSpellInfo(spellID)
+	return petIndex and (not petName or petName == "") or false
+end
+
 -- Store the known spells of every flyout on the frame, and make enough buttons
--- for the longest one. Out of combat, queued while fighting.
+-- for the longest one. Out of combat, queued while fighting. On Forever a
+-- flyout lists each rank as its own slot, lowest first. Only the highest known
+-- rank is kept, in the place of the first, as the stock action bar flyout does.
 local function Rebuild()
 	if not (GetNumFlyouts and GetFlyoutID and GetFlyoutInfo and GetFlyoutSlotInfo) then
 		return
@@ -208,11 +221,19 @@ local function Rebuild()
 		local id = GetFlyoutID(f)
 		local _, _, numSlots = GetFlyoutInfo(id)
 		local count = 0
+		local lastName, lastLevel
 		for s = 1, numSlots or 0 do
-			local spellID, overrideSpellID, isKnown = GetFlyoutSlotInfo(id, s)
-			if isKnown and spellID then
-				count = count + 1
-				frame:SetAttribute(format("fly-%d-%d", id, count), overrideSpellID or spellID)
+			local spellID, overrideSpellID, isKnown, spellName = GetFlyoutSlotInfo(id, s)
+			if isKnown and spellID and not IsEmptyPetSlot(spellID) then
+				local level = GetSpellLevelLearned and GetSpellLevelLearned(spellID) or 0
+				local isRank = spellName and spellName == lastName
+				if not isRank then
+					count = count + 1
+				end
+				if not isRank or level > lastLevel then
+					frame:SetAttribute(format("fly-%d-%d", id, count), overrideSpellID or spellID)
+					lastName, lastLevel = spellName, level
+				end
 			end
 		end
 		frame:SetAttribute(format("fly-%d-n", id), count)
@@ -232,6 +253,8 @@ local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_LOGIN")
 watcher:RegisterEvent("SPELLS_CHANGED")
 pcall(watcher.RegisterEvent, watcher, "SPELL_FLYOUT_UPDATE")
+-- A pet stabled or taken out fills or empties a Call Pet slot.
+pcall(watcher.RegisterEvent, watcher, "PET_STABLE_UPDATE")
 watcher:SetScript("OnEvent", Flyout.Rebuild)
 
 -- ---------------------------------------------------------------------------

@@ -240,6 +240,28 @@ function handlers.COMPANION_UPDATE(kind)
 	end
 end
 
+-- What the pet does can change the state of an action button too. Pet auras
+-- come in bursts, so the redraw waits for the next frame and runs once.
+local petFrame = CreateFrame("Frame")
+petFrame:Hide()
+petFrame:SetScript("OnUpdate", function(self)
+	self:Hide()
+	handlers.ACTIONBAR_UPDATE_STATE()
+end)
+
+function handlers.PET_BAR_UPDATE()
+	petFrame:Show()
+end
+-- Registered for the pet only, below.
+handlers.UNIT_FLAGS = handlers.PET_BAR_UPDATE
+handlers.UNIT_AURA = handlers.PET_BAR_UPDATE
+
+-- A different pet can change an action's icon and whether it can be used.
+function handlers.PET_STABLE_UPDATE()
+	ForAll(Update.Refresh)
+end
+handlers.PET_STABLE_SHOW = handlers.PET_STABLE_UPDATE
+
 function handlers.ACTIONBAR_UPDATE_COOLDOWN()
 	ForAll(Update.Cooldown)
 end
@@ -371,6 +393,8 @@ local UNIT_EVENTS = {
 	UNIT_INVENTORY_CHANGED = "player",
 	UNIT_ENTERED_VEHICLE = "player",
 	UNIT_EXITED_VEHICLE = "player",
+	UNIT_FLAGS = "pet",
+	UNIT_AURA = "pet",
 	-- Only the player's own loss of control touches the action cooldowns.
 	LOSS_OF_CONTROL_ADDED = "player",
 	LOSS_OF_CONTROL_UPDATE = "player",
