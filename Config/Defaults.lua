@@ -24,15 +24,13 @@ local HIDDEN_DEBUFFS_CLASS = {
 -- data. Without these a warrior never saw another warrior's Sunder stacks. The
 -- curses are here because one warlock owns each curse in a group. Faerie Fire
 -- (Feral) has no spell entry on this client, so only the caster form is listed.
+-- Winter's Chill, Improved Scorch, Improved Shadow Bolt and Shadow Weaving only
+-- help their own caster on Forever, so a mage or priest has nothing to share.
 local SHARED_DEBUFFS = {
 	-- Sunder Armor, Thunder Clap, Demoralizing Shout
 	WARRIOR = "7386, 7405, 8380, 11596, 11597, 6343, 8198, 8204, 8205, 11580, 11581, 1160, 6190, 11554, 11555, 11556",
-	-- Winter's Chill, Fire Vulnerability (Improved Scorch)
-	MAGE = "12579, 22959",
-	-- Curses of Recklessness, the Elements, Tongues and Weakness, Shadow Vulnerability
-	WARLOCK = "704, 7658, 7659, 11717, 440892, 1311676, 1311677, 1311680, 1714, 11719, 702, 1108, 6205, 7646, 11707, 11708, 17794",
-	-- Shadow Weaving
-	PRIEST = "15258",
+	-- Curses of Recklessness, the Elements, Tongues and Weakness
+	WARLOCK = "704, 7658, 7659, 11717, 440892, 1311676, 1311677, 1311680, 1714, 11719, 702, 1108, 6205, 7646, 11707, 11708",
 	-- Faerie Fire, Demoralizing Roar
 	DRUID = "770, 778, 9749, 9907, 99, 1735, 9490, 9747, 9898",
 	-- Expose Armor
@@ -326,6 +324,7 @@ K.ConfigDefaults = {
 		TravelTransport = true, -- boats, zeppelins, trams and portals you captured with /kk mappin
 		TravelSpirit = true, -- spirit healers (thott.bot positions)
 		TravelInn = true, -- innkeepers of your faction (thott.bot positions)
+		TravelCamp = true, -- starting zone campfires of your faction (thott.bot positions)
 		TravelTrail = true, -- the next hiding place on the Cozy Sleeping Bag's quest chain
 		TravelRares = true, -- rares you have met, where you last saw each one
 		Waypoints = true, -- /way and Alt+click on the map set the game's own super-tracked waypoint

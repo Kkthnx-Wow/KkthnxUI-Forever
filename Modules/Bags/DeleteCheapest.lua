@@ -24,6 +24,7 @@ local GetCursorInfo = GetCursorInfo
 local ClearCursor = ClearCursor
 local C_Container = C_Container
 local C_Item = C_Item
+local C_Timer = C_Timer
 local CoinString = K.CoinString
 local format = string.format
 
@@ -91,5 +92,14 @@ function Module:DeleteCheapestJunk()
 		if _G.DeleteCursorItem then
 			_G.DeleteCursorItem()
 		end
+		-- The delete is restricted. Should the game ever refuse it, the item must
+		-- not stay on the cursor, where the next click could drop it.
+		C_Timer.After(0.5, function()
+			local held, heldID = GetCursorInfo()
+			if held == "item" and heldID == info.itemID then
+				ClearCursor()
+				K.Print(L["The game blocked the delete, the item is back in your bags."])
+			end
+		end)
 	end)
 end

@@ -81,6 +81,7 @@ local ORES = {
 	["Rich Thorium Vein"] = 275,
 	["Ooze Covered Rich Thorium Vein"] = 275,
 	["Hakkari Thorium Vein"] = 275,
+	["Heavy Thorium Vein"] = 300, -- Mount Hyjal
 	["Small Obsidian Chunk"] = 305,
 	["Large Obsidian Chunk"] = 305,
 }

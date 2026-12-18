@@ -50,14 +50,22 @@ local attachCount, attachName, attachTexture, attachQuality = {}, {}, {}, {}
 -- Collect gold
 -- ---------------------------------------------------------------------------
 
+-- The gold of one mail the button may take. COD mail wants a payment
+-- confirmation, and mail from a Game Master is left to be opened by hand, as
+-- the game's own Open All does.
+local function GoldToTake(index)
+	local _, _, _, _, money, codAmount, _, _, _, _, _, _, isGM = GetInboxHeaderInfo(index)
+	if isGM or not money or money <= 0 or (codAmount and codAmount > 0) then
+		return 0
+	end
+	return money
+end
+
 -- What is sitting in the inbox, so the button says whether it is worth clicking.
 local function TotalGold()
 	local total = 0
 	for i = 1, GetInboxNumItems() do
-		local _, _, _, _, money, codAmount = GetInboxHeaderInfo(i)
-		if money and money > 0 and not (codAmount and codAmount > 0) then
-			total = total + money
-		end
+		total = total + GoldToTake(i)
 	end
 	return total
 end
@@ -84,10 +92,7 @@ end
 
 local function TakeNextGold()
 	while inboxIndex >= 1 do
-		-- COD mail wants a payment confirmation, so it is never taken silently.
-		local _, _, _, _, money, codAmount = GetInboxHeaderInfo(inboxIndex)
-		local skip = (codAmount and codAmount > 0) or not money or money <= 0
-		if not skip and C_Mail.HasInboxMoney(inboxIndex) then
+		if GoldToTake(inboxIndex) > 0 and C_Mail.HasInboxMoney(inboxIndex) then
 			TakeInboxMoney(inboxIndex)
 			inboxIndex = inboxIndex - 1
 			return true

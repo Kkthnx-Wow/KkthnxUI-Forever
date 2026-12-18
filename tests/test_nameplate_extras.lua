@@ -14,7 +14,6 @@ end
 
 local SPELL_NAMES = {
 	[3599] = "Searing Totem",
-	[1535] = "Fire Nova Totem",
 	[8190] = "Magma Totem",
 	[8227] = "Flametongue Totem",
 	[8181] = "Frost Resistance Totem",
@@ -34,7 +33,6 @@ local SPELL_NAMES = {
 	[8835] = "Grace of Air Totem",
 	[10595] = "Nature Resistance Totem",
 	[15107] = "Windwall Totem",
-	[25908] = "Tranquil Air Totem",
 	[6495] = "Sentry Totem",
 }
 

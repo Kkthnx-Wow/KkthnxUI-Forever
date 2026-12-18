@@ -276,6 +276,3 @@ function Ticks.Update(cast, unit, isStart)
 	end
 	HideFrom(lines, shown + 1)
 end
-
--- Exposed for the offline test only.
-Ticks.TICKS = TICKS

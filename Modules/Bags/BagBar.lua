@@ -252,6 +252,11 @@ local function Layout()
 	else
 		bar:SetSize(length, size)
 	end
+	-- The mover box follows the bar, as the micro menu's does.
+	local mover = bar.KKUI_Mover
+	if mover then
+		mover:SetSize(bar:GetWidth(), bar:GetHeight())
+	end
 	return count
 end
 
@@ -271,6 +276,54 @@ end
 -- that runs after Blizzard's own Layout has finished.
 local function QueueRelayout()
 	K.Coalesce("BagBar.Relayout", 0, RelayoutNow)
+end
+
+-- The backpack free-slot count, made the first time it is wanted. Ours replaces
+-- the game's, which is silent when its setting is off, so the stock one is faded
+-- out to avoid doubling. The game draws its count in FreeSlots and shows it by
+-- the displayFreeBagSlots CVar, so alpha keeps it out of the way without
+-- fighting that.
+local function ApplyFreeSlots()
+	local pack = _G.MainMenuBarBackpackButton
+	if not pack then
+		return
+	end
+	local shown = C.BagBar.ShowFreeSlots and true or false
+	local text = pack.__kkuiFree
+	if not text then
+		if not shown then
+			return
+		end
+		text = pack:CreateFontString(nil, "OVERLAY")
+		K.SetFont(text, 12, K.FontOutlineStyle())
+		text:SetPoint("BOTTOM", pack, "BOTTOM", 0, 2)
+		pack.__kkuiFree = text
+	end
+	if pack.FreeSlots then
+		pack.FreeSlots:SetAlpha(shown and 0 or 1)
+	end
+	text:SetShown(shown)
+	UpdateFree()
+end
+
+-- The bag buttons cannot be moved or sized in combat, so all of it waits.
+local function ApplyNow()
+	if InCombatLockdown() then
+		K.DeferCombat("BagBarSettings", ApplyNow)
+		return
+	end
+	Layout()
+	ApplyFreeSlots()
+	-- Refits the ammo count to the new button size.
+	ReapplyIcons()
+end
+
+-- Called by the options after a change. A slider calls this on every step, so
+-- a burst is applied once a frame.
+function Module:ApplySettings()
+	if bar then
+		K.Coalesce("BagBar.Settings", 0, ApplyNow)
+	end
 end
 
 local function Skin(btn, name)
@@ -356,21 +409,7 @@ function Module:Setup()
 		end
 	end
 
-	-- The backpack free-slot count. Ours replaces the game's, which is silent
-	-- when its setting is off, so the stock one is faded out to avoid doubling.
-	local pack = _G.MainMenuBarBackpackButton
-	if pack and C.BagBar.ShowFreeSlots then
-		-- The game draws its count in FreeSlots and shows it by the displayFreeBagSlots
-		-- CVar, so alpha keeps it out of the way without fighting that.
-		if pack.FreeSlots then
-			pack.FreeSlots:SetAlpha(0)
-		end
-		local text = pack:CreateFontString(nil, "OVERLAY")
-		K.SetFont(text, 12, K.FontOutlineStyle())
-		text:SetPoint("BOTTOM", pack, "BOTTOM", 0, 2)
-		pack.__kkuiFree = text
-		UpdateFree()
-	end
+	ApplyFreeSlots()
 
 	Layout()
 	-- Sit 6px above the micro menu, right-aligned. Falls back to the corner if the

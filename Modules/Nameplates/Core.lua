@@ -7,7 +7,8 @@
 		debuffs. Kept lean and combat safe.
 
 		The console variables are set once at login, out of combat, to size and
-		space the plates. The look lives in Style.lua.
+		space the plates. The look lives in Style.lua, with the quest marker,
+		castbar and auras in their own files.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -19,7 +20,40 @@ local oUF = K.oUF
 local ipairs = ipairs
 local SetCVar = SetCVar
 local GetCVar = GetCVar
+local tonumber = tonumber
 local InCombatLockdown = InCombatLockdown
+local UnitCanAttack = UnitCanAttack
+local UnitIsPlayer = UnitIsPlayer
+local UnitReaction = UnitReaction
+local IsSecret = K.IsSecret
+
+-- Whether a unit gets the name-only look, friendly, or a neutral NPC you cannot
+-- attack, such as a vendor on a yellow plate.
+local function IsNameOnlyUnit(unit)
+	if not C.Nameplate.FriendlyNameOnly or not unit then
+		return false
+	end
+	local reaction = UnitReaction(unit, "player")
+	if not IsSecret(reaction) and reaction and reaction >= 5 then
+		return true
+	end
+	if not UnitIsPlayer(unit) then
+		local attackable = UnitCanAttack("player", unit)
+		return not IsSecret(attackable) and attackable == false
+	end
+	return false
+end
+Module.IsNameOnlyUnit = IsNameOnlyUnit
+
+-- Whether this plate shows the unit behind token ("target", "focus" ...).
+-- Compared by plate, not UnitIsUnit: on plate tokens that answer turns secret
+-- where unit comparison is restricted (dungeons, PvP).
+local function PlateIs(self, token)
+	local get = C_NamePlate and C_NamePlate.GetNamePlateForUnit
+	local plate = get and get(token)
+	return plate ~= nil and self:GetParent() == plate
+end
+Module.PlateIs = PlateIs
 
 -- The friendly player plate switch (Blizzard's box and Shift-V). Newer clients
 -- call it nameplateShowFriendlyPlayers, older ones nameplateShowFriends, and a
@@ -166,6 +200,56 @@ function Module:SetupCVars(event, isInitialLogin, isReloadingUi)
 	SetCVar("nameplateOverlapV", 1.1)
 end
 
+-- The clickable footprint of every plate, and the room they keep apart. The size
+-- call is blocked in combat, so it waits for the fight to end.
+local function ApplyPlateSize()
+	local driver = Module.driver
+	if not (driver and driver.SetSize) then
+		return
+	end
+	if InCombatLockdown() then
+		K.DeferCombat("NameplateSize", ApplyPlateSize)
+		return
+	end
+	driver:SetSize(C.Nameplate.Width, C.Nameplate.Height + 24)
+end
+
+local function SetCVarIfChanged(name, value)
+	if tonumber(GetCVar(name)) ~= value then
+		SetCVar(name, value)
+	end
+end
+
+-- Your focus colour is repainted on the two plates it moves between, see
+-- Module:OnFocusChanged in Style.lua.
+local focusWatched = false
+local function WatchFocus()
+	local wanted = C.Nameplate.FocusHighlight and true or false
+	if wanted == focusWatched then
+		return
+	end
+	focusWatched = wanted
+	if wanted then
+		Module:RegisterEvent("PLAYER_FOCUS_CHANGED", "OnFocusChanged")
+	else
+		Module:UnregisterEvent("PLAYER_FOCUS_CHANGED", "OnFocusChanged")
+	end
+end
+
+-- The options that belong to the whole set of plates rather than to one plate.
+-- Called out of combat by Module:ApplySettings (Style.lua). Only what changed is
+-- written, because a console variable can make Blizzard lay every plate out again.
+function Module:ApplyDriverSettings()
+	local db = C.Nameplate
+	local driver = self.driver
+	if driver.plateWidth ~= db.Width or driver.plateHeight ~= db.Height + 24 then
+		ApplyPlateSize()
+	end
+	SetCVarIfChanged("nameplateNotSelectedAlpha", db.NonTargetAlpha or 1)
+	SetCVarIfChanged("nameplateMaxDistance", db.MaxDistance)
+	WatchFocus()
+end
+
 function Module:OnEnable()
 	if not C.Nameplate.Enable then
 		return
@@ -211,17 +295,6 @@ function Module:OnEnable()
 		end
 	end)
 
-	local function ApplyPlateSize()
-		if not (driver and driver.SetSize) then
-			return
-		end
-		-- The size call is blocked in combat, so it waits for the fight to end.
-		if InCombatLockdown() then
-			K.DeferCombat("NameplateSize", ApplyPlateSize)
-			return
-		end
-		driver:SetSize(C.Nameplate.Width, C.Nameplate.Height + 24)
-	end
 	ApplyPlateSize()
 
 	-- Blizzard's own nameplate options pass sets its size straight back on a display
@@ -252,11 +325,7 @@ function Module:OnEnable()
 	self:RegisterEvent("PLAYER_REGEN_DISABLED", HoldFriendlyPlates)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", ReleaseFriendlyPlates)
 
-	-- Your focus colour is repainted on the two plates it moves between, see
-	-- Module:OnFocusChanged in Style.lua.
-	if C.Nameplate.FocusHighlight then
-		self:RegisterEvent("PLAYER_FOCUS_CHANGED", "OnFocusChanged")
-	end
+	WatchFocus()
 
 	if self.SetupTargetPower then
 		self:SetupTargetPower()

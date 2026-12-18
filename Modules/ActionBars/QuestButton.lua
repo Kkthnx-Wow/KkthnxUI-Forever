@@ -295,7 +295,6 @@ local function Build()
 	-- The atlas carries clear padding around the mark, so it is pulled out past
 	-- the left edge to sit the mark itself against the corner.
 	badge:SetPoint("TOPLEFT", button, "TOPLEFT", -6, -2)
-	button.QuestBadge = badge
 
 	local count = text:CreateFontString(nil, "OVERLAY")
 	count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 3)

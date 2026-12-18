@@ -194,12 +194,12 @@ function Module:CollectButtons()
 	-- icon reads as busy clutter, so the icons stay clean. Each is drawn at our own
 	-- size rather than whatever the addon authored, so a row reads evenly however
 	-- mixed the sources are.
-	local SIZE = C.Minimap.CollectedButtonSize or 22
 	local GAP = 6
 	local PAD = 6
 	local PER_ROW = 8
 
 	local function Layout()
+		local size = C.Minimap.CollectedButtonSize or 22
 		wipe(shownButtons)
 		for _, button in ipairs(collected) do
 			if not ownerHidden[button] then
@@ -214,13 +214,13 @@ function Module:CollectButtons()
 		end
 		if count == 0 then
 			panel:Hide()
-			panel:SetSize(SIZE + PAD * 2, SIZE + PAD * 2)
+			panel:SetSize(size + PAD * 2, size + PAD * 2)
 			return
 		end
 
 		local perRow = count < PER_ROW and count or PER_ROW
 		local rows = ceil(count / perRow)
-		panel:SetSize(perRow * SIZE + (perRow - 1) * GAP + PAD * 2, rows * SIZE + (rows - 1) * GAP + PAD * 2)
+		panel:SetSize(perRow * size + (perRow - 1) * GAP + PAD * 2, rows * size + (rows - 1) * GAP + PAD * 2)
 
 		-- A protected button cannot be reparented or moved in combat. Leave those
 		-- where they are and lay the grid out again once combat ends.
@@ -237,12 +237,12 @@ function Module:CollectButtons()
 				-- which live on the panel frame, so a low-level addon button is not drawn
 				-- behind them.
 				button:SetFrameLevel(panel:GetFrameLevel() + 2)
-				button:SetSize(SIZE, SIZE)
+				button:SetSize(size, size)
 				button:ClearAllPoints()
 				-- Offsets flow from the anchored corner, positive toward the opposite
 				-- edge, negative when the anchor is on the far side.
-				local dx = PAD + col * (SIZE + GAP)
-				local dy = PAD + row * (SIZE + GAP)
+				local dx = PAD + col * (size + GAP)
+				local dy = PAD + row * (size + GAP)
 				button:SetPoint(buttonAnchor, panel, buttonAnchor, anchorH == "LEFT" and dx or -dx, anchorV == "BOTTOM" and dy or -dy)
 				button:Show()
 				KillButtonTextures(button)
@@ -250,6 +250,7 @@ function Module:CollectButtons()
 		end
 		positioning = false
 	end
+	self.LayoutButtons = Layout
 
 	-- Owner Show/Hide and stray SetPoint calls fold into one layout next frame.
 	local function LayoutSoon()

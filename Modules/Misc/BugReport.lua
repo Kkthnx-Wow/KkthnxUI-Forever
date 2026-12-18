@@ -186,7 +186,6 @@ function Module:BuildReport()
 	K.SetFont(cleanLabel, 12, K.FontOutlineStyle())
 	cleanLabel:SetPoint("LEFT", clean, "RIGHT", 4, 0)
 	cleanLabel:SetText(L["Bug still happens with only KkthnxUI Forever enabled"])
-	frame.cleanCheck = clean
 	y = y - 28
 
 	-- The generated report, selected and ready to copy.

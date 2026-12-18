@@ -36,6 +36,10 @@ end
 -- Slash commands
 -- ---------------------------------------------------------------------------
 
+-- Typed out of habit to open the options, so they open the window rather than
+-- search it.
+local OPEN_WORDS = { config = true, options = true, gui = true, settings = true }
+
 SLASH_KKTHNXUI1 = "/kk"
 SLASH_KKTHNXUI2 = "/kkthnxui"
 SlashCmdList.KKTHNXUI = function(msg)
@@ -122,11 +126,6 @@ SlashCmdList.KKTHNXUI = function(msg)
 			K.InstallChat()
 		end
 		return
-	elseif msg == "buttons" then
-		if K.ToggleButtonPreview then
-			K.ToggleButtonPreview()
-		end
-		return
 	elseif msg == "test" or msg == "testparty" or msg == "testraid" or msg == "testbigraid" then
 		-- Spaces are gone by here, so "test raid" arrives as "testraid".
 		local uf = K:GetModule("UnitFrames", true)
@@ -200,6 +199,16 @@ SlashCmdList.KKTHNXUI = function(msg)
 		local auras = K:GetModule("Auras", true)
 		if auras and auras.ToggleTest then
 			auras:ToggleTest()
+		end
+		return
+	end
+
+	-- Anything else is a page name or a search, so /kk castbar opens on the
+	-- castbar settings.
+	if word and not OPEN_WORDS[word] and K.GUI and K.GUI.OpenTo then
+		local text = word .. (rest ~= "" and " " .. rest or "")
+		if not K.GUI.OpenTo(text) then
+			K.Print(L["No options match \"%s\"."], text)
 		end
 		return
 	end

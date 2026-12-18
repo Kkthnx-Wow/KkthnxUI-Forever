@@ -19,7 +19,6 @@ local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
 
 local CreateFrame = CreateFrame
-local CreateColor = CreateColor
 local UnitCastingInfo = _G.UnitCastingInfo
 local UnitChannelInfo = UnitChannelInfo
 local IsSecret = K.IsSecret
@@ -29,38 +28,12 @@ local GetNetStats = GetNetStats
 -- for a channel, silver grey for one you cannot interrupt (paired with the
 -- padlock), and red when a cast is interrupted or fails.
 local CAST_COLOR = K.CastColors.cast
-local CHANNEL_COLOR = K.CastColors.channel
-local NOINTERRUPT_COLOR = K.CastColors.noInterrupt
 local FAIL_COLOR = K.CastColors.fail
--- ColorMixin objects for the secret-safe boolean colouring below.
-local CAST_CLR = CreateColor(CAST_COLOR[1], CAST_COLOR[2], CAST_COLOR[3])
-local CHANNEL_CLR = CreateColor(CHANNEL_COLOR[1], CHANNEL_COLOR[2], CHANNEL_COLOR[3])
-local NOINTERRUPT_CLR = CreateColor(NOINTERRUPT_COLOR[1], NOINTERRUPT_COLOR[2], NOINTERRUPT_COLOR[3])
 local IsChanneling = K.IsChanneling
 
 -- ---------------------------------------------------------------------------
 -- Callbacks
 -- ---------------------------------------------------------------------------
-
--- Colour the whole bar by interruptibility. notInterruptible arrives as a
--- PostCastStart argument (the current oUF keeps it in element state, not on the
--- element), and it is a Midnight secret boolean, so we drive the colour through
--- SetVertexColorFromBoolean which handles the secret natively instead of an if.
-local function Recolor(self, notInterruptible)
-	local tex = self:GetStatusBarTexture()
-	local base = self.__channel and CHANNEL_CLR or CAST_CLR
-	-- Secret boolean (enemy casts) -> the secret-safe setter. A plain boolean or nil
-	-- -> a normal branch, since the setter rejects non-secret values.
-	if IsSecret(notInterruptible) then
-		if tex and tex.SetVertexColorFromBoolean then
-			tex:SetVertexColorFromBoolean(notInterruptible, NOINTERRUPT_CLR, base)
-		end
-	elseif notInterruptible then
-		self:SetStatusBarColor(NOINTERRUPT_CLR:GetRGB())
-	else
-		self:SetStatusBarColor(base:GetRGB())
-	end
-end
 
 -- Pushback, taken from how far the end of the cast has moved since it started.
 -- A hit pushes a cast's end later and pulls a channel's end earlier. The client
@@ -139,7 +112,7 @@ local function OnCastStart(self, unit, _, notInterruptible)
 	if self.Time and self.Time.binding then
 		self.Time.binding:SetEnabled(true)
 	end
-	Recolor(self, notInterruptible)
+	K.ColorCastBar(self, notInterruptible)
 	if self.__ticks then
 		Module.ChannelTicks.Update(self, unit, true)
 	end
@@ -176,7 +149,7 @@ local function OnCastInterruptible(self, _, _, notInterruptible)
 	if self.__failed then
 		return
 	end
-	Recolor(self, notInterruptible)
+	K.ColorCastBar(self, notInterruptible)
 end
 
 local function OnCastFail(self)
@@ -227,7 +200,6 @@ local function AddIcon(cast, size, side)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
 	cast.Icon = icon
-	cast.IconHolder = holder
 	return holder
 end
 
@@ -509,7 +481,6 @@ function Build.TopCastbar(self, height, side)
 	icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -1, 1)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	cast.Icon = icon
-	cast.IconHolder = holder
 
 	if db.ShowSpark then
 		local spark = cast:CreateTexture(nil, "OVERLAY")

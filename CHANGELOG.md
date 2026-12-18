@@ -1,3 +1,51 @@
+# KkthnxUI 1.1.20
+
+## New
+
+### Options window
+
+- The pages are sorted again. Alerts and Reminders, Questing and Cursor Trail have pages of their own, and the Misc page is gone. Your settings are kept.
+  - Auto Quest and the quest announcements are together on Questing.
+  - Mail, movable windows, the AFK screen and the death log are under Quality of Life.
+  - Blocking strangers, player notes and trade partner info are under Group and Social.
+  - Buff Cleanup is on the Buffs and Debuffs page, and Status Bar Texture is on General, since it changes every bar.
+- Undo, next to Reset Page, takes back your changes one at a time. A page reset goes back in one press.
+- `/kk` and a few words opens the options on a page or a search, such as `/kk nameplates` or `/kk castbar height`.
+- Search results show what each setting is at now.
+- The page list says Off beside a page whose main switch is off.
+- The window opens on the page you left. After its Reload UI button, it opens again by itself.
+- More settings explain themselves when you point at them, and unit frame settings grey out while the unit frames are off.
+
+### World map
+
+- Campfires join the travel pins, with art of their own. Each starting zone has one, where you can sit for Boosted Rest and pick up the camping quests at level 4. You see those of your faction and the one on Zephras Isle.
+
+### No more reloads
+
+- 76 settings now change as you move them, with no reload. They cover nameplate sizes, colors, castbars and highlights, the minimap and its texts, buff rows and sorting, the GCD bar, the micro menu and bag bar, the loot window and roll bars, and the chat's size, font and fading.
+- Changes to protected frames made in combat apply when the fight ends.
+
+## Changed
+
+- Nameplates read quest progress once after a burst of quest updates, instead of on every one.
+- The low durability warning, the AFK screen and the character button now work out durability the same way.
+- Files nothing used are gone, so the addon takes over a megabyte less space. The old button art and its `/kk buttons` preview went with them.
+- Aura Watch on group frames skips buffs and debuffs it does not watch, which saves a lot of work in a raid.
+- The known item tint paints a page of auctions or merchant goods once its items have loaded, instead of once per item.
+
+## Fixed
+
+- Nameplates no longer list Winter's Chill, Improved Scorch, Improved Shadow Bolt and Shadow Weaving as shared debuffs. On Forever they only help the player who cast them.
+- Rogue reminders know Occult Poison I and II.
+- Reminders no longer look for the Blessings of Light, Salvation and Sanctuary or Sanctity Aura, which Forever removed. Fire Nova Totem and Tranquil Air Totem are gone from the totem badges for the same reason.
+- Heavy Thorium Veins in Mount Hyjal show the Mining skill they need.
+- The AFK screen gives Blizzard's level ranges for the new dungeons, and 36 to 44 for the Riverglades.
+- The GCD bar shows for spells with a cast time. It only opened when a spell went off, and by then the cooldown was over.
+- Master looters can hand out items again. Once a group uses master loot, the game's own loot window opens until you leave that group, since its assign menu does not work from ours.
+- Collect Gold leaves mail from a Game Master alone, like the game's own Open All.
+- The marker on the best selling quest reward counts the whole stack.
+- Every bar in a tooltip is skinned, not only the first.
+
 # KkthnxUI 1.1.19
 
 ## New

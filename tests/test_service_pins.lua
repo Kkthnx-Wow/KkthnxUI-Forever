@@ -9,7 +9,7 @@ sandbox:load("Modules/WorldMap/ServiceData.lua")
 local data = sandbox:module("WorldMap").ServiceData
 check(type(data) == "table", "ServiceData is loaded")
 
-local KINDS = { spirit = 0, inn = 0 }
+local KINDS = { spirit = 0, inn = 0, camp = 0 }
 local FACTIONS = { A = true, H = true, N = true }
 local bad, dupes, maps = {}, {}, 0
 
@@ -44,6 +44,9 @@ check(maps >= 20, "pins on at least 20 zones, got " .. maps)
 -- thott.bot plus Wowhead Classic: about 90 graveyards.
 check(KINDS.spirit >= 80, "at least 80 spirit healers, got " .. KINDS.spirit)
 check(KINDS.inn >= 55, "at least 55 innkeepers, got " .. KINDS.inn)
+
+-- One campfire in each of the seven starting zones.
+check(KINDS.camp == 7, "seven campfires, got " .. KINDS.camp)
 
 -- Spirit healers serve everyone, so all are neutral.
 for mapID, list in pairs(data or {}) do

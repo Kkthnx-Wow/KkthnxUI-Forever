@@ -369,8 +369,10 @@ check(Wrote("nameplateShowEnemies"), "Enemy Combat Only still hides enemy plates
 
 -- Only the load-time tag setup touches oUF.
 K.oUF = K.oUF or sandbox.holeOf("oUF")
-local ok, err = pcall(sandbox.load, sandbox, "Modules/Nameplates/Style.lua")
-check(ok, "Style.lua loads: " .. tostring(err))
+for _, file in ipairs({ "Quest.lua", "Castbar.lua", "Auras.lua", "Style.lua" }) do
+	local ok, err = pcall(sandbox.load, sandbox, "Modules/Nameplates/" .. file)
+	check(ok, file .. " loads: " .. tostring(err))
+end
 check(type(NP.OnFocusChanged) == "function", "the module has one focus handler")
 if type(NP.OnFocusChanged) == "function" then
 	local repainted = {}

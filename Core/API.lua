@@ -424,7 +424,6 @@ function Pixel.ReadScreen()
 		Pixel.physicalWidth, Pixel.physicalHeight = width, height
 	end
 	Pixel.perfect = 768 / Pixel.physicalHeight
-	K.ScreenWidth, K.ScreenHeight = Pixel.physicalWidth, Pixel.physicalHeight
 end
 
 Pixel.ReadScreen()
@@ -868,6 +867,35 @@ do
 	end
 end
 
+-- Colours a castbar by interruptibility: gold for a cast, green for a channel,
+-- grey for one you cannot interrupt. notInterruptible can be a secret boolean
+-- (enemy casts), which only SetVertexColorFromBoolean may look at. That setter
+-- refuses a plain value, so those take a normal branch.
+do
+	local clr
+	local function Colors()
+		clr = {}
+		for key, c in pairs({ cast = K.CastColors.cast, channel = K.CastColors.channel, grey = K.CastColors.noInterrupt }) do
+			clr[key] = CreateColor(c[1], c[2], c[3])
+		end
+		return clr
+	end
+	function K.ColorCastBar(bar, notInterruptible)
+		local colors = clr or Colors()
+		local base = bar.__channel and colors.channel or colors.cast
+		if K.IsSecret(notInterruptible) then
+			local tex = bar:GetStatusBarTexture()
+			if tex and tex.SetVertexColorFromBoolean then
+				tex:SetVertexColorFromBoolean(notInterruptible, colors.grey, base)
+			end
+		elseif notInterruptible then
+			bar:SetStatusBarColor(colors.grey:GetRGB())
+		else
+			bar:SetStatusBarColor(base:GetRGB())
+		end
+	end
+end
+
 -- Threat colouring shared by nameplates and unit frames, so both read the same
 -- way. The colour flips by role, a tank wants aggro (green while holding it), while
 -- everyone else wants none (red the moment they pull it). A nil result means the
@@ -1047,6 +1075,37 @@ function K.CreateBackground(frame, r, g, b, a)
 	K.DisablePixelSnap(bg)
 	frame.KKUI_Background = bg
 	return bg
+end
+
+-- ---------------------------------------------------------------------------
+-- Character upkeep
+-- ---------------------------------------------------------------------------
+
+-- The most worn equipped piece, as a share of 1, or nil when nothing worn can
+-- break.
+function K.LowestDurability()
+	local lowest
+	for slot = _G.INVSLOT_FIRST_EQUIPPED or 1, _G.INVSLOT_LAST_EQUIPPED or 19 do
+		local current, maximum = GetInventoryItemDurability(slot)
+		if K.IsReadable(current) and K.IsReadable(maximum) and maximum > 0 then
+			lowest = math.min(lowest or 1, current / maximum)
+		end
+	end
+	return lowest
+end
+
+-- Free and total slots in the bags that hold anything. A quiver or soul bag is
+-- no room for loot.
+function K.BagSpace()
+	local free, total = 0, 0
+	for bag = _G.BACKPACK_CONTAINER or 0, _G.NUM_BAG_SLOTS or 4 do
+		local slots = C_Container.GetContainerNumSlots(bag) or 0
+		local open, family = C_Container.GetContainerNumFreeSlots(bag)
+		if slots > 0 and family == 0 then
+			free, total = free + (open or 0), total + slots
+		end
+	end
+	return free, total
 end
 
 -- ---------------------------------------------------------------------------

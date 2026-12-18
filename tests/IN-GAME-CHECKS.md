@@ -341,3 +341,41 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 ## Loss of control
 - Options, Skins, Test Loss of Control: the text does not touch the icon, the lines fade out at both ends, the number counts down.
 - The real one (a duel with a rogue, a fearing mob): same look and same place as the test, the border returns once the icon has landed, no Lua error.
+
+# 1.1.20
+
+## Options window
+- Every page opens, and the three new pages (Alerts, Questing, Cursor Trail) show their own icon, not a green square.
+- Change a slider, a checkbox, a color and a list, then press Undo four times. Each goes back, and the window jumps to it.
+- Reset Page, then Undo: everything returns in one press. Both buttons are grey when there is nothing to do.
+- `/kk nameplates` opens the page, `/kk castbar` searches, `/kk asdf` prints one line and opens nothing. `/kk` still toggles the window.
+- Reload UI from the window: it opens again on the same page. A plain `/reload` does not open it.
+- Turn off Enable Minimap: Off shows beside Minimap in the list.
+
+## Aura watch (druid, priest, paladin, warlock, in a group)
+- Cast, refresh and dispel a watched buff on a member in combat. The corner icon appears, restarts and goes away.
+- Move members between raid groups: no corner keeps the old member's buff.
+
+## Settings that apply live
+- Restart the game fully first. Nameplates gained new files, and a /reload does not load those.
+- Nameplates, near enemies with Test Plates on: drag Width, Height, Name Size, Castbar Height, Debuff Spacing and Max Debuffs. Real and test plates follow, with nothing drawn twice.
+- Drag Minimap Size: picture, border, strips and mover follow, and the picture is not a stale one. Switch each minimap text off and on.
+- `/kk auras`, then change Per Row and Spacing. With the preview off, change Sort Order with real buffs up.
+- `/kkroll test`, then change the roll bar size. With a loot window open, change Row Height.
+- Chat size, font and opacity, then zone: the size holds.
+- In a fight, change minimap size, aura spacing, micro and bag button size and nameplate width. Nothing moves and no blocked message shows until the fight ends.
+- Quest mobs: kill one and the count on its neighbours updates within half a second.
+
+## Review fixes
+- Delete Cheapest Junk: confirm one grey item. It is gone. If the game blocks it, the item goes back to the bag and chat says so.
+- Open a color swatch and close it: Undo stays off. Pick a color, wait, press Cancel, then Undo: the color from before does not change.
+- Unit frames off, nameplates on: First Name Only can be changed and the plates follow.
+- Blackmaw Hold in Azshara: is the dungeon door at our pin (34.9, 23.6) or at 38.6, 33.2?
+- GCD bar on: a spell with a cast time opens the bar as the cast starts. Cancel the cast and the bar goes away.
+- Master loot in a group: the game's loot window opens and an item can be assigned. Turn master loot on with our window open: ours closes, and the corpse opens in the game's window. Leave the group: ours is back.
+
+## Campfire pins
+- Restart the game fully first, the icon is a new file.
+- Horde: a fire at Durotar 52.1, 47.4, Mulgore 46.1, 67.4 and Tirisfal 57.3, 55.5. Alliance: Elwynn 44.9, 63.2, Dun Morogh 46.7, 53.8 and Teldrassil 57.6, 56.6. Both: Zephras Isle 41.7, 44.8. Each pin sits on the fire.
+- The pin is sharp and about as big as the innkeeper's. Its tooltip names the camper, and a click sets a waypoint.
+- Campfires in the map's filter menu and in the options hides them at once.

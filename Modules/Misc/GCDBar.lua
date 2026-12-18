@@ -24,6 +24,7 @@ local CreateFrame = CreateFrame
 local UnitAffectingCombat = UnitAffectingCombat
 local C_Spell = C_Spell
 local C_Timer = C_Timer
+local GetTime = GetTime
 local max = math.max
 
 -- The hidden spell the client hangs the global cooldown on. On WoW Forever it is
@@ -31,11 +32,16 @@ local max = math.max
 local GCD_SPELL = 1283885
 
 local bar, icon
-local combatAlpha, restAlpha
 local hideTimer
+-- Until when a cooldown update may open the bar, set as a cast begins.
+local OPEN_WINDOW = 0.3
+local openUntil = 0
 
 local function HideBar()
-	hideTimer = nil
+	if hideTimer then
+		hideTimer:Cancel()
+		hideTimer = nil
+	end
 	bar:Hide()
 end
 
@@ -61,6 +67,7 @@ local function Arm(refreshOnly)
 
 	bar:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate, bar.direction)
 	bar:Show()
+	openUntil = 0
 
 	-- Hide at the moment the cooldown ends. The duration object knows how long is
 	-- left, so this is one shot at a known time rather than something polled for.
@@ -73,16 +80,59 @@ local function Arm(refreshOnly)
 end
 
 local function SetAlpha()
-	bar:SetAlpha(UnitAffectingCombat("player") and combatAlpha or restAlpha)
+	local db = C.Misc
+	bar:SetAlpha(UnitAffectingCombat("player") and db.GCDBarAlpha or db.GCDBarRestAlpha)
+end
+
+-- Everything about the look that can change without a reload. The icon is only
+-- sized here, since whether there is one is settled when the bar is built.
+local function ApplyLook()
+	local db = C.Misc
+	local width, height, iconSize = db.GCDBarWidth, db.GCDBarHeight, db.GCDBarIconSize
+	bar:SetSize(width, height)
+	-- Drain reads better than fill for a cooldown, but both are one enum apart.
+	bar.direction = db.GCDBarDrain and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime
+	if db.GCDBarClassColor then
+		bar:SetStatusBarColor(K.ClassColor.r, K.ClassColor.g, K.ClassColor.b)
+	else
+		local custom = db.GCDBarColor
+		bar:SetStatusBarColor(custom[1], custom[2], custom[3])
+	end
+
+	-- The mover covers the icon too, or the handle in edit mode is narrower than
+	-- the thing it moves.
+	if bar.Holder then
+		bar.Holder:SetSize(iconSize, iconSize)
+		width, height = width + iconSize + 6, max(height, iconSize)
+	end
+	if bar.KKUI_Mover then
+		bar.KKUI_Mover:SetSize(width, height)
+	end
+	SetAlpha()
+	return width, height
+end
+
+local function ApplyNow()
+	ApplyLook()
+	-- A cooldown running right now takes the new fill direction too.
+	Arm(true)
+end
+
+-- Called by the options after a change. A slider calls this on every step, so
+-- a burst is applied once a frame.
+function Module:ApplySettings()
+	if bar then
+		K.Coalesce("GCDBar.Settings", 0, ApplyNow)
+	end
 end
 
 -- The spell that just went off owns the global cooldown that follows it, so read
 -- the icon here rather than guessing from the cooldown alone.
-function Module:UNIT_SPELLCAST_SUCCEEDED(_, unit, _, spellID)
+local function ShowSpell(unit, spellID)
 	-- A restricted cast sends its payload secret, the unit and spell included,
 	-- and comparing a secret errors. The icon then keeps the last spell.
 	if K.IsSecret(unit) or unit ~= "player" or K.IsSecret(spellID) then
-		return
+		return false
 	end
 	if icon and spellID then
 		-- GetSpellTexture returns nothing when the spell is unknown, and passing
@@ -94,19 +144,39 @@ function Module:UNIT_SPELLCAST_SUCCEEDED(_, unit, _, spellID)
 			icon:Show()
 		end
 	end
-	Arm()
+	return true
+end
+
+-- Instants and channels.
+function Module:UNIT_SPELLCAST_SUCCEEDED(_, unit, _, spellID)
+	if ShowSpell(unit, spellID) then
+		Arm()
+	end
+end
+
+-- A spell with a cast time starts the global cooldown as the cast begins, and
+-- most are still casting when it ends. The cooldown can arrive a moment after
+-- this event, so the next update is allowed to open the bar.
+function Module:UNIT_SPELLCAST_START(_, unit, _, spellID)
+	if ShowSpell(unit, spellID) then
+		openUntil = GetTime() + OPEN_WINDOW
+		Arm()
+	end
 end
 
 -- Keeps an open bar in step with a cooldown that changed under it, and closes it
--- when the remaining time could not be read.
+-- when the cooldown is gone early, as after a cancelled cast.
 function Module:SPELL_UPDATE_COOLDOWN()
-	Arm(true)
-	-- Also the safety net for a cooldown whose remaining time could not be read,
-	-- since this fires again once it has run out.
-	if not hideTimer and bar:IsShown() then
+	Arm(GetTime() > openUntil)
+	if bar:IsShown() then
 		local duration = C_Spell.GetSpellCooldownDuration(GCD_SPELL)
-		if not duration or duration:HasSecretValues() or not duration:IsActive() then
-			bar:Hide()
+		if duration and duration:HasSecretValues() then
+			-- The end is already timed when it could be read once.
+			if not hideTimer then
+				HideBar()
+			end
+		elseif not duration or not duration:IsActive() then
+			HideBar()
 		end
 	end
 end
@@ -125,14 +195,7 @@ function Module:OnEnable()
 		return
 	end
 
-	combatAlpha = db.GCDBarAlpha
-	restAlpha = db.GCDBarRestAlpha
-
-	local width, height = db.GCDBarWidth, db.GCDBarHeight
-	local showIcon = db.GCDBarIcon
-
 	bar = CreateFrame("StatusBar", "KKUI_GCDBar", UIParent)
-	bar:SetSize(width, height)
 	bar:SetPoint("CENTER", UIParent, "CENTER", 0, -215)
 	bar:SetStatusBarTexture(K.GetTexture(C.Unitframe.Texture))
 	bar:SetMinMaxValues(0, 1)
@@ -140,26 +203,14 @@ function Module:OnEnable()
 	bar:Hide()
 	K.CreateBorder(bar)
 
-	-- Drain reads better than fill for a cooldown, but both are one enum apart.
-	bar.direction = db.GCDBarDrain and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime
-
 	local bg = bar:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(K.Colors.voidDark[1], K.Colors.voidDark[2], K.Colors.voidDark[3], 0.7)
 
-	if db.GCDBarClassColor then
-		bar:SetStatusBarColor(K.ClassColor.r, K.ClassColor.g, K.ClassColor.b)
-	else
-		local custom = db.GCDBarColor
-		bar:SetStatusBarColor(custom[1], custom[2], custom[3])
-	end
-
-	if showIcon then
+	if db.GCDBarIcon then
 		-- The icon carries its own size rather than matching the bar. A GCD bar is
 		-- typically a thin strip, and an icon that thin is unreadable.
 		local holder = CreateFrame("Frame", nil, bar)
-		local iconSize = db.GCDBarIconSize
-		holder:SetSize(iconSize, iconSize)
 		holder:SetPoint("RIGHT", bar, "LEFT", -6, 0)
 		K.CreateBorder(holder)
 
@@ -172,18 +223,10 @@ function Module:OnEnable()
 		bar.Holder = holder
 	end
 
-	-- The mover covers the icon too, or the handle in edit mode is narrower than
-	-- the thing it moves.
-	local moverWidth = width
-	local moverHeight = height
-	if showIcon then
-		moverWidth = width + db.GCDBarIconSize + 6
-		moverHeight = max(height, db.GCDBarIconSize)
-	end
+	local moverWidth, moverHeight = ApplyLook()
 	K.CreateMover(bar, "GCDBar", L["GCD Bar"], { "CENTER", UIParent, "CENTER", 0, -215 }, moverWidth, moverHeight, "RIGHT")
 
-	SetAlpha()
-
+	self:RegisterUnitEvent("UNIT_SPELLCAST_START", "UNIT_SPELLCAST_START", "player")
 	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_SUCCEEDED", "player")
 	self:RegisterEvent("SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN")
 	self:RegisterEvent("PLAYER_REGEN_DISABLED", "PLAYER_REGEN_DISABLED")

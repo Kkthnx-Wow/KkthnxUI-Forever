@@ -95,6 +95,8 @@ end
 -- Config mode borrows this to light each corner.
 Module.GetWatchCorner = GetCorner
 
+local NONE = {}
+
 -- Show a matched entry in its corner, either as a plain coloured dot or as the
 -- spell icon with its swipe.
 local function ShowEntry(element, entry, data)
@@ -148,34 +150,86 @@ local function FilterFor(entry)
 	return entry.mine and (base .. "|PLAYER") or base
 end
 
-local function MatchAura(element, filter, data)
+-- The watch key an aura matches, or nil. The second return is true when the
+-- aura could not be read well enough to tell.
+local function WatchKey(element, data)
 	-- Matched by name first. Forever gives every rank of a spell its own
 	-- ID (Renew is 139, 6074, 6075 and on), and the list names one, so an
 	-- ID match alone only ever lit up rank 1. The ID is the fallback for a
 	-- name that reads as secret. With both secret the aura is skipped.
-	local key
-	local name = data.name
-	if not IsSecret(name) and name then
-		key = element.byName[name]
+	local name, spellId = data.name, data.spellId
+	local nameSecret, idSecret = IsSecret(name), IsSecret(spellId)
+	if not nameSecret and name and element.byName[name] then
+		return element.byName[name]
 	end
-	if not key then
-		local spellId = data.spellId
-		if not IsSecret(spellId) and spellId and element.watch[spellId] then
-			key = spellId
-		end
+	if not idSecret and spellId and element.watch[spellId] then
+		return spellId
+	end
+	return nil, nameSecret or idSecret
+end
+
+local function MatchAura(element, filter, data)
+	local key, unread = WatchKey(element, data)
+	if unread then
+		element.unread = true
 	end
 	local entry = key and element.watch[key]
 	-- An aura can show up under a wider filter than its entry asked for, a
 	-- shared buff walk finding someone else's copy of a "mine" entry.
 	if entry and element.entryFilter[key] == filter then
 		ShowEntry(element, entry, data)
+		local id = data.auraInstanceID
+		if IsSecret(id) or not id then
+			element.unread = true
+		else
+			element.shown[id] = true
+		end
 	end
+end
+
+local function Readable(value)
+	return not IsSecret(value) and not (type(value) == "table" and canaccesstable and not canaccesstable(value))
+end
+
+-- Whether a UNIT_AURA payload can be ignored: nothing it adds is watched, and
+-- nothing it updates or removes is on show. In a raid most aura changes are
+-- neither, and each one used to read every aura on the unit again. Anything
+-- unreadable, now or in the last pass, means a full pass.
+local function CanSkip(element, info)
+	if element.unread or type(info) ~= "table" or not Readable(info) then
+		return false
+	end
+	local full, added = info.isFullUpdate, info.addedAuras
+	local updated, removed = info.updatedAuraInstanceIDs, info.removedAuraInstanceIDs
+	if not (Readable(full) and Readable(added) and Readable(updated) and Readable(removed)) or full then
+		return false
+	end
+	for _, data in ipairs(added or NONE) do
+		if not Readable(data) then
+			return false
+		end
+		local key, unread = WatchKey(element, data)
+		if key or unread then
+			return false
+		end
+	end
+	for _, id in ipairs(updated or NONE) do
+		if IsSecret(id) or element.shown[id] then
+			return false
+		end
+	end
+	for _, id in ipairs(removed or NONE) do
+		if IsSecret(id) or element.shown[id] then
+			return false
+		end
+	end
+	return true
 end
 
 -- Unreadable auras in a row before the walk gives up on a filter.
 local MAX_MISSES = 3
 
-local function Update(self, _, unit)
+local function Update(self, event, unit, info)
 	if unit and unit ~= self.unit then
 		return
 	end
@@ -184,6 +238,12 @@ local function Update(self, _, unit)
 	if not unit or not GetAuraDataByIndex or not element.watch then
 		return
 	end
+
+	if event == "UNIT_AURA" and CanSkip(element, info) then
+		return
+	end
+	element.shown = element.shown and wipe(element.shown) or {}
+	element.unread = nil
 
 	-- Hide last pass first, then relight only what is present now.
 	for _, button in pairs(element.corners) do
@@ -204,6 +264,7 @@ local function Update(self, _, unit)
 			elseif not failed then
 				break
 			else
+				element.unread = true
 				misses = misses + 1
 				if i == 1 or misses >= MAX_MISSES then
 					break
@@ -226,6 +287,8 @@ local function Enable(self)
 	if element then
 		element.__owner = self
 		element.ForceUpdate = ForceUpdate
+		-- Nothing read yet, so the first event always gets a full pass.
+		element.unread = true
 		self:RegisterEvent("UNIT_AURA", Path)
 		return true
 	end

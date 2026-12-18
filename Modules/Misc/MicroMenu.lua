@@ -75,9 +75,6 @@ local function CollectButtons()
 	return names
 end
 
--- The data bar builds its menu from the same list.
-Module.CollectButtons = CollectButtons
-
 local bar
 
 -- The game's micro button art is an atlas with transparent padding, so it sits
@@ -220,6 +217,14 @@ local function Refresh()
 		K.DeferCombat("MicroMenuLayout", Layout)
 	else
 		Layout()
+	end
+end
+
+-- Called by the options after a change. A slider calls this on every step, so
+-- a burst is laid out once a frame.
+function Module:ApplySettings()
+	if bar then
+		K.Coalesce("MicroMenu.Settings", 0, Refresh)
 	end
 end
 

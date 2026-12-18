@@ -9,7 +9,8 @@
 		Journal data Forever does not have.
 
 		Flight points and classic entrances come from TravelData.lua, generated
-		from the client's own tables. Spirit healers and innkeepers come from
+		from the client's own tables. Spirit healers, innkeepers and the starting
+		zone campfires come from
 		ServiceData.lua: the client holds no NPCs, so those are thott.bot's
 		community positions, with Wowhead Classic's for most spirit healers.
 		For graveyards Forever added or moved, the map also shows any graveyard
@@ -71,12 +72,15 @@ local KINDS = {
 	-- a little over half that, the size of the map's own pins.
 	spirit = { setting = "TravelSpirit", atlases = { "RaidFrame-Icon-Rez" }, size = 22, fixed = true, file = "Interface\\RaidFrame\\Raid-Icon-Rez" },
 	inn = { setting = "TravelInn", atlases = { "Crosshair_innkeeper_32" }, size = 18, fixed = true, file = "Interface\\Minimap\\Tracking\\Innkeeper" },
+	-- The fixed campfire in each starting zone, where the camping quests begin.
+	-- Fires players place cannot be shown, the game tells addons nothing of them.
+	camp = { setting = "TravelCamp", atlases = {}, size = 20, fixed = true, file = K.MediaFolder .. "Textures\\Campfire.tga" },
 	-- The Cozy Sleeping Bag's next hiding place (SleepingBagTrail.lua), in the
 	-- bag's own item icon with its border trimmed.
 	trail = { setting = "TravelTrail", atlases = {}, size = 20, fixed = true, file = 133662, crop = true },
 }
 local FACTION_ATLAS = { A = "Alliance", H = "Horde", N = "Neutral" }
-local KIND_ORDER = { "flight", "dungeon", "raid", "transport", "spirit", "inn", "trail", "rare" }
+local KIND_ORDER = { "flight", "dungeon", "raid", "transport", "spirit", "inn", "camp", "trail", "rare" }
 
 local CAPTURE_KINDS = { boat = "transport", zeppelin = "transport", tram = "transport", portal = "transport", dungeon = "dungeon", raid = "raid" }
 
@@ -93,6 +97,8 @@ local function KindLabel(kind)
 		return L["Spirit Healers"]
 	elseif kind == "inn" then
 		return L["Innkeepers"]
+	elseif kind == "camp" then
+		return L["Campfires"]
 	elseif kind == "trail" then
 		return L["Cozy Sleeping Bag"]
 	end
@@ -505,12 +511,15 @@ local function Refresh()
 		end
 	end
 
-	-- Spirit healers for everyone, innkeepers of your faction and neutral ones.
+	-- Spirit healers for everyone, innkeepers and campfires of your faction and
+	-- neutral ones.
 	local services = zone and Module.ServiceData and Module.ServiceData[mapID]
 	for _, entry in ipairs(services or {}) do
 		local kind, side = entry[3], entry[5]
-		if Enabled(kind) and (kind ~= "inn" or side == "N" or side == faction) then
-			Place(mapID, entry[1], entry[2], kind, entry[6], kind == "inn" and side or nil)
+		local sided = kind ~= "spirit"
+		if Enabled(kind) and (not sided or side == "N" or side == faction) then
+			local detail = kind == "camp" and L["Sit by the fire for a minute for Boosted Rest.\nThe camping quests start here at level 4."] or nil
+			Place(mapID, entry[1], entry[2], kind, entry[6], sided and side or nil, detail)
 		end
 	end
 	if zone and Enabled("spirit") then

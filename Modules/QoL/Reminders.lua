@@ -109,8 +109,8 @@ local BUFFS = {
 	},
 	PALADIN = {
 		-- An aura, and any blessing at all.
-		{ have = { 465, 7294, 19746, 19876, 19888, 19891, 20218 }, cast = { 465 } },
-		{ have = { 19740, 19742, 20217, 1038, 19977, 20911, 25782, 25894, 25898 }, cast = { 20217, 19742, 19740 }, group = "blessing" },
+		{ have = { 465, 7294, 19746, 19876, 19888, 19891 }, cast = { 465 } },
+		{ have = { 19740, 19742, 20217, 25782, 25894, 25898 }, cast = { 20217, 19742, 19740 }, group = "blessing" },
 	},
 	HUNTER = {
 		{ have = { 13165, 13161, 5118, 13159, 20043, 13163 }, cast = { 13165, 13163 } }, -- an aspect
@@ -125,7 +125,8 @@ local BUFFS = {
 -- Rogue poisons, best first. The main hand wants a fast hitting poison, the off
 -- hand a slow stacking one, and either falls back to whatever is in the bags.
 local INSTANT = { 8928, 8927, 8926, 6950, 6949, 6947 }
-local DEADLY = { 20844, 8985, 8984, 2893, 2892 }
+-- Occult Poison (234444, 226374) is new in Forever and counts as Deadly Poison.
+local DEADLY = { 234444, 20844, 226374, 8985, 8984, 2893, 2892 }
 local OTHER_POISONS = { 10922, 10921, 10920, 10918, 3776, 3775, 9186, 6951, 5237 }
 
 -- Shaman imbues, cast on the main hand.
@@ -156,8 +157,8 @@ local TRAINING_ICON = 133743 -- INV_Misc_Book_09
 -- Group buffs you can give, per class, checked against Forever 1.60.1.71346
 -- spell data (Divine Spirit is trained there, not a talent). Like BUFFS, each
 -- list holds the lowest rank: auras are matched by name and the cast goes by
--- name too, so a higher rank's ID is only a fallback (RANKS). Greater Blessing
--- of Light (25890) and Sanctuary (25899) are not confirmed in game yet.
+-- name too, so a higher rank's ID is only a fallback (RANKS). Forever
+-- removed the Blessings of Light, Salvation and Sanctuary.
 -- `single` and `group` are the one-target and the whole-group spell. `where`
 -- limits a family to some content, Shadow Protection only matters in raids.
 local RAID_ONLY = { raid = true }
@@ -175,14 +176,14 @@ local GROUP_BUFFS = {
 	},
 	-- Each paladin covers its own blessing, so a member only lacks it when no
 	-- blessing of yours is on them; another paladin's is theirs to keep up.
-	-- `single` and `group` pair up by position: Kings, Might, Wisdom, Light,
-	-- Salvation, Sanctuary and their Greater Blessings.
+	-- `single` and `group` pair up by position: Kings, Might, Wisdom
+	-- and their Greater Blessings.
 	PALADIN = {
 		{
 			key = "blessing",
 			mine = true,
-			single = { 20217, 19740, 19742, 19977, 1038, 20911 },
-			group = { 25898, 25782, 25894, 25890, 25895, 25899 },
+			single = { 20217, 19740, 19742 },
+			group = { 25898, 25782, 25894 },
 		},
 	},
 }
@@ -202,7 +203,6 @@ local RANKS = {
 	[21849] = { 21849, 21850 }, -- Gift of the Wild
 	[19740] = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, -- Blessing of Might
 	[19742] = { 19742, 19850, 19852, 19853, 19854, 25290 }, -- Blessing of Wisdom
-	[19977] = { 19977, 19978, 19979 }, -- Blessing of Light
 	[25782] = { 25782, 25916 }, -- Greater Blessing of Might
 	[25894] = { 25894, 25918 }, -- Greater Blessing of Wisdom
 }
@@ -917,8 +917,6 @@ end
 -- For the headless tests: the logic without frames.
 Module.ReminderLogic = {
 	GROUP_BUFFS = GROUP_BUFFS,
-	CONSUMABLES = CONSUMABLES,
-	ReadBuffs = ReadBuffs,
 	Reachable = Reachable,
 	IsGroupListening = function()
 		return groupListening

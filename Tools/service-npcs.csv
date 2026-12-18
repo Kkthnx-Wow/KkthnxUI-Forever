@@ -161,3 +161,13 @@ inn;255940;Donaal Downbreeze;Zephras Isle;62.2;72.6;N
 inn;256675;Innkeeper Toka;Riverglades;58.0;45.1;H
 inn;257595;Barracks Master Harlan;Riverglades;64.6;84.1;A
 inn;258380;Caitir Flinthew;Mount Hyjal;15.7;50.5;N
+# The fixed campfire in each starting zone, with the camper beside it who gives the camping
+# quests (thott.bot, 2026-12-15). Durotar, Elwynn Forest and Dun Morogh are the spot of the
+# fire itself (object 460003), the rest the spot of the camper, who stands within a step of it.
+camp;263399;Sam Sarsaparilla;Elwynn Forest;44.9;63.2;A
+camp;265813;Eric Brighthammer;Dun Morogh;46.7;53.8;A
+camp;265811;Lyreena Duskblade;Teldrassil;57.6;56.6;A
+camp;265809;Brakk;Durotar;52.1;47.4;H
+camp;265810;Kaga Wildhoof;Mulgore;46.1;67.4;H
+camp;265812;Eleanor Shackleton;Tirisfal Glades;57.3;55.5;H
+camp;263664;Raan Wildwind;Zephras Isle;41.7;44.8;N

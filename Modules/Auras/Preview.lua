@@ -94,12 +94,31 @@ local function FillBlock(store, holder, count, size, perRow, spacing, tints, shi
 		end
 		icon:Show()
 	end
+	-- Fewer icons per row leaves some of an earlier fill over.
+	for i = count + 1, #store do
+		store[i]:Hide()
+	end
 end
 
 local function HideStore(store)
 	for _, icon in ipairs(store) do
 		icon:Hide()
 	end
+end
+
+-- Draw the buff and debuff stand-ins from the current settings. Also run after a
+-- setting changes while the preview is up.
+function Module:RefreshPreview()
+	if not self.PreviewOn then
+		return
+	end
+	local db = C.Auras
+	-- Two full rows of each so wrapping and the down-growth are visible.
+	-- The enchant stand-ins take the start of the buff row when they hang off the
+	-- buff block, so the buff stand-ins start after them.
+	local enchantShift = (self.EnchantButtons and self.enchantAnchor) and #self.EnchantButtons or 0
+	FillBlock(self.PreviewBuffs, _G.KKUI_PlayerBuffsAnchor, db.PerRow + 4, db.BuffSize, db.PerRow, db.Spacing, nil, enchantShift)
+	FillBlock(self.PreviewDebuffs, _G.KKUI_PlayerDebuffsAnchor, db.PerRow + 4, db.DebuffSize, db.PerRow, db.Spacing, DISPEL_TINTS)
 end
 
 function Module:ToggleTest()
@@ -114,12 +133,7 @@ function Module:ToggleTest()
 	self.PreviewDebuffs = self.PreviewDebuffs or {}
 
 	if self.PreviewOn then
-		-- Two full rows of each so wrapping and the down-growth are visible.
-		-- The enchant stand-ins below take the start of the buff row when they hang
-		-- off the buff block, so the buff stand-ins start after them.
-		local enchantShift = (self.EnchantButtons and self.enchantAnchor) and #self.EnchantButtons or 0
-		FillBlock(self.PreviewBuffs, _G.KKUI_PlayerBuffsAnchor, db.PerRow + 4, db.BuffSize, db.PerRow, db.Spacing, nil, enchantShift)
-		FillBlock(self.PreviewDebuffs, _G.KKUI_PlayerDebuffsAnchor, db.PerRow + 4, db.DebuffSize, db.PerRow, db.Spacing, DISPEL_TINTS)
+		self:RefreshPreview()
 
 		-- Force both weapon-enchant buttons to show with a fake five-minute timer.
 		if self.EnchantButtons then

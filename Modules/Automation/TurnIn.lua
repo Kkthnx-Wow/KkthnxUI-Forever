@@ -125,11 +125,15 @@ end
 local function FindBestChoice(numChoices)
 	local bestIndex, bestValue = nil, 0
 	for index = 1, numChoices do
-		local itemID = select(6, GetQuestItemInfo("choice", index))
+		local _, _, count, _, _, itemID = GetQuestItemInfo("choice", index)
 		if not IsSecret(itemID) and itemID then
 			local value = select(11, C_Item.GetItemInfo(itemID))
 			if value == nil then
 				return nil, itemID
+			end
+			-- The price is for one, and some rewards come as a stack.
+			if not IsSecret(count) and count and count > 1 then
+				value = value * count
 			end
 			if value > bestValue then
 				bestValue = value

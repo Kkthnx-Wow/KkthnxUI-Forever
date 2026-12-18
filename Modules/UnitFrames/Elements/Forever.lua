@@ -289,7 +289,6 @@ function Build.Totems(self)
 
 	totems.Override = UpdateTotems
 
-	self.TotemHolder = holder
 	self.Totems = totems
 end
 

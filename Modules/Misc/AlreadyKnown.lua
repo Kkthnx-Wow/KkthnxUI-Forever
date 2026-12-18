@@ -134,6 +134,11 @@ local RefreshVisibleItems
 -- Ask the client to load an item's data, then repaint once it arrives, so an
 -- uncached vendor/AH item still tints on the same viewing.
 local pendingItems = {}
+local function RefreshLoaded()
+	if IsActive() then
+		RefreshVisibleItems()
+	end
+end
 local function RequestItemData(itemID)
 	if not itemID or pendingItems[itemID] or not Item then
 		return
@@ -142,9 +147,9 @@ local function RequestItemData(itemID)
 	local item = Item:CreateFromItemID(itemID)
 	item:ContinueOnItemLoad(function()
 		pendingItems[itemID] = nil
-		if IsActive() then
-			RefreshVisibleItems()
-		end
+		-- A fresh auction page loads a score of items, each one a repaint of
+		-- every row, so the burst is painted once.
+		K.Coalesce("AlreadyKnown.Refresh", 0.1, RefreshLoaded)
 	end)
 end
 

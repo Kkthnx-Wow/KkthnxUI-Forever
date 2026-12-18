@@ -104,6 +104,33 @@ check(M:IsHooked(map, "OnMapChanged") and M:IsHooked(map, "OnCanvasScaleChanged"
 check(holder and holder:IsShown() and shownPins() > 0, "Elwynn pins are drawn")
 local mapChanged = map.OnMapChanged
 
+-- The campfire shows for its own faction, and its switch hides it.
+local function Campfire()
+	for _, anchor in ipairs(framesUnder(holder)) do
+		for _, pin in ipairs(framesUnder(anchor)) do
+			if pin.kind == "camp" and pin:IsShown() then
+				return pin
+			end
+		end
+	end
+end
+local faction = K.Faction
+K.Faction = "Horde"
+M.RefreshTravelPins()
+check(not Campfire(), "the Horde does not see Elwynn's campfire")
+K.Faction = "Alliance"
+M.RefreshTravelPins()
+local fire = Campfire()
+check(fire and fire.info.name == "Sam Sarsaparilla", "the Alliance sees Elwynn's campfire")
+check(fire and fire.info.x == 0.449 and fire.info.y == 0.632, "on the spot of the fire")
+check(fire and type(fire.info.detail) == "string", "with what to do there")
+C.WorldMap.TravelCamp = false
+M.RefreshTravelPins()
+check(not Campfire(), "its switch hides it")
+C.WorldMap.TravelCamp = true
+K.Faction = faction
+M.RefreshTravelPins()
+
 C.WorldMap.TravelPins = false
 M:ApplyTravelPins()
 check(not M:IsFeatureRunning("TravelPins"), "travel pins stop")

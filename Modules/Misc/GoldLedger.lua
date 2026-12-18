@@ -32,7 +32,6 @@ local time = time
 
 local C_Container = C_Container
 local GetAverageItemLevel = _G.GetAverageItemLevel
-local GetInventoryItemDurability = GetInventoryItemDurability
 local GetMoney = GetMoney
 local GetRepairAllCost = GetRepairAllCost
 local GetTime = GetTime
@@ -222,30 +221,6 @@ end
 
 local Character = { width = 300, maxRows = 60 }
 
-local function LowestDurability()
-	local lowest
-	for slot = _G.INVSLOT_FIRST_EQUIPPED or 1, _G.INVSLOT_LAST_EQUIPPED or 19 do
-		local current, maximum = GetInventoryItemDurability(slot)
-		if K.IsReadable(current) and K.IsReadable(maximum) and maximum > 0 then
-			lowest = min(lowest or 1, current / maximum)
-		end
-	end
-	return lowest
-end
-
--- Bags that hold anything. A quiver or soul bag is no room for loot.
-local function BagSpace()
-	local free, total = 0, 0
-	for bag = _G.BACKPACK_CONTAINER or 0, _G.NUM_BAG_SLOTS or 4 do
-		local slots = C_Container.GetContainerNumSlots(bag) or 0
-		local open, family = C_Container.GetContainerNumFreeSlots(bag)
-		if slots > 0 and family == 0 then
-			free, total = free + (open or 0), total + slots
-		end
-	end
-	return free, total
-end
-
 local function Net(record)
 	return record and (record.earned or 0) - (record.spent or 0) or 0
 end
@@ -277,11 +252,11 @@ local function AddCharacter(panel)
 	if K.IsReadable(equipped) and equipped > 0 then
 		panel:Pair(L["Item level"], K.ColorText("highlight", format("%.1f", equipped)))
 	end
-	local lowest = LowestDurability()
+	local lowest = K.LowestDurability()
 	if lowest then
 		panel:Pair(L["Durability"], K.ColorText(lowest <= 0.2 and "negative" or lowest <= 0.5 and "warning" or "text", format("%d%%", floor(lowest * 100 + 1e-9))), nil, L["The most worn item you have on."])
 	end
-	local free, total = BagSpace()
+	local free, total = K.BagSpace()
 	if total > 0 then
 		panel:Pair(L["Bags"], K.ColorText(free == 0 and "negative" or "text", format(L["%d of %d free"], free, total)))
 	end

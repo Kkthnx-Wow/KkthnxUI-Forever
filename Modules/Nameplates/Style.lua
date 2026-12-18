@@ -2,10 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/Nameplates/Style.lua
 	Purpose:
-		The nameplate look: a bordered health bar, a name/level line above it, a
-		slim castbar below, personal debuffs, and a border that lights up on the
-		current target. Health is coloured by reaction/class with a threat
-		override. Kept secret-safe for Midnight by guarding boolean reads.
+		The nameplate look: a bordered health bar, a name/level line above it, and a
+		border that lights up on the current target. Health is coloured by
+		reaction/class with a threat override. Kept secret-safe for Midnight by
+		guarding boolean reads.
+
+		The shared style here also puts on the parts from Quest.lua, Castbar.lua
+		and Auras.lua, and Module:ApplySettings brings built plates in line with the
+		options.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -15,7 +19,6 @@ local Module = K:GetModule("Nameplates")
 local oUF = K.oUF
 local CreateFrame = CreateFrame
 local UnitIsUnit = UnitIsUnit
-local UnitName = UnitName
 local IsInGroup = IsInGroup
 local GetPartyAssignment = GetPartyAssignment
 local UnitHealth = UnitHealth
@@ -43,21 +46,29 @@ local next = next
 local tonumber = tonumber
 local wipe = wipe
 local floor = math.floor
-local strmatch = string.match
-local gsub = string.gsub
-local ipairs = ipairs
 local pairs = pairs
-local pcall = pcall
 local setmetatable = setmetatable
-local gmatch = string.gmatch
-local type = type
-local C_QuestLog = C_QuestLog
-local AuraUtil = _G.AuraUtil
+local InCombatLockdown = InCombatLockdown
 local AbbreviateNumbers = K.AbbreviateNumbers
-local IsInInstance = IsInInstance
 local IsSecret = K.IsSecret
-local UnitNameFromGUID = UnitNameFromGUID
-local UnitClassFromGUID = UnitClassFromGUID
+
+-- From Core.lua, Quest.lua, Castbar.lua and Auras.lua, which load first. Kept as
+-- locals because several run on every health event of every plate.
+local IsNameOnlyUnit = Module.IsNameOnlyUnit
+local PlateIs = Module.PlateIs
+local AnchorQuest = Module.AnchorQuest
+local EnsureQuestWatcher = Module.EnsureQuestWatcher
+local UpdateQuest = Module.UpdateQuest
+local BuildCastbar = Module.BuildCastbar
+local ConfigureCastbar = Module.ConfigureCastbar
+local UpdateCastTarget = Module.UpdateCastTarget
+local BuildCrowdControl = Module.BuildCrowdControl
+local BuildDebuffs = Module.BuildDebuffs
+local BuildEnemyBuffs = Module.BuildEnemyBuffs
+local BuildPrivateAuras = Module.BuildPrivateAuras
+local ConfigureAuraRows = Module.ConfigureAuraRows
+local ConfigurePrivateAuras = Module.ConfigurePrivateAuras
+local UpdateEnemyBuffs = Module.UpdateEnemyBuffs
 
 -- Health readout for plates. Enemy health is a secret number in Midnight, which
 -- cannot be divided or compared, so those plates fall back to an abbreviated
@@ -116,23 +127,6 @@ oUF.Tags.Methods["kkui:npnamecolor"] = function(unit)
 	return ""
 end
 oUF.Tags.Events["kkui:npnamecolor"] = "UNIT_NAME_UPDATE UNIT_FACTION"
-
--- Whether a unit gets the name-only look, friendly, or a neutral NPC you cannot
--- attack, such as a vendor on a yellow plate.
-local function IsNameOnlyUnit(unit)
-	if not C.Nameplate.FriendlyNameOnly or not unit then
-		return false
-	end
-	local reaction = UnitReaction(unit, "player")
-	if not IsSecret(reaction) and reaction and reaction >= 5 then
-		return true
-	end
-	if not UnitIsPlayer(unit) then
-		local attackable = UnitCanAttack("player", unit)
-		return not IsSecret(attackable) and attackable == false
-	end
-	return false
-end
 
 -- Unit level for the plate name, difficulty-coloured. Blank when secret, and on
 -- name-only plates when their level is switched off.
@@ -223,8 +217,6 @@ oUF.Tags.Methods["kkui:npguild"] = function(unit)
 end
 oUF.Tags.Events["kkui:npguild"] = "UNIT_NAME_UPDATE"
 
-local GAP = 6
-local CAST_COLOR = K.CastColors.cast -- normal cast (gold / yellow)
 -- Bright accent that marks the current target's border (never black).
 local TARGET_ACCENT = { 1, 0.9, 0.2 }
 
@@ -241,16 +233,6 @@ local function PaintShadow(shadow, r, g, b)
 	shadow.__r, shadow.__g, shadow.__b = r, g, b
 	shadow:SetBackdropBorderColor(r, g, b, 1)
 end
-
--- Whether this plate shows the unit behind token ("target", "focus" ...).
--- Compared by plate, not UnitIsUnit: on plate tokens that answer turns secret
--- where unit comparison is restricted (dungeons, PvP).
-local function PlateIs(self, token)
-	local get = C_NamePlate and C_NamePlate.GetNamePlateForUnit
-	local plate = get and get(token)
-	return plate ~= nil and self:GetParent() == plate
-end
-Module.PlateIs = PlateIs
 
 -- The plate last painted in the focus colour, so a focus change repaints only
 -- the plate that loses it and the one that gains it, not every plate on screen.
@@ -341,414 +323,6 @@ local function UpdateClassification(self)
 		icon:Show()
 	else
 		icon:Hide()
-	end
-end
-
--- Format an incomplete objective's text per the config, the completed count
--- ("3/7", "40%") or what remains ("4", "60%").
-local function FormatProgress(text)
-	local remaining = C.Nameplate.QuestProgressFormat == "Remaining"
-	local current, goal = strmatch(text, "(%d+)/(%d+)")
-	if current and goal then
-		current, goal = tonumber(current), tonumber(goal)
-		if current < goal then
-			return remaining and tostring(goal - current) or (current .. "/" .. goal)
-		end
-		return nil
-	end
-	local percent = tonumber(strmatch(text, "(%d+)%%"))
-	if percent and percent < 100 then
-		return remaining and (100 - percent) .. "%" or percent .. "%"
-	end
-	return nil
-end
-
--- Quest objective marker. Outside instances we read
--- the structured unit tooltip and return the first INCOMPLETE objective. Inside
--- instances the tooltip is unreliable, so we fall back to the cheap relation
--- check and show the icon with no text. Returns (progress, fromParty, text),
--- progress is a string ("" means icon only) or nil for no quest, fromParty flags
--- an objective that belongs to a group member, and text is the objective line
--- itself when it could be read. Secret fields are checked first.
-local function ReadQuestTooltip(unit)
-	if not C.Nameplate.ShowQuestIcon then
-		return nil
-	end
-
-	if IsInInstance() then
-		if C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest and C_QuestLog.UnitIsRelatedToActiveQuest(unit) then
-			return "", false
-		end
-		return nil
-	end
-
-	if not (C_TooltipInfo and C_TooltipInfo.GetUnit and Enum and Enum.TooltipDataLineType) then
-		return nil
-	end
-
-	local data = C_TooltipInfo.GetUnit(unit)
-	if not data or not data.lines then
-		return nil
-	end
-
-	local LT = Enum.TooltipDataLineType
-	local ownerIsPlayer = true
-	for _, line in ipairs(data.lines) do
-		local t = line.type
-		if t == LT.QuestPlayer then
-			-- A "<name>'s quest" divider, everything after belongs to that player.
-			if not IsSecret(line.leftText) then
-				-- A Forever name can carry a surname, which UnitName gives as its
-				-- second value, so match the first name alone or with it.
-				local text = line.leftText
-				local first, surname = UnitName("player")
-				ownerIsPlayer = text == first or (surname ~= nil and surname ~= "" and text == first .. " " .. surname)
-			end
-		elseif t == LT.QuestObjective and (ownerIsPlayer or C.Nameplate.QuestShowParty) then
-			-- The line says itself whether it is done. Trust that when it is there,
-			-- so an objective with no count ("Find the camp") still marks the unit.
-			-- Without it, only a count or percent short of its goal counts.
-			local done = line.completed
-			local text = line.leftText
-			if IsSecret(text) then
-				text = nil
-			end
-			if not IsSecret(done) and done ~= nil then
-				if not done then
-					return text and FormatProgress(text) or "", not ownerIsPlayer, text
-				end
-			elseif text then
-				local progress = FormatProgress(text)
-				if progress then
-					return progress, not ownerIsPlayer, text
-				end
-			end
-		end
-	end
-	return nil
-end
-
--- With the quest helper loaded, its icon for the unit (loot, slay, talk) takes
--- the place of our plain marker, and it marks units the tooltip does not. It only
--- knows your own quests, so a unit it marks is never shown as a party quest.
-local Questie = K.Questie
-
--- The marker art, the plain quest mark and the cursor icons alike, sits low in
--- its square, so centred on the bar it hung below it (about 1.5 screen pixels
--- in game at the default scale). The marker is lifted, and its count is moved
--- back down by part of that so the text stays level with the bar.
-local QUEST_RAISE = 2
-local QUEST_COUNT_Y = -1
-
--- Objective type icons. The quest log gives each objective a type, and the
--- tooltip gives the unit's objective as text, so the two are matched on the
--- text with its count taken out: the log writes "0/3 Scarlet Zealot slain", the
--- tooltip can put the count after a colon. Types with no icon of their own
--- (log, event and the rest) keep the plain marker. The art is the game's own
--- interaction cursors, so a kill reads the same as the sword over an enemy.
-local TYPE_ATLAS = {
-	monster = "Crosshair_Attack_48",
-	item = "Crosshair_lootall_48",
-	object = "Crosshair_interact_48",
-	-- Not a log type. A "Speak with" objective is logged as monster, so a monster
-	-- objective on a unit you cannot attack is shown as talk instead of the sword.
-	talk = "Crosshair_Speak_48",
-}
--- Every atlas above, so the marker can tell ours from the helper's textures.
-local TYPE_ART = {}
-for _, atlas in next, TYPE_ATLAS do
-	TYPE_ART[atlas] = true
-end
--- These cursors fill their square with no padding and sit centred in it, unlike
--- the quest mark. At the marker's size they towered over the bar, and the lift
--- meant for the quest mark pushed them above its middle. They get the bar's
--- height plus a little, centred.
-local TYPE_ART_PAD = 2
-local TYPE_ART_GAP = 3
-
--- Next to a name the cursor art is sized from the name font, not the hidden
--- bar. A font string's middle sits below its letters' middle, because it holds
--- room for descenders, so the art is lifted to the letters.
-local TYPE_ART_NAME_RAISE = 1
-
--- The marker follows the bar's end, or the name on a name-only plate, lifted
--- by whatever its current art needs. The count after it is placed per art, see
--- below.
-local function AnchorQuest(self)
-	local quest = self.QuestIcon
-	if not quest then
-		return
-	end
-	local db = C.Nameplate
-	local named = self.__nameAnchored
-	local raise, gap = QUEST_RAISE, 0
-	if quest.__typeArt then
-		local size = (named and db.NameSize or db.Height) + TYPE_ART_PAD
-		quest:SetSize(size, size)
-		raise = named and TYPE_ART_NAME_RAISE or 0
-		-- No padding in the cursor art, so its handle touched the bar's border. A
-		-- name has no border, and the gap there split the icon from the name.
-		gap = named and 0 or TYPE_ART_GAP
-	end
-	quest:ClearAllPoints()
-	if named then
-		quest:SetPoint("LEFT", self.Name, "RIGHT", 2 + gap, raise)
-	else
-		quest:SetPoint("LEFT", self.Health, "RIGHT", 1 + gap, raise)
-	end
-	local count = self.QuestCount
-	if count then
-		count:ClearAllPoints()
-		-- The quest mark sits low in its square, so its count is placed from the
-		-- bar. The cursor art is centred in its square, so the count is centred on
-		-- the art itself, nudged down because a font string's middle sits below
-		-- its digits. Held at bar height, it rode above the cursor's middle.
-		local y = quest.__typeArt and QUEST_COUNT_Y or (QUEST_RAISE + QUEST_COUNT_Y - raise)
-		count:SetPoint("LEFT", quest, "RIGHT", quest.__texture and 1 or -4, y)
-	end
-end
-
-local function ObjectiveKey(text)
-	text = strlower(text)
-	text = gsub(text, "^%s*%-%s+", "")
-	text = gsub(text, "%d+%s*/%s*%d+", "")
-	text = gsub(text, "%d+%%", "")
-	text = gsub(text, ":", "")
-	text = gsub(text, "%s+", " ")
-	return strmatch(text, "^%s*(.-)%s*$")
-end
-
--- Objective key to type, rebuilt from the quest log after quest events mark it
--- stale. Its size follows the quest log, so it needs no cap.
-local objectiveTypes = {}
-local objectiveTypesStale = true
-
-local function RebuildObjectiveTypes()
-	objectiveTypesStale = false
-	wipe(objectiveTypes)
-	if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetQuestObjectives) then
-		return
-	end
-	for i = 1, C_QuestLog.GetNumQuestLogEntries() do
-		local info = C_QuestLog.GetInfo(i)
-		if info and not info.isHeader and info.questID then
-			local objectives = C_QuestLog.GetQuestObjectives(info.questID)
-			if objectives then
-				for _, objective in ipairs(objectives) do
-					local text, kind = objective.text, objective.type
-					if type(text) == "string" and type(kind) == "string" and not IsSecret(text) and not IsSecret(kind) then
-						objectiveTypes[ObjectiveKey(text)] = kind
-					end
-				end
-			end
-		end
-	end
-end
-
-local atlasKnown = {}
-local function TypeIcon(text, unit)
-	if not text or not C.Nameplate.QuestTypeIcons then
-		return nil
-	end
-	if objectiveTypesStale then
-		RebuildObjectiveTypes()
-	end
-	local kind = objectiveTypes[ObjectiveKey(text)]
-	if kind == "monster" then
-		-- Can be secret, like every other UnitCanAttack read here.
-		local canAttack = UnitCanAttack("player", unit)
-		if not IsSecret(canAttack) and not canAttack then
-			kind = "talk"
-		end
-	end
-	local atlas = TYPE_ATLAS[kind]
-	if not atlas then
-		return nil
-	end
-	if atlasKnown[atlas] == nil then
-		atlasKnown[atlas] = C_Texture.GetAtlasInfo(atlas) ~= nil
-	end
-	return atlasKnown[atlas] and atlas or nil
-end
-
-local function QuestProgress(unit)
-	local progress, fromParty, text = ReadQuestTooltip(unit)
-	local icon = Questie.OwnsNameplateIcons() and Questie.UnitIcon(unit) or nil
-	if icon then
-		if not progress or fromParty then
-			progress = ""
-		end
-		fromParty = false
-	elseif progress then
-		icon = TypeIcon(text, unit)
-	end
-	return progress, fromParty, icon
-end
-
--- QuestProgress builds the unit's tooltip, and UpdateQuest runs from the health
--- element, which means on every health event of every plate. The answer only moves
--- when quest progress does, so it is kept per GUID and re-read when the epoch
--- changes. The epoch is bumped by the quest events, which also covers a unit that
--- was off screen while its objective was completed elsewhere. Units whose GUID is
--- secret are never cached.
-local questCache = {}
-local questCacheSize = 0
-local questEpoch = 0
-local MAX_QUEST_CACHE = 300
-
-local function BumpQuestEpoch()
-	questEpoch = questEpoch + 1
-	-- Objectives were added, finished or dropped, so their types are re-read.
-	objectiveTypesStale = true
-end
-
--- Quest events come in bursts, and rebuilding each plate's unit tooltip on every
--- one of them is wasted work. One shared watcher bumps the epoch and, a moment
--- after the burst settles, refreshes the plates once.
-local questWatcher
-local RefreshQuestPlates
-local QUEST_REFRESH_DELAY = 0.3
-
-local function QueueQuestRefresh()
-	K.Coalesce("Nameplates.QuestRefresh", QUEST_REFRESH_DELAY, RefreshQuestPlates)
-end
-
-local function EnsureQuestWatcher()
-	if questWatcher then
-		return
-	end
-	questWatcher = CreateFrame("Frame")
-	questWatcher:RegisterEvent("QUEST_LOG_UPDATE")
-	-- A party member's objective moving does not raise QUEST_LOG_UPDATE for you.
-	questWatcher:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
-	-- The instance check inside QuestProgress changes with the zone.
-	questWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-	questWatcher:SetScript("OnEvent", function(_, event)
-		BumpQuestEpoch()
-		if event ~= "PLAYER_ENTERING_WORLD" then
-			QueueQuestRefresh()
-		end
-	end)
-end
-
--- The helper's objective data can settle after the game's quest events, so its own
--- update callback refreshes the plates too.
-Questie.OnUpdate(function()
-	if not questWatcher then
-		return
-	end
-	BumpQuestEpoch()
-	QueueQuestRefresh()
-end)
-
-local function CachedQuestProgress(unit, force)
-	local guid = UnitGUID(unit)
-	if IsSecret(guid) or not guid then
-		return QuestProgress(unit)
-	end
-
-	local entry = questCache[guid]
-	if entry and entry.epoch == questEpoch and not force then
-		return entry.progress or nil, entry.fromParty, entry.icon
-	end
-
-	local progress, fromParty, icon = QuestProgress(unit)
-	if not entry then
-		if questCacheSize >= MAX_QUEST_CACHE then
-			wipe(questCache)
-			questCacheSize = 0
-		end
-		entry = {}
-		questCache[guid] = entry
-		questCacheSize = questCacheSize + 1
-	end
-	entry.epoch = questEpoch
-	entry.progress = progress or false
-	entry.fromParty = fromParty
-	entry.icon = icon
-	return progress, fromParty, icon
-end
-
--- Swap between the helper's icon and our own marker, touching the texture only
--- when it changes. The atlas has side padding the helper's art does not, so the
--- count moves in or out with it.
-local function SetQuestArt(self, icon, texture)
-	if icon.__texture == texture then
-		return
-	end
-	icon.__texture = texture
-	local db = C.Nameplate
-	local typeArt = texture and TYPE_ART[texture]
-	if typeArt then
-		-- One of our objective type icons, which are atlases.
-		icon:SetAtlas(texture)
-	elseif texture then
-		icon:SetTexture(texture)
-		icon:SetTexCoord(0, 1, 0, 1)
-	else
-		icon:SetAtlas("QuestNormal")
-	end
-	icon.__typeArt = typeArt
-	if not typeArt then
-		icon:SetSize(db.NameSize + 8, db.NameSize + 8)
-	end
-	-- The cursor art's size, lift and gap depend on the anchor, set there.
-	AnchorQuest(self)
-end
-
-local function UpdateQuest(self, force)
-	local icon = self.QuestIcon
-	if not icon then
-		return
-	end
-	local unit = self.unit
-	local progress, fromParty, texture
-	if unit then
-		progress, fromParty, texture = CachedQuestProgress(unit, force)
-	end
-	if not progress then
-		if icon.__shown ~= false then
-			icon.__shown = false
-			if self.QuestCount then
-				self.QuestCount:SetText("")
-			end
-			icon:Hide()
-		end
-		return
-	end
-
-	-- Progress text. Always, or only while this plate is your target.
-	local text = progress
-	if text ~= "" and self.QuestCount and C.Nameplate.QuestProgressOnTarget then
-		if not PlateIs(self, "target") then
-			text = ""
-		end
-	end
-
-	-- Called on every health event, and the marker is the same nearly every time,
-	-- so nothing is written unless something in it changed.
-	if icon.__shown and icon.__party == fromParty and icon.__text == text and icon.__texture == texture then
-		return
-	end
-	icon.__shown, icon.__party, icon.__text = true, fromParty, text
-
-	-- Grey a party member's quest, full colour for your own. The count follows
-	-- the icon so the pair always reads as one marker.
-	local textColor = fromParty and K.Colors.muted or K.Colors.highlight
-	if fromParty then
-		icon:SetDesaturated(true)
-		icon:SetVertexColor(0.7, 0.7, 0.7)
-	else
-		icon:SetDesaturated(false)
-		icon:SetVertexColor(1, 1, 1)
-	end
-	if self.QuestCount then
-		self.QuestCount:SetTextColor(textColor[1], textColor[2], textColor[3])
-	end
-	SetQuestArt(self, icon, texture)
-	icon:Show()
-	if self.QuestCount then
-		self.QuestCount:SetText(text)
 	end
 end
 
@@ -960,51 +534,6 @@ local function OnRosterChanged(self)
 	end
 end
 
--- Builds the aura rows the first time a plate needs them, defined with the
--- builders below.
-local EnsureAuraRows
-
--- The enemy buff row filters on dispel type alone, so on a friendly unit it
--- would list that unit's own Magic buffs. Hide it on anything the player cannot
--- attack. The debuff row and the crowd control icon are hidden on name-only
--- plates, which show a name and nothing under it.
-local function UpdateEnemyBuffs(self)
-	if self.__aurasPending then
-		EnsureAuraRows(self)
-	end
-	local debuffs = self.KKUI_Debuffs
-	if debuffs then
-		local showDebuffs = not self.__nameOnly
-		if debuffs.__kkuiShown ~= showDebuffs then
-			debuffs.__kkuiShown = showDebuffs
-			debuffs:SetShown(showDebuffs)
-		end
-	end
-	local cc = self.KKUI_CrowdControl
-	if cc then
-		local showCC = not self.__nameOnly
-		if cc.__kkuiShown ~= showCC then
-			cc.__kkuiShown = showCC
-			cc:SetShown(showCC)
-		end
-	end
-	local container = self.KKUI_Buffs
-	if not container then
-		return
-	end
-	local show
-	if self.__previewNameOnly ~= nil then
-		show = not self.__previewNameOnly
-	else
-		local attackable = self.unit and UnitCanAttack("player", self.unit)
-		show = not IsSecret(attackable) and attackable == true and not self.__badge
-	end
-	if container.__kkuiShown ~= show then
-		container.__kkuiShown = show
-		container:SetShown(show)
-	end
-end
-
 local function PostUpdateHealth(health, unit)
 	local self = health.__owner
 	if not self then
@@ -1124,32 +653,6 @@ local function OnMouseover(self)
 		self.NameHover:Hide()
 		self:SetScript("OnUpdate", nil)
 	end
-end
-
-local function RefreshQuestPlatesNow()
-	for _, frame in next, oUF.objects do
-		if frame.isNamePlate and frame.QuestIcon and frame.unit and frame:IsShown() then
-			UpdateQuest(frame, true)
-			Module.UpdateTargetArrows(frame)
-		end
-	end
-end
-
-function RefreshQuestPlates()
-	local run = Module.ProfileRun
-	if run then
-		run("quest refresh (all plates)", RefreshQuestPlatesNow)
-	else
-		RefreshQuestPlatesNow()
-	end
-end
-
--- The quest options change what a plate shows, not the quest log, so the cached
--- answers are dropped and the shown plates read again.
-function Module:RefreshQuestOptions()
-	BumpQuestEpoch()
-	K.CancelCoalesce("Nameplates.QuestRefresh")
-	RefreshQuestPlates()
 end
 
 -- ---------------------------------------------------------------------------
@@ -1318,16 +821,78 @@ end
 -- Element builders
 -- ---------------------------------------------------------------------------
 
+-- Each Configure function below sets everything its options decide, for a new
+-- plate and for one already built (Module:ApplySettings). A part an option turns
+-- on is built the first time it is wanted and kept after that.
+
+-- Health value, centred on the bar like the unit frames.
+local function ConfigureHealthText(self, db)
+	local hp = self.__healthText
+	if not db.ShowHealthText then
+		if hp and self.HealthText then
+			self.HealthText = nil
+			self:Untag(hp)
+			hp:Hide()
+		end
+		return
+	end
+	if not hp then
+		hp = self.Health:CreateFontString(nil, "OVERLAY")
+		hp:SetPoint("CENTER", self.Health, "CENTER", 0, 0)
+		hp:SetJustifyH("CENTER")
+		self.__healthText = hp
+	end
+	K.SetFont(hp, db.NameSize - 1, K.FontOutlineStyle())
+	if self.HealthText ~= hp then
+		self:Tag(hp, "[kkui:nphealth]")
+		self.HealthText = hp
+		hp:SetShown(self.Health:IsShown())
+	end
+end
+
+-- With the range at zero an existing tint stays at alpha 0, see UpdateExecute.
+local function ConfigureExecute(self, db)
+	local range = db.ExecuteRange or 0
+	if range <= 0 then
+		return
+	end
+	local health = self.Health
+	local tint, mark = self.ExecuteTint, self.ExecuteMark
+	if not tint then
+		tint = health:CreateTexture(nil, "OVERLAY", nil, 1)
+		tint:SetAllPoints(health:GetStatusBarTexture())
+		self.ExecuteTint = tint
+		-- A thin tick where the threshold sits, so you can see the tint coming.
+		mark = health:CreateTexture(nil, "OVERLAY", nil, 2)
+		mark:SetColorTexture(1, 1, 1, 0.6)
+		mark:SetWidth(2 * K.Mult)
+		mark:Hide()
+		self.ExecuteMark = mark
+	end
+	local color = db.ExecuteColor or { 0.6, 0.3, 1 }
+	tint:SetColorTexture(color[1], color[2], color[3], 1)
+	tint:SetAlpha(0)
+	local x = floor(db.Width * range / 100)
+	mark:ClearAllPoints()
+	mark:SetPoint("TOP", health, "TOPLEFT", x, 0)
+	mark:SetPoint("BOTTOM", health, "BOTTOMLEFT", x, 0)
+end
+
+local function ConfigureHealth(self, db)
+	self.Health:SetSize(db.Width, db.Height)
+	self.Health.colorClass = db.ClassColor
+	ConfigureExecute(self, db)
+	ConfigureHealthText(self, db)
+end
+
 local function BuildHealth(self)
-	local db = C.Nameplate
 	local health = CreateFrame("StatusBar", nil, self)
 	health:SetStatusBarTexture(K.GetTexture(C.Unitframe and C.Unitframe.Texture or "KkthnxUI"))
 	-- oUF points `self` at the whole nameplate base, so size the health bar
-	-- explicitly and centre it rather than filling the oversized parent.
-	health:SetSize(db.Width, db.Height)
+	-- explicitly (ConfigureHealth) and centre it rather than filling the
+	-- oversized parent.
 	health:SetPoint("CENTER", self, "CENTER", 0, 0)
 	health.colorReaction = true
-	health.colorClass = db.ClassColor
 	-- oUF's threat colouring greys the bar at threat status 0 (group DPS with no
 	-- aggro), which read as "everything turns grey". We colour threat on the
 	-- shadow instead, so the fill keeps its reaction / class colour.
@@ -1343,53 +908,36 @@ local function BuildHealth(self)
 	health.bg = bg
 	self.Health = health
 
-	if (db.ExecuteRange or 0) > 0 then
-		local color = db.ExecuteColor or { 0.6, 0.3, 1 }
-		local tint = health:CreateTexture(nil, "OVERLAY", nil, 1)
-		tint:SetAllPoints(health:GetStatusBarTexture())
-		tint:SetColorTexture(color[1], color[2], color[3], 1)
-		tint:SetAlpha(0)
-		self.ExecuteTint = tint
-		-- A thin tick where the threshold sits, so you can see the tint coming.
-		local mark = health:CreateTexture(nil, "OVERLAY", nil, 2)
-		mark:SetColorTexture(1, 1, 1, 0.6)
-		mark:SetWidth(2 * K.Mult)
-		mark:SetPoint("TOP", health, "TOPLEFT", floor(db.Width * db.ExecuteRange / 100), 0)
-		mark:SetPoint("BOTTOM", health, "BOTTOMLEFT", floor(db.Width * db.ExecuteRange / 100), 0)
-		mark:Hide()
-		self.ExecuteMark = mark
-	end
 	-- Soft shadow instead of the hard border. Its colour doubles as the
 	-- target highlight and threat cue (see UpdateTargetHighlight).
 	K.CreateShadow(health)
 	self.KKUI_Shadow = health.KKUI_Shadow
 
-	-- Health value, centred on the bar like the unit frames.
-	if db.ShowHealthText then
-		local hp = health:CreateFontString(nil, "OVERLAY")
-		K.SetFont(hp, db.NameSize - 1, K.FontOutlineStyle())
-		hp:SetPoint("CENTER", health, "CENTER", 0, 0)
-		hp:SetJustifyH("CENTER")
-		self:Tag(hp, "[kkui:nphealth]")
-		self.HealthText = hp
+	ConfigureHealth(self, C.Nameplate)
+end
+
+local function ConfigureName(self, db)
+	local size = db.NameSize
+	self.NameStrip.Holder:SetHeight(size + 6)
+	K.SetFont(self.Name, size, K.FontOutlineStyle())
+	if self.GuildName then
+		K.SetFont(self.GuildName, size - 2, K.FontOutlineStyle())
 	end
 end
 
 local function BuildName(self)
 	-- The strip, the same colour and alpha the unit frame name strips use.
-	local size = C.Nameplate.NameSize
 	local strip = K.CreateTextShade(self, "BACKGROUND", -2)
 	strip.Holder:SetPoint("LEFT", self.Health, "LEFT", 0, 0)
 	strip.Holder:SetPoint("RIGHT", self.Health, "RIGHT", 0, 0)
 	strip.Holder:SetPoint("BOTTOM", self.Health, "TOP", 0, 1)
-	strip.Holder:SetHeight(size + 6)
 	strip:SetColor(K.StripColor[1], K.StripColor[2], K.StripColor[3], K.GradientAlpha.strip)
 	strip:Show()
 	self.NameStrip = strip
 
 	local name = self:CreateFontString(nil, "OVERLAY")
-	K.SetFont(name, size, K.FontOutlineStyle())
 	self.Name = name
+	ConfigureName(self, C.Nameplate)
 	AnchorBarName(self)
 	name:SetWordWrap(false)
 	name:SetJustifyH("CENTER")
@@ -1423,643 +971,46 @@ local function BuildName(self)
 	end
 end
 
--- Cast colour while interruptible, the grey no-interrupt colour while not
--- (matching the unit frame castbars). notInterruptible can be a secret boolean,
--- so colour through SetVertexColorFromBoolean rather than an if.
-local CAST_CLR = CreateColor(CAST_COLOR[1], CAST_COLOR[2], CAST_COLOR[3])
-local CHANNEL_CLR = CreateColor(K.CastColors.channel[1], K.CastColors.channel[2], K.CastColors.channel[3])
-local NOINTERRUPT_CLR = CreateColor(K.CastColors.noInterrupt[1], K.CastColors.noInterrupt[2], K.CastColors.noInterrupt[3])
-
--- notInterruptible arrives as a PostCastStart argument in the current oUF. It can
--- be a Midnight secret boolean (enemy casts), a plain boolean, or nil. Only the
--- secret path may use SetVertexColorFromBoolean, and a plain value would error
--- there, so branch on it.
--- Cast in progress, gold while interruptible and grey while not. Shared by the
--- start callback and the mid-cast interruptibility change so a spell that flips (a
--- kick immunity dropping, say) recolours instead of staying its start colour. A
--- failed or interrupted cast goes red.
-local FAIL_COLOR = K.CastColors.fail
-
-local function CastRecolor(cast, notInterruptible)
-	local tex = cast:GetStatusBarTexture()
-	local base = cast.__channel and CHANNEL_CLR or CAST_CLR
-	if IsSecret(notInterruptible) then
-		if tex and tex.SetVertexColorFromBoolean then
-			tex:SetVertexColorFromBoolean(notInterruptible, NOINTERRUPT_CLR, base)
+local function ConfigureIndicators(self, db)
+	local size = db.NameSize
+	local icon = self.__classification
+	if db.ShowClassification then
+		if not icon then
+			-- Off the left end of the bar, mirroring the quest marker on the right.
+			-- The name is centred on a strip wider than its text, so hanging the icon
+			-- off the name left it floating well away from short names.
+			icon = self.Health:CreateTexture(nil, "OVERLAY")
+			icon:SetPoint("RIGHT", self.Health, "LEFT", -1, 0)
+			icon:Hide()
+			self.__classification = icon
 		end
-	elseif notInterruptible then
-		cast:SetStatusBarColor(NOINTERRUPT_CLR:GetRGB())
-	else
-		cast:SetStatusBarColor(base:GetRGB())
+		icon:SetSize(size + 6, size + 6)
+		self.Classification = icon
+	elseif icon then
+		self.Classification = nil
+		icon.__kind = nil
+		icon:Hide()
 	end
-end
 
--- oUF asks this before every cast event and shows the bar after PostCastStart,
--- so a hide there was undone at once. A friendly name-only plate has no bar to
--- hang a cast on, so its cast events stop here and the bar stays hidden.
--- Read fresh rather than from __nameOnly. On a new spawn oUF can run the
--- castbar before the health update that sets it, so a recycled plate still
--- held the last unit's state and hid an enemy's cast or showed a friend's.
-local function CastShouldShow(cast, unit)
-	local owner = cast.__owner
-	if not owner or owner.__unit ~= unit then
-		return false
-	end
-	-- A totem or minion badge (Extras.lua) has no bar to hang a cast on.
-	if owner.__badgeKind then
-		cast:Hide()
-		return false
-	end
-	local nameOnly = owner.__previewNameOnly
-	if nameOnly == nil then
-		nameOnly = IsNameOnlyUnit(unit)
-	end
-	if nameOnly then
-		cast:Hide()
-		return false
-	end
-	return true
-end
-
--- Who the cast is aimed at, in a line under the bar. Read at cast start and again
--- when the caster changes target mid-cast. The name can come back secret, which
--- SetText still draws, but then it cannot be compared or coloured, so it shows plain.
-local YOU_TEXT = _G.YOU or "You"
-local YOU_COLOR = { 1, 0.35, 0.3 }
-
-local function UpdateCastTarget(cast, unit)
-	local text = cast.TargetText
-	if not text then
-		return
-	end
-	local target = unit .. "target"
-	local name = UnitName(target)
-	if IsSecret(name) then
-		text:SetText(name)
-		text:SetTextColor(1, 1, 1)
-		return
-	end
-	if not name or name == "" then
-		text:SetText("")
-		return
-	end
-	local isMe = UnitIsUnit(target, "player")
-	if not IsSecret(isMe) and isMe then
-		text:SetText(YOU_TEXT)
-		text:SetTextColor(YOU_COLOR[1], YOU_COLOR[2], YOU_COLOR[3])
-		return
-	end
-	text:SetText(name)
-	-- NPC targets, and any answer that comes back secret, stay white.
-	local color
-	local isPlayer = UnitIsPlayer(target)
-	if not IsSecret(isPlayer) and isPlayer then
-		local _, class = UnitClass(target)
-		color = not IsSecret(class) and class and oUF.colors.class[class]
-	end
-	if color then
-		text:SetTextColor(color:GetRGB())
-	else
-		text:SetTextColor(1, 1, 1)
-	end
-end
-
-local function OnUnitTarget(self, _, unit)
-	if unit ~= self.unit then
-		return
-	end
-	local cast = self.Castbar
-	if cast and cast.TargetText and cast:IsShown() and not cast.__failed then
-		UpdateCastTarget(cast, unit)
-	end
-	-- The off-tank colour follows who the mob is hitting.
-	if self.__repaintOnTarget and self.Health then
-		CustomHealthColor(self.Health, unit)
-	end
-end
-
-local function OnCastStart(cast, unit, _, notInterruptible)
-	-- An interrupt turns the duration binding off so the old cast stops counting
-	-- down, so bring it back for the new one.
-	cast.__failed = nil
-	UpdateCastTarget(cast, unit)
-	-- Green while channelling, as Blizzard paints it.
-	cast.__channel = K.IsChanneling(unit)
-	if cast.Time and cast.Time.binding then
-		cast.Time.binding:SetEnabled(true)
-	end
-	CastRecolor(cast, notInterruptible)
-end
-
-local function OnCastInterruptible(cast, _, _, notInterruptible)
-	-- A bar held on screen after an interrupt keeps its red.
-	if cast.__failed then
-		return
-	end
-	CastRecolor(cast, notInterruptible)
-end
-
--- A failed or interrupted cast goes red and fills, and its timer stops. The timer
--- text belongs to a client side duration binding that keeps counting the original
--- cast down over anything we write, so it has to be switched off, the same as on
--- the unit frame castbars.
-local function OnCastFail(cast)
-	cast:SetStatusBarColor(FAIL_COLOR[1], FAIL_COLOR[2], FAIL_COLOR[3])
-	cast.__failed = true
-	if cast.TargetText then
-		cast.TargetText:SetText("")
-	end
-	if cast.Time then
-		if cast.Time.binding then
-			cast.Time.binding:SetEnabled(false)
+	local quest = self.QuestIcon
+	if quest then
+		K.SetFont(self.QuestCount, size, K.FontOutlineStyle())
+		if not quest.__typeArt then
+			quest:SetSize(size + 8, size + 8)
 		end
-		cast.Time:SetText("")
-	end
-	cast:SetMinMaxValues(0, 1)
-	cast:SetValue(1)
-end
-
--- How long a kicked or failed cast stays up while Show Interrupter is on. Without
--- a hold oUF hides the bar on the next frame, too soon to read a name.
-local INTERRUPT_HOLD = 1.5
-local INTERRUPTED_TEXT = _G.INTERRUPTED or "Interrupted"
-local INTERRUPTED_BY_TEXT = _G.SPELL_INTERRUPTED_BY or "Interrupted: %s"
-local UNKNOWN_NAME = _G.UNKNOWNOBJECT
-
--- "Interrupted: Name" in the interrupter's class colour, the way the game's own
--- castbar words it. oUF has already written plain "Interrupted", which stays when
--- the GUID or name comes back secret, empty or unknown.
-local function InterrupterText(guid)
-	if IsSecret(guid) or not guid or guid == "" then
-		return nil
-	end
-	local name = UnitNameFromGUID(guid)
-	if IsSecret(name) or not name or name == "" or name == UNKNOWN_NAME then
-		return nil
-	end
-	-- A pet or NPC interrupter has no class and keeps the plain text colour.
-	local _, class = UnitClassFromGUID(guid)
-	if not IsSecret(class) and class and K.ClassColors[class] then
-		name = K.ClassColorText(class, name)
-	end
-	return INTERRUPTED_BY_TEXT:format(name)
-end
-
-local function OnCastInterrupted(cast, _, _, interruptedBy)
-	OnCastFail(cast)
-	if cast.Text then
-		cast.Text:SetText(InterrupterText(interruptedBy) or INTERRUPTED_TEXT)
-	end
-end
-
-local function BuildCastbar(self)
-	if not C.Nameplate.ShowCastbar then
-		return
-	end
-	local height = C.Nameplate.CastbarHeight
-	local cast = CreateFrame("StatusBar", nil, self)
-	cast:SetStatusBarTexture(K.GetTexture(C.Unitframe and C.Unitframe.Texture or "KkthnxUI"))
-	cast:SetStatusBarColor(CAST_COLOR[1], CAST_COLOR[2], CAST_COLOR[3])
-	cast:SetHeight(height)
-	cast:SetPoint("TOPLEFT", self.Health, "BOTTOMLEFT", 0, -GAP)
-	cast:SetPoint("TOPRIGHT", self.Health, "BOTTOMRIGHT", 0, -GAP)
-	K.CreateBackground(cast, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
-	K.CreateShadow(cast)
-	cast.PostCastStart = OnCastStart
-	cast.ShouldShow = CastShouldShow
-	cast.PostCastInterruptible = OnCastInterruptible
-	cast.PostCastFail = OnCastFail
-	if C.Nameplate.InterruptName then
-		cast.timeToHold = INTERRUPT_HOLD
-		cast.PostCastInterrupted = OnCastInterrupted
-	else
-		cast.PostCastInterrupted = OnCastFail
+		-- Sizes the objective type icons, which follow the bar or the name.
+		AnchorQuest(self)
 	end
 
-	-- Square icon box to the left, matched to the castbar height.
-	local iconHolder = CreateFrame("Frame", nil, cast)
-	iconHolder:SetSize(height, height)
-	iconHolder:SetPoint("RIGHT", cast, "LEFT", -GAP, 0)
-	K.CreateBackground(iconHolder, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
-	K.CreateShadow(iconHolder)
-	local icon = iconHolder:CreateTexture(nil, "ARTWORK")
-	icon:SetPoint("TOPLEFT", 1, -1)
-	icon:SetPoint("BOTTOMRIGHT", -1, 1)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	cast.Icon = icon
-
-	-- Padlock over the bar while the cast cannot be interrupted, oUF drives its
-	-- alpha from notInterruptible.
-	local shield = cast:CreateTexture(nil, "OVERLAY")
-	shield:SetAtlas("UI-CharacterCreate-PadLock", false)
-	shield:SetSize(height * 0.9 * (63 / 76), height * 0.9)
-	shield:SetPoint("CENTER", cast, "CENTER", 0, 0)
-	shield:SetAlpha(0)
-	cast.Shield = shield
-
-	-- Spell name (left) and remaining time (right).
-	local name = self:CreateFontString(nil, "OVERLAY")
-	K.SetFont(name, C.Nameplate.NameSize - 1, K.FontOutlineStyle())
-	name:SetParent(cast)
-	name:SetPoint("LEFT", cast, "LEFT", 3, 0)
-	name:SetJustifyH("LEFT")
-	-- One line, cut with an ellipsis. A long spell name otherwise wraps and
-	-- spills out of the bar.
-	name:SetWordWrap(false)
-	cast.Text = name
-
-	local time = self:CreateFontString(nil, "OVERLAY")
-	K.SetFont(time, C.Nameplate.NameSize - 1, K.FontOutlineStyle())
-	time:SetParent(cast)
-	time:SetPoint("RIGHT", cast, "RIGHT", -3, 0)
-	time:SetJustifyH("RIGHT")
-	cast.Time = time
-	name:SetPoint("RIGHT", time, "LEFT", -4, 0)
-
-	if C.Nameplate.CastTarget then
-		local target = self:CreateFontString(nil, "OVERLAY")
-		K.SetFont(target, C.Nameplate.NameSize - 1, K.FontOutlineStyle())
-		target:SetParent(cast)
-		target:SetPoint("TOP", cast, "BOTTOM", 0, -3)
-		target:SetWordWrap(false)
-		target:SetWidth(C.Nameplate.Width)
-		cast.TargetText = target
+	if self.ClassIcon then
+		self.ClassIcon:SetSize(size + 2, size + 2)
 	end
-
-	self.Castbar = cast
-end
-
--- How many debuffs fit across the plate, and how many rows that makes. A single
--- row of the maximum ran past the right edge of the plate whenever the icons were
--- wider than the bar, so extra icons wrap upward instead.
--- With Only My Debuffs on, the debuff row gains two small groups for auras other
--- players put on the unit. Crowd control comes first so a sheep or a stun is the
--- first icon, and the shared class debuffs (Sunder Armor, curses, Faerie Fire)
--- follow your own. Each has its own cap, so the row is sized for all three.
-local CC_MAX, SHARED_MAX = 2, 3
-
--- The debuff lists are kept per class token.
-local function ClassList(lists)
-	if type(lists) == "table" then
-		return lists[K.Class] or ""
-	end
-	return lists or ""
-end
-
--- The large crowd control icon, beside the bar or centred above the name, or
--- nil when it is off or the client has no crowd control filter.
-local function CCIconMode(db)
-	if not db.ShowDebuffs then
-		return
-	end
-	local mode = db.CrowdControlIcon
-	local tokens = AuraUtil and AuraUtil.AuraFilters
-	if (mode == "Beside" or mode == "Above") and tokens and tokens.CrowdControl then
-		return mode
-	end
-end
-
--- Above the name the icon takes the spot where the debuff row starts, so the
--- rows over it move up by its height.
-local function CCIconReserve(db)
-	if CCIconMode(db) == "Above" then
-		return db.CrowdControlSize + db.AuraSpacing
-	end
-	return 0
-end
-
--- Where a debuff or buff row starts. Centred rows anchor by their middle. The
--- container sizes itself to the icons it shows, so the row stays centred as
--- debuffs come and go, with nothing measured while aura data is secret.
-local function RowPoint(self, db, y)
-	if db.DebuffAlign == "Centre" then
-		return { "BOTTOM", self.Health, "TOP", 0, y }, true
-	end
-	return { "BOTTOMLEFT", self.Health, "TOPLEFT", 0, y }, false
-end
-
-local function ExtraDebuffGroups(db)
-	if not db.OnlyMyDebuffs then
-		return false, false
-	end
-	-- The large icon already shows everyone's crowd control.
-	return db.CrowdControl == true and not CCIconMode(db), true
-end
-
-local function DebuffSlotCount(db)
-	local cc, shared = ExtraDebuffGroups(db)
-	return db.MaxAuras + (cc and CC_MAX or 0) + (shared and SHARED_MAX or 0)
-end
-
-local function DebuffGrid(db)
-	local total = DebuffSlotCount(db)
-	local step = db.AuraSize + db.AuraSpacing
-	local perRow = floor((db.Width + db.AuraSpacing) / step)
-	perRow = math.max(1, math.min(total, perRow))
-	return perRow, math.ceil(total / perRow)
-end
-
--- A spell ID list setting as the map the aura container takes, nil when empty.
-local function SpellSet(list)
-	local set
-	for id in gmatch(list or "", "%d+") do
-		set = set or {}
-		set[tonumber(id)] = true
-	end
-	return set
-end
-
--- Candidate filters per group. The Hidden Debuffs list rides every group. The
--- shared group always gets an include list, an empty one when the setting is
--- empty, because a group with no include list would admit every debuff.
-local function DebuffGroupFilters(key)
-	local db = C.Nameplate
-	local hidden = SpellSet(ClassList(db.HiddenDebuffs))
-	if key == "npshared" then
-		local include = SpellSet(ClassList(db.SharedDebuffs)) or {}
-		if hidden then
-			for id in pairs(hidden) do
-				include[id] = nil
-			end
-		end
-		return { includeSpellIDs = include }
-	end
-	return hidden and { excludeSpellIDs = hidden } or nil
-end
-
--- Every debuff container ever built, so a list edit reaches the plates already
--- on screen. Weak keys, because the plates are pooled and never freed anyway.
-local debuffContainers = setmetatable({}, { __mode = "k" })
-
--- Push the current lists to every plate. An empty table, not nil, so a cleared
--- list really clears the old filter.
-function Module:RefreshHiddenDebuffs()
-	local ccOn, sharedOn = ExtraDebuffGroups(C.Nameplate)
-	local keys = { "npdebuffs" }
-	if CCIconMode(C.Nameplate) then
-		keys[#keys + 1] = "npccicon"
-	end
-	if ccOn then
-		keys[#keys + 1] = "npcc"
-	end
-	if sharedOn then
-		keys[#keys + 1] = "npshared"
-	end
-	for _, key in ipairs(keys) do
-		local filters = DebuffGroupFilters(key) or {}
-		-- Only the crowd control icon holds npccicon, and it holds nothing else. The
-		-- client asserts on a key a container lacks, so each gets only its own.
-		local iconKey = key == "npccicon"
-		for container in pairs(debuffContainers) do
-			if container.SetAuraGroupCandidateFilters and iconKey == (container.__kkuiCCIcon == true) then
-				pcall(container.SetAuraGroupCandidateFilters, container, key, filters)
-			end
-		end
-	end
-end
-Module.RefreshSharedDebuffs = Module.RefreshHiddenDebuffs
-
--- What each class can take off an enemy, from the Forever 1.60.1.71091 spell
--- data. Dispel Magic, Purge and the Felhunter's Devour Magic remove Magic.
--- Tranquilizing Shot removes Frenzy, a dispel type with no name in the data, so
--- the aura carries no dispelName at all. Shield Slam is a Protection talent, so
--- warriors are left out.
-local REMOVABLE_BUFFS = {
-	PRIEST = "Magic",
-	SHAMAN = "Magic",
-	WARLOCK = "Magic",
-	HUNTER = "Frenzy",
-}
-
--- The filter string and candidate filters for the enemy buff row. DISPELLABLE is
--- worked out by the client itself, so it keeps working where enemy aura data is
--- secret (instanced PvP), where a candidate compare on dispelName sees nothing.
--- It admits Magic and Frenzy alike, so a hunter's row drops Magic to keep only
--- the frenzies. A client without the token falls back to matching Magic by name,
--- and hunters get no row there because Frenzy has no name to match.
-local function EnemyBuffFilters(kind)
-	local tokens = AuraUtil and AuraUtil.AuraFilters
-	local dispellable = tokens and tokens.Dispellable
-	if dispellable then
-		local filter = "HELPFUL|" .. (tokens.IncludeNameplateOnly or "INCLUDE_NAME_PLATE_ONLY") .. "|" .. dispellable
-		if kind == "Frenzy" then
-			return filter, { excludeDispelTypes = { Magic = true, Curse = true, Disease = true, Poison = true } }
-		end
-		return filter, nil
-	end
-	if kind == "Magic" then
-		return "HELPFUL", { includeDispelTypes = { Magic = true } }
-	end
-end
-
--- Height the debuff rows take, so the rows above them clear it.
-local function DebuffRowsHeight(db)
-	if not db.ShowDebuffs then
-		return 0
-	end
-	local _, rows = DebuffGrid(db)
-	return rows * (db.AuraSize + db.AuraSpacing)
-end
-
-local function BuildDebuffs(self)
-	if not C.Nameplate.ShowDebuffs then
-		return
-	end
-	local db = C.Nameplate
-	local perRow = DebuffGrid(db)
-	local tokens = AuraUtil and AuraUtil.AuraFilters
-	local filter = db.OnlyMyDebuffs and "HARMFUL|PLAYER" or "HARMFUL"
-	-- Crowd control has its own large icon, so the row leaves it out.
-	if CCIconMode(db) then
-		filter = filter .. "|!" .. tokens.CrowdControl
-	end
-	-- Slots lay out in the order given. The extra groups take only what other
-	-- players cast (!PLAYER, worked out by the client so it holds where aura data
-	-- is secret), so nothing of yours shows twice.
-	local slots = {}
-	local ccOn, sharedOn = ExtraDebuffGroups(db)
-	if ccOn and tokens and tokens.CrowdControl then
-		slots[#slots + 1] = { key = "npcc", filter = "HARMFUL|" .. tokens.CrowdControl .. "|!PLAYER", max = CC_MAX, candidateFilters = DebuffGroupFilters("npcc") }
-	end
-	slots[#slots + 1] = { key = "npdebuffs", filter = filter, max = db.MaxAuras, candidateFilters = DebuffGroupFilters("npdebuffs") }
-	if sharedOn then
-		slots[#slots + 1] = { key = "npshared", filter = "HARMFUL|!PLAYER", max = SHARED_MAX, candidateFilters = DebuffGroupFilters("npshared") }
-	end
-	-- Built on the CustomAuraContainer intrinsic (12.1 blocks reading enemy auras
-	-- from tainted code). Sits clear above the name and class-resource bar.
-	local point, centred = RowPoint(self, db, db.NameSize + 32 + CCIconReserve(db))
-	local container = K.CreateAuraContainer(self, {
-		point = point,
-		centred = centred,
-		size = db.AuraSize,
-		spacing = db.AuraSpacing,
-		perRow = perRow,
-		anchorPoint = "BOTTOMLEFT",
-		growthH = "Right",
-		growthV = "Up",
-		dispelBorder = true,
-		shadow = true,
-		slots = slots,
-	})
-	self.KKUI_Debuffs = container
-	if container then
-		debuffContainers[container] = true
-		K.TrackAuraContainer(self, container)
-	end
-end
-
--- One row of enemy buffs the player can remove, above the debuffs. The game does
--- not let an addon pick enemy buffs by spell, only by dispel type, so the row
--- asks for what this class removes. Shown on attackable units only, see
--- UpdateEnemyBuffs.
-local function BuildEnemyBuffs(self)
-	local kind = C.Nameplate.EnemyBuffs and REMOVABLE_BUFFS[K.Class]
-	local filter, candidates
-	if kind then
-		filter, candidates = EnemyBuffFilters(kind)
-	end
-	if not filter then
-		return
-	end
-	local db = C.Nameplate
-	local perRow = DebuffGrid(db)
-	local point, centred = RowPoint(self, db, db.NameSize + 32 + CCIconReserve(db) + DebuffRowsHeight(db))
-	local container = K.CreateAuraContainer(self, {
-		point = point,
-		centred = centred,
-		size = db.AuraSize,
-		spacing = db.AuraSpacing,
-		perRow = perRow,
-		anchorPoint = "BOTTOMLEFT",
-		growthH = "Right",
-		growthV = "Up",
-		dispelBorder = true,
-		shadow = true,
-		slots = { { key = "npbuffs", filter = filter, max = perRow, candidateFilters = candidates } },
-	})
-	-- KKUI_Buffs is the name the test mode looks for, so Test Plates show the row.
-	self.KKUI_Buffs = container
-	if container then
-		K.TrackAuraContainer(self, container)
-	end
-end
-
--- One large crowd control icon, from any caster, so a sheep, stun or fear is
--- seen at a glance. Beside the bar it sits off the left end, clear of the slot
--- the elite or rare icon uses. Above the name it is centred where the debuff
--- row starts, and the rows above it move up (CCIconReserve).
-local function BuildCrowdControl(self)
-	local db = C.Nameplate
-	local mode = CCIconMode(db)
-	if not mode then
-		return
-	end
-	local size = db.CrowdControlSize
-	local point
-	if mode == "Beside" then
-		local gap = db.AuraSpacing + (db.ShowClassification and db.NameSize + 7 or 0)
-		point = { "BOTTOMRIGHT", self.Health, "LEFT", -gap, -floor(size / 2) }
-	else
-		-- The container sizes itself to its icon, so a centre anchor centres it.
-		point = { "BOTTOM", self.Health, "TOP", 0, db.NameSize + 32 }
-	end
-	local key = "npccicon"
-	local container = K.CreateAuraContainer(self, {
-		point = point,
-		centred = mode == "Above",
-		size = size,
-		spacing = db.AuraSpacing,
-		perRow = 1,
-		anchorPoint = mode == "Beside" and "BOTTOMRIGHT" or "BOTTOMLEFT",
-		growthH = mode == "Beside" and "Left" or "Right",
-		growthV = "Up",
-		dispelBorder = true,
-		shadow = true,
-		slots = { { key = key, filter = "HARMFUL|" .. AuraUtil.AuraFilters.CrowdControl, max = 1, candidateFilters = DebuffGroupFilters(key) } },
-	})
-	-- KKUI_CrowdControl is the name the plate preview looks for.
-	self.KKUI_CrowdControl = container
-	if container then
-		container.__kkuiCCIcon = true
-		debuffContainers[container] = true
-		K.TrackAuraContainer(self, container)
-	end
-end
-
--- Each aura group makes Blizzard build 10 buttons up front, and a plate has up
--- to four groups, so these rows were nearly all of a new plate's cost (about
--- 60 ms of a 65 ms build, measured with /kkdebug plates). A real plate builds
--- them the first time it shows a unit that is not name-only, so a town full of
--- friendly names never pays for rows it would hide. Preview plates build them
--- at once.
-function EnsureAuraRows(self)
-	if self.__nameOnly then
-		return
-	end
-	self.__aurasPending = nil
-	BuildDebuffs(self)
-	BuildEnemyBuffs(self)
-	BuildCrowdControl(self)
-	-- The tracker only repoints containers on a unit change, so point these at
-	-- the unit the plate already shows.
-	local tracked = self.KKUIAuras
-	if tracked and tracked.ForceUpdate then
-		tracked:ForceUpdate()
-	end
-end
-
--- Private auras. Boss and encounter auras Blizzard only reveals to the affected
--- player. The oUF element hands the anchor frames to the client, which draws and
--- times them, so this only sizes and positions the row. Sits above the debuffs
--- (or the health bar when debuffs are off) and grows right from a centred row.
-local function BuildPrivateAuras(self)
-	if not C.Nameplate.PrivateAuras then
-		return
-	end
-	if not (C_UnitAuras and C_UnitAuras.AddPrivateAuraAnchor) then
-		return
-	end
-	local db = C.Nameplate
-	local size = db.PrivateAuraSize or db.AuraSize
-	local num = 3
-
-	local base = db.NameSize + 32 + CCIconReserve(db) + DebuffRowsHeight(db)
-	-- The buff row may not be built yet (see EnsureAuraRows), so ask whether
-	-- this class gets one rather than whether it exists.
-	local kind = db.EnemyBuffs and REMOVABLE_BUFFS[K.Class]
-	if kind and EnemyBuffFilters(kind) then
-		base = base + db.AuraSize + db.AuraSpacing
-	end
-
-	local frame = CreateFrame("Frame", nil, self)
-	frame:SetSize(num * size + (num - 1) * db.AuraSpacing, size)
-	frame:SetPoint("BOTTOM", self.Health, "TOP", 0, base)
-	frame.size = size
-	frame.num = num
-	frame.spacing = db.AuraSpacing
-	frame.growthX = "RIGHT"
-	frame.growthY = "UP"
-	frame.initialAnchor = "BOTTOMLEFT"
-	frame.maxCols = num
-	frame.showDispelIcon = true
-	self.PrivateAuras = frame
 end
 
 -- Target highlight overlay, classification, and quest markers. Their visibility
 -- is driven from PostUpdateHealth, here we only create them.
 local function BuildIndicators(self)
 	local db = C.Nameplate
-
-	if db.ShowClassification then
-		local icon = self.Health:CreateTexture(nil, "OVERLAY")
-		icon:SetSize(db.NameSize + 6, db.NameSize + 6)
-		-- Off the left end of the bar, mirroring the quest marker on the right.
-		-- The name is centred on a strip wider than its text, so hanging the icon
-		-- off the name left it floating well away from short names.
-		icon:SetPoint("RIGHT", self.Health, "LEFT", -1, 0)
-		icon:Hide()
-		self.Classification = icon
-	end
 
 	if db.ShowQuestIcon then
 		-- The same plain quest "!" the bags put on quest items, so a quest reads
@@ -2072,28 +1023,20 @@ local function BuildIndicators(self)
 		holder:SetFrameLevel(self.Health:GetFrameLevel() + 3)
 		holder:SetSize(1, 1)
 		holder:SetPoint("LEFT", self.Health, "RIGHT", 0, 0)
-		self.QuestHolder = holder
 
 		local quest = holder:CreateTexture(nil, "OVERLAY")
-		quest:SetSize(db.NameSize + 8, db.NameSize + 8)
-		quest:SetPoint("LEFT", self.Health, "RIGHT", 1, QUEST_RAISE)
 		quest:SetAtlas("QuestNormal")
 		quest:Hide()
 		self.QuestIcon = quest
 
-		-- Objective count beside the marker. The atlas carries side padding, so
-		-- the text tucks in toward the "!".
-		local count = holder:CreateFontString(nil, "OVERLAY")
-		K.SetFont(count, db.NameSize, K.FontOutlineStyle())
-		count:SetPoint("LEFT", quest, "RIGHT", -4, QUEST_COUNT_Y)
-		self.QuestCount = count
+		-- Objective count beside the marker, placed with it by AnchorQuest.
+		self.QuestCount = holder:CreateFontString(nil, "OVERLAY")
 	end
 
 	-- Class or role icon just left of the name, on name-only player plates.
 	-- The same height as the name text, so it adds no height to the plate.
 	if db.FriendlyNameOnly and db.FriendlyClassIcon then
 		local icon = self:CreateTexture(nil, "OVERLAY")
-		icon:SetSize(db.NameSize + 2, db.NameSize + 2)
 		icon:SetPoint("RIGHT", self.Name, "LEFT", -3, 0)
 		icon:Hide()
 		self.ClassIcon = icon
@@ -2108,6 +1051,8 @@ local function BuildIndicators(self)
 		shade:SetColor(0, 0, 0, K.GradientAlpha.wash)
 		self.NameShadow = shade
 	end
+
+	ConfigureIndicators(self, db)
 end
 
 -- ---------------------------------------------------------------------------
@@ -2151,6 +1096,36 @@ local function OnRaidMarkerUpdate(element)
 	Module.AnchorSoftIcon(element:GetParent())
 end
 
+local function OnUnitTarget(self, _, unit)
+	if unit ~= self.unit then
+		return
+	end
+	local cast = self.Castbar
+	if cast and cast.TargetText and cast:IsShown() and not cast.__failed then
+		UpdateCastTarget(cast, unit)
+	end
+	-- The off-tank colour follows who the mob is hitting.
+	if self.__repaintOnTarget and self.Health then
+		CustomHealthColor(self.Health, unit)
+	end
+end
+
+-- The events only some options need. Registering one that is already on, or
+-- dropping one that is not, does nothing.
+local function ConfigureEvents(self, db)
+	self.__repaintOnTarget = db.ThreatHealthColor or nil
+	if self.__repaintOnTarget or (self.Castbar and self.Castbar.TargetText) then
+		self:RegisterEvent("UNIT_TARGET", OnUnitTarget)
+	else
+		self:UnregisterEvent("UNIT_TARGET", OnUnitTarget)
+	end
+	if db.ThreatColor or db.ThreatHealthColor then
+		self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", OnThreatChanged)
+	else
+		self:UnregisterEvent("UNIT_THREAT_LIST_UPDATE", OnThreatChanged)
+	end
+end
+
 -- Preview plates reuse the same builders through this style, nothing else.
 function Module.Style(self, unit)
 	-- Do not size `self`: oUF anchors it to the whole nameplate. The health bar
@@ -2178,8 +1153,8 @@ function Module.Style(self, unit)
 		end
 	end
 	-- The debuff and buff rows wait for the first unit that shows them, see
-	-- EnsureAuraRows. The empty tracker list keeps the oUF element enabled so
-	-- rows built later still follow the plate's unit.
+	-- EnsureAuraRows in Auras.lua. The empty tracker list keeps the oUF element
+	-- enabled so rows built later still follow the plate's unit.
 	self.KKUIAuras = self.KKUIAuras or {}
 	if self.isNamePlate then
 		self.__aurasPending = true
@@ -2206,18 +1181,73 @@ function Module.Style(self, unit)
 	self:RegisterEvent("PLAYER_TARGET_CHANGED", OnTargetChanged, true)
 	self:RegisterEvent("UPDATE_MOUSEOVER_UNIT", OnMouseover, true)
 	self:RegisterEvent("UNIT_FACTION", OnFactionChanged)
-	self.__repaintOnTarget = C.Nameplate.ThreatHealthColor or nil
-	if self.__repaintOnTarget or (self.Castbar and self.Castbar.TargetText) then
-		self:RegisterEvent("UNIT_TARGET", OnUnitTarget)
-	end
-	if C.Nameplate.ThreatColor or C.Nameplate.ThreatHealthColor then
-		self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", OnThreatChanged)
-	end
+	ConfigureEvents(self, C.Nameplate)
 	if self.QuestIcon then
 		EnsureQuestWatcher()
 	end
 	if self.ClassIcon then
 		self:RegisterEvent("GROUP_ROSTER_UPDATE", OnRosterChanged, true)
 		self:RegisterEvent("PLAYER_ROLES_ASSIGNED", OnRosterChanged, true)
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Live options
+-- ---------------------------------------------------------------------------
+
+local function ConfigurePlate(self)
+	local db = C.Nameplate
+	ConfigureHealth(self, db)
+	ConfigureName(self, db)
+	ConfigureCastbar(self, db)
+	ConfigureIndicators(self, db)
+	ConfigureAuraRows(self)
+	ConfigurePrivateAuras(self)
+	if Module.ConfigureExtras then
+		Module.ConfigureExtras(self)
+	end
+	ConfigureEvents(self, db)
+	-- The health pass settles the colours and everything shown or hidden with it.
+	-- A pooled plate gets that when it next shows a unit.
+	if self.unit and self:IsVisible() and self.Health.ForceUpdate then
+		self.Health:ForceUpdate()
+		self:UpdateTags()
+	end
+end
+
+local APPLY_KEY = "Nameplates.Settings"
+
+local function ApplySettingsNow()
+	-- The plate size, the aura rows and the test plates cannot be changed in
+	-- combat, so the whole pass waits for it to end and stays in one piece.
+	if InCombatLockdown() then
+		K.DeferCombat(APPLY_KEY, ApplySettingsNow)
+		return
+	end
+	-- Built again from the new range the next time a plate asks for it.
+	executeCurve = nil
+	Module:ApplyDriverSettings()
+	for _, frame in next, oUF.objects do
+		-- __previewNameOnly is only set on the test plates, true or false.
+		if frame.isNamePlate or frame.__previewNameOnly ~= nil then
+			ConfigurePlate(frame)
+		end
+	end
+	if Module.RefreshTargetPower then
+		Module:RefreshTargetPower()
+	end
+	if Module.RefreshPreview then
+		Module:RefreshPreview()
+	end
+end
+
+-- Puts the current options on every plate, the pooled ones included. Plates made
+-- later read them as they are built. A slider calls this on every step of a drag,
+-- so the calls are merged into one pass.
+local APPLY_DELAY = 0.05
+
+function Module:ApplySettings()
+	if self.driver then
+		K.Coalesce(APPLY_KEY, APPLY_DELAY, ApplySettingsNow)
 	end
 end

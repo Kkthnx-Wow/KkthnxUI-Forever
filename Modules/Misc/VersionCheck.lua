@@ -102,8 +102,6 @@ local function Compare(a, b)
 	end
 	return a.tag < b.tag and -1 or 1
 end
-Module.Parse = Parse
-Module.Compare = Compare
 
 -- ---------------------------------------------------------------------------
 -- Sending

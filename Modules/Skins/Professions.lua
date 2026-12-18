@@ -92,7 +92,6 @@ local SKILL_LINES = {
 local FALLBACK = K.Colors.accent
 
 Module.Colors = COLORS
-Module.Fallback = FALLBACK
 
 -- The colour for a ProfessionInfo table: by its profession enum, else by its
 -- skill line or the parent's, else the fallback. Never by name, which is
@@ -185,7 +184,6 @@ local function AfterUpdate(bar, info)
 	fill:SetValue(ratio)
 	Paint(fill, Module.ColorFor(info))
 end
-Module.AfterUpdate = AfterUpdate
 
 local hooked = {}
 local function HookBar(bar)
@@ -196,7 +194,6 @@ local function HookBar(bar)
 	Style(bar)
 	hooksecurefunc(bar, "Update", AfterUpdate)
 end
-Module.HookBar = HookBar
 
 local BOOK_SLOTS = { "PrimaryProfession1", "PrimaryProfession2", "SecondaryProfession1", "SecondaryProfession2", "SecondaryProfession3" }
 

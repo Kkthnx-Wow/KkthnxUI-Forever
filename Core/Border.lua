@@ -37,7 +37,6 @@ end
 --                        soft halo, drawn ADD over the border on hover
 --   ButtonHighlight.tga  single squares laid over a square button's icon as
 --   ButtonPushed.tga     its own highlight and pushed textures
---   ButtonChecked.tga    no longer drawn, see LightWhenChecked
 --
 -- gold is Forever's own window trim (about RGB 130, 96, 52 in game) divided
 -- by how bright that style's band reads on average, so the tinted band lands

@@ -16,32 +16,12 @@ local Module = K:GetModule("QoL")
 
 local floor = math.floor
 local format = string.format
-local GetInventoryItemDurability = GetInventoryItemDurability
-
--- Slots that can wear. Head through ranged, minus shirt (4) and tabard (19).
-local LAST_SLOT = 18
-local SKIP = { [4] = true }
 
 local alert
 
-local function WorstPercent()
-	local worst
-	for slot = 1, LAST_SLOT do
-		if not SKIP[slot] then
-			local current, maximum = GetInventoryItemDurability(slot)
-			if current and maximum and maximum > 0 then
-				local percent = current / maximum * 100
-				if not worst or percent < worst then
-					worst = percent
-				end
-			end
-		end
-	end
-	return worst
-end
-
 local function Check()
-	local worst = WorstPercent()
+	local lowest = K.LowestDurability()
+	local worst = lowest and lowest * 100
 	if worst and worst < (C.QoL.DurabilityThreshold or 25) then
 		alert:Pulse(format(L["Low Durability (%d%%)"], floor(worst)), 1, 0.27, 0.27)
 	else

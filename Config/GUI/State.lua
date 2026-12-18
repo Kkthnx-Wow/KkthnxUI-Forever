@@ -387,6 +387,17 @@ function GUI.IsModified(control)
 	return not Same(GUI.GetValue(control.path), default)
 end
 
+-- How many settings on one page differ from their defaults, flyouts included.
+function GUI.CountChanged(category)
+	local count = 0
+	for _, entry in ipairs(GUI.IndexFor(category)) do
+		if GUI.IsModified(entry.control) then
+			count = count + 1
+		end
+	end
+	return count
+end
+
 -- Every setting that differs from its default, for the Changed view.
 function GUI.ChangedEntries()
 	local list = {}

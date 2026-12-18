@@ -148,7 +148,6 @@ local AD_EVENTS = {
 -- sub" is shown. Either of them with one sales word, or a disguised address, is
 -- enough.
 local AD_THRESHOLD = 5
-Module.AD_THRESHOLD = AD_THRESHOLD
 
 local function Set(list)
 	local set = {}

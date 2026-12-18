@@ -27,13 +27,28 @@ end
 -- Since 12.1.5 the minimap carries its own player coordinates readout, off until
 -- the player turns it on in the game settings. Ours replaces it, so it is taken
 -- off the map rather than printing the same numbers twice. It is only hidden, not
--- reparented or changed, so turning ours off and reloading brings it back.
-local function HideStockCoords()
+-- reparented or changed, so turning ours off brings it back.
+local function ShowStockCoords(shown)
 	local container = _G.MinimapCluster and _G.MinimapCluster.MinimapContainer
 	local stock = container and container.PlayerCoords
 	if stock then
-		stock:Hide()
+		stock:SetShown(shown)
 	end
+end
+
+-- Under the performance readout when it is on, which sits right below the map,
+-- its strip ending where this one starts. Without it, right below the map.
+-- Both strips are 2 above and below their text as it really draws, so the
+-- performance one is measured here with this string before it takes its own.
+local function SizeCoords(coords)
+	local top = -6
+	if C.Minimap.ShowPerformance then
+		K.SetFont(coords, C.Minimap.PerformanceFontSize or 13, K.FontOutlineStyle())
+		top = -(4 + K.DrawnFontSize(coords) + 4 + 2)
+	end
+	K.SetFont(coords, C.Minimap.LocationFontSize or 12, K.FontOutlineStyle())
+	coords:ClearAllPoints()
+	coords:SetPoint("TOP", Minimap, "BOTTOM", 0, top)
 end
 
 function Module:CreateCoords()
@@ -41,21 +56,10 @@ function Module:CreateCoords()
 		return
 	end
 
-	HideStockCoords()
+	ShowStockCoords(false)
 
 	local coords = Minimap:CreateFontString(nil, "OVERLAY")
-	K.SetFont(coords, C.Minimap.LocationFontSize or 12, K.FontOutlineStyle())
-	-- Under the performance readout when it is on, which sits right below the map,
-	-- its strip ending where this one starts. Without it, right below the map.
-	-- Both strips are 2 above and below their text as it really draws, so the
-	-- performance one is measured here with this string before it takes its own.
-	local top = -6
-	if C.Minimap.ShowPerformance then
-		K.SetFont(coords, C.Minimap.PerformanceFontSize or 13, K.FontOutlineStyle())
-		top = -(4 + K.DrawnFontSize(coords) + 4 + 2)
-		K.SetFont(coords, C.Minimap.LocationFontSize or 12, K.FontOutlineStyle())
-	end
-	coords:SetPoint("TOP", Minimap, "BOTTOM", 0, top)
+	SizeCoords(coords)
 	coords:SetTextColor(K.Colors.gold[1], K.Colors.gold[2], K.Colors.gold[3])
 	coords:SetDrawLayer("OVERLAY", 7)
 	self.coords = coords
@@ -86,5 +90,27 @@ function Module:CreateCoords()
 		coords.Shade:SetShown(x ~= nil)
 	end
 	Refresh()
+	coords.Driver, coords.Refresh = driver, Refresh
 	K.NewTicker(driver, 0.5, Refresh)
+end
+
+-- Text size, place and on or off from the options. Built the first time it is
+-- switched on. The ticker rests while its driver is hidden.
+function Module:ApplyCoords()
+	local coords = self.coords
+	if not coords then
+		self:CreateCoords()
+		return
+	end
+	local shown = C.Minimap.ShowCoords and true or false
+	SizeCoords(coords)
+	coords.Shade.Holder:SetHeight(K.DrawnFontSize(coords) + 4)
+	coords:SetShown(shown)
+	coords.Driver:SetShown(shown)
+	ShowStockCoords(not shown)
+	if shown then
+		coords.Refresh()
+	else
+		coords.Shade:Hide()
+	end
 end

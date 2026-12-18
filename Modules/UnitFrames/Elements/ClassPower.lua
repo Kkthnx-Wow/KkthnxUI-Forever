@@ -91,7 +91,6 @@ local function CreateSegmented(self, total)
 	holder.count = total
 	holder:SetScript("OnSizeChanged", OnHolderResize)
 
-	self.ClassPowerHolder = holder
 	return holder, bars
 end
 

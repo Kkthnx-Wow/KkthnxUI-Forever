@@ -62,7 +62,6 @@ local QUALITY_WORDS = {
 	artifact = 6,
 	heirloom = 7,
 }
-Search.QualityWords = QUALITY_WORDS
 
 -- Comparison fields and the spellings each one answers to.
 local FIELDS = {
@@ -122,7 +121,6 @@ local SLOT_WORDS = {
 	INVTYPE_QUIVER = { "bag", "quiver" },
 	INVTYPE_AMMO = { "ammo" },
 }
-Search.SlotWords = SLOT_WORDS
 
 -- Several spellings of one keyword. The facts carry the canonical word only.
 local KEYWORD_ALIASES = {
@@ -270,7 +268,6 @@ local function TermMatches(term, facts)
 	end
 	return hit
 end
-Search.TermMatches = TermMatches
 
 function Search.Match(query, facts)
 	if not query then

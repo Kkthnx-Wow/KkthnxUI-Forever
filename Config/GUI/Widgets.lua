@@ -15,6 +15,8 @@ local type = type
 local pairs = pairs
 local ipairs = ipairs
 local tostring = tostring
+local tremove = table.remove
+local GetTime = GetTime
 
 -- Shared theme accent, pulled from the palette so a palette change flows through
 -- every widget instead of leaving stray hardcoded colours behind.
@@ -168,7 +170,7 @@ local CopyDefault = K.DeepCopy
 
 -- Render a value the way it reads in a tooltip. Colours are a table of three
 -- numbers, everything else is a plain scalar.
-local function DescribeValue(control, value)
+function GUI.DescribeValue(control, value)
 	if value == nil then
 		return nil
 	end
@@ -348,7 +350,7 @@ function GUI.AttachTooltip(frame, control, refresh)
 			GameTooltip:AddLine(managing and format(L["Turn off %s to change this."], managing) or L["Another setting is managing this one."], 1, 0.5, 0.25, true)
 		end
 		if resettable then
-			local shown = DescribeValue(control, GUI.GetDefault(control.path))
+			local shown = GUI.DescribeValue(control, GUI.GetDefault(control.path))
 			GameTooltip:AddLine(" ")
 			if shown then
 				GameTooltip:AddLine(format(L["Right click to reset to default (%s)"], shown), 0.6, 0.8, 1, true)
@@ -395,6 +397,94 @@ function GUI.AttachTooltip(frame, control, refresh)
 	end
 end
 
+-- ---------------------------------------------------------------------------
+-- Undo
+-- ---------------------------------------------------------------------------
+
+-- What the last changes replaced, newest last. Each step is a list of
+-- { control, value }, so a page reset goes back in one press. Kept for the
+-- session only and bounded, since a step can hold copies of colours and lists.
+local UNDO_MAX = 30
+-- Changes to one control this close together are one step: a slider drag or a
+-- colour picked in the wheel applies on every move.
+local UNDO_MERGE = 1
+local undoSteps = {}
+local lastControl, lastTime
+local stepSerial = 0
+
+local function Snapshot(control)
+	local value = GUI.GetValue(control.path)
+	return { control = control, value = type(value) == "table" and K.DeepCopy(value) or value }
+end
+
+local function PushUndo(step)
+	undoSteps[#undoSteps + 1] = step
+	if #undoSteps > UNDO_MAX then
+		tremove(undoSteps, 1)
+	end
+end
+
+local function RecordUndo(control)
+	local now = GetTime()
+	if control == lastControl and now - lastTime < UNDO_MERGE then
+		lastTime = now
+		return
+	end
+	lastControl, lastTime = control, now
+	local step = { Snapshot(control) }
+	stepSerial = stepSerial + 1
+	step.serial = stepSerial
+	PushUndo(step)
+end
+
+-- The colour picker can be cancelled. BeginEdit starts a fresh step and returns
+-- a marker, CancelEdit drops the steps made since.
+function GUI.BeginEdit()
+	lastControl = nil
+	return stepSerial
+end
+
+function GUI.CancelEdit(control, since)
+	local step = undoSteps[#undoSteps]
+	while step and step.serial and step.serial > since and step[1].control == control do
+		tremove(undoSteps)
+		step = undoSteps[#undoSteps]
+	end
+	lastControl = nil
+end
+
+-- The label of the setting the next undo puts back, and how many settings that
+-- step holds. Nil when there is nothing to undo.
+function GUI.NextUndo()
+	local step = undoSteps[#undoSteps]
+	if step then
+		return step[1].control.label, #step
+	end
+end
+
+function GUI.Undo()
+	local step = tremove(undoSteps)
+	if not step then
+		return
+	end
+	lastControl = nil
+	for _, entry in ipairs(step) do
+		local control = entry.control
+		K:SetConfig(control.path, entry.value)
+		local refresh = GUI.refreshers[control]
+		if refresh then
+			refresh(entry.value)
+		end
+		if control.apply then
+			control.apply(GUI.GetValue(control.path))
+		end
+		GUI.FlagReload(control)
+	end
+	GUI.RefreshDependencies()
+	GUI.RefreshModified()
+	return step[1].control
+end
+
 -- Put every setting in one category back to what it ships with. Right-click
 -- already resets a single control, but a page like Unitframes holds dozens and
 -- clicking through them one at a time is not a fix, it is a chore.
@@ -402,7 +492,7 @@ end
 -- Flyout pages are reached through searchControls, the same list the category
 -- search reads, so a reset covers the per-bar and per-unit settings that live
 -- one level down rather than stopping at the button that opens them.
-local function ResetControls(controls, count)
+local function ResetControls(controls, count, step)
 	for _, control in ipairs(controls or {}) do
 		if control.path then
 			local default = GUI.GetDefault(control.path)
@@ -410,6 +500,7 @@ local function ResetControls(controls, count)
 			-- reports nothing and flags no reload.
 			if default ~= nil and not GUI.SameValue(GUI.GetValue(control.path), default) then
 				GUI.RememberLoaded(control)
+				step[#step + 1] = Snapshot(control)
 				K:SetConfig(control.path, CopyDefault(default))
 				local refresh = GUI.refreshers[control]
 				if refresh then
@@ -424,7 +515,7 @@ local function ResetControls(controls, count)
 				count = count + 1
 			end
 		end
-		count = ResetControls(control.searchControls, count)
+		count = ResetControls(control.searchControls, count, step)
 	end
 	return count
 end
@@ -433,8 +524,11 @@ function GUI.ResetCategory(category)
 	if not category then
 		return 0
 	end
-	local count = ResetControls(category.controls, 0)
+	local step = {}
+	local count = ResetControls(category.controls, 0, step)
 	if count > 0 then
+		lastControl = nil
+		PushUndo(step)
 		-- Widgets that can redraw themselves already did. Settings that apply
 		-- through a reload still need one to land, so say so.
 		GUI.RefreshDependencies()
@@ -445,8 +539,12 @@ end
 
 -- Apply a changed value. Persist it, run any live callback, flag reload need,
 -- then refresh any controls whose enabled state depends on other settings.
-function GUI.ApplyChange(control, value)
+-- A value that is already set leaves nothing to undo.
+function GUI.ApplyChange(control, value, noUndo)
 	GUI.RememberLoaded(control)
+	if not noUndo and not GUI.SameValue(GUI.GetValue(control.path), value) then
+		RecordUndo(control)
+	end
 	K:SetConfig(control.path, value)
 	if control.apply then
 		control.apply(value)
@@ -1216,6 +1314,16 @@ end
 -- Colour picker
 -- ---------------------------------------------------------------------------
 
+-- Whether two colours are the same to the picker, which works in 255 steps.
+local function SameColor(a, b)
+	for i = 1, 4 do
+		if math.abs((a[i] or 1) - (b[i] or 1)) > 1 / 255 then
+			return false
+		end
+	end
+	return true
+end
+
 function GUI.CreateColor(parent, control)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(260, 26)
@@ -1261,6 +1369,7 @@ function GUI.CreateColor(parent, control)
 		-- The picker calls both callbacks on every move, so a value already
 		-- applied is skipped.
 		local last
+		local opened = GUI.BeginEdit()
 		local function apply()
 			local r, g, b = ColorPickerFrame:GetColorRGB()
 			local value
@@ -1270,7 +1379,8 @@ function GUI.CreateColor(parent, control)
 			else
 				value = { r, g, b }
 			end
-			if last and GUI.SameValue(value, last) then
+			-- Opening the picker reports the starting colour, a little rounded.
+			if last and GUI.SameValue(value, last) or not last and SameColor(value, c) then
 				return
 			end
 			last = value
@@ -1285,7 +1395,8 @@ function GUI.CreateColor(parent, control)
 				if not last then
 					return
 				end
-				GUI.ApplyChange(control, c)
+				GUI.CancelEdit(control, opened)
+				GUI.ApplyChange(control, c, true)
 				Refresh()
 			end,
 		}

@@ -9,7 +9,8 @@
 		moves with a mover, and closes itself the way the default window does.
 
 		Only the manual list is replaced. Group loot rolls (need, greed, pass) stay
-		on the game's own roll frames.
+		on the game's own roll frames. With master loot on, the stock window is used:
+		its assign menu reads the slot from that window and nowhere else.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -27,12 +28,14 @@ local GameTooltip = GameTooltip
 local GetCursorPosition = GetCursorPosition
 local UIParent = UIParent
 
+local C_PartyInfo = C_PartyInfo
 local CloseLoot = CloseLoot
 local GetNumLootItems = GetNumLootItems
 local GetLootSlotInfo = GetLootSlotInfo
 local GetLootSlotLink = GetLootSlotLink
 local LootSlot = LootSlot
 local IsFishingLoot = IsFishingLoot
+local IsInGroup = IsInGroup
 local IsModifiedClick = IsModifiedClick
 local HandleModifiedItemClick = HandleModifiedItemClick
 local UnitExists = UnitExists
@@ -109,10 +112,14 @@ end
 -- Rows
 -- ---------------------------------------------------------------------------
 
-local function CreateSlot(id)
+local function SizeSlot(slot)
 	local size = C.Loot.IconSize
-	local slot = CreateFrame("Button", "KKUI_LootSlot" .. id, frame)
 	slot:SetHeight(size)
+	slot.iconFrame:SetSize(size, size)
+end
+
+local function CreateSlot(id)
+	local slot = CreateFrame("Button", "KKUI_LootSlot" .. id, frame)
 	slot:SetPoint("LEFT", 6, 0)
 	slot:SetPoint("RIGHT", -6, 0)
 	slot:SetID(id)
@@ -131,10 +138,10 @@ local function CreateSlot(id)
 
 	-- Icon on the left, with our quality border.
 	local iconFrame = CreateFrame("Frame", nil, slot)
-	iconFrame:SetSize(size, size)
 	iconFrame:SetPoint("LEFT")
 	K.CreateBorder(iconFrame)
 	slot.iconFrame = iconFrame
+	SizeSlot(slot)
 
 	local icon = iconFrame:CreateTexture(nil, "ARTWORK")
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -291,6 +298,28 @@ function Populate()
 	end
 end
 
+-- The window sizes itself each time it fills, so only the rows made so far, the
+-- mover and a window that is up right now need a hand.
+local function ApplyNow()
+	for _, slot in next, frame.slots do
+		SizeSlot(slot)
+	end
+	if frame.KKUI_Mover then
+		frame.KKUI_Mover:SetSize(C.Loot.Width, C.Loot.IconSize + 8)
+	end
+	if frame:IsShown() then
+		Populate()
+	end
+end
+
+-- Called by the options after a change. A slider calls this on every step, so
+-- a burst is applied once a frame.
+function Module:ApplySettings()
+	if frame then
+		K.Coalesce("Loot.Settings", 0, ApplyNow)
+	end
+end
+
 -- True while the game still has something in the pile to take.
 local function HasLootLeft()
 	for i = 1, GetNumLootItems() do
@@ -306,16 +335,21 @@ end
 -- window waits a moment so it never flashes up for loot that is already on its
 -- way, and only opens if something is left, such as when the bags are full.
 local FAST_LOOT_WAIT = 0.25
+-- True while the stock window has the loot, as it does under master loot.
+local stockWindow = false
 local lootOpen = false
 local openCount = 0
 
 function Module:LOOT_OPENED(_, autoLoot)
+	if stockWindow then
+		return
+	end
 	lootOpen = true
 	openCount = openCount + 1
 	if autoLoot and C.QoL.FastLoot then
 		local this = openCount
 		C_Timer_After(FAST_LOOT_WAIT, function()
-			if this == openCount and lootOpen and HasLootLeft() then
+			if this == openCount and lootOpen and not stockWindow and HasLootLeft() then
 				ShowLoot(autoLoot)
 			end
 		end)
@@ -351,6 +385,38 @@ function Module:LOOT_CLOSED()
 		slot:Hide()
 	end
 end
+
+-- Hands the loot events to the stock window under master loot, and takes them
+-- back after. It registers its slot events itself each time it opens.
+local function UpdateOwner()
+	local stock = _G.LootFrame
+	if not stock then
+		return
+	end
+	local grouped = IsInGroup()
+	local method = grouped and C_PartyInfo and C_PartyInfo.GetLootMethod and C_PartyInfo.GetLootMethod()
+	local master = method and Enum.LootMethod and method == Enum.LootMethod.Masterlooter
+	-- A corpse may keep the loot method it died under, so once a group has used
+	-- master loot the stock window stays until you leave that group.
+	local wanted = master or (stockWindow and grouped) or false
+	if wanted == stockWindow then
+		return
+	end
+	if wanted then
+		stockWindow = true
+		stock:RegisterEvent("LOOT_OPENED")
+		stock:RegisterEvent("LOOT_CLOSED")
+		-- An item clicked in ours would open the assign menu on the wrong slot.
+		-- Closing it ends the loot, and the corpse opens again in the stock one.
+		frame:Hide()
+	elseif not stock:IsShown() then
+		-- Still up, it closes the loot as it fades, so this waits for its hide.
+		stockWindow = false
+		stock:UnregisterEvent("LOOT_OPENED")
+		stock:UnregisterEvent("LOOT_CLOSED")
+	end
+end
+Module.UpdateLootOwner = UpdateOwner
 
 -- ---------------------------------------------------------------------------
 -- Enable
@@ -398,6 +464,12 @@ function Module:OnEnable()
 	self:RegisterEvent("LOOT_SLOT_CLEARED")
 	self:RegisterEvent("LOOT_SLOT_CHANGED")
 	self:RegisterEvent("LOOT_CLOSED")
+	self:RegisterEvent("PARTY_LOOT_METHOD_CHANGED", UpdateOwner)
+	if _G.EventRegistry then
+		_G.EventRegistry:RegisterCallback("LootFrame.Hide", UpdateOwner, self)
+	end
+	self:RegisterEvent("GROUP_ROSTER_UPDATE", UpdateOwner)
+	self:RegisterEvent("PLAYER_ENTERING_WORLD", UpdateOwner)
 
 	tinsert(_G.UISpecialFrames, "KKUI_LootFrame")
 end

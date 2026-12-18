@@ -61,6 +61,9 @@ local driver, marker, label
 local navFrame
 local lastDistance, speed, shownDistance
 local tickElapsed = 0
+-- The frame the marker is pinned to while its target is on screen. The anchor
+-- follows by itself, so it is only set again after the marker has been clamped.
+local pinnedTo
 
 local function FormatTime(seconds)
 	seconds = floor(seconds + 0.5)
@@ -110,12 +113,17 @@ local function PlaceMarker()
 		return false
 	end
 	local clamped = C_Navigation.WasClampedToScreen()
-	marker:ClearAllPoints()
 	if not clamped then
-		marker:SetPoint("CENTER", navFrame, "CENTER")
-		marker.Arrow:Hide()
+		if pinnedTo ~= navFrame then
+			pinnedTo = navFrame
+			marker:ClearAllPoints()
+			marker:SetPoint("CENTER", navFrame, "CENTER")
+			marker.Arrow:Hide()
+		end
 		return false
 	end
+	pinnedTo = nil
+	marker:ClearAllPoints()
 	-- Into UIParent space, measured from the screen centre.
 	local ratio = navFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	local centerX, centerY = UIParent:GetCenter()

@@ -62,7 +62,6 @@ P.gold = P.highlight
 P.silver = P.secondary
 P.voidDark = P.bg
 P.borderSubtle = P.line
-P.borderFocus = { 0.259, 0.329, 0.439 } -- #425470, a line that has focus
 P.crimson = P.negative
 P.jade = P.positive
 P.ember = P.warning

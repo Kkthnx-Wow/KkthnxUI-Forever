@@ -34,7 +34,6 @@ local format = string.format
 local ipairs = ipairs
 local tinsert = table.insert
 local tremove = table.remove
-local setmetatable = setmetatable
 local type = type
 
 local CreateFrame = CreateFrame

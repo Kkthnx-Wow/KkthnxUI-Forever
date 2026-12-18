@@ -38,7 +38,7 @@ function Module:UpdateLocation()
 
 	-- Hide the strip where there is no zone name to sit on.
 	if self.locationShade then
-		self.locationShade:SetShown(zone ~= "")
+		self.locationShade:SetShown(zone ~= "" and text:IsShown())
 	end
 end
 
@@ -67,5 +67,19 @@ function Module:CreateLocation()
 	self:RegisterEvent("ZONE_CHANGED_INDOORS", "UpdateLocation")
 	self:RegisterEvent("ZONE_CHANGED_NEW_AREA", "UpdateLocation")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", "UpdateLocation")
+	self:UpdateLocation()
+end
+
+-- Text size, width and on or off from the options. Built the first time it is
+-- switched on.
+function Module:ApplyLocation()
+	local loc = self.location
+	if not loc then
+		self:CreateLocation()
+		return
+	end
+	K.SetFont(loc, C.Minimap.LocationFontSize or 12, K.FontOutlineStyle())
+	loc:SetWidth(Minimap:GetWidth() - 8)
+	loc:SetShown(C.Minimap.ShowLocation and true or false)
 	self:UpdateLocation()
 end

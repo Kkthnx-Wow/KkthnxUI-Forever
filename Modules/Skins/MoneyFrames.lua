@@ -88,7 +88,6 @@ local function Restyle(frameOrName)
 		SetCoin(frame[key], coin)
 	end
 end
-Module.Restyle = Restyle
 
 -- Swaps a texture that shows one of Blizzard's coins.
 local function SwapTexture(region)
@@ -113,7 +112,6 @@ local function SwapAll(frame)
 		SwapAll(child)
 	end
 end
-Module.SwapAll = SwapAll
 
 -- After a line went into a tooltip. The line is read back rather than built
 -- again, so whatever else is on it stays.

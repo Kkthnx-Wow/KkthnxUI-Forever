@@ -803,7 +803,6 @@ function Module:BuildRaidGroups(layout, width, height, suffix)
 		-- Config mode shows the group's full five as phantom frames.
 		header.__testStart = -4
 		header.__precreate = 5
-		header.__raidGroup = g
 		headers[g] = header
 	end
 

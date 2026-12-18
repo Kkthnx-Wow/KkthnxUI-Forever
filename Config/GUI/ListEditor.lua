@@ -638,6 +638,7 @@ local function BuildPage(parent, control, onChanged)
 	-- built, so it redraws whenever it opens.
 	parent:GetParent():GetParent():HookScript("OnShow", Refresh)
 	Refresh()
+	return Refresh
 end
 
 -- ---------------------------------------------------------------------------
@@ -728,15 +729,15 @@ function GUI.CreateListButton(parent, control)
 		end
 	end)
 
-	-- The flyout this row opens, once it has been opened.
-	local flyout
+	-- The flyout this row opens, once it has been opened, and its redraw.
+	local flyout, redraw
 	row:SetScript("OnClick", function(_, button)
 		-- Right click is the reset, hooked on by AttachTooltip below.
 		if button ~= "LeftButton" then
 			return
 		end
 		local extra = GUI.CreateExtraGUI(control.name, control.label, function(child)
-			BuildPage(child, control, UpdateText)
+			redraw = BuildPage(child, control, UpdateText)
 		end)
 		flyout = extra
 		if extra:IsShown() then
@@ -748,7 +749,13 @@ function GUI.CreateListButton(parent, control)
 	end)
 	row:SetScript("OnShow", UpdateText)
 
-	GUI.AttachTooltip(row, control, UpdateText)
+	-- A reset or an undo also redraws the list while it is open.
+	GUI.AttachTooltip(row, control, function()
+		UpdateText()
+		if redraw and flyout and flyout:IsShown() then
+			redraw()
+		end
+	end)
 	-- Greys out with the setting it needs, and still shows its tooltip while
 	-- disabled so the player can read which setting that is.
 	row:SetMotionScriptsWhileDisabled(true)
@@ -772,6 +779,3 @@ function GUI.CreateListButton(parent, control)
 end
 
 GUI.Builders.list = GUI.CreateListButton
-
--- Exposed for the offline test only.
-GUI.ListParse, GUI.ListJoin = Parse, Join

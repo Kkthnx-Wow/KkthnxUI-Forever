@@ -28,6 +28,7 @@ env.ERR_PARTY_LFG_BOOT_NOT_ELIGIBLE_S = "%s is not eligible to be kicked (yet)."
 
 -- Gear wear: slot -> { current, maximum }.
 local wear = {}
+env.INVSLOT_FIRST_EQUIPPED, env.INVSLOT_LAST_EQUIPPED = 1, 19
 env.GetInventoryItemDurability = function(slot)
 	local w = wear[slot]
 	if w then

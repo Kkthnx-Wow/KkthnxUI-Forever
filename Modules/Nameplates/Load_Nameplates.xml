@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-	<!-- Core.lua first: it creates the module the style attaches to. -->
+	<!-- Core.lua first: it creates the module the style attaches to. Quest, Castbar
+	     and Auras next: Style.lua takes their functions as it loads. -->
 	<Script file="Core.lua" />
+	<Script file="Quest.lua" />
+	<Script file="Castbar.lua" />
+	<Script file="Auras.lua" />
 	<Script file="Style.lua" />
 	<Script file="Extras.lua" />
 	<Script file="TargetPower.lua" />

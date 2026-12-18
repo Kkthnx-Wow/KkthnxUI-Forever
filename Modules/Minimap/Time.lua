@@ -162,5 +162,24 @@ function Module:CreateClock()
 		end
 	end
 	Refresh()
+	clock.Refresh = Refresh
 	K.NewTicker(clock, 1, Refresh)
+end
+
+-- Text size and on or off from the options. Built the first time it is switched
+-- on. The ticker rests while the clock is hidden.
+function Module:ApplyClock()
+	local clock = self.clock
+	if not clock then
+		self:CreateClock()
+		return
+	end
+	local text, shown = clock.Text, C.Minimap.ShowClock and true or false
+	K.SetFont(text, C.Minimap.ClockFontSize or 12, K.FontOutlineStyle())
+	clock.Shade.Holder:SetHeight(K.DrawnFontSize(text) + 4)
+	clock.Shade:SetShown(shown)
+	clock:SetShown(shown)
+	if shown then
+		clock.Refresh()
+	end
 end

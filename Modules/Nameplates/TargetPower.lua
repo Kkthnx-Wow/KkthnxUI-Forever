@@ -162,6 +162,16 @@ local function Reanchor(force, leaving)
 	end
 end
 
+-- The bar width may have changed, so the segments are laid out again.
+function Module:RefreshTargetPower()
+	if not holder then
+		return
+	end
+	holder.count = nil
+	holder:SetWidth(C.Nameplate.Width)
+	Update()
+end
+
 function Module:SetupTargetPower()
 	if not powerType or not C.Nameplate.TargetPower then
 		return

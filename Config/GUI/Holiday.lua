@@ -283,7 +283,6 @@ local function BuildSnowman(window, level)
 	body:SetScript("OnClick", function()
 		GUI.StartBlizzard()
 	end)
-	snowman.body = body
 	return snowman
 end
 

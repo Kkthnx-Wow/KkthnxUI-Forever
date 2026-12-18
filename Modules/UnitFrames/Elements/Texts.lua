@@ -110,8 +110,6 @@ function Module.GradientLabel(self, anchor, size, yOffset)
 	text.BG = holder
 	-- Kept so a castbar laid over the strip can fade it out while it runs.
 	text.Shade = shade
-	-- Where the strip's top ends up above the anchor.
-	holder.__kkuiLift = bottom + height
 
 	return text
 end
@@ -377,6 +375,5 @@ function Build.PowerText(self, size)
 
 	self.Power.__kkuiText = text
 	self.Power.PostUpdate = UpdatePowerText
-	self.PowerValue = text
 	return text
 end

@@ -399,6 +399,7 @@ function Module:CreatePerformance()
 	-- and the zone name sit on theirs, so every readout around the map lines up.
 	text:SetPoint("TOP", perf, "TOP", 0, -2)
 	perf.Text = text
+	self.performance = perf
 
 	-- The shared strip, spanning the whole readout like the zone name, the clock
 	-- and the coordinates do.
@@ -448,4 +449,21 @@ function Module:CreatePerformance()
 	end
 	Refresh()
 	K.NewTicker(perf, UPDATE_INTERVAL, Refresh)
+end
+
+-- Text size, width and on or off from the options. Built the first time it is
+-- switched on. The ticker rests while the readout is hidden.
+function Module:ApplyPerformance()
+	local perf = self.performance
+	if not perf then
+		self:CreatePerformance()
+		return
+	end
+	K.SetFont(perf.Text, C.Minimap.PerformanceFontSize or 13, K.FontOutlineStyle())
+	local width, height = C.Minimap.Size or 200, K.DrawnFontSize(perf.Text) + 4
+	perf:SetSize(width, height)
+	if perf.KKUI_Mover then
+		perf.KKUI_Mover:SetSize(width, height)
+	end
+	perf:SetShown(C.Minimap.ShowPerformance and true or false)
 end

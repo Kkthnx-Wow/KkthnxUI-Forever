@@ -14,7 +14,6 @@
 	<Script file="InfoPanel.lua" />
 	<Script file="MicroInfo.lua" />
 	<Script file="GoldLedger.lua" />
-	<Script file="ButtonPreview.lua" />
 	<Script file="CursorTrail.lua" />
 	<Script file="GCDBar.lua" />
 	<Script file="SwingTimer.lua" />

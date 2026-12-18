@@ -259,7 +259,6 @@ local function ShortenLines(tt)
 		end
 	end
 end
-Module.ShortenEquipLines = ShortenLines
 
 function Module:SetupItemStats()
 	local locale = K.GameLocale or (GetLocale and GetLocale())

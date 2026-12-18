@@ -46,7 +46,7 @@ def main():
 	save("Border.tga", np.where(away == 0, 255, 0), np.where(away <= 1, 255, 0))
 	# The same line with a short halo, drawn over the border on hover.
 	save("Highlight.tga", np.full_like(away, 255), np.choose(np.minimum(away, 3), (200, 75, 20, 0)))
-	for name in ("ButtonHighlight.tga", "ButtonPushed.tga", "ButtonChecked.tga"):
+	for name in ("ButtonHighlight.tga", "ButtonPushed.tga"):
 		copy(BORDER / "KkthnxUI" / name, BORDER / "ShestakUI" / name)
 
 

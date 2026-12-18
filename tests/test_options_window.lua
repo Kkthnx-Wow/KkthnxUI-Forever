@@ -1,0 +1,158 @@
+-- The options window as a whole: every page has a place in the list and an
+-- icon, the window builds and opens on the last page, undo puts changes back,
+-- and /kk words open a page or a search.
+
+local env = sandbox.env
+sandbox:loadCore()
+local C = sandbox:setupConfig({})
+local K = env.KkthnxUI[1]
+env.KkthnxUIDB = env.KkthnxUIDB or {}
+-- Read by the undo merge, so it is in place before the files keep a copy.
+local now = 100
+env.GetTime = function()
+	return now
+end
+for _, file in ipairs({ "Widgets", "ListEditor", "Schema", "State", "Window" }) do
+	sandbox:load("Config/GUI/" .. file .. ".lua")
+end
+local GUI = K.GUI
+
+local function Read(path)
+	local f = assert(getfenv(0).io.open(path, "rb"))
+	local s = f:read("*a")
+	f:close()
+	return s
+end
+local source = Read("Config/GUI/Window.lua"):gsub("\r\n", "\n")
+local groups = source:match("local TOP_PAGES.-\nlocal GUI = ")
+
+local byName = {}
+for _, page in ipairs(GUI.schema) do
+	check(not byName[page.name], "page " .. page.name .. " is listed once")
+	byName[page.name] = page
+	check(groups:find('"' .. page.name .. '"', 1, true), "page " .. page.name .. " sits in a named group")
+	check(GUI.CATEGORY_ICON[page.name], "page " .. page.name .. " has an icon")
+	if page.enable then
+		check(type(GUI.GetDefault(page.enable)) == "boolean", "page " .. page.name .. "'s main switch is a real on or off setting")
+	end
+end
+for name in groups:gmatch('"(%w+)"') do
+	check(byName[name] or name:find("^%u%l+$") and groups:find('L["' .. name .. '"]', 1, true), "the list names a real page, got " .. name)
+end
+
+-- Each stored setting is offered on one page only.
+local owner = {}
+for _, entry in ipairs(GUI.Index()) do
+	local path = entry.control.path
+	if path then
+		local key = table.concat(path, ".")
+		check(not owner[key] or owner[key] == entry.control, key .. " has one control, in " .. entry.category.name)
+		owner[key] = entry.control
+		check(GUI.GetDefault(path) ~= nil, key .. " has a default")
+	end
+end
+
+-- Undo.
+local function Find(...)
+	return owner[table.concat({ ... }, ".")]
+end
+check(GUI.NextUndo() == nil, "nothing to undo at first")
+local shake = Find("QoL", "AlertSize")
+local before = C.QoL.AlertSize
+GUI.ApplyChange(shake, before + 1)
+now = now + 5
+GUI.ApplyChange(shake, before + 2)
+check(GUI.NextUndo() == shake.label, "the last change is next")
+GUI.Undo()
+check(C.QoL.AlertSize == before + 1, "undo puts back the value before it, got " .. tostring(C.QoL.AlertSize))
+GUI.Undo()
+check(C.QoL.AlertSize == before, "a second undo steps further back")
+check(GUI.NextUndo() == nil, "and then there is nothing left")
+
+-- A drag applies many times and goes back in one press.
+now = now + 5
+for step = 1, 4 do
+	GUI.ApplyChange(shake, before + step)
+	now = now + 0.1
+end
+GUI.Undo()
+check(C.QoL.AlertSize == before, "a slider drag is one step, got " .. tostring(C.QoL.AlertSize))
+
+-- So does a page reset.
+now = now + 5
+GUI.ApplyChange(shake, before + 4)
+local sound = Find("QoL", "RareAlertSound")
+GUI.ApplyChange(sound, not C.QoL.RareAlertSound)
+local changedSound = C.QoL.RareAlertSound
+check(GUI.CountChanged(byName.Alerts) == 2, "the page counts its changes, got " .. GUI.CountChanged(byName.Alerts))
+check(GUI.ResetCategory(byName.Alerts) == 2 and C.QoL.AlertSize == before, "the reset puts both back")
+local _, size = GUI.NextUndo()
+check(size == 2, "the reset is one step of two settings")
+GUI.Undo()
+check(C.QoL.AlertSize == before + 4 and C.QoL.RareAlertSound == changedSound, "undo brings both changes back")
+GUI.ResetCategory(byName.Alerts)
+
+-- Setting what is already set leaves no step, and a cancelled edit leaves none.
+while GUI.NextUndo() do
+	GUI.Undo()
+end
+now = now + 5
+GUI.ApplyChange(shake, C.QoL.AlertSize)
+check(GUI.NextUndo() == nil, "an unchanged value is no step")
+GUI.ApplyChange(shake, before + 1)
+local opened = GUI.BeginEdit()
+for step = 2, 3 do
+	GUI.ApplyChange(shake, before + step)
+	now = now + 5
+end
+GUI.CancelEdit(shake, opened)
+GUI.ApplyChange(shake, before + 1, true)
+GUI.Undo()
+check(C.QoL.AlertSize == before, "a cancelled edit leaves only the change before it, got " .. tostring(C.QoL.AlertSize))
+check(GUI.NextUndo() == nil, "and nothing of its own")
+
+-- ---------------------------------------------------------------------------
+-- The window, with the whole addon logged in
+-- ---------------------------------------------------------------------------
+
+local WoWAPI = getfenv(0).require("wowapi")
+local game = getfenv(0).require("sandbox").new(sandbox.loadList)
+local function Drain()
+	for _ = 1, 2000 do
+		local fn = game.timers and table.remove(game.timers, 1)
+		if not fn then
+			return
+		end
+		fn()
+	end
+end
+WoWAPI.install(game, { class = "WARRIOR" })
+for _, path in ipairs(game.loadList) do
+	game:load(path)
+end
+game.env.KkthnxUIDB = nil
+game:fire("ADDON_LOADED", "KkthnxUI", false)
+Drain()
+WoWAPI.setLoggedIn(game)
+game:fire("PLAYER_LOGIN")
+Drain()
+game:fire("PLAYER_ENTERING_WORLD", true, false)
+Drain()
+
+GUI = game.ns[1].GUI
+local function Saved()
+	return game.env.KkthnxUIDB.gui
+end
+check(GUI.OpenTo("zzzz nothing") == false, "a word nothing matches opens nothing")
+check(GUI.window == nil, "and builds nothing")
+check(GUI.OpenTo("Questing") == true, "a page name opens the window")
+check(GUI.window and GUI.window:IsShown(), "which is now showing")
+check(Saved().page == "Questing", "on that page, which is remembered")
+check(GUI.OpenTo("castbar height") == true, "any other words search")
+for _, page in ipairs(GUI.schema) do
+	local ok, err = pcall(GUI.SelectPage, page.name)
+	check(ok, "page " .. page.name .. " builds: " .. tostring(err))
+	Drain()
+end
+game.ns[1].ToggleConfigGUI()
+check(not GUI.window:IsShown(), "the toggle closes it")

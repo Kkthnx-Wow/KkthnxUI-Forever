@@ -19,6 +19,7 @@ local GetCVar = GetCVar
 local SetCVar = SetCVar
 local IsControlKeyDown = IsControlKeyDown
 local IsShiftKeyDown = IsShiftKeyDown
+local InCombatLockdown = InCombatLockdown
 local tonumber = tonumber
 
 local Minimap = _G.Minimap
@@ -172,7 +173,7 @@ function Module:TidyIndicators()
 			anchoring = true
 			indicator:ClearAllPoints()
 			local clock = Module.clock
-			if clock then
+			if clock and clock:IsShown() then
 				indicator:SetPoint("BOTTOM", clock, "TOP", 0, 4)
 			else
 				indicator:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 6)
@@ -309,6 +310,71 @@ function Module:SetupHybridMinimap()
 end
 
 -- ---------------------------------------------------------------------------
+-- Settings that apply at once
+-- ---------------------------------------------------------------------------
+
+-- The map's mover, set once the map is built, and the hover watch behind Fade
+-- Until Hover, nil while that option was off at load.
+local mapMover, fadeWatch
+local appliedSize
+
+local function FadedAlpha()
+	return C.Minimap.FadeAlpha or 0.25
+end
+
+local function ApplySize()
+	local size = C.Minimap.Size
+	if appliedSize == size then
+		return
+	end
+	appliedSize = size
+	Minimap:SetSize(size, size)
+	mapMover:SetSize(size, size)
+	-- A zoom step and back, in case the client keeps the map picture it drew for
+	-- the old size.
+	local zoom = Minimap:GetZoom()
+	Minimap:SetZoom(zoom > 0 and zoom - 1 or 1)
+	Minimap:SetZoom(zoom)
+end
+
+-- The player buffs, which are secure, hang off the map by default, so none of
+-- this may run in combat.
+local function ApplyNow()
+	if InCombatLockdown() then
+		K.DeferCombat("MinimapSettings", ApplyNow)
+		return
+	end
+	ApplySize()
+	if fadeWatch then
+		Minimap:SetAlpha(fadeWatch.over and 1 or FadedAlpha())
+	end
+	Module:ApplyLocation()
+	Module:ApplyClock()
+	Module:ApplyPerformance()
+	-- After the performance readout, since the coordinates sit under it.
+	Module:ApplyCoords()
+	-- The mail icon sits above the clock, or on the map's edge without one.
+	if Module.PinIndicator then
+		Module.PinIndicator()
+	end
+	if Module.LayoutButtons then
+		Module.LayoutButtons()
+	end
+	-- A clock first switched on now has to sit above the right-click overlay too.
+	if Module.RaiseOverClicker then
+		Module:RaiseOverClicker()
+	end
+end
+
+-- Called by the options after a change. A slider calls this on every step, so
+-- a burst is applied once a frame.
+function Module:ApplySettings()
+	if mapMover then
+		K.Coalesce("Minimap.Settings", 0, ApplyNow)
+	end
+end
+
+-- ---------------------------------------------------------------------------
 -- Enable
 -- ---------------------------------------------------------------------------
 
@@ -357,6 +423,7 @@ function Module:OnEnable()
 	local mover = K.CreateMover(Minimap, "Minimap", "Minimap", { "TOPRIGHT", UIParent, "TOPRIGHT", -4, -4 }, size, size)
 	Minimap:ClearAllPoints()
 	Minimap:SetPoint("TOPRIGHT", mover)
+	mapMover, appliedSize = mover, size
 
 	-- Border in the KkthnxUI style, optional.
 	if db.ShowBorder ~= false then
@@ -376,15 +443,14 @@ function Module:OnEnable()
 	-- button flyout, which sits outside the map and fades with it as a child, and
 	-- the alpha is only written when hover flips.
 	if db.MouseoverFade then
-		local faded = db.FadeAlpha or 0.25
-		K.WatchHover(function()
+		fadeWatch = K.WatchHover(function()
 			if Minimap:IsMouseOver() then
 				return true
 			end
 			local panel = Module.buttonPanel
 			return panel and panel:IsShown() and panel:IsMouseOver() or false
 		end, function(over)
-			Minimap:SetAlpha(over and 1 or faded)
+			Minimap:SetAlpha(over and 1 or FadedAlpha())
 		end)
 	end
 

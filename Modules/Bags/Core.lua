@@ -966,7 +966,6 @@ function Module:CreateContainer(name, title, bags, perRow)
 				Module:ToggleKeyring()
 			end, "INV_Misc_Key_03")
 			keyring:SetPoint("RIGHT", bagToggle, "LEFT", -6, 0)
-			f.KeyringButton = keyring
 			anchor = keyring
 		end
 
@@ -976,7 +975,6 @@ function Module:CreateContainer(name, title, bags, perRow)
 			end
 		end, "INV_Misc_Book_09")
 		manager:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
-		f.ManagerButton = manager
 
 		if C.Bags.DeleteButton then
 			local delete = IconButton("Delete", nil, "Interface\\ICONS\\INV_Misc_Head_Goblin_01", L["Delete Cheapest Junk"], function()
@@ -1053,7 +1051,6 @@ function Module:CreateContainer(name, title, bags, perRow)
 	divider:SetHeight(1)
 	divider:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", MARGIN, BOTTOM_BAND)
 	divider:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -MARGIN, BOTTOM_BAND)
-	f.Divider = divider
 
 	f:Hide()
 	return f

@@ -712,9 +712,7 @@ end
 
 local function CreateRollButton(row, rollType)
 	local art = BUTTON_ART[rollType]
-	local size = row:GetHeight() - 4
 	local button = CreateFrame("Button", nil, row)
-	button:SetSize(size, size)
 	button:SetMotionScriptsWhileDisabled(true)
 	if art.atlas then
 		button:SetNormalAtlas(art.atlas)
@@ -736,16 +734,22 @@ local function CreateRollButton(row, rollType)
 	return button
 end
 
+local function SizeRow(row)
+	local width, height = C.Loot.RollWidth, C.Loot.RollHeight
+	row:SetSize(width, height)
+	row.icon:SetSize(height, height)
+	row.spark:SetSize(16, height)
+	for _, button in next, row.buttons do
+		button:SetSize(height - 4, height - 4)
+	end
+end
+
 local function CreateRow()
-	local db = C.Loot
-	local height = db.RollHeight
 	local row = CreateFrame("Frame", nil, UIParent)
-	row:SetSize(db.RollWidth, height)
 	row:SetFrameStrata("MEDIUM")
 	row:Hide()
 
 	local icon = CreateFrame("Button", nil, row)
-	icon:SetSize(height, height)
 	icon:SetPoint("LEFT", row, "LEFT")
 	icon.texture = icon:CreateTexture(nil, "ARTWORK")
 	icon.texture:SetAllPoints()
@@ -781,7 +785,6 @@ local function CreateRow()
 	local spark = timer:CreateTexture(nil, "ARTWORK", nil, 7)
 	spark:SetTexture(C.Media.Textures.Spark)
 	spark:SetBlendMode("ADD")
-	spark:SetSize(16, height)
 	spark:SetPoint("CENTER", timer:GetStatusBarTexture(), "RIGHT", 0, 0)
 	row.spark = spark
 
@@ -818,8 +821,33 @@ local function CreateRow()
 	name:SetWordWrap(false)
 	row.name = name
 
+	SizeRow(row)
 	row:SetScript("OnUpdate", RowUpdate)
 	return row
+end
+
+-- Rows on screen and rows waiting to be reused both take the new size.
+local function ApplyNow()
+	for _, row in ipairs(rows) do
+		SizeRow(row)
+	end
+	for _, row in ipairs(pool) do
+		SizeRow(row)
+	end
+	local width, height = C.Loot.RollWidth, C.Loot.RollHeight
+	anchor:SetSize(width, height)
+	if anchor.KKUI_Mover then
+		anchor.KKUI_Mover:SetSize(width, height)
+	end
+	Layout()
+end
+
+-- Called by the options after a change. A slider calls this on every step, so
+-- a burst is applied once a frame.
+function Module:ApplySettings()
+	if anchor then
+		K.Coalesce("LootRoll.Settings", 0, ApplyNow)
+	end
 end
 
 -- ---------------------------------------------------------------------------

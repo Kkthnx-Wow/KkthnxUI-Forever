@@ -38,7 +38,6 @@ local BIND_QUEST = 4
 -- the log has been read once after login, so a log that has not reached the
 -- client yet never makes every quest item look finished.
 local needs = { owned = {}, lines = {}, known = false }
-QuestDone.needs = needs
 
 -- ---------------------------------------------------------------------------
 -- Pure classification
@@ -106,7 +105,6 @@ local function Completed(questID)
 	local fn = QL("IsQuestFlaggedCompleted")
 	return fn ~= nil and fn(questID) == true
 end
-QuestDone.Completed = Completed
 
 -- The quest ids in the log, with their log index.
 local function LogQuests()
@@ -247,10 +245,6 @@ function QuestDone.MarkStale(what)
 	if what ~= "lines" then
 		ownedStale = true
 	end
-end
-
-function QuestDone.IsStale()
-	return linesStale or ownedStale
 end
 
 -- Whether the item in a bag slot is a quest item no quest still needs.

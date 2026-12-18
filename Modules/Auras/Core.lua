@@ -16,6 +16,9 @@ local Module = K:NewModule("Auras")
 
 local _G = _G
 local CreateFrame = CreateFrame
+local InCombatLockdown = InCombatLockdown
+local ipairs = ipairs
+local unpack = unpack
 
 -- ---------------------------------------------------------------------------
 -- Hide the Blizzard aura frames
@@ -69,20 +72,57 @@ local function SortFor(db)
 	return method, direction
 end
 
+-- Both blocks as built: container, holder, mover, slot key, icon size and the
+-- mover's default point. The size is the one from login, because Blizzard hands
+-- out the buttons and each is drawn at the size its container was made with.
+-- Everything laid out around the icons uses this size and not the option.
+local blocks = {}
+
+local function LayoutFor(size)
+	local spacing = C.Auras.Spacing
+	return {
+		elementWidth = size,
+		elementHeight = size,
+		elementSpacing = spacing,
+		lineSpacing = K.AuraTimerLineSpacing(size, spacing),
+	}
+end
+
+-- The room one block takes, two rows of PerRow icons.
+local function BlockSize(size)
+	local db = C.Auras
+	return db.PerRow * (size + db.Spacing), 2 * (size + K.AuraTimerLineSpacing(size, db.Spacing))
+end
+
+-- The debuffs start this far under the buff block.
+local function DebuffOffset()
+	return -(C.Auras.Spacing + 42)
+end
+
+-- Put a mover nobody has moved back on its default after the default changed. A
+-- moved one is pinned to the screen and not to the default's frame, so it stays.
+function Module:FollowDefault(mover, point)
+	local _, relative = mover:GetPoint(1)
+	if relative and relative == point[2] and relative ~= UIParent then
+		mover:ClearAllPoints()
+		mover:SetPoint(unpack(point))
+	end
+end
+
 -- One movable aura block. A fixed-size holder carries the mover grab box, and the
 -- (dynamically sized) container hangs off the holder's top-right corner, growing
 -- left then down.
 local function BuildBlock(key, label, filter, size, point, cancel)
 	local db = C.Auras
-	local step = size + db.Spacing
 	local lineSpacing = K.AuraTimerLineSpacing(size, db.Spacing)
-	local height = 2 * (size + lineSpacing)
+	local width, height = BlockSize(size)
+	local slotKey = filter == "HELPFUL" and "buffs" or "debuffs"
 	local sortMethod, sortDirection = SortFor(db)
 	local holder = CreateFrame("Frame", "KKUI_" .. key .. "Anchor", UIParent)
-	holder:SetSize(db.PerRow * step, height)
-	K.CreateMover(holder, key, label, point, db.PerRow * step, height, "TOPRIGHT")
+	holder:SetSize(width, height)
+	local mover = K.CreateMover(holder, key, label, point, width, height, "TOPRIGHT")
 
-	return K.CreateAuraContainer(UIParent, {
+	local container = K.CreateAuraContainer(UIParent, {
 		point = { "TOPRIGHT", holder, "TOPRIGHT", 0, 0 },
 		size = size,
 		perRow = db.PerRow,
@@ -101,9 +141,50 @@ local function BuildBlock(key, label, filter, size, point, cancel)
 		-- only on the slot, or right-click cancel is never wired onto the buttons.
 		cancel = cancel,
 		slots = {
-			{ key = filter == "HELPFUL" and "buffs" or "debuffs", filter = filter, max = 40, cancel = cancel, sortMethod = sortMethod, sortDirection = sortDirection },
+			{ key = slotKey, filter = filter, max = 40, cancel = cancel, sortMethod = sortMethod, sortDirection = sortDirection },
 		},
 	})
+	blocks[#blocks + 1] = { container = container, holder = holder, mover = mover, slotKey = slotKey, size = size, point = point }
+	return container
+end
+
+-- The containers hold secure buttons, so none of this may run in combat.
+local function ApplyNow()
+	if InCombatLockdown() then
+		K.DeferCombat("AuraSettings", ApplyNow)
+		return
+	end
+	local db = C.Auras
+	local sortMethod, sortDirection = SortFor(db)
+	for _, block in ipairs(blocks) do
+		local width, height = BlockSize(block.size)
+		block.holder:SetSize(width, height)
+		if block.mover then
+			block.mover:SetSize(width, height)
+			if block.slotKey == "debuffs" and block.point[2] == _G.KKUI_PlayerBuffsAnchor then
+				block.point[5] = DebuffOffset()
+				Module:FollowDefault(block.mover, block.point)
+			end
+		end
+		local container = block.container
+		if container then
+			K.SafeCall(container.SetFlowLayoutMaximumLineSize, container, width)
+			K.SafeCall(container.SetAuraGroupLayout, container, block.slotKey, LayoutFor(block.size))
+			if sortMethod and sortDirection then
+				K.SafeCall(container.SetAuraGroupSortMethod, container, block.slotKey, sortMethod, sortDirection)
+			end
+		end
+	end
+	Module:ApplyEnchantLayout()
+	Module:RefreshPreview()
+end
+
+-- Called by the options after a change. A slider calls this on every step, so
+-- a burst is applied once a frame.
+function Module:ApplySettings()
+	if blocks[1] then
+		K.Coalesce("Auras.Settings", 0, ApplyNow)
+	end
 end
 
 function Module:OnEnable()
@@ -119,7 +200,7 @@ function Module:OnEnable()
 	self.Buffs = BuildBlock("PlayerBuffs", L["Player Buffs"], "HELPFUL", db.BuffSize, { "TOPRIGHT", minimap, "TOPLEFT", -6, 0 }, true)
 
 	local buffs = _G.KKUI_PlayerBuffsAnchor
-	local debuffPoint = buffs and { "TOPRIGHT", buffs, "BOTTOMRIGHT", 0, -(db.Spacing + 42) } or { "TOPRIGHT", minimap, "BOTTOMRIGHT", 0, -6 }
+	local debuffPoint = buffs and { "TOPRIGHT", buffs, "BOTTOMRIGHT", 0, DebuffOffset() } or { "TOPRIGHT", minimap, "BOTTOMRIGHT", 0, -6 }
 	self.Debuffs = BuildBlock("PlayerDebuffs", L["Player Debuffs"], "HARMFUL", db.DebuffSize, debuffPoint, false)
 
 	-- Only take over Blizzard's own aura frames when ours actually built, so a

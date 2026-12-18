@@ -24,6 +24,8 @@ local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local UnregisterUnitWatch = UnregisterUnitWatch
 local ipairs = ipairs
+local min = math.min
+local floor = math.floor
 
 local TARGET_ACCENT = { 1, 0.9, 0.2 }
 
@@ -57,6 +59,57 @@ local function ShowPrivateBoxes(frame, on)
 	end
 end
 
+-- The stand-in icons are placed once, when they are made. Spacing, count and
+-- alignment can change while the plates are up, so the ones already made are put
+-- where the live row would have them. Only a row that needs more icons than it
+-- ever had makes a new set, so a drag back and forth makes none.
+local ROWS = { "KKUI_Debuffs", "KKUI_Buffs", "KKUI_CrowdControl" }
+
+local function FakeCount(opts)
+	local total = 0
+	for _, slot in ipairs(opts.slots) do
+		total = total + slot.max
+	end
+	return min(total, opts.perRow * 2)
+end
+
+local function DropShortRows(plate)
+	for _, key in ipairs(ROWS) do
+		local row = plate[key]
+		local fakes = row and row.__kkuiFakes
+		if fakes and #fakes < FakeCount(row.__kkuiOpts) then
+			for _, fake in ipairs(fakes) do
+				fake:Hide()
+			end
+			row.__kkuiFakes = nil
+		end
+	end
+end
+
+local function ArrangeRows(plate)
+	for _, key in ipairs(ROWS) do
+		local row = plate[key]
+		local fakes = row and row.__kkuiFakes
+		if fakes then
+			local opts = row.__kkuiOpts
+			local count, perRow = FakeCount(opts), opts.perRow
+			local step = opts.size + opts.spacing
+			local side = opts.growthH == "Left" and -1 or 1
+			local middle = (min(count, perRow) - 1) / 2
+			for i, fake in ipairs(fakes) do
+				local column, line = (i - 1) % perRow, floor((i - 1) / perRow)
+				fake:ClearAllPoints()
+				if opts.centred then
+					fake:SetPoint("BOTTOM", row, "BOTTOM", (column - middle) * step, line * step)
+				else
+					fake:SetPoint(opts.anchorPoint, row, opts.anchorPoint, column * step * side, line * step)
+				end
+				fake:SetShown(i <= count)
+			end
+		end
+	end
+end
+
 local function Decorate(plate, variant)
 	local UnitFrames = K:GetModule("UnitFrames", true)
 
@@ -64,7 +117,7 @@ local function Decorate(plate, variant)
 
 	if variant.badge then
 		-- Drawn by the health pass once the plate updates. Nothing to fill in.
-		plate:SetShown(plate.MinionBadge ~= nil)
+		plate:SetShown(C.Nameplate.TotemBadges or C.Nameplate.MinionBadges)
 		return
 	end
 
@@ -100,7 +153,7 @@ local function Decorate(plate, variant)
 	end
 	-- The player is never attackable, so show the execute tick and tint by hand.
 	if plate.ExecuteMark then
-		plate.ExecuteMark:SetShown(variant.enemy == true)
+		plate.ExecuteMark:SetShown(variant.enemy == true and (C.Nameplate.ExecuteRange or 0) > 0)
 	end
 	if plate.ExecuteTint then
 		local inRange = variant.enemy and variant.pct <= (C.Nameplate.ExecuteRange or 0)
@@ -121,7 +174,7 @@ local function Decorate(plate, variant)
 		SetRaidTargetIconTexture(plate.RaidTargetIndicator, 8)
 		plate.RaidTargetIndicator:Show()
 	end
-	if variant.target and plate.KKUI_Shadow then
+	if variant.target and C.Nameplate.TargetHighlight and plate.KKUI_Shadow then
 		plate.KKUI_Shadow:SetBackdropBorderColor(TARGET_ACCENT[1], TARGET_ACCENT[2], TARGET_ACCENT[3], 1)
 		-- Painted behind the style's back, so drop its remembered colour.
 		plate.KKUI_Shadow.__r = nil
@@ -133,7 +186,9 @@ local function Decorate(plate, variant)
 
 	-- Debuff icons and the cast come from the unit frame test mode's stand-ins.
 	if UnitFrames and UnitFrames.PreviewFrame then
+		DropShortRows(plate)
 		UnitFrames.PreviewFrame(plate)
+		ArrangeRows(plate)
 	end
 
 	-- One plate aims its cast at you, the other at a party member.
@@ -198,6 +253,22 @@ function Module:HidePreview()
 		end
 	end
 	preview.holder:Hide()
+end
+
+-- An option changed, so the test plates take it on too. Called out of combat by
+-- Module:ApplySettings, since these are secure frames.
+function Module:RefreshPreview()
+	if not preview then
+		return
+	end
+	local db = C.Nameplate
+	local shown = preview.holder:IsShown()
+	for i, plate in ipairs(preview.plates) do
+		plate:SetSize(db.Width, db.Height + 24)
+		if shown then
+			Decorate(plate, VARIANTS[i])
+		end
+	end
 end
 
 function Module:TogglePreview()

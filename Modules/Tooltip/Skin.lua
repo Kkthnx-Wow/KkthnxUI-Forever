@@ -168,14 +168,18 @@ function Module:SetupSkins()
 	if _G.GameTooltip_ShowStatusBar then
 		hooksecurefunc("GameTooltip_ShowStatusBar", function(tt)
 			if tt.statusBarPool then
-				SkinInsetStatusBar(tt.statusBarPool:GetNextActive())
+				for bar in tt.statusBarPool:EnumerateActive() do
+					SkinInsetStatusBar(bar)
+				end
 			end
 		end)
 	end
 	if _G.GameTooltip_ShowProgressBar then
 		hooksecurefunc("GameTooltip_ShowProgressBar", function(tt)
 			if tt.progressBarPool then
-				SkinInsetProgressBar(tt.progressBarPool:GetNextActive())
+				for bar in tt.progressBarPool:EnumerateActive() do
+					SkinInsetProgressBar(bar)
+				end
 			end
 		end)
 	end

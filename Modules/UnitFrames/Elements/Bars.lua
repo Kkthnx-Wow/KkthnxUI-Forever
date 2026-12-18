@@ -50,7 +50,6 @@ local function CreateBox(parent, height)
 	K.CreateBorder(bar)
 	return bar
 end
-Module.CreateBox = CreateBox
 
 -- ---------------------------------------------------------------------------
 -- Bar shading
@@ -198,7 +197,6 @@ local function AddPrediction(health)
 	clip:SetAllPoints(health)
 	clip:SetClipsChildren(true)
 	clip:SetFrameLevel(health:GetFrameLevel() + 1)
-	health.KKUI_PredictionClip = clip
 
 	local fill = health:GetStatusBarTexture()
 

@@ -68,7 +68,9 @@ local CATEGORY_ICON = {
 	Loot = "INV_Box_01",
 	MicroMenu = "INV_Misc_Book_09",
 	Bags = "INV_Misc_Bag_08",
-	Misc = "INV_Misc_Gear_02",
+	CursorTrail = "Spell_Arcane_Arcane01",
+	Questing = "INV_Misc_Book_08",
+	Alerts = "INV_Misc_Bell_01",
 	Automation = "Trade_Engineering",
 	QoL = "INV_Misc_Gear_08",
 	Skins = "Trade_Engraving",
@@ -80,9 +82,9 @@ local CATEGORY_ICON = {
 -- so a page added to the schema is never lost from the list.
 local TOP_PAGES = { "WhatsNew", "About", "General" }
 local GROUPS = {
-	{ title = L["Combat"], pages = { "Unitframe", "Nameplate", "ActionBar", "Auras", "Cooldown", "CombatText" } },
-	{ title = L["Interface"], pages = { "Minimap", "WorldMap", "Chat", "Tooltip", "Bags", "MicroMenu", "ExperienceBar", "Loot", "Skins" } },
-	{ title = L["Gameplay"], pages = { "Automation", "QoL", "GroupTools", "Misc" } },
+	{ title = L["Combat"], pages = { "Unitframe", "Nameplate", "ActionBar", "Auras", "Cooldown", "CombatText", "Alerts" } },
+	{ title = L["Interface"], pages = { "Minimap", "WorldMap", "Chat", "Tooltip", "Bags", "Loot", "MicroMenu", "ExperienceBar", "Skins", "CursorTrail" } },
+	{ title = L["Gameplay"], pages = { "Questing", "Automation", "GroupTools", "QoL" } },
 	{ title = L["Setup"], pages = { "Movers", "Profiles" } },
 }
 
@@ -1097,7 +1099,7 @@ local function BuildWindow()
 	local resetSection = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
 	resetSection:SetSize(112, 20)
 	resetSection:SetPoint("TOPRIGHT", content, "TOPRIGHT", -10, -6)
-	resetSection:SetText(L["Reset Section"])
+	resetSection:SetText(L["Reset Page"])
 	K.SkinButton(resetSection)
 	local resetFont = resetSection:GetFontString()
 	if resetFont then
@@ -1141,6 +1143,13 @@ local function BuildWindow()
 			else
 				marked = GUI.CountNew(category) > 0 and name ~= currentName
 				btn.Dot:SetShown(marked)
+				-- A page whose main switch is off says so, so a feature that does
+				-- nothing is found from the list.
+				local off = category.enable ~= nil and not GUI.GetValue(category.enable)
+				btn.Count:SetText(off and not marked and L["Off"] or "")
+				btn.Count:SetShown(off and not marked)
+				marked = marked or off
+				btn.Icon:SetDesaturated(off)
 			end
 			local right = marked and NAV_TEXT_RIGHT_MARKED or NAV_TEXT_RIGHT
 			if btn.KKUI_TextRight ~= right then
@@ -1205,6 +1214,13 @@ local function BuildWindow()
 		-- there is nothing to reset there.
 		resetSection:SetShown(currentCategory ~= nil and currentCategory.controls ~= nil)
 		GUI.UpdateNav()
+		GUI.UpdatePageButtons()
+		-- Kept across a reload, so changing a setting that needs one brings the
+		-- player back to where they were.
+		local state = GUI.State()
+		if state then
+			state.page = name
+		end
 	end
 
 	window:HookScript("OnHide", function()
@@ -1245,6 +1261,52 @@ local function BuildWindow()
 		end
 	end)
 
+	-- Steps back through the changes made this session, one press each.
+	local undo = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+	undo:SetSize(84, 20)
+	undo:SetPoint("RIGHT", resetSection, "LEFT", -6, 0)
+	undo:SetText(L["Undo"])
+	K.SkinButton(undo)
+	local undoFont = undo:GetFontString()
+	if undoFont then
+		K.SetFont(undoFont, 11, "")
+	end
+	-- A disabled button still shows why it is there.
+	undo:SetMotionScriptsWhileDisabled(true)
+	local function ShowUndoTip(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(L["Undo"], 1, 1, 1)
+		local label, count = GUI.NextUndo()
+		local text = L["Nothing to undo yet."]
+		if label then
+			text = count > 1 and format(L["Puts back the %d settings the last reset changed."], count) or format(L["Puts back your last change: %s."], label)
+		end
+		GameTooltip:AddLine(text, K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3], true)
+		GameTooltip:Show()
+	end
+	undo:SetScript("OnEnter", ShowUndoTip)
+	undo:SetScript("OnLeave", GameTooltip_Hide)
+	undo:SetScript("OnClick", function(self)
+		local control = GUI.Undo()
+		if control then
+			-- Show what went back, which can be on another page by now.
+			for _, entry in ipairs(GUI.Index()) do
+				if entry.control == control then
+					GUI.JumpTo(entry)
+					break
+				end
+			end
+		end
+		ShowUndoTip(self)
+	end)
+
+	-- Both buttons grey out when they have nothing to do.
+	local function UpdatePageButtons()
+		undo:SetEnabled(GUI.NextUndo() ~= nil)
+		resetSection:SetEnabled(currentCategory ~= nil and currentCategory.controls ~= nil and GUI.CountChanged(currentCategory) > 0)
+	end
+	GUI.UpdatePageButtons = UpdatePageButtons
+
 	GUI.categoryTitles = {}
 	GUI.categoryByName = {}
 
@@ -1279,6 +1341,7 @@ local function BuildWindow()
 				icon:SetTexture(category.icon)
 				icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
 			end
+			btn.Icon = icon
 		end
 
 		local text = btn:CreateFontString(nil, "OVERLAY")
@@ -1308,6 +1371,9 @@ local function BuildWindow()
 		count:SetTextColor(NEW_COLOR[1], NEW_COLOR[2], NEW_COLOR[3])
 		count:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
 		count:Hide()
+		if category.name ~= "WhatsNew" then
+			count:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
+		end
 		btn.Count = count
 
 		HookStateButton(btn, StyleNavButton)
@@ -1379,6 +1445,24 @@ local function BuildWindow()
 		return table.concat(parts, separator)
 	end
 
+	-- On and Off in the state colours, any other value as the tooltip words it.
+	-- A long choice is cut, so the setting's own name keeps most of the row.
+	local VALUE_WIDTH = 60
+	local function ShowValue(text, control)
+		local value = control.path and GUI.GetValue(control.path)
+		local shown
+		if type(value) == "boolean" or control.kind == "slider" or control.kind == "dropdown" then
+			shown = GUI.DescribeValue(control, value)
+		end
+		local color = value == true and K.Colors.info or K.Colors.muted
+		text:SetTextColor(color[1], color[2], color[3])
+		text:SetWidth(0)
+		text:SetText(shown or "")
+		if text:GetStringWidth() > VALUE_WIDTH then
+			text:SetWidth(VALUE_WIDTH)
+		end
+	end
+
 	-- Result rows for the search, built as needed.
 	local resultRows = {}
 	local function ResultRow(i)
@@ -1392,9 +1476,16 @@ local function BuildWindow()
 		row.name = row:CreateFontString(nil, "OVERLAY")
 		K.SetFont(row.name, 12)
 		row.name:SetPoint("TOPLEFT", 8, -5)
-		row.name:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 		row.name:SetJustifyH("LEFT")
 		row.name:SetWordWrap(false)
+		-- What the setting is at now, so a search answers "is it on" without
+		-- opening the page.
+		row.value = row:CreateFontString(nil, "OVERLAY")
+		K.SetFont(row.value, 10)
+		row.value:SetPoint("TOPRIGHT", -6, -6)
+		row.value:SetJustifyH("RIGHT")
+		row.value:SetWordWrap(false)
+		row.name:SetPoint("RIGHT", row.value, "LEFT", -4, 0)
 		row.where = row:CreateFontString(nil, "OVERLAY")
 		K.SetFont(row.where, 10)
 		row.where:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
@@ -1500,6 +1591,7 @@ local function BuildWindow()
 				local row = ResultRow(i)
 				row.entry = entry
 				row.name:SetText(entry.label)
+				ShowValue(row.value, entry.control)
 				row.where:SetText(WhereText(entry, " < ", true))
 				row.fullWhere = WhereText(entry, " > ")
 				row:ClearAllPoints()
@@ -1522,6 +1614,15 @@ local function BuildWindow()
 	end
 	Relayout("")
 	GUI.RelayoutNav = Relayout
+
+	-- The values in the list follow a change made on the page beside it.
+	function GUI.RefreshResults()
+		for _, row in ipairs(resultRows) do
+			if row:IsShown() and row.entry then
+				ShowValue(row.value, row.entry.control)
+			end
+		end
+	end
 
 	search:SetScript("OnTextChanged", function(self)
 		local text = self:GetText()
@@ -1551,7 +1652,14 @@ local function BuildWindow()
 	reload:SetPoint("BOTTOMRIGHT", -30, FOOTER_Y)
 	reload:SetText(L["Reload UI"])
 	K.SkinButton(reload, true)
-	reload:SetScript("OnClick", ReloadUI)
+	reload:SetScript("OnClick", function()
+		-- Come back to this page after the reload, see ReopenAfterReload.
+		local state = GUI.State()
+		if state then
+			state.reopen = true
+		end
+		ReloadUI()
+	end)
 
 	-- A glow that pulses on the reload button once a setting needs a reload.
 	reloadGlow = reload:CreateTexture(nil, "BACKGROUND")
@@ -1615,13 +1723,19 @@ local function BuildWindow()
 		legend:SetText(count > 0 and format(L["Changed from the default (%d)"], count) or L["Changed from the default"])
 	end
 	UpdateLegend()
+	local function UpdateFooter()
+		GUI.RefreshResults()
+		UpdateLegend()
+		GUI.UpdatePageButtons()
+		GUI.UpdateNav()
+	end
 	-- The count walks every setting in the index. A slider drag refreshes on
 	-- each step, so the count waits for the next frame and runs once for the
 	-- whole burst. The text it shows is the same.
 	local baseRefresh = GUI.RefreshModified
 	GUI.RefreshModified = function()
 		baseRefresh()
-		K.Coalesce("GUI.Legend", 0, UpdateLegend)
+		K.Coalesce("GUI.Legend", 0, UpdateFooter)
 	end
 
 	-- Resize grip in the bottom right corner: the chevron from the icon sheet
@@ -1670,7 +1784,13 @@ local function BuildWindow()
 		end
 	end)
 
-	GUI.SelectPage(GUI.schema[1].name)
+	local state = GUI.State()
+	local last = state and state.page
+	GUI.SelectPage(last and GUI.categoryByName[last] and last or GUI.schema[1].name)
+	GUI.SetSearch = function(text)
+		search:SetText(text)
+		search:SetCursorPosition(#text)
+	end
 	GUI.RefreshDependencies()
 	window:Hide()
 	return window
@@ -1717,6 +1837,57 @@ function K.ToggleConfigGUI()
 	end
 	window:SetShown(not window:IsShown())
 end
+
+-- Open the window on what was typed after /kk: a page by its name, anything
+-- else as a search. Returns false when nothing matches, so the caller can say so.
+function GUI.OpenTo(text)
+	if InCombatLockdown() then
+		K.Print(L["The options cannot open during combat."])
+		return true
+	end
+	text = text:lower():match("^%s*(.-)%s*$")
+	local page
+	for _, category in ipairs(GUI.schema) do
+		local title, short = category.title:lower(), category.navTitle and category.navTitle:lower()
+		if text == title or text == short or text == category.name:lower() then
+			page = category.name
+			break
+		end
+	end
+	if not page and #GUI.Search(text, 1) == 0 then
+		return false
+	end
+	if not window then
+		BuildWindow()
+	end
+	window:Show()
+	GUI.SetSearch(page and "" or text)
+	-- An already empty box fires no change, so the Changed list would stay up.
+	GUI.RelayoutNav(page and "" or text)
+	if page then
+		GUI.SelectPage(page)
+	end
+	return true
+end
+
+-- The Reload UI button asks for the window back once the new session is up.
+local reopenFrame = CreateFrame("Frame")
+reopenFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+reopenFrame:SetScript("OnEvent", function(self, _, isLogin, isReload)
+	self:UnregisterAllEvents()
+	local state = GUI.State()
+	if not (state and state.reopen) then
+		return
+	end
+	state.reopen = nil
+	if isReload and not isLogin then
+		C_Timer.After(1, function()
+			if not InCombatLockdown() and not (window and window:IsShown()) then
+				K.ToggleConfigGUI()
+			end
+		end)
+	end
+end)
 
 -- Used by controls that hand the screen over to something else, like unlocking
 -- the movers.

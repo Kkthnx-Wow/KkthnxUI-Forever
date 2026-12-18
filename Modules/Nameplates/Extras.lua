@@ -39,7 +39,6 @@ local UnitCreatureType = UnitCreatureType
 local UnitIsMinion = UnitIsMinion
 local UnitIsPlayer = UnitIsPlayer
 local UnitName = UnitName
-local UnitPowerMax = UnitPowerMax
 local C_NamePlate = C_NamePlate
 local C_Spell = C_Spell
 local C_SpellBook = C_SpellBook
@@ -291,7 +290,6 @@ Module.TOTEM_ELEMENT_COLORS = K.TotemColors
 -- a numbered NPC name such as Searing Totem II) matches.
 local TOTEM_SPELLS = {
 	{ "fire", 3599 }, -- Searing Totem
-	{ "fire", 1535 }, -- Fire Nova Totem
 	{ "fire", 8190 }, -- Magma Totem
 	{ "fire", 8227 }, -- Flametongue Totem
 	{ "fire", 8181 }, -- Frost Resistance Totem
@@ -311,7 +309,6 @@ local TOTEM_SPELLS = {
 	{ "air", 8835 }, -- Grace of Air Totem
 	{ "air", 10595 }, -- Nature Resistance Totem
 	{ "air", 15107 }, -- Windwall Totem
-	{ "air", 25908 }, -- Tranquil Air Totem
 	{ "air", 6495 }, -- Sentry Totem
 }
 
@@ -526,17 +523,20 @@ end
 -- Along the inside of the health bar's bottom edge, so it needs no room of its
 -- own and goes wherever the health bar goes (name-only and badge plates hide it
 -- with the bar).
+local function PowerHeight(db)
+	return max(2, floor(db.Height / 4))
+end
+
 function Module.BuildPower(self)
 	local db = C.Nameplate
 	if not db.ShowPower then
 		return
 	end
-	local height = max(2, floor(db.Height / 4))
 	local power = CreateFrame("StatusBar", nil, self.Health)
 	power:SetStatusBarTexture(K.GetTexture(C.Unitframe and C.Unitframe.Texture or "KkthnxUI"))
 	power:SetPoint("BOTTOMLEFT", self.Health, "BOTTOMLEFT", 0, 0)
 	power:SetPoint("BOTTOMRIGHT", self.Health, "BOTTOMRIGHT", 0, 0)
-	power:SetHeight(height)
+	power:SetHeight(PowerHeight(db))
 	power:SetFrameLevel(self.Health:GetFrameLevel() + 1)
 
 	local bg = power:CreateTexture(nil, "BACKGROUND")
@@ -587,4 +587,38 @@ end
 function Module.BuildExtras(self)
 	Module.BuildPower(self)
 	Module.BuildBadge(self)
+end
+
+-- Brings a built plate in line with the options, for Module:ApplySettings
+-- (Style.lua). A part is built the first time it is wanted and kept after that.
+function Module.ConfigureExtras(self)
+	local db = C.Nameplate
+
+	if db.ShowPower and not self.Power then
+		Module.BuildPower(self)
+	end
+	if self.Power then
+		self.Power:SetHeight(PowerHeight(db))
+		local wanted = db.ShowPower and true or false
+		if wanted ~= (self:IsElementEnabled("Power") and true or false) then
+			if wanted then
+				self:EnableElement("Power")
+				if self:IsVisible() then
+					self.Power:ForceUpdate()
+				end
+			else
+				self:DisableElement("Power")
+			end
+		end
+	end
+
+	if not self.MinionBadge then
+		Module.BuildBadge(self)
+	end
+	if self.MinionBadge then
+		local size = db.BadgeSize or 22
+		self.MinionBadge:SetSize(size, size)
+		-- Which units count as a badge may have changed.
+		Module.ResetBadge(self)
+	end
 end

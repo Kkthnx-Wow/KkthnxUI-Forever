@@ -55,7 +55,6 @@ local GetBattlefieldStatus = _G.GetBattlefieldStatus
 local GetBindingAction = GetBindingAction
 local GetCurrentKeyBoardFocus = _G.GetCurrentKeyBoardFocus
 local GetGuildInfo = GetGuildInfo
-local GetInventoryItemDurability = GetInventoryItemDurability
 local GetMoney = GetMoney
 local CoinString = K.CoinString
 local GetPlayerInfoByGUID = GetPlayerInfoByGUID
@@ -520,48 +519,19 @@ local function RefreshIdentity()
 	end
 end
 
-local function LowestDurability()
-	local lowest
-	for slot = _G.INVSLOT_FIRST_EQUIPPED or 1, _G.INVSLOT_LAST_EQUIPPED or 19 do
-		local current, maximum = GetInventoryItemDurability(slot)
-		if current and maximum and maximum > 0 then
-			local share = current / maximum
-			if not lowest or share < lowest then
-				lowest = share
-			end
-		end
-	end
-	return lowest
-end
-
--- Free and total slots in the bags that hold anything (family 0), so a quiver
--- or soul bag does not count as room for loot.
-local function BagSpace()
-	local free, total = 0, 0
-	for bag = _G.BACKPACK_CONTAINER or 0, _G.NUM_BAG_SLOTS or 4 do
-		local slots = C_Container.GetContainerNumSlots(bag) or 0
-		local freeSlots, family = C_Container.GetContainerNumFreeSlots(bag)
-		if slots > 0 and family == 0 then
-			total = total + slots
-			free = free + (freeSlots or 0)
-		end
-	end
-	return free, total
-end
-
 local function RefreshDetails()
 	local zone, subZone = GetZoneText() or "", GetSubZoneText() or ""
 	SetValue(ui.zone, (subZone ~= "" and subZone ~= zone) and (subZone .. ", " .. zone) or zone)
 	SetValue(ui.gold, CoinString(GetMoney()))
 
-	local lowest = LowestDurability()
+	local lowest = K.LowestDurability()
 	if lowest then
 		SetValue(ui.durability, format("%d%%", floor(lowest * 100 + 1e-9)), lowest <= 0.2 and "negative" or lowest <= 0.5 and "warning" or "text")
 	else
 		SetValue(ui.durability, L["None"], "muted")
 	end
 
-	local free, total = BagSpace()
+	local free, total = K.BagSpace()
 	SetValue(ui.bags, format(L["%d of %d free"], free, total), free == 0 and "negative" or "text")
 
 	local leveling = IsLeveling()

@@ -297,7 +297,7 @@ function Module:MakeRoomForEnchants(count)
 		return
 	end
 	self.enchantRoom = count
-	local step = C.Auras.BuffSize + C.Auras.Spacing
+	local step = (self.enchantSize or C.Auras.BuffSize) + C.Auras.Spacing
 	container:ClearAllPoints()
 	container:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", -count * step, 0)
 end
@@ -305,6 +305,30 @@ end
 -- ---------------------------------------------------------------------------
 -- Build
 -- ---------------------------------------------------------------------------
+
+-- Spacing from the options. The icons keep the size they were built at, like the
+-- buffs beside them. Runs out of combat only (ApplySettings in Core.lua).
+function Module:ApplyEnchantLayout()
+	local buttons, holder = self.EnchantButtons, self.WeaponEnchant
+	if not buttons then
+		return
+	end
+	local size, spacing = self.enchantSize, C.Auras.Spacing
+	local width = MAX_BUTTONS * (size + spacing)
+	holder:SetSize(width, size)
+	if self.enchantMover then
+		self.enchantMover:SetSize(width, size)
+		self.enchantPoint[5] = -spacing
+		self:FollowDefault(self.enchantMover, self.enchantPoint)
+	end
+	for i = 2, MAX_BUTTONS do
+		buttons[i]:ClearAllPoints()
+		buttons[i]:SetPoint("RIGHT", buttons[i - 1], "LEFT", -spacing, 0)
+	end
+	-- The room made for the same number of enchants is a different width now.
+	self.enchantRoom = nil
+	self:MakeRoomForEnchants(self.enchantCount or 0)
+end
 
 function Module:SetupWeaponEnchants()
 	if not C.Auras.WeaponEnchant then
@@ -327,10 +351,12 @@ function Module:SetupWeaponEnchants()
 		self.enchantAnchor = buffs
 	else
 		local point = { "TOPRIGHT", _G.Minimap or UIParent, "BOTTOMRIGHT", 0, -db.Spacing }
-		K.CreateMover(holder, "WeaponEnchant", L["Weapon Enchants"], point, MAX_BUTTONS * step, size, "TOPRIGHT")
+		self.enchantPoint = point
+		self.enchantMover = K.CreateMover(holder, "WeaponEnchant", L["Weapon Enchants"], point, MAX_BUTTONS * step, size, "TOPRIGHT")
 	end
 
 	self.WeaponEnchant = holder
+	self.enchantSize = size
 	self.EnchantButtons = {}
 	-- Buttons are filled in order each refresh, so a button's slot is set there.
 	for i = 1, MAX_BUTTONS do

@@ -364,10 +364,16 @@ function Module:OnUnitTooltip(tt)
 	local hoveringSelf = UnitIsUnit(unit, "player")
 	hoveringSelf = IsSecret(hoveringSelf) or hoveringSelf
 	if db.ShowMount and isPlayer and not hoveringSelf and C_MountJournal and C_MountJournal.GetMountFromSpell then
+		local refused = 0
 		for i = 1, 40 do
 			local data, failed = K.GetAuraData(unit, i, "HELPFUL")
-			-- A read that threw skips that buff, only a clean nil ends the list.
-			if not data and not failed then
+			-- A read that threw skips that buff and a clean nil ends the list.
+			-- Where the game hides every buff, all forty would throw, so a few
+			-- refusals end it too.
+			if failed then
+				refused = refused + 1
+			end
+			if refused > 3 or (not data and not failed) then
 				break
 			end
 			local spellID = data and data.spellId

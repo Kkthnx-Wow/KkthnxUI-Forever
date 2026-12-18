@@ -74,6 +74,7 @@ local function CreateGradient(frame)
 	bg:SetAllPoints()
 	bg:SetColorTexture(1, 1, 1)
 	K.ShadeGradient(bg, C.Chat.BackdropAlpha)
+	holder.Shade = bg
 
 	local top = holder:CreateTexture(nil, "ARTWORK")
 	top:SetHeight(1)
@@ -770,6 +771,9 @@ end
 -- them back. That is done once per character and then remembered, so a player
 -- with the option off can still color a chat type in the game's own settings.
 function Module:UpdateClassColors()
+	if not C.Chat.Enable then
+		return
+	end
 	local on = C.Chat.ClassColorNames and true or false
 	local db = _G.KkthnxUIDB
 	local key = type(db) == "table" and K.DropLegacyCharEntry({})
@@ -1172,7 +1176,7 @@ local function AddCopyButton(chatFrame)
 	K.CreateBorder(button)
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetAllPoints()
-	icon:SetTexture(C.Media.Textures.Copy or "Interface\\BUTTONS\\UI-GuildButton-PublicNote-Up")
+	icon:SetTexture("Interface\\BUTTONS\\UI-GuildButton-PublicNote-Up")
 	button:SetScript("OnEnter", function(self)
 		self:SetAlpha(1)
 	end)
@@ -1464,12 +1468,7 @@ function Module:StyleFrame(index, target)
 		frame:EnableMouseWheel(true)
 	end
 
-	-- Fade idle windows using the built-in fade timers. Skipped when our own idle
-	-- fade is on, since that dims the whole frame instead of dropping old lines.
-	frame:SetFading(db.Fade and not db.IdleFade)
-	if db.Fade then
-		frame:SetTimeVisible(db.FadeTime)
-	end
+	Module:ApplyFading(frame)
 
 	-- The side strip carries its own copy button, so the per window one is only
 	-- added when the strip is off.
@@ -1515,6 +1514,113 @@ local function AddGroups(frame, groups)
 		if ChatTypeGroup[group] then
 			frame:AddMessageGroup(group)
 		end
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Settings that apply at once
+-- ---------------------------------------------------------------------------
+
+-- Set in OnEnable: idle fade as it was at load, since that is what is running,
+-- and the parts behind it.
+local idleFadeOn, idleGlide, idleWatch
+local chatReady = false
+local appliedWidth, appliedHeight
+
+local function IdleAlpha()
+	return C.Chat.IdleFadeAlpha or 0.25
+end
+
+-- Fade idle windows using the built-in fade timers. Skipped when our own idle
+-- fade is on, since that dims the whole frame instead of dropping old lines.
+function Module:ApplyFading(frame)
+	local db = C.Chat
+	frame:SetFading(db.Fade and not idleFadeOn)
+	if db.Fade then
+		frame:SetTimeVisible(db.FadeTime)
+	end
+end
+
+-- Timestamps through the built-in CVar (24h HH:MM). With the option off, our
+-- own format is put back to the game's default, a format the player chose
+-- in the game's settings is left alone. The game reads it for each new line.
+function Module:UpdateTimestamps()
+	if not C.Chat.Enable then
+		return
+	end
+	if C.Chat.Timestamps then
+		SetCVar("showTimestamps", TIMESTAMP_FORMAT)
+	elseif GetCVar("showTimestamps") == TIMESTAMP_FORMAT then
+		SetCVar("showTimestamps", "none")
+	end
+end
+
+-- The chat window hangs off the holder by two corners, so sizing the holder
+-- sizes the window and everything docked in it.
+local function ApplySize()
+	local width, height = C.Chat.Width, C.Chat.Height
+	if appliedWidth == width and appliedHeight == height then
+		return
+	end
+	appliedWidth, appliedHeight = width, height
+	ChatHolder:SetSize(width, height)
+	if ChatHolder.KKUI_Mover then
+		ChatHolder.KKUI_Mover:SetSize(width, height)
+	end
+	-- Blizzard re-applies the size it has saved, so that has to match ours.
+	if _G.FCF_SavePositionAndDimensions then
+		_G.FCF_SavePositionAndDimensions(_G.ChatFrame1)
+	end
+end
+
+-- The fonts and backdrop of one styled window, with its tab and edit box.
+local function ApplyWindow(frame)
+	local name, db = frame:GetName(), C.Chat
+	ApplyFont(frame)
+	Module:ApplyFading(frame)
+
+	local tab = _G[name .. "Tab"]
+	local label = TabLabel(tab)
+	if label then
+		K.SetFont(label, db.FontSize, K.FontOutlineStyle())
+	end
+	if tab and tab.KKUI_Selector then
+		K.SetFont(tab.KKUI_Selector.marked, db.FontSize, K.FontOutlineStyle())
+	end
+	local editBox = _G[name .. "EditBox"]
+	if editBox and editBox.KKUI_Counter then
+		K.SetFont(editBox.KKUI_Counter, db.FontSize - 1, K.FontOutlineStyle())
+	end
+
+	if frame.KKUI_Gradient then
+		K.ShadeGradient(frame.KKUI_Gradient.Shade, db.BackdropAlpha)
+	end
+	if frame.KKUI_Panel then
+		K.ApplyGradient(frame.KKUI_Panel.KKUI_Background, "panel", db.BackdropAlpha)
+	end
+end
+
+local function ApplyNow()
+	ApplySize()
+	-- The client's own list, so whisper windows opened later are in it too.
+	for _, name in ipairs(_G.CHAT_FRAMES) do
+		local frame = _G[name]
+		if frame and frame.KKUI_Styled then
+			ApplyWindow(frame)
+		end
+	end
+	-- The marks are cut to fit the tab, so they are fitted again for the new font.
+	Module:RefreshTabMarkers()
+	if idleGlide and not idleWatch.over then
+		idleGlide:SetTarget(IdleAlpha())
+	end
+end
+
+-- Called by the options after a change. A slider calls this on every step, so
+-- a burst is applied once a frame.
+function Module:ApplySettings()
+	if chatReady then
+		K.Coalesce("Chat.Settings", 0, ApplyNow)
 	end
 end
 
@@ -1621,15 +1727,9 @@ function Module:OnEnable()
 		return
 	end
 
-	-- Timestamps through the built-in CVar (24h HH:MM). With the option off, our
-	-- own format is put back to the game's default, a format the player chose
-	-- in the game's settings is left alone.
-	if C.Chat.Timestamps then
-		SetCVar("showTimestamps", TIMESTAMP_FORMAT)
-	elseif GetCVar("showTimestamps") == TIMESTAMP_FORMAT then
-		SetCVar("showTimestamps", "none")
-	end
+	idleFadeOn, chatReady = C.Chat.IdleFade, true
 
+	self:UpdateTimestamps()
 	self:UpdateClassColors()
 
 	-- A soft sound on an incoming whisper, throttled so a burst is one chime, and a
@@ -1698,7 +1798,8 @@ function Module:OnEnable()
 	local bottom = C.Chat.ChatBar and 34 or 6
 	local holder = ChatHolder
 	holder:ClearAllPoints()
-	holder:SetSize(C.Chat.Width, C.Chat.Height)
+	appliedWidth, appliedHeight = C.Chat.Width, C.Chat.Height
+	holder:SetSize(appliedWidth, appliedHeight)
 	holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 6, bottom)
 
 	-- Edit Mode owns the chat frame's clamp insets and rewrites them on every system
@@ -1952,7 +2053,6 @@ function Module:OnEnable()
 	-- are faded (the message frame and the channel bar) - the tab dock is left to
 	-- Blizzard, since writing tab alpha taints the dock update on 12.1.
 	if C.Chat.IdleFade then
-		local rest = C.Chat.IdleFadeAlpha or 0.25
 		-- Every docked window gets the same alpha, since each tab is its own frame and
 		-- only one is on screen. Hover is read off the tab you are looking at, so a
 		-- window pulled out of the dock is left at full alpha.
@@ -1988,7 +2088,8 @@ function Module:OnEnable()
 
 		-- Hover through the shared poll (Core/HoverWatch.lua). A focused edit box,
 		-- the tab you are looking at, the tab dock and the channel bar all count.
-		K.WatchHover(function()
+		idleGlide = glide
+		idleWatch = K.WatchHover(function()
 			for i = 1, NUM_FRAMES do
 				local editBox = _G[editBoxNames[i]]
 				if editBox and editBox:HasFocus() then
@@ -2001,7 +2102,7 @@ function Module:OnEnable()
 			end
 			return _G.KKUI_ChatBar and _G.KKUI_ChatBar:IsMouseOver() or false
 		end, function(over)
-			glide:SetTarget(over and 1 or rest)
+			glide:SetTarget(over and 1 or IdleAlpha())
 		end, function()
 			-- A window pulled out of the dock stays at full alpha.
 			for _, f in ipairs(windows) do

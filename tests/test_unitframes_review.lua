@@ -86,6 +86,10 @@ env.C_UnitAuras = {
 	GetAuraDataByIndex = function() end,
 }
 
+env.canaccesstable = function()
+	return true
+end
+
 sandbox:load("Modules/UnitFrames/Core.lua")
 sandbox:load("Modules/UnitFrames/Tags.lua")
 sandbox:load("Modules/UnitFrames/Elements/AuraWatch.lua")
@@ -151,6 +155,40 @@ readable = function(index)
 end
 auraWatch(WatchFrame(), "UNIT_AURA", "raid1")
 check(#reads <= 8, "a run of unreadable auras ends the walk, got " .. #reads)
+
+-- A change that touches no watched aura is not worth reading the unit for.
+local watched = WatchFrame()
+watched.AuraWatch.watch = { [139] = {} }
+watched.AuraWatch.byName = { Renew = 139 }
+watched.AuraWatch.entryFilter = { [139] = "HELPFUL" }
+-- A corner made ahead of time, since the stand-in frames cannot carry a border.
+local corner = sandbox.newFrame(sandbox, "Frame", nil, env.UIParent)
+corner.KKUI_Border = corner:CreateTexture()
+for _, part in ipairs({ "Dot", "Icon", "Cooldown", "Count" }) do
+	corner[part] = corner:CreateTexture()
+end
+watched.AuraWatch.corners.TOPLEFT = corner
+local renew = { name = "Renew", spellId = 139, auraInstanceID = 7, applications = 0 }
+readable = function(index)
+	return index == 1 and renew or nil
+end
+local function Passes(info)
+	reads = {}
+	auraWatch(watched, "UNIT_AURA", "raid1", info)
+	return #reads > 0
+end
+check(Passes(nil), "an event with no payload reads the unit")
+check(watched.AuraWatch.shown[7], "the watched aura is on show")
+check(not Passes({ addedAuras = { { name = "Fortitude", spellId = 1243, auraInstanceID = 8 } } }), "an unwatched aura is skipped")
+check(not Passes({ updatedAuraInstanceIDs = { 8 }, removedAuraInstanceIDs = { 9 } }), "so are changes to auras not on show")
+check(Passes({ updatedAuraInstanceIDs = { 7 } }), "a refresh of the shown aura is read")
+check(Passes({ removedAuraInstanceIDs = { 7 } }), "its end is read")
+check(Passes({ addedAuras = { renew } }), "a new watched aura is read")
+check(Passes({ isFullUpdate = true }), "a full update is read")
+check(Passes({ addedAuras = { { name = SECRET, spellId = SECRET, auraInstanceID = 10 } } }), "an unreadable aura is read")
+reads = {}
+auraWatch(watched, "ForceUpdate", "raid1")
+check(#reads > 0, "a forced update is always read")
 
 -- ---------------------------------------------------------------------------
 -- Range

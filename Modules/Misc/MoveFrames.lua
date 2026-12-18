@@ -569,15 +569,3 @@ end
 function Module.WheelState(frame)
 	return wheelFrames[frame]
 end
-
--- Exposed for testing from the chat box. Names in the list that resolve to a
--- frame right now but are not hooked, which points at a broken entry.
-function Module:Unhooked()
-	local list = {}
-	for name in pairs(FRAMES) do
-		if not hooked[name] and Resolve(name) then
-			list[#list + 1] = name
-		end
-	end
-	return list
-end

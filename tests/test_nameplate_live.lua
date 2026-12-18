@@ -1,0 +1,366 @@
+-- Nameplate options applied without a reload (Module:ApplySettings): a built
+-- plate takes on new sizes, parts and colours, a drag is merged into one pass,
+-- combat puts it off, and the options that still need a reload stay as built.
+local env = sandbox.env
+
+-- A fake frame answers any unknown capitalised key with a function. Parts a
+-- plate may not have yet have to read as nil instead.
+local PARTS = {}
+for _, key in ipairs({
+	"Health", "HealthText", "ExecuteTint", "ExecuteMark", "KKUI_Shadow", "Name", "NameStrip", "NameHover", "NameSelect",
+	"NameShadow", "GuildName", "Castbar", "IconHolder", "Shield", "Text", "Time", "TargetText", "Classification", "QuestIcon",
+	"QuestCount", "QuestHolder", "ClassIcon", "PrivateAuras", "KKUI_Debuffs", "KKUI_Buffs", "KKUI_CrowdControl", "KKUIAuras",
+	"Power", "MinionBadge", "TargetArrows", "PostUpdate", "ForceUpdate", "KKUI_SoftIcon", "RaidTargetIndicator",
+}) do
+	PARTS[key] = true
+end
+sandbox.frameIndexNil = {}
+sandbox.frameIndex = function(_, key)
+	if PARTS[key] then
+		return sandbox.frameIndexNil
+	end
+end
+
+local cvars, cvarWrites = {}, {}
+env.GetCVar = function(name)
+	return cvars[name]
+end
+env.SetCVar = function(name, value)
+	cvars[name] = tostring(value)
+	cvarWrites[#cvarWrites + 1] = name
+end
+env.IsInInstance = function()
+	return false
+end
+env.IsInGroup = function()
+	return false
+end
+env.UnitCanAttack = function()
+	return true
+end
+env.UnitReaction = function()
+	return 2
+end
+env.UnitIsPlayer = function()
+	return false
+end
+env.AuraUtil = { AuraFilters = { CrowdControl = "CROWD_CONTROL", Dispellable = "DISPELLABLE" } }
+env.C_UnitAuras = { AddPrivateAuraAnchor = function() end }
+env.C_NamePlate = { GetNamePlateForUnit = function() end }
+env.UnitHealthPercent = function()
+	return 0
+end
+local points
+env.Enum = { LuaCurveType = { Linear = 1 }, PowerType = { ComboPoints = 4 } }
+env.C_CurveUtil = { CreateCurve = function()
+	points = {}
+	return {
+		SetType = function() end,
+		AddPoint = function(_, x)
+			points[#points + 1] = x
+		end,
+	}
+end }
+
+local K, C = sandbox:loadCore()
+sandbox:setupConfig({})
+local db = C.Nameplate
+K.Class = "MAGE"
+
+-- Just enough oUF: a driver that keeps its size, and the tag tables.
+local driver = { sets = 0, SetAddedCallback = function() end, SetRemovedCallback = function() end }
+function driver:SetSize(w, h)
+	self.sets, self.plateWidth, self.plateHeight = self.sets + 1, w, h
+end
+K.oUF = {
+	objects = {},
+	Tags = { Methods = {}, Events = {} },
+	colors = { class = {}, reaction = {} },
+	RegisterStyle = function() end,
+	SetActiveStyle = function() end,
+	SpawnNamePlates = function()
+		return driver
+	end,
+}
+
+-- The aura container, with the client's own calls written down.
+local calls = {}
+K.TrackAuraContainer = function() end
+K.CreateAuraContainer = function(parent, opts)
+	local container = sandbox.newFrame(sandbox, "AuraContainer", nil, parent)
+	container.__kkuiOpts = opts
+	container:SetPoint(unpack(opts.point))
+	container.SetFlowLayoutMaximumLineSize = function(self, size)
+		self.line = size
+	end
+	container.SetAuraGroupLayout = function(_, key, layout)
+		calls[key .. ".spacing"] = layout.elementSpacing
+		calls[key .. ".width"] = layout.elementWidth
+	end
+	container.SetAuraGroupMaxFrameCount = function(_, key, limit)
+		calls[key .. ".max"] = limit
+	end
+	return container
+end
+
+sandbox:load("Modules/Nameplates/Core.lua")
+sandbox:load("Modules/Nameplates/Quest.lua")
+sandbox:load("Modules/Nameplates/Castbar.lua")
+sandbox:load("Modules/Nameplates/Auras.lua")
+sandbox:load("Modules/Nameplates/Style.lua")
+sandbox:load("Modules/Nameplates/Extras.lua")
+sandbox:load("Modules/Nameplates/TargetArrows.lua")
+local NP = sandbox:module("Nameplates")
+
+local moduleEvents = {}
+NP.RegisterEvent = function(_, event)
+	moduleEvents[event] = true
+end
+NP.UnregisterEvent = function(_, event)
+	moduleEvents[event] = nil
+end
+
+NP:ApplySettings()
+check(not K.IsCoalescePending("Nameplates.Settings"), "with nameplates off there is nothing to apply")
+NP:OnEnable()
+check(driver.plateWidth == db.Width, "the click area is sized at login")
+
+-- A plate the way the driver hands it to the style, or a test plate.
+local function NewPlate(hidden, preview)
+	local plate = sandbox.newFrame(sandbox, "Button")
+	plate.isNamePlate, plate.unit = not preview, "nameplate1"
+	plate.__shown = not hidden
+	plate.elements, plate.tags, plate.forced, plate.tagged = {}, {}, 0, 0
+	plate.Tag = function(self, text, tag)
+		self.tags[text] = tag
+	end
+	plate.Untag = function(self, text)
+		self.tags[text] = nil
+	end
+	plate.UpdateTags = function(self)
+		self.tagged = self.tagged + 1
+	end
+	plate.IsElementEnabled = function(self, name)
+		return self.elements[name]
+	end
+	plate.EnableElement = function(self, name)
+		self.elements[name] = true
+		self[name].ForceUpdate = function() end
+	end
+	plate.DisableElement = function(self, name)
+		self.elements[name] = nil
+	end
+	NP.Style(plate)
+	plate.Health.__owner = plate
+	plate.Health.ForceUpdate = function(health)
+		plate.forced = plate.forced + 1
+		health:PostUpdate(plate.unit)
+	end
+	if plate.Power then
+		plate.elements.Power = true
+	end
+	K.oUF.objects[#K.oUF.objects + 1] = plate
+	return plate
+end
+
+local function Apply()
+	NP:ApplySettings()
+	sandbox:runTimers()
+end
+
+local function Y(region)
+	return (select(5, region:GetPoint(1)))
+end
+
+local plate = NewPlate()
+plate.Health:ForceUpdate()
+local debuffs, cc = plate.KKUI_Debuffs, plate.KKUI_CrowdControl
+check(debuffs and cc, "the first enemy builds the aura rows")
+check(plate.HealthText and plate.Classification and not plate.Power and not plate.ExecuteTint, "parts follow the defaults")
+local oldText, oldIcon = plate.HealthText, plate.Classification
+
+-- ---------------------------------------------------------------------------
+-- Sizes
+-- ---------------------------------------------------------------------------
+
+local pooled = NewPlate(true)
+plate.forced, pooled.forced, driver.sets = 0, 0, 0
+for width = 160, 200, 2 do
+	db.Width = width
+	NP:ApplySettings()
+end
+check(plate.forced == 0, "a drag does not touch the plates on every step")
+db.Height, db.NameSize, db.CastbarHeight = 20, 16, 22
+sandbox:runTimers()
+check(plate.forced == 1 and driver.sets == 1, "the whole drag is one pass")
+check(plate.tagged == 1, "and its texts are read again")
+check(pooled.forced == 0, "a pooled plate is not repainted")
+check(plate.Health:GetWidth() == 200 and plate.Health:GetHeight() == 20, "the bar is resized")
+check(pooled.Health:GetWidth() == 200, "so is the one on a pooled plate")
+check(driver.plateWidth == 200 and driver.plateHeight == 44, "and the click area with it")
+check(plate.NameStrip.Holder:GetHeight() == 22, "the name strip follows the name size")
+check(plate.Castbar:GetHeight() == 22 and plate.Castbar.IconHolder:GetWidth() == 22, "the castbar and its icon are resized")
+check(plate.Castbar.TargetText:GetWidth() == 200, "the cast target line follows the width")
+check(plate.Classification:GetWidth() == 22 and plate.QuestIcon:GetWidth() == 24, "the icons follow the name size")
+check(Y(debuffs) == 16 + 32, "the debuffs move up for a larger name")
+check(plate.HealthText == oldText and plate.Classification == oldIcon, "nothing is built twice")
+check(NewPlate().Health:GetWidth() == 200, "a plate made later has the new size")
+
+Apply()
+check(driver.sets == 1, "the plate size is only written when it changed")
+
+-- ---------------------------------------------------------------------------
+-- Parts on and off
+-- ---------------------------------------------------------------------------
+
+db.ShowHealthText, db.ShowClassification, db.ShowPower, db.ExecuteRange = false, false, true, 20
+local ccX = select(4, cc:GetPoint(1))
+Apply()
+check(plate.HealthText == nil and not oldText:IsShown() and plate.tags[oldText] == nil, "health text goes, tag and all")
+check(plate.Classification == nil and not oldIcon:IsShown(), "the elite icon goes")
+check(select(4, cc:GetPoint(1)) > ccX, "and the crowd control icon closes the gap")
+check(plate.Power and plate.elements.Power and plate.Power:GetHeight() == 5, "the power bar is built and turned on")
+check(plate.ExecuteTint and plate.ExecuteMark:IsShown(), "the execute tint and tick are built")
+check(select(4, plate.ExecuteMark:GetPoint(1)) == 40, "the tick sits at 20 percent of the bar")
+check(points and points[2] == 0.2, "the curve uses the range")
+
+local power, tint = plate.Power, plate.ExecuteTint
+db.ShowHealthText, db.ShowClassification, db.ShowPower, db.ExecuteRange = true, true, false, 35
+Apply()
+check(plate.HealthText == oldText and oldText:IsShown() and plate.tags[oldText], "health text comes back as the same text")
+check(plate.Classification == oldIcon, "so does the elite icon")
+check(not plate.elements.Power, "the power bar is turned off")
+check(points[2] == 0.35 and plate.ExecuteTint == tint, "a new range makes a new curve, not a new tint")
+db.ExecuteRange, db.ShowPower = 0, true
+Apply()
+check(not plate.ExecuteMark:IsShown() and plate.ExecuteTint:GetAlpha() == 0, "range zero hides both")
+check(plate.Power == power and plate.elements.Power, "the power bar is reused")
+
+db.TotemBadges, db.MinionBadges, db.BadgeSize = true, false, 33
+Apply()
+check(plate.MinionBadge:GetWidth() == 33, "the badge size is live")
+
+-- ---------------------------------------------------------------------------
+-- Aura rows
+-- ---------------------------------------------------------------------------
+
+db.AuraSpacing, db.MaxAuras, db.DebuffAlign, db.PrivateAuraSize = 2, 7, "Centre", 40
+Apply()
+check(calls["npdebuffs.spacing"] == 2 and calls["npdebuffs.max"] == 7, "spacing and count reach the client")
+check(calls["npdebuffs.width"] == 26 and debuffs.line == 7 * 28, "seven debuffs of 26 fit across 200")
+check(debuffs:GetPoint(1) == "BOTTOM" and debuffs:GetNumPoints() == 1, "the row is centred")
+check(plate.PrivateAuras.size == 40 and plate.PrivateAuras:GetHeight() == 40, "private auras are resized")
+
+-- The icon size and the groups need a reload, so the layout keeps to what is built.
+calls = {}
+local y = Y(plate.PrivateAuras)
+db.AuraSize, db.ShowDebuffs, db.OnlyMyDebuffs = 40, false, false
+Apply()
+check(Y(plate.PrivateAuras) == y and next(calls) == nil, "a switch waiting for a reload moves nothing")
+local late = NewPlate()
+late.Health:ForceUpdate()
+check(late.KKUI_Debuffs and late.KKUI_Debuffs.__kkuiOpts.size == 26, "and a later plate matches the rest until then")
+
+-- ---------------------------------------------------------------------------
+-- Colours, events and console variables
+-- ---------------------------------------------------------------------------
+
+db.ClassColor, db.ThreatColor, db.ThreatHealthColor = false, false, false
+Apply()
+check(plate.Health.colorClass == false, "class colour is handed to the bar")
+check(not plate.__events.UNIT_THREAT_LIST_UPDATE, "no threat option, no threat event")
+db.ThreatHealthColor = true
+Apply()
+check(plate.__events.UNIT_THREAT_LIST_UPDATE and plate.__repaintOnTarget, "threat colour brings its events back")
+
+check(not moduleEvents.PLAYER_FOCUS_CHANGED, "focus is not watched by default")
+db.FocusHighlight = true
+Apply()
+check(moduleEvents.PLAYER_FOCUS_CHANGED, "Focus Color starts watching it")
+db.FocusHighlight = false
+Apply()
+check(not moduleEvents.PLAYER_FOCUS_CHANGED, "and stops")
+
+db.NonTargetAlpha, db.MaxDistance = 0.5, 80
+Apply()
+check(cvars.nameplateNotSelectedAlpha == "0.5" and cvars.nameplateMaxDistance == "80", "opacity and distance are written")
+cvarWrites = {}
+Apply()
+check(#cvarWrites == 0, "and not written again when nothing changed")
+
+-- ---------------------------------------------------------------------------
+-- Combat
+-- ---------------------------------------------------------------------------
+
+sandbox.inCombat = true
+db.Width, plate.forced = 120, 0
+Apply()
+check(plate.Health:GetWidth() == 200 and plate.forced == 0, "nothing is touched in combat")
+sandbox.inCombat = false
+sandbox:fire("PLAYER_REGEN_ENABLED")
+check(plate.Health:GetWidth() == 120 and driver.plateWidth == 120, "it is applied when the fight ends")
+
+-- ---------------------------------------------------------------------------
+-- Test plates
+-- ---------------------------------------------------------------------------
+
+-- The unit frame test mode draws the stand-in icons. Here it only makes them.
+local UF = K:NewModule("UnitFrames")
+local made = 0
+UF.ClearPreview = function() end
+UF.PreviewFrame = function(frame)
+	local row = frame.KKUI_Debuffs
+	if row.__kkuiFakes then
+		for _, fake in ipairs(row.__kkuiFakes) do
+			fake:Show()
+		end
+		return
+	end
+	row.__kkuiFakes = {}
+	local total = 0
+	for _, slot in ipairs(row.__kkuiOpts.slots) do
+		total = total + slot.max
+	end
+	for i = 1, math.min(total, row.__kkuiOpts.perRow * 2) do
+		made = made + 1
+		row.__kkuiFakes[i] = sandbox.newFrame(sandbox, "Frame", nil, row)
+	end
+end
+local spawned = {}
+K.oUF.Spawn = function()
+	local test = NewPlate(false, true)
+	test.UpdateAllElements = function() end
+	spawned[#spawned + 1] = test
+	return test
+end
+K.Print = function() end
+sandbox:load("Modules/Nameplates/Preview.lua")
+
+db.Width, db.MaxAuras, db.AuraSpacing, db.DebuffAlign = 200, 5, 4, "Left"
+NP:TogglePreview()
+local row = spawned[1].KKUI_Debuffs
+local first = made
+check(#spawned == 4 and first > 0, "four test plates come up")
+
+local function Shown()
+	local n = 0
+	for _, fake in ipairs(row.__kkuiFakes) do
+		n = n + (fake:IsShown() and 1 or 0)
+	end
+	return n
+end
+local before = Shown()
+db.Width, db.MaxAuras, db.AuraSpacing = 180, 3, 10
+Apply()
+check(spawned[1]:GetWidth() == 180, "the test plates are resized")
+check(made == first and Shown() == before - 2, "fewer debuffs hide icons and make none")
+check(select(4, row.__kkuiFakes[2]:GetPoint(1)) == 36, "the icons take the new spacing")
+db.MaxAuras = 5
+Apply()
+check(made == first and Shown() == before, "and the same icons come back")
+db.DebuffAlign = "Centre"
+Apply()
+check(row.__kkuiFakes[1]:GetPoint(1) == "BOTTOM" and select(4, row.__kkuiFakes[1]:GetPoint(1)) == -72, "a centred row grows from its middle")
+db.MaxAuras = 10
+Apply()
+check(made > first and Shown() == #row.__kkuiFakes, "a longer row gets the icons it lacks")

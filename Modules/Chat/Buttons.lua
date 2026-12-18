@@ -146,7 +146,7 @@ function Module:CreateSideButtons()
 		end
 	end)
 
-	buttons[#buttons + 1] = MakeButton(bar, C.Media.Textures.Copy or "Interface\\BUTTONS\\UI-GuildButton-PublicNote-Up", L["Copy"], function()
+	buttons[#buttons + 1] = MakeButton(bar, "Interface\\BUTTONS\\UI-GuildButton-PublicNote-Up", L["Copy"], function()
 		Module:CopyChat(CurrentFrame())
 	end)
 
