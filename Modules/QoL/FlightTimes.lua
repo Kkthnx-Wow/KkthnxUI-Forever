@@ -71,6 +71,7 @@ local origin -- the node the flight master stands at
 
 local flight -- the flight being timed
 local bar
+local timer -- runs the flight, see CreateBar
 local elapsedSinceUpdate = 0
 
 -- Tall enough that 12 point text sits inside with room to spare.
@@ -322,6 +323,7 @@ local function StopFlight()
 	flight = nil
 	if bar then
 		bar:Hide()
+		timer:Hide()
 	end
 end
 
@@ -360,7 +362,7 @@ local function OnUpdate(_, elapsed)
 	elapsedSinceUpdate = 0
 
 	if not flight then
-		bar:Hide()
+		StopFlight()
 		return
 	end
 	local now = GetTime()
@@ -460,7 +462,12 @@ local function CreateBar()
 	bar.Caption = caption
 
 	bar:Hide()
-	bar:SetScript("OnUpdate", OnUpdate)
+	-- No parent, so it keeps running while the UI is hidden (the AFK screen, or
+	-- Alt-Z). On the bar a landing then went unseen until the UI came back, and
+	-- the route was saved far too long.
+	timer = CreateFrame("Frame", "KKUI_FlightTimer")
+	timer:Hide()
+	timer:SetScript("OnUpdate", OnUpdate)
 	-- The mover spans the icon and the caption too, with the bar pinned to its
 	-- top right corner.
 	K.CreateMover(bar, "FlightBar", L["Flight Bar"], { "TOP", UIParent, "TOP", 0, -120 }, BAR_WIDTH + ICON_GAP + BAR_HEIGHT, BAR_HEIGHT + CAPTION_GAP + CAPTION_SIZE + 2, "TOPRIGHT")
@@ -481,6 +488,7 @@ local function ShowBar(name, from, stops)
 	bar:SetValue(1)
 	elapsedSinceUpdate = UPDATE_RATE
 	bar:Show()
+	timer:Show()
 end
 
 local function OnTakeTaxiNode(slot)

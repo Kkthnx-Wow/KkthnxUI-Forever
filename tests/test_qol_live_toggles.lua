@@ -202,18 +202,21 @@ set("QuestLevels", false)
 set("FlightTimes", true)
 local bar = env.KKUI_FlightBar
 check(bar ~= nil, "the flight bar is built")
+local timer = env.KKUI_FlightTimer
+check(timer ~= nil and timer:GetParent() == nil, "the flight is timed by a frame that runs with the UI hidden")
+timer = timer or bar
 sandbox:fire("TAXIMAP_OPENED")
 env.TakeTaxiNode(2)
 check(bar:IsShown(), "picking a destination shows the bar")
 onTaxi = true
-bar:GetScript("OnUpdate")(bar, 1)
+timer:GetScript("OnUpdate")(timer, 1)
 
 -- Switched off in the air: the bar goes and the flight is not recorded.
 set("FlightTimes", false)
 check(not bar:IsShown(), "turning it off hides the bar")
 sandbox.clock = sandbox.clock + 60
 onTaxi = false
-bar:GetScript("OnUpdate")(bar, 1)
+timer:GetScript("OnUpdate")(timer, 1)
 local saved = env.KkthnxUIDB.flightTimes
 check(saved and next(saved) == nil, "a flight dropped by the switch is not recorded")
 env.TakeTaxiNode(2)
@@ -236,6 +239,17 @@ env.FlightMap_FlightPointPinMixin.OnMouseEnter(pin)
 check(tooltipLines == 1, "on again, the flight map tooltip gets its line")
 oldPin:GetScript("OnEnter")(oldPin)
 check(tooltipLines == 2, "on again, a pin made before the hook gets the line too")
+
+-- Land with the bar hidden along with the UI, as on the AFK screen.
+onTaxi = true
+timer:GetScript("OnUpdate")(timer, 1)
+bar:Hide()
+sandbox.clock = sandbox.clock + 60
+onTaxi = false
+timer:GetScript("OnUpdate")(timer, 1)
+local _, seconds = next(env.KkthnxUIDB.flightTimes)
+check(seconds == 60, "a landing with the UI hidden saves the real time (got " .. tostring(seconds) .. ")")
+check(not timer:IsShown(), "the timer stops after the landing")
 set("FlightTimes", false)
 
 check(#sandbox.errors == 0, "no errors: " .. tostring(sandbox.errors[1]))

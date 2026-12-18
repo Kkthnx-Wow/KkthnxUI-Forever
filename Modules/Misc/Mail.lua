@@ -172,9 +172,11 @@ local function TakeNextAttachment()
 			return true
 		end
 	end
+	-- Last and asked once. The game may ask the player first when the gold is
+	-- from a stranger, and Cancel leaves it there, so asking on would bring the
+	-- question straight back.
 	if C_Mail.HasInboxMoney(mailID) then
 		TakeInboxMoney(mailID)
-		return true
 	end
 	return false
 end
@@ -345,6 +347,13 @@ function Module:MAIL_FAILED()
 	StopTakeAll()
 end
 
+-- The player turned down gold from a stranger. Blizzard's Open All stops here too.
+function Module:MAIL_OPEN_ALL_CANCELED()
+	if collecting then
+		StopCollecting()
+	end
+end
+
 function Module:OnEnable()
 	if not C.Misc.EnhancedMail then
 		return
@@ -360,6 +369,7 @@ function Module:OnEnable()
 
 	self:RegisterEvent("MAIL_CLOSED", "MAIL_CLOSED")
 	self:RegisterEvent("MAIL_FAILED", "MAIL_FAILED")
+	self:RegisterEvent("MAIL_OPEN_ALL_CANCELED", "MAIL_OPEN_ALL_CANCELED")
 	-- The inbox fills in after the frame opens and changes as mail is taken, so
 	-- the gold button follows it.
 	self:RegisterEvent("MAIL_INBOX_UPDATE", UpdateGoldButton)

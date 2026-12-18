@@ -35,6 +35,7 @@ local LootSlot = LootSlot
 local IsFishingLoot = IsFishingLoot
 local IsModifiedClick = IsModifiedClick
 local HandleModifiedItemClick = HandleModifiedItemClick
+local UnitExists = UnitExists
 local UnitIsDead = UnitIsDead
 local UnitIsFriend = UnitIsFriend
 local UnitName = UnitName
@@ -198,7 +199,7 @@ local function ShowLoot(autoLoot)
 
 	if IsFishingLoot() then
 		frame.title:SetText(L["Fishy Loot"])
-	elseif UnitName("target") and not UnitIsFriend("player", "target") and UnitIsDead("target") then
+	elseif UnitExists("target") and not UnitIsFriend("player", "target") and UnitIsDead("target") then
 		frame.title:SetText(UnitName("target"))
 	else
 		frame.title:SetText(LOOT or "Loot")

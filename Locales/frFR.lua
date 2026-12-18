@@ -825,7 +825,7 @@ K:RegisterLocale("frFR", {
 	["Top"] = "Haut",
 	["Bottom"] = "Bas",
 	["Health Bar Value"] = "Valeur de la barre de vie",
-	["Show the health amount and percent on the tooltip's health bar."] = "Afficher les points de vie et le pourcentage sur la barre de vie de l'infobulle.",
+	["Show current and maximum health on the tooltip's health bar."] = "Afficher les points de vie actuels et maximum sur la barre de vie de l'infobulle.",
 	["Players"] = "Joueurs",
 	["Class Colored Name"] = "Nom coloré par classe",
 	["Show Title"] = "Afficher le titre",

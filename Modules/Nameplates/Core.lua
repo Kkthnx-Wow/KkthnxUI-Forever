@@ -41,7 +41,9 @@ end
 -- Hide Friendly Plates in Combat. Friendly player plates are only switched off
 -- if you had them on, so Shift-V stays your switch, and come back after the
 -- fight. The held state is saved, so a reload or disconnect mid-fight still
--- gives them back at the next login.
+-- gives them back at the next login. NPC plates are set from our own option at
+-- every login, so a flag for the session is enough for them.
+local npcPlatesHeld = false
 local function HoldFriendlyPlates()
 	local db = C.Nameplate
 	if not db.FriendlyCombatHide then
@@ -52,7 +54,8 @@ local function HoldFriendlyPlates()
 		_G.KkthnxUIDB.friendlyPlatesHeld = true
 		SetCVar(cvar, 0)
 	end
-	if db.ShowFriendlyNPCs then
+	if db.ShowFriendlyNPCs and GetCVar("nameplateShowFriendlyNpcs") == "1" then
+		npcPlatesHeld = true
 		SetCVar("nameplateShowFriendlyNpcs", 0)
 	end
 end
@@ -66,10 +69,13 @@ local function ReleaseFriendlyPlates()
 			SetCVar(cvar, 1)
 		end
 	end
-	-- Friendly NPC plates were only switched off if the combat hide is on. Left
-	-- alone otherwise, so a change made in the game's own options holds.
-	if C.Nameplate.FriendlyCombatHide and C.Nameplate.ShowFriendlyNPCs then
-		SetCVar("nameplateShowFriendlyNpcs", 1)
+	-- Only plates we hid ourselves, so a change made in the game's own options
+	-- holds. The combat hide may have been switched off during the fight.
+	if npcPlatesHeld then
+		npcPlatesHeld = false
+		if C.Nameplate.ShowFriendlyNPCs then
+			SetCVar("nameplateShowFriendlyNpcs", 1)
+		end
 	end
 end
 

@@ -825,7 +825,7 @@ K:RegisterLocale("deDE", {
 	["Top"] = "Oben",
 	["Bottom"] = "Unten",
 	["Health Bar Value"] = "Wert Gesundheitsleiste",
-	["Show the health amount and percent on the tooltip's health bar."] = "Zeigt Gesundheit als Wert und Prozent auf der Gesundheitsleiste des Tooltips.",
+	["Show current and maximum health on the tooltip's health bar."] = "Zeigt aktuelle und maximale Gesundheit auf der Gesundheitsleiste des Tooltips.",
 	["Players"] = "Spieler",
 	["Class Colored Name"] = "Name in Klassenfarbe",
 	["Show Title"] = "Titel anzeigen",

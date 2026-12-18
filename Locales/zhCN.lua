@@ -825,7 +825,7 @@ K:RegisterLocale("zhCN", {
 	["Top"] = "顶部",
 	["Bottom"] = "底部",
 	["Health Bar Value"] = "生命条数值",
-	["Show the health amount and percent on the tooltip's health bar."] = "在鼠标提示的生命条上显示生命值和百分比。",
+	["Show current and maximum health on the tooltip's health bar."] = "在鼠标提示的生命条上显示当前生命值和最大生命值。",
 	["Players"] = "玩家",
 	["Class Colored Name"] = "名字职业着色",
 	["Show Title"] = "显示头衔",

@@ -1309,7 +1309,7 @@ GUI.schema = {
 				{ text = L["Top"], value = "TOP" },
 				{ text = L["Bottom"], value = "BOTTOM" },
 			}, reload = true, dependsOn = { "Tooltip", "Enable" } },
-			{ kind = "check", label = L["Health Bar Value"], path = { "Tooltip", "HealthValue" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show the health amount and percent on the tooltip's health bar."] },
+			{ kind = "check", label = L["Health Bar Value"], path = { "Tooltip", "HealthValue" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show current and maximum health on the tooltip's health bar."] },
 
 			{ kind = "header", label = L["Players"] },
 			{ kind = "check", label = L["Class Colored Name"], path = { "Tooltip", "ClassColorName" }, dependsOn = { "Tooltip", "Enable" } },

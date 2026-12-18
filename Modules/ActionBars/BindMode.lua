@@ -15,7 +15,7 @@
 		bindings window like any other.
 
 		Covered: the numbered bars, the pet and stance bars (the game's own
-		buttons, so their game bindings), the extra action button, the quest item
+		buttons, so their game bindings), the quest item
 		button and the aspect bar. A bar that is hidden at the time, such as the
 		pet bar with no pet out, is not offered.
 

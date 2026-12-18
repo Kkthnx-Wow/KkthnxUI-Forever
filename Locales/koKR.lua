@@ -825,7 +825,7 @@ K:RegisterLocale("koKR", {
 	["Top"] = "위",
 	["Bottom"] = "아래",
 	["Health Bar Value"] = "생명력 바 수치",
-	["Show the health amount and percent on the tooltip's health bar."] = "툴팁의 생명력 바에 생명력 수치와 백분율을 표시합니다.",
+	["Show current and maximum health on the tooltip's health bar."] = "툴팁의 생명력 바에 현재 생명력과 최대 생명력을 표시합니다.",
 	["Players"] = "플레이어",
 	["Class Colored Name"] = "직업 색상 이름",
 	["Show Title"] = "칭호 표시",

@@ -142,7 +142,8 @@ end
 -- The client's recommended level for each instance, by instance map ID, from
 -- its LFGDungeons and ContentTuning tables (build 1.60.1.71309). The client
 -- keeps one level, not a range, so this is only the fallback when the Dungeon
--- Journal addon is not loaded or has no entry. Ahn'Qiraj has no row there.
+-- Journal addon is not loaded or has no entry. Both Ahn'Qiraj raids, Hyjal
+-- Summit and The Barrow Deeps have no row there and take the level cap.
 local INSTANCE_LEVEL = {
 	[389] = 13, [3065] = 13, [2999] = 15, [36] = 16, [43] = 17, [33] = 18,
 	[48] = 22, [34] = 23, [47] = 24, [90] = 25, [2998] = 26, [2959] = 28,
@@ -150,6 +151,7 @@ local INSTANCE_LEVEL = {
 	[349] = 42, [109] = 45, [230] = 48, [2994] = 48, [229] = 53, [429] = 54,
 	[329] = 55, [2974] = 55, [289] = 57, [3001] = 60,
 	[309] = 60, [249] = 60, [409] = 60, [469] = 60,
+	[509] = 60, [531] = 60, [2981] = 60, [3052] = 60,
 }
 
 -- Instances the journal splits into wings, by instance map ID. Its own

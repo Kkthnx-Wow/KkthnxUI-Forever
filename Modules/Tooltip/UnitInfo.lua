@@ -464,7 +464,7 @@ function Module:SetupUnitInfo()
 		-- Only a unit tooltip is rebuilt. Without this an item or spell tooltip on
 		-- screen while a mouseover unit still exists was swapped for that unit.
 		local _, shownUnit = tt:GetUnit()
-		if tt:IsShown() and shownUnit and UnitExists("mouseover") then
+		if tt:IsShown() and not IsSecret(shownUnit) and shownUnit and UnitExists("mouseover") then
 			tt:SetUnit("mouseover")
 		end
 	end)
@@ -492,7 +492,7 @@ function Module:SetupUnitInfo()
 			-- The faction line goes only when the crest replaces it, and the crest
 			-- is only drawn for players, so an NPC keeps its faction line.
 			local _, unit = tt:GetUnit()
-			if unit and IsSecret(unit) then
+			if IsSecret(unit) then
 				unit = nil
 			end
 			if C.Tooltip.ShowFactionIcon and (text == FACTION_HORDE or text == FACTION_ALLIANCE) then

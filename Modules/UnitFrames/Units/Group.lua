@@ -134,6 +134,7 @@ Module.Styles.Raid = function(self)
 
 	Module.EnableInteraction(self, "raid")
 
+	local mode = cfg.PowerMode or "All"
 	local powerHeight, gap = Module.RaidPowerLayout(cfg)
 	self.__raidGap = gap
 

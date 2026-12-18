@@ -825,7 +825,7 @@ K:RegisterLocale("ruRU", {
 	["Top"] = "Сверху",
 	["Bottom"] = "Снизу",
 	["Health Bar Value"] = "Значение на полосе здоровья",
-	["Show the health amount and percent on the tooltip's health bar."] = "Показывает количество здоровья и процент на полосе здоровья в подсказке.",
+	["Show current and maximum health on the tooltip's health bar."] = "Показывает текущее и максимальное здоровье на полосе здоровья в подсказке.",
 	["Players"] = "Игроки",
 	["Class Colored Name"] = "Имя цветом класса",
 	["Show Title"] = "Звание",
