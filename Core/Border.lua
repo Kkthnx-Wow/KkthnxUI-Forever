@@ -55,13 +55,20 @@ end
 -- inner side so its corners reach no further in than the ring does. Its inner
 -- edge is at px 13.8: at 16 that is one unit per art pixel, and offset 5 puts
 -- the edge 2.8 in on purpose, so the ring sits mostly on the frame and packed
--- buttons and bars keep room between them.
+-- buttons and bars keep room between them. ShestakUI's cells are made the same
+-- way, its three 1 px lines reaching from 1 inside the frame edge to 2 outside
+-- (Tools/shestakui-border.py).
+--
+-- rest is the colour a style has while Border Color is left at its default
+-- white. ShestakUI's line is muted, but its art is white, so that quality and
+-- class colours are not dimmed with it.
 local STYLES = {
 	KkthnxUI = { size = 12, offset = -4, gold = { 0.96, 0.709, 0.384, 1 } }, -- band 0.53
 	KkthnxUI_Pixel = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 } }, -- band 0.87
 	AzeriteUI = { size = 10, offset = -3, gold = { 1, 0.738, 0.4, 1 } }, -- band 0.45
 	KkthnxUI_Blank = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 } },
 	KkthnxUI_Rounded = { size = 16, offset = -5, gold = { 1, 0.738, 0.4, 1 } }, -- band 0.31
+	ShestakUI = { size = 16, offset = -5, gold = { 0.51, 0.376, 0.204, 1 }, rest = { 0.37, 0.3, 0.3, 1 } }, -- band 1
 }
 
 -- The style is read when it is used, not when this file loads, because the
@@ -98,10 +105,15 @@ local FALLBACK = { 1, 1, 1, 1 }
 -- the options window replaces these tables when a setting changes.
 function K.GetBorderColor()
 	local general = C.General
+	local style = STYLES[GetStyle()]
 	if general and general.ForeverGold then
-		return STYLES[GetStyle()].gold
+		return style.gold
 	end
-	return (general and general.BorderColor) or FALLBACK
+	local color = (general and general.BorderColor) or FALLBACK
+	if style.rest and color[1] == 1 and color[2] == 1 and color[3] == 1 then
+		return style.rest
+	end
+	return color
 end
 
 -- r, g, b for an item quality above common, or the border colour for common,

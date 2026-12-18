@@ -12,6 +12,7 @@
 
 ### Looks
 
+- New Border Style: ShestakUI, a thin muted line between two black ones with square corners, after the look of that UI.
 - Target Arrows: a pair of arrows points at the health bar of your target. Pick Chevrons, Barbed, Arrowheads or Off, set their size, and color them gold or in your class color.
 - Class Icon Crayon is a new Portrait Style. Players show their class, NPCs keep their face.
 - The character and inspect windows have a new painted background for each of the nine classes. They are cropped to fit, so a wider or taller window no longer stretches them.

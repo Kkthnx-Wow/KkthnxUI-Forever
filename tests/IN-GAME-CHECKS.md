@@ -297,3 +297,8 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - Let the target cast: the spell icon under the left arrow is not covered. Sheep it: the crowd control icon is drawn over the arrow.
 - Change the style, size and class color with a target up. Each shows without a reload. Off hides them.
 - Target a friendly name-only player and a totem badge: no arrows, only their own glow.
+
+## ShestakUI border style (2026-12-18)
+- Pick ShestakUI under Border Style and reload: every frame has one thin grey line with a black line on both sides, the same thickness on all four sides.
+- An uncommon or better item in the bags has its quality color at full strength. Forever Gold and a Border Color of your own replace the grey.
+- Hover and press an action button, and turn on a stance: the glow follows the line.

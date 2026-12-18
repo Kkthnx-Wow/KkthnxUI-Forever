@@ -67,13 +67,13 @@ function Module:SetupProcGlow()
 	local color = { K.Colors.gold[1], K.Colors.gold[2], K.Colors.gold[3], 1 }
 	local styles = Styles(color)
 	-- Auto matches the border. The Pixel ring is drawn to sit on the thin pixel
-	-- border line, so it goes with the pixel styles. The thicker KkthnxUI and
+	-- border line, so it goes with the thin line styles. The thicker KkthnxUI and
 	-- AzeriteUI borders take the game's own alert, which is made for a framed
 	-- button.
 	local choice = C.ActionBar.ProcGlow or "Auto"
 	if choice == "Auto" then
 		local border = C.General and C.General.BorderStyle
-		choice = (border == "KkthnxUI_Pixel" or border == "KkthnxUI_Blank") and "Pixel" or "Default"
+		choice = (border == "KkthnxUI_Pixel" or border == "KkthnxUI_Blank" or border == "ShestakUI") and "Pixel" or "Default"
 	end
 	local style = styles[choice] or styles.Default
 	self.procStyle = style

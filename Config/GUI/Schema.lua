@@ -169,6 +169,7 @@ local BORDER_STYLES = {
 	{ text = L["Blank"], value = "KkthnxUI_Blank" },
 	{ text = L["Rounded"], value = "KkthnxUI_Rounded" },
 	{ text = L["Beveled"], value = "AzeriteUI" },
+	{ text = "ShestakUI", value = "ShestakUI" },
 }
 
 -- Build dropdown option lists from a media table's keys.
