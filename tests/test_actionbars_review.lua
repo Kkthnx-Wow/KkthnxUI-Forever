@@ -299,6 +299,34 @@ if auraFrame then
 end
 
 -- ---------------------------------------------------------------------------
+-- Pet autocast corners: shown on abilities that can autocast, on the icon
+-- ---------------------------------------------------------------------------
+
+do
+	sandbox:load("Modules/ActionBars/ButtonStyle.lua")
+	local button = env.CreateFrame("CheckButton", nil, env.UIParent)
+	local overlay = env.CreateFrame("Frame", nil, button)
+	local corners, alpha, points = overlay:CreateTexture(), 1, {}
+	rawset(corners, "SetAlpha", function(_, a)
+		alpha = a
+	end)
+	rawset(corners, "ClearAllPoints", function()
+		points = {}
+	end)
+	rawset(corners, "SetPoint", function(_, point, to, _, x, y)
+		points[point] = { to, x, y }
+	end)
+	rawset(overlay, "Corners", corners)
+	rawset(overlay, "Shine", overlay:CreateTexture())
+	rawset(button, "AutoCastOverlay", overlay)
+	AB:SkinAutoCast(button)
+	check(alpha == 1, "the autocast corners stay visible")
+	local tl, br = points.TOPLEFT, points.BOTTOMRIGHT
+	check(tl and tl[1] == button and tl[2] == 1 and tl[3] == -1, "the corners start at the icon's edge")
+	check(br and br[1] == button and br[2] == -1 and br[3] == 1, "the corners end at the icon's edge")
+end
+
+-- ---------------------------------------------------------------------------
 -- Nameplate console variables
 -- ---------------------------------------------------------------------------
 

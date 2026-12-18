@@ -22,9 +22,10 @@ function Module:StyleInteractionTextures(button)
 	K.StyleButtonStates(button, 1)
 end
 
--- Pet autocast ring. Blizzard's overlay is a fixed 28px frame with corner art
--- that pokes past our border and does not track the button size. Stretch the
--- ants to the icon and drop the corners so only the spinning ring shows.
+-- Pet autocast. The game shows four corners on an ability that can autocast and
+-- a spinning ring while its autocast is on. Its overlay is a fixed size and
+-- pokes past our border, so both are fitted to the button: the corners to the
+-- icon (inset 1, like it), just inside the border, and the ring around it.
 function Module:SkinAutoCast(button)
 	local overlay = button.AutoCastOverlay
 	if not overlay then
@@ -32,7 +33,9 @@ function Module:SkinAutoCast(button)
 	end
 	overlay:SetAllPoints(button)
 	if overlay.Corners then
-		overlay.Corners:SetAlpha(0)
+		overlay.Corners:ClearAllPoints()
+		overlay.Corners:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+		overlay.Corners:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
 	end
 	if overlay.Shine then
 		overlay.Shine:ClearAllPoints()
