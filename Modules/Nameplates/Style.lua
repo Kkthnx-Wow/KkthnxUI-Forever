@@ -263,7 +263,11 @@ local function UpdateTargetHighlight(self)
 
 	-- Name-only plates carry no shadow to tint, so the name-select glow is the
 	-- target cue there.
-	local showTarget = C.Nameplate.TargetHighlight and unit and PlateIs(self, "target") or false
+	local db = C.Nameplate
+	local wanted = unit and (db.TargetHighlight or db.TargetArrows ~= "Off")
+	-- Kept for the arrows, which are placed after the icons beside the bar.
+	self.__isTarget = wanted and (self.__previewTarget or PlateIs(self, "target")) or false
+	local showTarget = db.TargetHighlight and self.__isTarget or false
 	-- A badge carries its own target ring.
 	if self.__badge then
 		if self.NameSelect then
@@ -309,6 +313,7 @@ local function UpdateTargetHighlight(self)
 
 	PaintShadow(shadow, 0, 0, 0)
 end
+Module.UpdateTargetHighlight = UpdateTargetHighlight
 
 -- Elite / rare / boss classification icon.
 local function UpdateClassification(self)
@@ -1016,6 +1021,7 @@ local function PostUpdateHealth(health, unit)
 		run("health: target highlight", UpdateTargetHighlight, self)
 		run("health: classification", UpdateClassification, self)
 		run("health: quest", UpdateQuest, self)
+		run("health: target arrows", Module.UpdateTargetArrows, self)
 		return
 	end
 	UpdateExecute(self, unit)
@@ -1026,6 +1032,7 @@ local function PostUpdateHealth(health, unit)
 	UpdateTargetHighlight(self)
 	UpdateClassification(self)
 	UpdateQuest(self)
+	Module.UpdateTargetArrows(self)
 end
 
 local function RepaintPlate(plate)
@@ -1056,6 +1063,7 @@ local function OnTargetChanged(self)
 	UpdateTargetHighlight(self)
 	-- Progress text can be target-only, so refresh it when the target changes.
 	UpdateQuest(self)
+	Module.UpdateTargetArrows(self)
 end
 
 -- Name-only hover glow. Lit while the cursor is over this plate's unit.
@@ -1122,6 +1130,7 @@ local function RefreshQuestPlatesNow()
 	for _, frame in next, oUF.objects do
 		if frame.isNamePlate and frame.QuestIcon and frame.unit and frame:IsShown() then
 			UpdateQuest(frame, true)
+			Module.UpdateTargetArrows(frame)
 		end
 	end
 end

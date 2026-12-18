@@ -1244,6 +1244,28 @@ GUI.schema = {
 			end, whenReason = L["Set Execute Health Percent above zero first."] },
 			{ kind = "header", label = L["Target and Focus"], tab = L["General"] },
 			{ kind = "check", label = L["Target Highlight"], path = { "Nameplate", "TargetHighlight" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
+			{ kind = "dropdown", label = L["Target Arrows"], path = { "Nameplate", "TargetArrows" }, since = "1.1.19", dependsOn = { "Nameplate", "Enable" }, options = { { text = L["Chevrons"], value = "Chevrons" }, { text = L["Barbed"], value = "Barbed" }, { text = L["Arrowheads"], value = "Solid" }, { text = L["Off"], value = "Off" } }, apply = function()
+				local np = K:GetModule("Nameplates", true)
+				if np and np.RefreshTargetArrows then
+					np:RefreshTargetArrows()
+				end
+			end, tooltip = L["A pair of arrows pointing at the health bar of your target. They move out of the way of the elite icon and the quest marker."] },
+			{ kind = "slider", label = L["Target Arrow Size"], path = { "Nameplate", "TargetArrowSize" }, since = "1.1.19", min = 14, max = 28, step = 1, dependsOn = { "Nameplate", "Enable" }, enabledWhen = function()
+				return C.Nameplate.TargetArrows ~= "Off"
+			end, whenReason = L["Pick a Target Arrows style first."], apply = function()
+				local np = K:GetModule("Nameplates", true)
+				if np and np.RefreshTargetArrows then
+					np:RefreshTargetArrows()
+				end
+			end },
+			{ kind = "check", label = L["Class Colored Target Arrows"], path = { "Nameplate", "TargetArrowClassColor" }, since = "1.1.19", dependsOn = { "Nameplate", "Enable" }, enabledWhen = function()
+				return C.Nameplate.TargetArrows ~= "Off"
+			end, whenReason = L["Pick a Target Arrows style first."], apply = function()
+				local np = K:GetModule("Nameplates", true)
+				if np and np.RefreshTargetArrows then
+					np:RefreshTargetArrows()
+				end
+			end, tooltip = L["Color the arrows in your class color instead of gold."] },
 			{ kind = "check", label = L["Target Class Resource"], path = { "Nameplate", "TargetPower" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Show your combo points over the target's nameplate while it holds at least one."] },
 			{ kind = "check", label = L["Focus Color"], path = { "Nameplate", "FocusHighlight" }, since = "1.0.0-beta6", reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color your focus's health bar so a crowd control or interrupt target is easy to find. Your custom unit colors still come first."] },
 			{ kind = "color", label = L["Focus Bar Color"], path = { "Nameplate", "FocusColor" }, since = "1.0.0-beta6", reload = true, dependsOn = { "Nameplate", "FocusHighlight" } },

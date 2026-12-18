@@ -12,6 +12,7 @@
 
 ### Looks
 
+- Target Arrows: a pair of arrows points at the health bar of your target. Pick Chevrons, Barbed, Arrowheads or Off, set their size, and color them gold or in your class color.
 - Class Icon Crayon is a new Portrait Style. Players show their class, NPCs keep their face.
 - The character and inspect windows have a new painted background for each of the nine classes. They are cropped to fit, so a wider or taller window no longer stretches them.
 - Buff and debuff timers by the minimap sit on the bottom border and grow with the icon. Stack counts moved to the top right corner.

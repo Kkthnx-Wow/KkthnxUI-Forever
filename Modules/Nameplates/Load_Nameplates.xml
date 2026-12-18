@@ -5,6 +5,7 @@
 	<Script file="Style.lua" />
 	<Script file="Extras.lua" />
 	<Script file="TargetPower.lua" />
+	<Script file="TargetArrows.lua" />
 	<Script file="Profile.lua" />
 	<Script file="Preview.lua" />
 </Ui>

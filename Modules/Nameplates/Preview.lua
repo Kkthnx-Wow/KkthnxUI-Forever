@@ -126,6 +126,7 @@ local function Decorate(plate, variant)
 		-- Painted behind the style's back, so drop its remembered colour.
 		plate.KKUI_Shadow.__r = nil
 	end
+	Module.UpdateTargetArrows(plate)
 	if plate.PrivateAuras then
 		ShowPrivateBoxes(plate.PrivateAuras, variant.private == true)
 	end
@@ -176,6 +177,7 @@ local function Build()
 		plate:EnableMouse(false)
 		plate.__previewNameOnly = variant.nameOnly or false
 		plate.__previewBadge = variant.badge or false
+		plate.__previewTarget = variant.target or nil
 		plate:Show()
 		plates[i] = plate
 	end

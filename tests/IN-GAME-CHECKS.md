@@ -289,3 +289,11 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - With Flight Times on, go AFK in the air and come back after landing. `/kk flights` shows the real flight time.
 - With Enhanced Mail on, press Take All on a mail with gold from a stranger and cancel the question. It does not come back. Accepting it takes the gold.
 - In a dungeon, loot a mob while an NPC is targeted. The loot window lists its items.
+
+## Target arrows (2026-12-18)
+- Target a mob: gold chevrons with a soft dark shadow point at its bar from both sides. Switch targets and they follow at once, none stay behind.
+- Both arrows stand equally far from the bar, also while the mob moves. Their shadow is as soft and thin as the plate's glow at sizes 14, 20 and 28, and does not darken the gold.
+- Target an elite and a quest mob: the arrows sit outside the elite icon and the quest count, not on them.
+- Let the target cast: the spell icon under the left arrow is not covered. Sheep it: the crowd control icon is drawn over the arrow.
+- Change the style, size and class color with a target up. Each shows without a reload. Off hides them.
+- Target a friendly name-only player and a totem badge: no arrows, only their own glow.
