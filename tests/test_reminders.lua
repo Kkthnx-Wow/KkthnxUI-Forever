@@ -32,6 +32,10 @@ local NAMES = {
 	[25895] = "Greater Blessing of Salvation",
 	[25899] = "Greater Blessing of Sanctuary",
 	[465] = "Devotion Aura",
+	[2383] = "Find Herbs",
+	[697] = "Summon Voidwalker",
+	[688] = "Summon Imp",
+	[2580] = "Find Minerals",
 	[24799] = "Well Fed",
 	[19711] = "Well Fed",
 	[25941] = "Well Fed",
@@ -172,6 +176,29 @@ env.GetInventoryItemID = function()
 end
 env.InCombatLockdown = function()
 	return false
+end
+
+-- Minimap tracking as the client lists it, the resting state and the ammo slot.
+env.C_Minimap = {
+	GetNumTrackingTypes = function()
+		return #(world.tracking or {})
+	end,
+	GetTrackingInfo = function(index)
+		return world.tracking[index]
+	end,
+}
+env.INVSLOT_AMMO = 0
+env.IsResting = function()
+	return world.resting or false
+end
+env.UnitUsesAmmo = function()
+	return world.ammo ~= nil
+end
+env.GetInventoryItemCount = function(_, slot)
+	return slot == 0 and world.ammo or 0
+end
+env.GetInventoryItemTexture = function(_, slot)
+	return slot == 0 and world.ammoIcon or nil
 end
 
 local K, C = sandbox:loadCore()
@@ -523,6 +550,91 @@ check(#R.Collect() == 0, "open world off empties it there")
 world.instance = "raid"
 check(#R.Collect() > 0, "raids still show")
 C.QoL.ReminderWorld, C.QoL.ReminderDungeon = true, true
+
+-- ---------------------------------------------------------------------------
+-- Gathering tracking
+-- ---------------------------------------------------------------------------
+
+local HERBS = { name = "Find Herbs", type = "spell", spellID = 2383, active = false }
+local ORE2 = { name = "Find Minerals", type = "spell", spellID = 8388, active = false }
+local BEASTS = { name = "Track Beasts", type = "spell", spellID = 1494, active = false }
+local MAILBOX = { name = "Mailbox", type = "other", active = true }
+
+reset()
+K.Class = "WARRIOR"
+world.tracking = { MAILBOX }
+check(#R.Collect() == 0, "no gathering skill, no tracking reminder")
+world.tracking = { MAILBOX, HERBS }
+local list = R.Collect()
+check(#list == 1 and list[1].kind == "spell" and list[1].spell == 2383, "a herbalist tracking nothing gets Find Herbs")
+world.tracking = { ORE2 }
+list = R.Collect()
+check(#list == 1 and list[1].spell == 2580, "the second rank of Find Minerals counts as Find Minerals")
+world.tracking = { HERBS, ORE2 }
+check(#R.Collect() == 1, "both skills still show one icon")
+BEASTS.active = true
+world.tracking = { HERBS, BEASTS }
+check(#R.Collect() == 0, "tracking anything else is the player's choice")
+BEASTS.active = "SECRET"
+check(#R.Collect() == 0, "a withheld answer is not reported")
+BEASTS.active = false
+world.resting = true
+check(#R.Collect() == 0, "not in a city or an inn")
+world.resting = false
+world.instance = "pvp"
+check(#R.Collect() == 0, "not in a battleground")
+world.instance = "party"
+C.QoL.ReminderFood = false
+check(#R.Collect() == 0, "not in a dungeon")
+C.QoL.ReminderFood = true
+world.instance = "none"
+C.QoL.ReminderTracking = false
+check(#R.Collect() == 0, "the tracking reminder can be turned off")
+C.QoL.ReminderTracking = true
+
+-- ---------------------------------------------------------------------------
+-- Low ammo
+-- ---------------------------------------------------------------------------
+
+reset()
+K.Class = "HUNTER"
+world.ammo, world.ammoIcon = 199, 777
+list = infoEntries(R.Collect())
+check(#list == 1 and list[1].icon == 777 and list[1].count == 199, "under a stack shows the ammo icon with what is left")
+world.ammo = 200
+check(#infoEntries(R.Collect()) == 0, "a full stack is enough")
+world.ammo, world.ammoIcon = 0, nil
+list = infoEntries(R.Collect())
+check(#list == 1 and list[1].icon ~= nil, "an empty ammo slot still has an icon")
+world.ammo = "SECRET"
+check(#infoEntries(R.Collect()) == 0, "a withheld count is not reported")
+world.ammo = nil
+check(#infoEntries(R.Collect()) == 0, "nothing without a weapon that uses ammo")
+world.ammo = 10
+K.Class = "WARRIOR"
+check(#infoEntries(R.Collect()) == 0, "only hunters are asked")
+K.Class = "HUNTER"
+C.QoL.ReminderAmmo = false
+check(#infoEntries(R.Collect()) == 0, "the ammo reminder can be turned off")
+C.QoL.ReminderAmmo = true
+
+-- ---------------------------------------------------------------------------
+-- Warlock demon: every demon but the Imp costs a Soul Shard
+-- ---------------------------------------------------------------------------
+
+reset()
+K.Class = "WARLOCK"
+C.QoL.ReminderPet = true
+world.known[697], world.known[688] = true, true
+world.usable["Summon Imp"] = true
+list = R.Collect()
+check(#list == 1 and list[1].spell == 688, "with no shard the icon offers the Imp")
+world.usable["Summon Voidwalker"] = true
+list = R.Collect()
+check(#list == 1 and list[1].spell == 697, "with a shard it offers the Voidwalker")
+world.usable = {}
+check(#R.Collect() == 1, "with nothing usable it still shows")
+C.QoL.ReminderPet = false
 
 -- ---------------------------------------------------------------------------
 -- Combat: the row hides unless the combat setting keeps it

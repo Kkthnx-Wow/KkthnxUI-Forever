@@ -163,6 +163,12 @@ env.GetRealmName = function()
 end
 env.PlaySound = function() end
 
+env.C_Minimap = {
+	GetNumTrackingTypes = function()
+		return 0
+	end,
+}
+
 local K, C = sandbox:loadCore()
 sandbox:setupConfig({})
 K.IsSecret = function(v)

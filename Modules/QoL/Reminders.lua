@@ -16,6 +16,9 @@
 			                      on the first member who lacks it
 			consumables           not Well Fed, and optionally no flask or elixir,
 			                      in dungeons and raids (icon only, no click)
+			gathering tracking    cast Find Herbs or Find Minerals when nothing is
+			                      tracked, out in the world only
+			low ammo              a hunter with less than a stack left (icon only)
 
 		The icons are secure buttons, so the row is only rebuilt out of combat.
 		By default it is hidden for the whole fight; the combat setting keeps the
@@ -48,6 +51,7 @@ local IsInGroup = IsInGroup
 local IsInInstance = IsInInstance
 local IsInRaid = IsInRaid
 local IsMounted = IsMounted
+local IsResting = IsResting
 local UIParent = UIParent
 local UnitExists = UnitExists
 local UnitInRange = UnitInRange
@@ -60,6 +64,10 @@ local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 local UnitLevel = UnitLevel
 local UnitOnTaxi = UnitOnTaxi
 local GetInventoryItemID = GetInventoryItemID
+local GetInventoryItemCount = GetInventoryItemCount
+local GetInventoryItemTexture = GetInventoryItemTexture
+local UnitUsesAmmo = UnitUsesAmmo
+local C_Minimap = C_Minimap
 local C_ClassTalents = C_ClassTalents
 local GetPetHappiness = C_PetInfo and C_PetInfo.GetPetHappiness
 local C_PaperDollInfo = C_PaperDollInfo
@@ -230,6 +238,18 @@ local CONSUMABLES = {
 		reason = L["No flask or elixir"],
 	},
 }
+
+-- Both ranks of each gathering spell, from Blizzard's own Minimap.lua, to the
+-- rank the cast is named after.
+local GATHER_SPELLS = {
+	[2383] = 2383, [8387] = 2383, -- Find Herbs
+	[2580] = 2580, [8388] = 2580, -- Find Minerals
+}
+
+-- Under one stack, the same line the bag strip's red quiver count uses.
+local AMMO_SLOT = _G.INVSLOT_AMMO or 0
+local LOW_AMMO = 200
+local AMMO_ICON = 132382 -- INV_Ammo_Arrow_02
 
 -- ---------------------------------------------------------------------------
 -- Checks
@@ -699,6 +719,20 @@ local function CollectWeapons()
 	end
 end
 
+-- The demon you had last, or the first one you know, that can be summoned now.
+-- All but the Imp cost a Soul Shard, so with none left the Imp is offered.
+local function PickDemon()
+	if lastDemon and Known(lastDemon) and Usable(lastDemon) then
+		return lastDemon
+	end
+	for _, id in ipairs(DEMONS) do
+		if Known(id) and Usable(id) then
+			return id
+		end
+	end
+	return FirstKnown(DEMONS)
+end
+
 local function CollectPet()
 	if K.Class == "HUNTER" then
 		if UnitExists("pet") then
@@ -713,7 +747,7 @@ local function CollectPet()
 			AddSpell(CALL_PET, L["No pet"])
 		end
 	elseif K.Class == "WARLOCK" and not UnitExists("pet") then
-		local demon = (lastDemon and Known(lastDemon)) and lastDemon or FirstKnown(DEMONS)
+		local demon = PickDemon()
 		if demon then
 			AddSpell(demon, L["No demon"])
 		end
@@ -790,6 +824,51 @@ local function CollectConsumables(kind)
 	end
 end
 
+-- Only one thing can be tracked at a time, so any tracking spell that is on is
+-- the player's choice and nothing is said. With both gathering skills the icon
+-- offers the one cast last. The tracking list only holds spells you know.
+local lastGather
+
+local function CollectTracking()
+	if IsInInstance() or IsResting() then
+		return
+	end
+	local cast
+	for index = 1, C_Minimap.GetNumTrackingTypes() do
+		local info = C_Minimap.GetTrackingInfo(index)
+		local spellID = info and info.spellID
+		if K.IsSecret(spellID) then
+			return
+		end
+		if spellID then
+			if K.IsSecret(info.active) or info.active then
+				return
+			end
+			local gather = GATHER_SPELLS[spellID]
+			if gather and (not cast or gather == lastGather) then
+				cast = gather
+			end
+		end
+	end
+	if cast then
+		AddSpell(cast, L["Nothing is tracked on the minimap"])
+	end
+end
+
+local function CollectAmmo()
+	if K.Class ~= "HUNTER" or not UnitUsesAmmo("player") then
+		return
+	end
+	local count = GetInventoryItemCount("player", AMMO_SLOT)
+	if K.IsSecret(count) or (count or 0) >= LOW_AMMO then
+		return
+	end
+	local entry = NewEntry("info")
+	entry.icon = GetInventoryItemTexture("player", AMMO_SLOT) or AMMO_ICON
+	entry.count, entry.reason = count, L["Low on ammo"]
+	wanted[#wanted + 1] = entry
+end
+
 local function Blocked()
 	return UnitIsDeadOrGhost("player") or IsMounted() or UnitOnTaxi("player")
 end
@@ -823,6 +902,12 @@ local function Collect()
 		CollectPet()
 	end
 	CollectConsumables(kind)
+	if cfg.ReminderAmmo ~= false then
+		CollectAmmo()
+	end
+	if cfg.ReminderTracking ~= false then
+		CollectTracking()
+	end
 	if cfg.ReminderTalents ~= false then
 		CollectTalents()
 	end
@@ -1033,7 +1118,9 @@ local function OnSpellcast(_, _, unit, _, spellID)
 	if K.IsSecret(unit) or unit ~= "player" or K.IsSecret(spellID) then
 		return
 	end
-	if DEMON_SET[spellID] then
+	if GATHER_SPELLS[spellID] then
+		lastGather = GATHER_SPELLS[spellID]
+	elseif DEMON_SET[spellID] then
 		lastDemon = spellID
 	elseif K.Class == "PALADIN" then
 		lastBlessing = FamilyIndex(GROUP_BUFFS.PALADIN[1], spellID) or lastBlessing
@@ -1130,6 +1217,8 @@ function Module:SetupReminders()
 		"PLAYER_UNGHOST",
 		"PLAYER_DEAD",
 		"TRAIT_CONFIG_UPDATED",
+		"MINIMAP_UPDATE_TRACKING",
+		"PLAYER_UPDATE_RESTING",
 	}) do
 		self:RegisterEvent(event, refresh)
 	end
