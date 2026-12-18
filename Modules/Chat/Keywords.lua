@@ -33,11 +33,11 @@ local IsSecret = K.IsSecret
 -- The chat events worth watching. System and combat text are left alone.
 local EVENTS = {
 	"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE",
-	"CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
+	"CHAT_MSG_GUILD", "CHAT_MSG_GUILD_DISCORD", "CHAT_MSG_OFFICER",
 	"CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
 	"CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
 	"CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER",
-	"CHAT_MSG_CHANNEL",
+	"CHAT_MSG_CHANNEL", "CHAT_MSG_COMMUNITIES_CHANNEL",
 	"CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER",
 }
 
@@ -72,10 +72,11 @@ local function CaseInsensitive(word)
 	return head .. "(" .. word .. ")" .. tail
 end
 
--- Rebuild the watch list from your name plus the configured extras.
+-- Rebuild the watch list from your name, unless that is switched off, plus the
+-- configured extras.
 function Module:RefreshKeywords()
 	wipe(keywords)
-	local name = UnitName("player")
+	local name = C.Chat.KeywordOwnName and UnitName("player")
 	if name then
 		keywords[#keywords + 1] = CaseInsensitive(name)
 	end
@@ -171,7 +172,11 @@ local function Filter(_, event, message, ...)
 
 	-- Blizzard runs this once per window showing the line, and the sound and the tally
 	-- belong to the line, not to each window. Your own lines are not mentions of you.
+	-- A line with no ID (0) is told apart by its text and the frame it came in.
 	if hit and lineID then
+		if lineID == 0 then
+			lineID = GetTime() .. message
+		end
 		if counted[lineID] then
 			hit = false
 		else

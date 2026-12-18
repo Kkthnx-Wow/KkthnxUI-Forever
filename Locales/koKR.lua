@@ -653,6 +653,7 @@ K:RegisterLocale("koKR", {
 	["Behavior"] = "동작",
 	["Messages"] = "메시지",
 	["Mouse Wheel Scroll"] = "마우스 휠 스크롤",
+	["Scroll the chat with the mouse wheel. Hold Ctrl to move a page at a time, or Shift to jump to the top or bottom."] = "마우스 휠로 대화를 스크롤합니다. Ctrl을 누르면 한 페이지씩, Shift를 누르면 맨 위나 맨 아래로 이동합니다.",
 	["Whisper Sound"] = "귓속말 소리",
 	["Play a sound when you receive a whisper."] = "귓속말을 받으면 소리를 재생합니다.",
 	["Remember Chat History"] = "대화 기록 기억",
@@ -700,7 +701,9 @@ K:RegisterLocale("koKR", {
 	["Highlight Keywords"] = "키워드 강조",
 	["Color your name and any keywords you set wherever they appear in chat."] = "대화에 내 이름과 지정한 키워드가 나오면 색을 입힙니다.",
 	["Extra Keywords"] = "추가 키워드",
-	["Words and phrases to watch for. Your name is always watched."] = "지켜볼 단어와 문구입니다. 내 이름은 항상 지켜봅니다.",
+	["Watch Your Name"] = "내 이름 지켜보기",
+	["Count your own first name as a keyword. Turn it off if your name is a common word."] = "내 이름을 키워드로 취급합니다. 이름이 흔한 단어라면 끄세요.",
+	["Words and phrases to watch for."] = "지켜볼 단어와 문구입니다.",
 	["Each entry is matched anywhere in a chat line, ignoring case."] = "항목은 대화 줄 어디에 있든 대소문자 구분 없이 찾습니다.",
 	["Keyword Color"] = "키워드 색상",
 	["Keyword Sound"] = "키워드 소리",
@@ -1658,6 +1661,7 @@ K:RegisterLocale("koKR", {
 
 	-- Modules/Chat/Extras.lua
 	["Type /find and a word to search the chat window you are looking at."] = "/find 뒤에 단어를 입력하면 보고 있는 대화창을 검색합니다.",
+	["Target a player first, then type /tt and your message."] = "먼저 플레이어를 대상으로 지정한 다음 /tt 뒤에 메시지를 입력하세요.",
 	["Loot: %s x%s"] = "전리품: %s x%s",
 	["Created: %s x%s"] = "제작: %s x%s",
 	["Loot: %s"] = "전리품: %s",

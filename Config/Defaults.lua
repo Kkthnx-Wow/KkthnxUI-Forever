@@ -753,6 +753,7 @@ K.ConfigDefaults = {
 		ChannelColorMemory = true, -- keep a channel's colour when its number changes
 		KeywordHighlight = true, -- highlight your name and custom keywords in chat
 		KeywordList = "", -- extra keywords, comma separated (your name is always watched)
+		KeywordOwnName = true, -- your own name counts as a keyword
 		KeywordColor = { 1, 0.82, 0 }, -- colour applied to a matched keyword
 		KeywordSound = true, -- play a sound when a keyword is mentioned
 		KeywordCount = true, -- show a badge counting unread keyword mentions

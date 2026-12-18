@@ -685,7 +685,7 @@ end
 
 -- What the setup steps leave behind, read back from the game, so a report can
 -- show which parts took and which did not.
-local CHAT_CVARS = { "chatMouseScroll", "chatStyle", "whisperMode", "colorChatNamesByClass" }
+local CHAT_CVARS = { "chatMouseScroll", "chatStyle", "whisperMode" }
 
 function Module:PrintApplied()
 	local general = C.General or {}

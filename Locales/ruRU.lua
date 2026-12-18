@@ -653,6 +653,7 @@ K:RegisterLocale("ruRU", {
 	["Behavior"] = "Поведение",
 	["Messages"] = "Сообщения",
 	["Mouse Wheel Scroll"] = "Прокрутка колесом мыши",
+	["Scroll the chat with the mouse wheel. Hold Ctrl to move a page at a time, or Shift to jump to the top or bottom."] = "Прокручивает чат колесом мыши. Удерживайте Ctrl, чтобы листать по странице, или Shift, чтобы перейти в начало или конец.",
 	["Whisper Sound"] = "Звук шепота",
 	["Play a sound when you receive a whisper."] = "Проигрывает звук при получении шепота.",
 	["Remember Chat History"] = "Запоминать историю чата",
@@ -700,7 +701,9 @@ K:RegisterLocale("ruRU", {
 	["Highlight Keywords"] = "Подсветка ключевых слов",
 	["Color your name and any keywords you set wherever they appear in chat."] = "Выделяет цветом ваше имя и заданные ключевые слова везде в чате.",
 	["Extra Keywords"] = "Доп. ключевые слова",
-	["Words and phrases to watch for. Your name is always watched."] = "Слова и фразы для отслеживания. Ваше имя отслеживается всегда.",
+	["Watch Your Name"] = "Следить за вашим именем",
+	["Count your own first name as a keyword. Turn it off if your name is a common word."] = "Считать ваше имя ключевым словом. Отключите, если ваше имя совпадает с обычным словом.",
+	["Words and phrases to watch for."] = "Слова и фразы для отслеживания.",
 	["Each entry is matched anywhere in a chat line, ignoring case."] = "Каждая запись ищется в любом месте строки чата без учета регистра.",
 	["Keyword Color"] = "Цвет ключевых слов",
 	["Keyword Sound"] = "Звук ключевых слов",
@@ -1658,6 +1661,7 @@ K:RegisterLocale("ruRU", {
 
 	-- Modules/Chat/Extras.lua
 	["Type /find and a word to search the chat window you are looking at."] = "Введите /find и слово, чтобы искать в открытом окне чата.",
+	["Target a player first, then type /tt and your message."] = "Сначала выберите целью игрока, затем введите /tt и сообщение.",
 	["Loot: %s x%s"] = "Добыча: %s x%s",
 	["Created: %s x%s"] = "Создано: %s x%s",
 	["Loot: %s"] = "Добыча: %s",

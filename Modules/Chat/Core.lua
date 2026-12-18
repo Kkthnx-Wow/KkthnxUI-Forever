@@ -578,17 +578,22 @@ local function OnMouseWheel(frame, delta)
 	if delta > 0 then
 		if IsShiftKeyDown() then
 			frame:ScrollToTop()
+		elseif IsControlKeyDown() then
+			frame:PageUp()
 		else
 			frame:ScrollUp()
 		end
 	else
 		if IsShiftKeyDown() then
 			frame:ScrollToBottom()
+		elseif IsControlKeyDown() then
+			frame:PageDown()
 		else
 			frame:ScrollDown()
 		end
 	end
 end
+Module.OnMouseWheel = OnMouseWheel
 
 -- ---------------------------------------------------------------------------
 -- Channel shortening
@@ -610,6 +615,7 @@ end
 
 local CHANNEL_SHORT = {
 	GUILD = "G",
+	GUILD_DISCORD = "D",
 	OFFICER = "O",
 	PARTY = "P",
 	PARTY_LEADER = "PL",
@@ -648,6 +654,8 @@ local function ShortenLine(text)
 	-- Built-in channels by link token and label: [Party Leader] becomes [PL].
 	return (gsub(text, "|Hchannel:(%u[%u_]+)|h%[([^%]]+)%]|h", ShortTag))
 end
+
+Module.ShortenLine = ShortenLine
 
 -- Any of the name extras (Extras.lua) is on: the level, the class icon or the
 -- race icon.
@@ -727,7 +735,9 @@ Module.HookShortening = HookShortening
 local COLOR_GROUPS = {
 	"SAY",
 	"YELL",
+	"EMOTE",
 	"GUILD",
+	"GUILD_DISCORD",
 	"OFFICER",
 	"WHISPER",
 	"BN_WHISPER",
@@ -739,14 +749,38 @@ local COLOR_GROUPS = {
 	"INSTANCE_CHAT",
 	"INSTANCE_CHAT_LEADER",
 	"CHANNEL",
+	"COMMUNITIES_CHANNEL",
 }
+-- The CHANNEL group above only holds the join and leave notices. What people
+-- say in a channel takes the setting of that channel's own number.
+for i = 1, 20 do
+	COLOR_GROUPS[#COLOR_GROUPS + 1] = "CHANNEL" .. i
+end
 
-local function EnableClassColors()
-	for _, group in ipairs(COLOR_GROUPS) do
-		if ToggleChatColorNamesByClassGroup then
-			ToggleChatColorNamesByClassGroup(true, group)
-		end
+local function SetClassColors(on)
+	if not ToggleChatColorNamesByClassGroup then
+		return
 	end
+	for _, group in ipairs(COLOR_GROUPS) do
+		ToggleChatColorNamesByClassGroup(on, group)
+	end
+end
+
+-- The game saves these settings itself, so turning our option off has to switch
+-- them back. That is done once per character and then remembered, so a player
+-- with the option off can still color a chat type in the game's own settings.
+function Module:UpdateClassColors()
+	local on = C.Chat.ClassColorNames and true or false
+	local db = _G.KkthnxUIDB
+	local key = type(db) == "table" and K.DropLegacyCharEntry({})
+	if key then
+		db.chatClassColors = db.chatClassColors or {}
+		if not on and db.chatClassColors[key] == false then
+			return
+		end
+		db.chatClassColors[key] = on
+	end
+	SetClassColors(on)
 end
 
 -- ---------------------------------------------------------------------------
@@ -759,6 +793,34 @@ local URL_PATTERNS = {
 	"%f[%a]https?://%S+", -- scheme://...
 	"%f[%w]www%.[%w_.%-]+%.%a%a+%S*", -- www.something.tld
 }
+
+-- Endings taken as a web address when there is no www. or scheme in front. The
+-- second list has short words people type after a full stop without a space, so
+-- those need a path too: discord.gg/abc links, "wp.gg" does not.
+local BARE_ENDINGS = { com = true, net = true, org = true, io = true, tv = true, dev = true, info = true, eu = true, uk = true, de = true, fr = true, ru = true, cn = true }
+local PATH_ENDINGS = { gg = true, be = true, me = true, co = true, app = true, gl = true, ly = true, to = true, us = true, link = true, live = true, shop = true, site = true, online = true }
+
+-- The next address written without www. or a scheme, such as wowhead.com or
+-- discord.gg/abc. An e-mail address is passed over, and so is "IF.Net", a
+-- missing space before a new sentence.
+local function FindBareURL(text, init)
+	while true do
+		local s, e = text:find("%f[%w][%w%-]+%.[%w%.%-]*%w", init)
+		if not s then
+			return nil
+		end
+		local ending = text:sub(s, e):match("%.(%a+)$")
+		local before, after = text:sub(s - 1, s - 1), text:sub(e + 1, e + 1)
+		if ending and (s == 1 or not before:find("[@%.%-_]")) and after ~= "@" and not ending:find("^%u%l") then
+			ending = strlower(ending)
+			local _, tail = text:find("^:?%d*[/%?#]%S*", e + 1)
+			if BARE_ENDINGS[ending] or (tail and PATH_ENDINGS[ending]) then
+				return s, tail or e
+			end
+		end
+		init = e + 1
+	end
+end
 
 local IP_QUAD = "%f[%d](%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)%f[%D]"
 
@@ -793,12 +855,16 @@ local function FindLink(text, pos)
 	if s and (not first or s < first) then
 		first, last = s, e
 	end
+	s, e = FindBareURL(text, pos)
+	if s and (not first or s < first) then
+		first, last = s, e
+	end
 	return first, last
 end
 
 -- Cheap test so ordinary chat lines never reach the matching loop.
 local function MayHaveURL(text)
-	return text:find("://", 1, true) or text:find("www.", 1, true) or text:find("%d%.%d+%.%d+%.%d")
+	return text:find("://", 1, true) or text:find("www.", 1, true) or text:find("%w%.%a%a") or text:find("%d%.%d+%.%d+%.%d")
 end
 
 -- One left to right pass that takes the earliest match of any pattern. Running
@@ -838,6 +904,8 @@ local function LinkURLs(text)
 	return concat(out)
 end
 
+Module.LinkURLs = LinkURLs
+
 -- Run fn over the parts of a chat string that sit outside hyperlinks, leaving every
 -- |H...|h...|h span untouched. Item links and player links carry text and data a
 -- rewrite must never reach into. Shared with the keyword highlighter.
@@ -869,6 +937,7 @@ local URL_EVENTS = {
 	"CHAT_MSG_YELL",
 	"CHAT_MSG_EMOTE",
 	"CHAT_MSG_GUILD",
+	"CHAT_MSG_GUILD_DISCORD",
 	"CHAT_MSG_OFFICER",
 	"CHAT_MSG_PARTY",
 	"CHAT_MSG_PARTY_LEADER",
@@ -878,11 +947,13 @@ local URL_EVENTS = {
 	"CHAT_MSG_INSTANCE_CHAT",
 	"CHAT_MSG_INSTANCE_CHAT_LEADER",
 	"CHAT_MSG_CHANNEL",
+	"CHAT_MSG_COMMUNITIES_CHANNEL",
 	"CHAT_MSG_WHISPER",
 	"CHAT_MSG_WHISPER_INFORM",
 	"CHAT_MSG_BN_WHISPER",
 	"CHAT_MSG_BN_WHISPER_INFORM",
 }
+Module.URL_EVENTS = URL_EVENTS
 
 local function URLFilter(_, _, text, ...)
 	if type(text) ~= "string" or IsSecret(text) or not MayHaveURL(text) then
@@ -1537,7 +1608,6 @@ function Module:InstallChat()
 	SetCVar("chatMouseScroll", 1)
 	SetCVar("chatStyle", "im")
 	SetCVar("whisperMode", "inline")
-	SetCVar("colorChatNamesByClass", 1)
 
 	_G.ChatFrame1:SetUserPlaced(true)
 	K.Print(L["Chat layout applied."])
@@ -1560,9 +1630,7 @@ function Module:OnEnable()
 		SetCVar("showTimestamps", "none")
 	end
 
-	if C.Chat.ClassColorNames then
-		EnableClassColors()
-	end
+	self:UpdateClassColors()
 
 	-- A soft sound on an incoming whisper, throttled so a burst is one chime, and a
 	-- taskbar flash so a whisper still lands while the game is in the background.

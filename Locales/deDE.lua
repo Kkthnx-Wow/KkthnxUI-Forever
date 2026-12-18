@@ -653,6 +653,7 @@ K:RegisterLocale("deDE", {
 	["Behavior"] = "Verhalten",
 	["Messages"] = "Nachrichten",
 	["Mouse Wheel Scroll"] = "Mit Mausrad scrollen",
+	["Scroll the chat with the mouse wheel. Hold Ctrl to move a page at a time, or Shift to jump to the top or bottom."] = "Scrollt den Chat mit dem Mausrad. Halte Strg, um seitenweise zu scrollen, oder Umschalt, um an den Anfang oder das Ende zu springen.",
 	["Whisper Sound"] = "Flüsterton",
 	["Play a sound when you receive a whisper."] = "Spielt einen Ton ab, wenn du ein Flüstern erhältst.",
 	["Remember Chat History"] = "Chatverlauf merken",
@@ -700,7 +701,9 @@ K:RegisterLocale("deDE", {
 	["Highlight Keywords"] = "Schlüsselwörter hervorheben",
 	["Color your name and any keywords you set wherever they appear in chat."] = "Färbt deinen Namen und alle festgelegten Schlüsselwörter, wo immer sie im Chat auftauchen.",
 	["Extra Keywords"] = "Zusätzliche Schlüsselwörter",
-	["Words and phrases to watch for. Your name is always watched."] = "Wörter und Wendungen, auf die geachtet wird. Dein Name wird immer beachtet.",
+	["Watch Your Name"] = "Auf deinen Namen achten",
+	["Count your own first name as a keyword. Turn it off if your name is a common word."] = "Behandelt deinen Vornamen als Schlüsselwort. Schalte es aus, wenn dein Name ein häufiges Wort ist.",
+	["Words and phrases to watch for."] = "Wörter und Wendungen, auf die geachtet wird.",
 	["Each entry is matched anywhere in a chat line, ignoring case."] = "Jeder Eintrag wird überall in einer Chatzeile gefunden, ohne Beachtung der Groß-/Kleinschreibung.",
 	["Keyword Color"] = "Schlüsselwortfarbe",
 	["Keyword Sound"] = "Schlüsselwort-Ton",
@@ -1658,6 +1661,7 @@ K:RegisterLocale("deDE", {
 
 	-- Modules/Chat/Extras.lua
 	["Type /find and a word to search the chat window you are looking at."] = "Gib /find und ein Wort ein, um das Chatfenster zu durchsuchen, das du gerade ansiehst.",
+	["Target a player first, then type /tt and your message."] = "Nimm zuerst einen Spieler ins Ziel und gib dann /tt und deine Nachricht ein.",
 	["Loot: %s x%s"] = "Beute: %s x%s",
 	["Created: %s x%s"] = "Hergestellt: %s x%s",
 	["Loot: %s"] = "Beute: %s",

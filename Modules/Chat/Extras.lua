@@ -7,6 +7,9 @@
 		Sent lines are remembered across logins, so the up and down arrows in the
 		edit box reach back into the last session. Secure commands are never kept.
 
+		/tt and a message whispers your target. On its own it opens the chat box
+		on a whisper to them.
+
 		/find and a word lists the matching lines of the chat window you are
 		looking at in the copy window.
 
@@ -176,6 +179,53 @@ local function SetupFindCommand()
 			return
 		end
 		Module:CopyChat(nil, msg)
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Whisper your target
+-- ---------------------------------------------------------------------------
+
+-- The target's name as a whisper needs it. First names are not unique on
+-- Forever, so the surname is joined on. nil when there is no player targeted or
+-- the game hides the name.
+local function TargetWhisperName()
+	local isPlayer = UnitIsPlayer("target")
+	if IsSecret(isPlayer) or not isPlayer then
+		return nil
+	end
+	local name, second = _G.UnitName("target")
+	if IsSecret(name) or IsSecret(second) or not name then
+		return nil
+	end
+	if not second or second == "" then
+		return name
+	end
+	local separators = _G.Constants.CharacterNameSeparatorConsts
+	local unique = _G.RegionalUniqueNamesEnabled and _G.RegionalUniqueNamesEnabled()
+	return name .. (unique and separators.CHARACTERNAME_SURNAME_SEPARATOR or separators.CHARACTERNAME_REALMNAME_SEPARATOR) .. second
+end
+
+local function SetupTellTarget()
+	_G.SLASH_KKUI_TELLTARGET1 = "/tt"
+	_G.SlashCmdList.KKUI_TELLTARGET = function(msg)
+		local name = TargetWhisperName()
+		if not name then
+			K.Print(L["Target a player first, then type /tt and your message."])
+			return
+		end
+		msg = msg and msg:match("^%s*(.-)%s*$") or ""
+		-- Addons cannot send while the game locks chat, so the whisper is left in
+		-- the chat box for the player to send.
+		if msg ~= "" and not C_ChatInfo.InChatMessagingLockdown() then
+			C_ChatInfo.SendChatMessage(msg, "WHISPER", nil, name)
+			return
+		end
+		-- The game clears and closes the chat box right after a slash command, so
+		-- it is opened again on the next frame.
+		C_Timer.After(0, function()
+			_G.ChatFrameUtil.SendTellWithMessage(name, msg, _G.SELECTED_DOCK_FRAME)
+		end)
 	end
 end
 
@@ -841,6 +891,7 @@ end
 
 function Module:SetupExtras()
 	SetupFindCommand()
+	SetupTellTarget()
 	if C.Chat.RememberSent then
 		SetupSentMemory()
 	else

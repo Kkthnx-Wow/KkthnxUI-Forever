@@ -1130,7 +1130,7 @@ GUI.schema = {
 			{ kind = "slider", label = L["Idle Fade Opacity"], path = { "Chat", "IdleFadeAlpha" }, min = 0, max = 0.9, step = 0.05, reload = true, dependsOn = { "Chat", "IdleFade" } },
 			{ kind = "slider", label = L["Fade Time"], path = { "Chat", "FadeTime" }, min = 5, max = 60, step = 5, reload = true, dependsOn = { "Chat", "Fade" } },
 			{ kind = "header", label = L["Behavior"], tab = L["Messages"] },
-			{ kind = "check", label = L["Mouse Wheel Scroll"], path = { "Chat", "MouseWheelScroll" }, reload = true, dependsOn = { "Chat", "Enable" } },
+			{ kind = "check", label = L["Mouse Wheel Scroll"], path = { "Chat", "MouseWheelScroll" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Scroll the chat with the mouse wheel. Hold Ctrl to move a page at a time, or Shift to jump to the top or bottom."] },
 			{ kind = "check", label = L["Whisper Sound"], path = { "Chat", "WhisperSound" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Play a sound when you receive a whisper."] },
 			{ kind = "check", label = L["Remember Chat History"], path = { "Chat", "HistoryPersist" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Replay your recent player chat after a reload or relog."] },
 			{ kind = "check", label = L["Remember Sent Lines"], path = { "Chat", "RememberSent" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["The up and down arrows in the chat box also bring back lines you sent in earlier sessions. Secure commands are never saved."] },
@@ -1156,7 +1156,13 @@ GUI.schema = {
 			{ kind = "list", entry = "word", name = "List_ChatBlockedWords", label = L["Blocked Words"], path = { "Chat", "BlockedWords" }, since = "1.1.13", dependsOn = { "Chat", "Enable" }, tooltip = L["Hide lines from strangers in public channels, say, yell and whispers that contain any of these words."], help = L["Each entry hides a line that contains it as a whole word, ignoring case. Friends, guild and group are never filtered."] },
 			{ kind = "header", label = L["Keywords"] },
 			{ kind = "check", label = L["Highlight Keywords"], path = { "Chat", "KeywordHighlight" }, dependsOn = { "Chat", "Enable" }, tooltip = L["Color your name and any keywords you set wherever they appear in chat."] },
-			{ kind = "list", entry = "word", name = "List_ChatKeywords", label = L["Extra Keywords"], path = { "Chat", "KeywordList" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Words and phrases to watch for. Your name is always watched."], help = L["Each entry is matched anywhere in a chat line, ignoring case."], apply = function()
+			{ kind = "check", label = L["Watch Your Name"], path = { "Chat", "KeywordOwnName" }, since = "1.1.19", dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Count your own first name as a keyword. Turn it off if your name is a common word."], apply = function()
+				local m = K:GetModule("Chat")
+				if m and m.RefreshKeywords then
+					m:RefreshKeywords()
+				end
+			end },
+			{ kind = "list", entry = "word", name = "List_ChatKeywords", label = L["Extra Keywords"], path = { "Chat", "KeywordList" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Words and phrases to watch for."], help = L["Each entry is matched anywhere in a chat line, ignoring case."], apply = function()
 				local m = K:GetModule("Chat")
 				if m and m.RefreshKeywords then
 					m:RefreshKeywords()

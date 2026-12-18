@@ -653,6 +653,7 @@ K:RegisterLocale("zhTW", {
 	["Behavior"] = "行為",
 	["Messages"] = "訊息",
 	["Mouse Wheel Scroll"] = "滑鼠滾輪捲動",
+	["Scroll the chat with the mouse wheel. Hold Ctrl to move a page at a time, or Shift to jump to the top or bottom."] = "用滑鼠滾輪捲動聊天。按住Ctrl一次捲動一頁，按住Shift跳到頂端或底部。",
 	["Whisper Sound"] = "密語音效",
 	["Play a sound when you receive a whisper."] = "收到密語時播放音效。",
 	["Remember Chat History"] = "記住聊天記錄",
@@ -700,7 +701,9 @@ K:RegisterLocale("zhTW", {
 	["Highlight Keywords"] = "醒目提示關鍵字",
 	["Color your name and any keywords you set wherever they appear in chat."] = "你的名字和你設定的關鍵字出現在聊天中時加上顏色。",
 	["Extra Keywords"] = "額外關鍵字",
-	["Words and phrases to watch for. Your name is always watched."] = "要留意的字詞和片語。你的名字一律會留意。",
+	["Watch Your Name"] = "留意你的名字",
+	["Count your own first name as a keyword. Turn it off if your name is a common word."] = "將你的名字視為關鍵字。如果你的名字是常用詞，可以關閉此項。",
+	["Words and phrases to watch for."] = "要留意的字詞和片語。",
 	["Each entry is matched anywhere in a chat line, ignoring case."] = "每個項目會比對聊天訊息中的任何位置，不分大小寫。",
 	["Keyword Color"] = "關鍵字顏色",
 	["Keyword Sound"] = "關鍵字音效",
@@ -1658,6 +1661,7 @@ K:RegisterLocale("zhTW", {
 
 	-- Modules/Chat/Extras.lua
 	["Type /find and a word to search the chat window you are looking at."] = "輸入/find加上關鍵字，即可搜尋你正在查看的聊天視窗。",
+	["Target a player first, then type /tt and your message."] = "請先選取一名玩家，再輸入/tt和你的訊息。",
 	["Loot: %s x%s"] = "拾取：%s x%s",
 	["Created: %s x%s"] = "製造：%s x%s",
 	["Loot: %s"] = "拾取：%s",

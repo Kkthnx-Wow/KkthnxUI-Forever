@@ -653,6 +653,7 @@ K:RegisterLocale("frFR", {
 	["Behavior"] = "Comportement",
 	["Messages"] = "Messages",
 	["Mouse Wheel Scroll"] = "Défilement à la molette",
+	["Scroll the chat with the mouse wheel. Hold Ctrl to move a page at a time, or Shift to jump to the top or bottom."] = "Fait défiler la discussion à la molette. Maintenez Ctrl pour avancer d'une page, ou Maj pour aller tout en haut ou tout en bas.",
 	["Whisper Sound"] = "Son de chuchotement",
 	["Play a sound when you receive a whisper."] = "Joue un son quand vous recevez un chuchotement.",
 	["Remember Chat History"] = "Mémoriser l'historique",
@@ -700,7 +701,9 @@ K:RegisterLocale("frFR", {
 	["Highlight Keywords"] = "Surligner les mots-clés",
 	["Color your name and any keywords you set wherever they appear in chat."] = "Colore votre nom et vos mots-clés partout où ils apparaissent dans la discussion.",
 	["Extra Keywords"] = "Mots-clés supplémentaires",
-	["Words and phrases to watch for. Your name is always watched."] = "Mots et expressions à surveiller. Votre nom est toujours surveillé.",
+	["Watch Your Name"] = "Surveiller votre nom",
+	["Count your own first name as a keyword. Turn it off if your name is a common word."] = "Compte votre prénom comme mot-clé. Désactivez l'option si votre nom est un mot courant.",
+	["Words and phrases to watch for."] = "Mots et expressions à surveiller.",
 	["Each entry is matched anywhere in a chat line, ignoring case."] = "Chaque entrée est recherchée n'importe où dans une ligne, sans tenir compte de la casse.",
 	["Keyword Color"] = "Couleur des mots-clés",
 	["Keyword Sound"] = "Son des mots-clés",
@@ -1658,6 +1661,7 @@ K:RegisterLocale("frFR", {
 
 	-- Modules/Chat/Extras.lua
 	["Type /find and a word to search the chat window you are looking at."] = "Tapez /find suivi d'un mot pour chercher dans la fenêtre de discussion affichée.",
+	["Target a player first, then type /tt and your message."] = "Ciblez d'abord un joueur, puis tapez /tt et votre message.",
 	["Loot: %s x%s"] = "Butin : %s x%s",
 	["Created: %s x%s"] = "Créé : %s x%s",
 	["Loot: %s"] = "Butin : %s",
