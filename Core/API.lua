@@ -232,6 +232,19 @@ function K.Clamp(value, low, high)
 	return max(low, min(high, value))
 end
 
+-- A real number, not NaN or infinity. An edited import string or a damaged save
+-- can hold either, and an offset like that puts a frame nowhere on screen.
+function K.IsFinite(value)
+	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+-- The point names SetPoint accepts. Import checking and mover loading both test
+-- saved anchors against this one list.
+K.ValidAnchors = {
+	CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
+	TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true,
+}
+
 -- Shrink a count to fit inside its button. A stack of 1000 ammo is four digits,
 -- wider than a bag slot, and ran out past the border. The full number stays,
 -- only the text scale drops, and never below 60% so it stays readable.
@@ -382,7 +395,10 @@ function K.RGBToHex(r, g, b)
 	if type(r) == "table" then
 		r, g, b = r.r or r[1], r.g or r[2], r.b or r[3]
 	end
-	-- Rounded, the same as K.ColorHex, so both give the same code for a colour.
+	-- K.ColorHex builds its codes through this, so both round the same way. It
+	-- caches by table, which suits the fixed palette tokens but would go stale
+	-- on a colour table the options can change, so tables passed here are not
+	-- sent there.
 	return format("|cff%02x%02x%02x", r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
 end
 
@@ -457,8 +473,8 @@ K.Scale = Pixel.Scale
 -- Apply the configured (or auto) UIParent scale. SetScale is protected, so in
 -- combat the whole step waits, and mult keeps matching the scale UIParent
 -- still has meanwhile.
-function K:SetupUIScale(init)
-	if not init and InCombatLockdown() then
+function K:SetupUIScale()
+	if InCombatLockdown() then
 		K.DeferCombat("UIScale", function()
 			K:SetupUIScale()
 		end)
@@ -484,9 +500,7 @@ function K:SetupUIScale(init)
 	scale = K.Clamp(scale, 0.4, 1.15)
 	general.UIScale = scale
 
-	if not init then
-		UIParent:SetScale(scale)
-	end
+	UIParent:SetScale(scale)
 	Pixel.UpdateMult()
 end
 
@@ -496,15 +510,16 @@ K.IsSecret = _G.issecretvalue or function()
 end
 
 -- True for a value that is there and can be read. Nil and secret both fail.
+-- The secret check comes first, so a secret is never compared.
 local IsSecret = K.IsSecret
 function K.IsReadable(value)
-	return value ~= nil and not IsSecret(value)
+	return not IsSecret(value) and value ~= nil
 end
 
 -- A friend, a Battle.net friend or a guild member, going by GUID so a look-alike
 -- name cannot pass. False for a missing or secret GUID.
 function K.IsKnownPlayer(guid)
-	if not guid or K.IsSecret(guid) then
+	if K.IsSecret(guid) or not guid then
 		return false
 	end
 	return _G.C_FriendList.IsFriend(guid) or _G.C_BattleNet.GetAccountInfoByGUID(guid) ~= nil or _G.IsGuildMember(guid) or false
@@ -545,7 +560,7 @@ function K.UnitDifficultyColor(unit)
 	local PlayerInfo = _G.C_PlayerInfo
 	if PlayerInfo and PlayerInfo.GetContentDifficultyCreatureForPlayer and _G.GetDifficultyColor then
 		local difficulty = PlayerInfo.GetContentDifficultyCreatureForPlayer(unit)
-		if difficulty ~= nil and not K.IsSecret(difficulty) then
+		if not K.IsSecret(difficulty) and difficulty ~= nil then
 			return _G.GetDifficultyColor(difficulty)
 		end
 	end
@@ -553,7 +568,7 @@ function K.UnitDifficultyColor(unit)
 		return nil
 	end
 	local level = UnitEffectiveLevel(unit)
-	if level == nil or K.IsSecret(level) then
+	if K.IsSecret(level) or level == nil then
 		return nil
 	end
 	-- Skull level reads as far above you.
@@ -610,7 +625,7 @@ K.GearSlotsFor = {
 -- appearance, API missing, a hidden link) counts as not protected.
 function K.IsUncollectedAppearance(itemInfo)
 	local T = C_TransmogCollection
-	if not itemInfo or K.IsSecret(itemInfo) or not (T and T.GetItemInfo and T.GetAppearanceInfoBySource) then
+	if K.IsSecret(itemInfo) or not itemInfo or not (T and T.GetItemInfo and T.GetAppearanceInfoBySource) then
 		return false
 	end
 	local _, sourceID = T.GetItemInfo(itemInfo)
@@ -653,10 +668,18 @@ end
 
 -- Whether a missing aura may only be withheld rather than down. Asked only while
 -- auras are restricted, so a spell the game would hide then does not read as
--- unknown the rest of the time.
-function K.AuraMayBeWithheld(spell)
+-- unknown the rest of the time. A caller asking about several spells in a row
+-- can pass the K.AurasRestricted answer it already has, which saves four
+-- restriction checks per spell.
+function K.AuraMayBeWithheld(spell, restricted)
 	local check = _G.C_Secrets and _G.C_Secrets.ShouldSpellAuraBeSecret
-	return check and K.AurasRestricted() and check(spell) and true or false
+	if not check then
+		return false
+	end
+	if restricted == nil then
+		restricted = K.AurasRestricted()
+	end
+	return restricted and check(spell) and true or false
 end
 
 -- Menus built or extended from addon code are kept out of combat. A title,
@@ -715,8 +738,11 @@ end
 -- CloseButton, so one is set when given. The manager refuses addon calls in
 -- combat, so a show or hide that lands in combat is passed on once it ends.
 -- Does nothing while the Gamepad UI is off.
-local gamepadPending = {}
-local gamepadWatcher
+--
+-- The wait goes through K.DeferCombat like everything else. K.IgnoreGamepadNav
+-- already queues under the frame itself, so this job gets its own key per frame
+-- and the two never replace each other.
+local gamepadKeys = setmetatable({}, { __mode = "k" })
 
 local function GamepadManager()
 	local mode = _G.GamepadMode
@@ -743,18 +769,16 @@ local function QueueGamepadFrame(frame)
 		SyncGamepadFrame(frame)
 		return
 	end
-	gamepadPending[frame] = true
-	if not gamepadWatcher then
-		gamepadWatcher = CreateFrame("Frame")
-		gamepadWatcher:SetScript("OnEvent", function(self)
-			self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-			for pending in next, gamepadPending do
-				gamepadPending[pending] = nil
-				SyncGamepadFrame(pending)
-			end
-		end)
+	local key = gamepadKeys[frame]
+	if not key then
+		key = {}
+		gamepadKeys[frame] = key
 	end
-	gamepadWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+	-- SyncGamepadFrame reads IsShown when it runs, so a show then a hide in the
+	-- same fight settles on the last state.
+	K.DeferCombat(key, function()
+		SyncGamepadFrame(frame)
+	end)
 end
 
 function K.RegisterGamepadFrame(frame, closeButton, isPopup)
@@ -771,6 +795,30 @@ function K.RegisterGamepadFrame(frame, closeButton, isPopup)
 	if frame:IsShown() then
 		QueueGamepadFrame(frame)
 	end
+end
+
+-- The player's spot on their current map: mapID, x, y (0 to 1) and the position
+-- vector itself, or nil when it can't be used. Instanced content can hand back a
+-- secret position, which can't be compared or scaled, and 0, 0 is what the game
+-- gives when it has no position at all.
+function K.PlayerMapXY()
+	local mapAPI = _G.C_Map
+	if not (mapAPI and mapAPI.GetBestMapForUnit and mapAPI.GetPlayerMapPosition) then
+		return nil
+	end
+	local mapID = mapAPI.GetBestMapForUnit("player")
+	if IsSecret(mapID) or not mapID then
+		return nil
+	end
+	local pos = mapAPI.GetPlayerMapPosition(mapID, "player")
+	if not pos then
+		return nil
+	end
+	local x, y = pos:GetXY()
+	if not x or not y or IsSecret(x) or IsSecret(y) or (x == 0 and y == 0) then
+		return nil
+	end
+	return mapID, x, y, pos
 end
 
 -- Coordinates as text, in the precision the player asked for. "Game" follows the
@@ -840,6 +888,7 @@ do
 		-- with Righteous Fury up.
 		local getAura = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
 		local unreadable = false
+		local restricted
 		if getAura then
 			for _, spellID in ipairs(TANK_AURAS) do
 				-- While auras are restricted the lookup returns nothing for an aura
@@ -851,8 +900,13 @@ do
 					unreadable = true
 				elseif aura ~= nil then
 					return true
-				elseif K.AuraMayBeWithheld(spellID) then
-					unreadable = true
+				else
+					if restricted == nil then
+						restricted = K.AurasRestricted()
+					end
+					if K.AuraMayBeWithheld(spellID, restricted) then
+						unreadable = true
+					end
 				end
 			end
 		end

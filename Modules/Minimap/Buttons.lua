@@ -250,7 +250,6 @@ function Module:CollectButtons()
 		end
 		positioning = false
 	end
-	self.RelayoutMinimapButtons = Layout
 
 	-- Owner Show/Hide and stray SetPoint calls fold into one layout next frame.
 	local function LayoutSoon()
@@ -344,7 +343,6 @@ function Module:CollectButtons()
 		icon:SetAtlas("LevelUp-Dot-Gold")
 	end
 	icon:SetAlpha(0.7)
-	self.buttonTab = tab
 
 	-- The grid flies out horizontally away from the minimap, left from a left
 	-- corner, right from a right one, aligned to the dot's top or bottom edge.
@@ -373,19 +371,14 @@ function Module:CollectButtons()
 		end
 	end)
 	-- Hover is read ten times a second, which is plenty for a 1.5s idle timer.
-	local sinceCheck = 0
-	panel:SetScript("OnUpdate", function(self, elapsed)
-		sinceCheck = sinceCheck + elapsed
-		if sinceCheck < 0.1 then
-			return
-		end
-		local waited = sinceCheck
-		sinceCheck = 0
-		if tab:IsMouseOver() or self:IsMouseOver() then
-			self.__idle = 0
+	-- The ticker only runs while the panel is open.
+	local HOVER_CHECK = 0.1
+	K.NewTicker(panel, HOVER_CHECK, function()
+		if tab:IsMouseOver() or panel:IsMouseOver() then
+			panel.__idle = 0
 		else
-			self.__idle = (self.__idle or 0) + waited
-			if self.__idle > IDLE_CLOSE then
+			panel.__idle = (panel.__idle or 0) + HOVER_CHECK
+			if panel.__idle > IDLE_CLOSE then
 				ClosePanel()
 			end
 		end

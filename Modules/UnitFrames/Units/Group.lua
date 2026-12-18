@@ -64,7 +64,7 @@ local function ManaPowerPostUpdate(power, unit)
 	-- "ptype == 0 and not IsSecret(ptype)" would have thrown on the comparison
 	-- before ever reaching the check. Matches the nameplate caster test.
 	local ptype = unit and UnitPowerType(unit)
-	local isMana = ptype ~= nil and not IsSecret(ptype) and ptype == 0
+	local isMana = not IsSecret(ptype) and ptype ~= nil and ptype == 0
 	SetRaidPowerShown(self, power, isMana)
 end
 
@@ -77,7 +77,7 @@ local function HealerPowerPostUpdate(power, unit)
 		return
 	end
 	local role = unit and UnitGroupRolesAssigned(unit)
-	local isHealer = role ~= nil and not IsSecret(role) and role == "HEALER"
+	local isHealer = not IsSecret(role) and role ~= nil and role == "HEALER"
 	SetRaidPowerShown(self, power, isHealer)
 end
 
@@ -134,9 +134,7 @@ Module.Styles.Raid = function(self)
 
 	Module.EnableInteraction(self, "raid")
 
-	local mode = cfg.PowerMode or "All"
-	local powerHeight = (mode ~= "None") and (cfg.PowerHeight or 0) or 0
-	local gap = powerHeight > 0 and (cfg.PowerGap or 6) or 0
+	local powerHeight, gap = Module.RaidPowerLayout(cfg)
 	self.__raidGap = gap
 
 	-- Health is anchor-driven (no fixed height) so it can fill down to the power

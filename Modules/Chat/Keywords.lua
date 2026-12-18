@@ -187,9 +187,9 @@ local function Filter(_, event, message, ...)
 	-- sender is "First Surname", not the plain name.
 	if hit then
 		local guid = select(11, ...)
-		if guid and not IsSecret(guid) and guid == UnitGUID("player") then
+		if not IsSecret(guid) and guid and guid == UnitGUID("player") then
 			hit = false
-		elseif author and not IsSecret(author) then
+		elseif not IsSecret(author) and author then
 			local first, surname = UnitName("player")
 			if author == first or Ambiguate(author, "short") == first
 				or (surname and surname ~= "" and author == first .. " " .. surname) then

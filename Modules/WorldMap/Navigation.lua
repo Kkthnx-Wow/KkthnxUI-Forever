@@ -83,7 +83,12 @@ end
 -- True while Blizzard's own marker is on screen.
 local function BlizzardShowing()
 	local frame = _G.SuperTrackedFrame
-	return frame and frame:IsShown() and frame:GetAlpha() > 0.05
+	if not (frame and frame:IsShown()) then
+		return false
+	end
+	-- Alpha can be secret on a frame with a secret alpha aspect.
+	local alpha = frame:GetAlpha()
+	return not K.IsSecret(alpha) and alpha > 0.05
 end
 
 -- ---------------------------------------------------------------------------
@@ -225,6 +230,24 @@ local Stop
 
 local function OnUpdate(_, elapsed)
 	if not navFrame then
+		return
+	end
+	-- Without the marker nothing here moves every frame. The arrival time and
+	-- the tracking check only need the half second tick, so the whole handler
+	-- waits for it.
+	if not marker then
+		tickElapsed = tickElapsed + elapsed
+		if tickElapsed < TICK then
+			return
+		end
+		if not IsTracking() then
+			Stop()
+			return
+		end
+		if label then
+			TickArrival()
+		end
+		tickElapsed = 0
 		return
 	end
 	if not IsTracking() then

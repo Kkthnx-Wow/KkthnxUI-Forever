@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<Script file="Core.lua" />
+	<Script file="Engine.lua" />
+	<Script file="Feeds.lua" />
+	<Script file="Alerts.lua" />
+</Ui>

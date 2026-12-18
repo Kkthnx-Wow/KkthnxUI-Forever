@@ -128,11 +128,20 @@ end)
 -- Control identity
 -- ---------------------------------------------------------------------------
 
+-- Kept per control, since the page list asks for every new setting's key on
+-- each page click and schema controls never change.
+local controlKeys = setmetatable({}, { __mode = "k" })
 function GUI.ControlKey(control)
-	if control.path then
-		return tconcat(control.path, ".")
+	local key = controlKeys[control]
+	if not key then
+		if control.path then
+			key = tconcat(control.path, ".")
+		else
+			key = "label:" .. tostring(control.label)
+		end
+		controlKeys[control] = key
 	end
-	return "label:" .. tostring(control.label)
+	return key
 end
 
 function GUI.IsNew(control)
@@ -151,7 +160,8 @@ end
 -- ---------------------------------------------------------------------------
 
 local index
-
+-- The same entries split by page, for the counts the page list makes per page.
+local byCategory
 -- The page title and its tags go into every row's search text, so a search for
 -- a page name or a common word for it ("xp", "rep") lists that page's settings.
 -- A row can carry tags of its own for words its label does not use.
@@ -187,7 +197,23 @@ function GUI.Index()
 			Walk(category, category.controls)
 		end
 	end
+	byCategory = {}
+	for _, entry in ipairs(index) do
+		local list = byCategory[entry.category]
+		if not list then
+			list = {}
+			byCategory[entry.category] = list
+		end
+		list[#list + 1] = entry
+	end
 	return index
+end
+
+-- The index entries of one page, flyouts included.
+local NO_ENTRIES = {}
+function GUI.IndexFor(category)
+	GUI.Index()
+	return byCategory[category] or NO_ENTRIES
 end
 
 -- Settings matching every word of the query, best matches first, a label that
@@ -235,8 +261,8 @@ end
 -- How many unseen new settings a page holds, flyout pages included.
 function GUI.CountNew(category)
 	local count = 0
-	for _, entry in ipairs(GUI.Index()) do
-		if entry.category == category and GUI.IsNew(entry.control) then
+	for _, entry in ipairs(GUI.IndexFor(category)) do
+		if GUI.IsNew(entry.control) then
 			count = count + 1
 		end
 	end
@@ -261,8 +287,8 @@ function GUI.MarkPageSeen(category)
 		return false
 	end
 	local changed = false
-	for _, entry in ipairs(GUI.Index()) do
-		if entry.category == category and GUI.IsNew(entry.control) then
+	for _, entry in ipairs(GUI.IndexFor(category)) do
+		if GUI.IsNew(entry.control) then
 			state.seen[GUI.ControlKey(entry.control)] = true
 			changed = true
 		end

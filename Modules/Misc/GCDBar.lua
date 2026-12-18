@@ -79,7 +79,9 @@ end
 -- The spell that just went off owns the global cooldown that follows it, so read
 -- the icon here rather than guessing from the cooldown alone.
 function Module:UNIT_SPELLCAST_SUCCEEDED(_, unit, _, spellID)
-	if unit ~= "player" then
+	-- A restricted cast sends its payload secret, the unit and spell included,
+	-- and comparing a secret errors. The icon then keeps the last spell.
+	if K.IsSecret(unit) or unit ~= "player" or K.IsSecret(spellID) then
 		return
 	end
 	if icon and spellID then

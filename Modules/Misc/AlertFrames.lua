@@ -5,7 +5,7 @@
 		Collect Blizzard's alert popups (achievements, loot rolls, world quest
 		rewards, and the rest) onto one movable anchor near the top of the screen,
 		and make the group-loot roll bars stack in the same column with a
-		configurable gap. Optionally silences the Talking Head frame.
+		configurable gap.
 
 		Everything runs through hooksecurefunc, so no secure path is tainted. The
 		anchor is a standard KkthnxUI mover, so it drags and resets like every

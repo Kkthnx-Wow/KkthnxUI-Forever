@@ -20,7 +20,7 @@ local listening = false
 
 -- Returns true when the item in this slot is gear the player cannot use.
 function Module:IsUnusableGear(bag, slot, itemID)
-	if not itemID or IsSecret(itemID) then
+	if IsSecret(itemID) or not itemID then
 		return false
 	end
 	if not listening then

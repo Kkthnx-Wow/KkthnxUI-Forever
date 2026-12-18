@@ -44,7 +44,7 @@ local function CancelListed()
 		local aura = K.GetAuraData("player", index, "HELPFUL")
 		if aura then
 			local spellID = aura.spellId
-			if spellID and not IsSecret(spellID) and unwanted[spellID] then
+			if not IsSecret(spellID) and spellID and unwanted[spellID] then
 				CancelUnitBuff("player", index, "HELPFUL")
 			end
 		end
@@ -93,7 +93,7 @@ local function OnAura(_, _, _, info)
 			return
 		end
 		local spellID = aura and aura.spellId
-		if spellID and not IsSecret(spellID) and unwanted[spellID] then
+		if not IsSecret(spellID) and spellID and unwanted[spellID] then
 			Sweep()
 			return
 		end
@@ -118,7 +118,7 @@ function Module:PrintBuffs()
 			break
 		end
 		local spellID, name = aura and aura.spellId, aura and aura.name
-		if spellID and not IsSecret(spellID) and name and not IsSecret(name) then
+		if not IsSecret(spellID) and spellID and not IsSecret(name) and name then
 			K.Print(name .. "  " .. K.ColorText("muted", spellID))
 			found = true
 		end

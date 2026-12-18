@@ -27,7 +27,7 @@
 			/kkdebug dump tracker
 -----------------------------------------------------------------------------]]
 
-local K = KkthnxUI[1]
+local K, L = KkthnxUI[1], KkthnxUI[3]
 
 local Debug = K.Debug
 
@@ -165,5 +165,5 @@ Debug.Command("trackerscan", "Check the objective tracker tables for keys writte
 	InstallHooks()
 	Check("milestone manual")
 	stream.enabled = was
-	K.Print("Tracker scan done, /kkdebug dump tracker to read it.")
+	K.Print(L["Tracker scan done, /kkdebug dump tracker to read it."])
 end)

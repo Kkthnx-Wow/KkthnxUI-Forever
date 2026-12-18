@@ -19,12 +19,23 @@ local Module = K:NewModule("Cooldown")
 
 local GetCVar = GetCVar
 local SetCVar = SetCVar
+local InCombatLockdown = InCombatLockdown
 
 -- The game's Show Numbers for Cooldowns setting. Kept per account, the same as
 -- KkthnxUIDB, so one saved value covers every character.
 local CVAR = "countdownForCooldowns"
 
-function Module:OnEnable()
+-- Runs at login and again from the option, which applies live. The action
+-- buttons watch the cvar themselves and redraw their numbers when it changes,
+-- and they do that inside this call, so a change made in combat waits for the
+-- fight to end.
+function Module:Apply()
+	if InCombatLockdown() then
+		K.DeferCombat("Cooldown.Apply", function()
+			Module:Apply()
+		end)
+		return
+	end
 	local db = K.DB
 	if C.Cooldown.Enable then
 		-- Blizzard's own countdown numbers, the only ones that can read the
@@ -47,4 +58,8 @@ function Module:OnEnable()
 			SetCVar(CVAR, restore)
 		end
 	end
+end
+
+function Module:OnEnable()
+	self:Apply()
 end

@@ -21,7 +21,7 @@
 			Debug.lua           cooldown readings for checking the library
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("ActionBars")
 
@@ -126,7 +126,7 @@ function Module:OnEnable()
 		return
 	end
 	if not self.Kit then
-		K.Print("LibActionButtonKit is missing, action bars disabled.")
+		K.Print(L["LibActionButtonKit is missing, action bars disabled."])
 		return
 	end
 
@@ -138,7 +138,7 @@ function Module:OnEnable()
 	-- take effect either way.
 	local inputUtil = _G.InputUtil
 	if inputUtil and inputUtil.IsGamepadUIEnabled and inputUtil.IsGamepadUIEnabled() then
-		K.Print("Gamepad UI is on, so the KkthnxUI action bars are off and the game's gamepad bars are used.")
+		K.Print(L["Gamepad UI is on, so the KkthnxUI action bars are off and the game's gamepad bars are used."])
 		return
 	end
 

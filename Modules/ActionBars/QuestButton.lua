@@ -276,17 +276,12 @@ local function Build()
 	local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
 	button.cooldown = cooldown
 
-	local font = K.GetFont(C.ActionBar.Font)
-	local fontSize = C.ActionBar.FontSize
-	local fontFlag = C.ActionBar.FontFlag ~= "NONE" and C.ActionBar.FontFlag or ""
-
 	-- Text above the cooldown, so the swipe never covers it.
 	local text = CreateFrame("Frame", nil, button)
 	text:SetAllPoints(button)
 	text:SetFrameLevel(cooldown:GetFrameLevel() + 1)
 
 	local hotkey = text:CreateFontString(nil, "OVERLAY")
-	hotkey:SetFont(font, fontSize, fontFlag)
 	hotkey:SetPoint("TOPRIGHT", button, "TOPRIGHT", -2, -3)
 	hotkey:SetJustifyH("RIGHT")
 	button.HotKey = hotkey
@@ -303,10 +298,10 @@ local function Build()
 	button.QuestBadge = badge
 
 	local count = text:CreateFontString(nil, "OVERLAY")
-	count:SetFont(font, fontSize, fontFlag)
 	count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 3)
 	count:SetJustifyH("RIGHT")
 	button.Count = count
+	Module:ApplyFonts()
 
 	-- Scripts first. The skin below hooks OnEnter and OnLeave for its hover glow,
 	-- and setting a script afterwards would throw those hooks away.
@@ -330,6 +325,17 @@ local function Build()
 		K.StyleCooldownSwipe(cooldown)
 		K.CreateBorder(button)
 	end
+end
+
+-- The action bar font settings on the key and count text. The action bars
+-- call this again when those settings change.
+function Module:ApplyFonts()
+	local bars = K:GetModule("ActionBars", true)
+	if not (button and bars and bars.ApplyHotKeyFont) then
+		return
+	end
+	bars:ApplyHotKeyFont(button.HotKey)
+	bars:ApplyHotKeyFont(button.Count)
 end
 
 -- ---------------------------------------------------------------------------

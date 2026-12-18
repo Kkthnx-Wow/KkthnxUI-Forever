@@ -94,7 +94,7 @@ local function ShadeBar(bar)
 	local r, g, b = texture:GetVertexColor()
 	-- A smooth health curve hands back a secret colour, which cannot be
 	-- multiplied, so leave the tint alone.
-	if not r or IsSecret(r) then
+	if IsSecret(r) or not r then
 		return
 	end
 	bar.KKUI_Tint:SetVertexColor(r * BACKDROP_TINT, g * BACKDROP_TINT, b * BACKDROP_TINT, BACKDROP_ALPHA)
@@ -340,7 +340,7 @@ local function ColorNPCFill(element, unit)
 
 	if attackable and C.Unitframe.ThreatHealthColor then
 		local status = UnitThreatSituation("player", unit)
-		if status and not IsSecret(status) then
+		if not IsSecret(status) and status then
 			local color = K.ThreatFillColor(status, K.PlayerIsTank())
 			if color then
 				element:SetStatusBarColor(color[1], color[2], color[3])
@@ -367,7 +367,7 @@ local function ColorNPCFill(element, unit)
 	-- A readable reaction means oUF's colour stands, so only step in when it is
 	-- secret, and then use the hostile colour instead of the stock green.
 	local reaction = UnitReaction(unit, "player")
-	if reaction and not IsSecret(reaction) then
+	if not IsSecret(reaction) and reaction then
 		return
 	end
 	local hostile = oUF and oUF.colors and oUF.colors.reaction and oUF.colors.reaction[2]
@@ -476,7 +476,7 @@ local function OnDarkPowerColor(element, unit, color)
 	if not ColorOwnPet(element, unit) and not color then
 		local _, token = UnitPowerType(unit)
 		local powers = element.__owner.colors.power
-		local fallback = (token and not IsSecret(token) and powers[token]) or powers.MANA
+		local fallback = (not IsSecret(token) and token and powers[token]) or powers.MANA
 		if fallback then
 			element:SetStatusBarColor(fallback:GetRGB())
 		end

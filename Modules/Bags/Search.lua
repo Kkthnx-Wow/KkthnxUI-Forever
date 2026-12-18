@@ -307,13 +307,11 @@ local function AddFlag(flags, word)
 	end
 end
 
--- Grey vendor trash or an item flagged as junk, the same test the bag buttons use.
-local function IsJunk(info, itemID)
+-- Grey vendor trash with a look already collected, the half of the junk test
+-- that only changes with the item. A flagged item is junk too (VolatileFlags).
+local function IsGreyJunk(info)
 	if info.hasNoValue then
 		return false
-	end
-	if itemID and C.Bags.JunkList and C.Bags.JunkList[itemID] then
-		return true
 	end
 	local quality = info.quality
 	if IsSecret(quality) or quality ~= POOR then
@@ -322,18 +320,14 @@ local function IsJunk(info, itemID)
 	return not (K.IsUncollectedAppearance and K.IsUncollectedAppearance(info.hyperlink))
 end
 
--- Everything a search can ask about one slot.
-function Search.Facts(bag, slot, info)
+-- What only changes with the item in the slot, the stack or a relayout.
+local function StaticFacts(bag, slot, info, itemID)
 	local flags = {}
 	local facts = { flags = flags }
 	facts.text = Module.SearchText and Module.SearchText(info) or (type(info.itemName) == "string" and lower(info.itemName) or "")
 
-	local itemID = info.itemID
-	if IsSecret(itemID) then
-		itemID = nil
-	end
 	local quality = info.quality
-	if quality ~= nil and not IsSecret(quality) then
+	if not IsSecret(quality) and quality ~= nil then
 		facts.quality = quality
 		for word, q in pairs(QUALITY_WORDS) do
 			if q == quality then
@@ -343,11 +337,11 @@ function Search.Facts(bag, slot, info)
 		AddFlag(flags, _G["ITEM_QUALITY" .. quality .. "_DESC"])
 	end
 	local count = info.stackCount
-	if count ~= nil and not IsSecret(count) then
+	if not IsSecret(count) and count ~= nil then
 		facts.count = count
 	end
 
-	local isBound = info.isBound and not IsSecret(info.isBound)
+	local isBound = not IsSecret(info.isBound) and info.isBound
 	if isBound then
 		flags.bound = true
 	end
@@ -410,16 +404,6 @@ function Search.Facts(bag, slot, info)
 		flags.done = true
 	end
 
-	if IsJunk(info, itemID) then
-		flags.junk = true
-	end
-	if C_NewItems and C_NewItems.IsNewItem and C_NewItems.IsNewItem(bag, slot) then
-		flags.new = true
-	end
-	if itemID and C.Bags.Favorites and C.Bags.Favorites[itemID] then
-		flags.favourite = true
-	end
-
 	if C_Container.GetContainerItemEquipmentSetInfo then
 		local inSet, setList = C_Container.GetContainerItemEquipmentSetInfo(bag, slot)
 		if inSet then
@@ -431,6 +415,68 @@ function Search.Facts(bag, slot, info)
 	end
 
 	return facts
+end
+
+-- The flags the player can change without a relayout: flagging an item as junk
+-- or a favourite, and the new glow going away. A type or quality word that
+-- already set one of them (the Junk subtype) keeps it set.
+local VOLATILE = { "junk", "new", "favourite" }
+
+local function VolatileFlags(facts, kept, bag, slot, info, itemID)
+	local flags = facts.flags
+	local junk = kept.greyJunk or (not info.hasNoValue and itemID and C.Bags.JunkList and C.Bags.JunkList[itemID])
+	flags.junk = (kept.junk or junk) and true or nil
+	local new = C_NewItems and C_NewItems.IsNewItem and C_NewItems.IsNewItem(bag, slot)
+	flags.new = (kept.new or new) and true or nil
+	local favourite = itemID and C.Bags.Favorites and C.Bags.Favorites[itemID]
+	flags.favourite = (kept.favourite or favourite) and true or nil
+end
+
+local function ReadFacts(bag, slot, info, itemID)
+	local facts = StaticFacts(bag, slot, info, itemID)
+	local kept = { greyJunk = IsGreyJunk(info) }
+	for _, word in ipairs(VOLATILE) do
+		kept[word] = facts.flags[word]
+	end
+	return facts, kept
+end
+
+local function SlotItemID(info)
+	local itemID = info.itemID
+	if IsSecret(itemID) then
+		return nil
+	end
+	return itemID
+end
+
+-- Everything a search can ask about one slot.
+function Search.Facts(bag, slot, info)
+	local itemID = SlotItemID(info)
+	local facts, kept = ReadFacts(bag, slot, info, itemID)
+	VolatileFlags(facts, kept, bag, slot, info, itemID)
+	return facts
+end
+
+-- The same facts, kept in cache (one table per window) so the next keystroke
+-- reuses what this one read. A slot is read again once its item, stack or bind
+-- state changes. The window wipes its cache on every relayout, which follows
+-- quest log, equipment set and bag changes. Values the client hides as secret
+-- are never kept, they cannot be compared.
+function Search.CachedFacts(cache, bag, slot, info)
+	local link, count, bound = info.hyperlink, info.stackCount, info.isBound
+	if not cache or IsSecret(link) or IsSecret(count) or IsSecret(bound) then
+		return Search.Facts(bag, slot, info)
+	end
+	local itemID = SlotItemID(info)
+	local key = bag * 1000 + slot
+	local entry = cache[key]
+	if not (entry and entry.link == link and entry.count == count and entry.bound == bound) then
+		local facts, kept = ReadFacts(bag, slot, info, itemID)
+		entry = { link = link, count = count, bound = bound, facts = facts, kept = kept }
+		cache[key] = entry
+	end
+	VolatileFlags(entry.facts, entry.kept, bag, slot, info, itemID)
+	return entry.facts
 end
 
 -- Whether a bag slot matches a parsed query. Empty slots never match.

@@ -8,9 +8,11 @@
 			Coordinates   player and cursor coordinates in a corner of the map, read
 			              from C_Map and the scroll container's normalized cursor.
 
-		Everything is cosmetic (SetScale, secure hooks on Maximize/Minimize, a corner
-		font string), so no taint on the secure map. Retail only: older flavours use
-		a different world map frame with no ScrollContainer.
+		The coordinates are a font string on the map and touch nothing of
+		Blizzard's. The smaller map resizes WorldMapFrame from hooks on
+		Maximize, Minimize and UpdateMaximizedSize. That taints the map's pin
+		layout and can stop pins from taking clicks, so it is off by default and
+		the option calls it experimental.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -21,8 +23,6 @@ local _G = _G
 local next = next
 local hooksecurefunc = hooksecurefunc
 local CreateFrame = CreateFrame
-local C_Map = C_Map
-local IsSecret = K.IsSecret
 
 -- Strip the icon markup off the stock "Mouse" label, and the player label.
 local MOUSE_LABEL = (_G.MOUSE_LABEL or "Mouse"):gsub("|[TA].-|[ta]", "")
@@ -51,12 +51,15 @@ local coords
 -- under our taint, and a later pin acquire then hits a protected call
 -- (Button:SetPassThroughButtons) and is blocked. The frame still gets its size
 -- change event from the engine, so Blizzard runs those itself.
+--
+-- The canvas inside the scroll container is left alone. Blizzard keeps its scale
+-- in ScrollContainer.currentScale and reads that back for cursor positions,
+-- clicks and scroll extents, so a scale set from here put the cursor and clicks
+-- in the wrong spot until the next zoom set it back. The map is made smaller
+-- through its size alone, in UpdateMaximizedSize, and Blizzard fits the canvas
+-- to that.
 function Module:SetLargeWorldMap()
-	local map = _G.WorldMapFrame
-	map:SetScale(1)
-	if map.ScrollContainer and map.ScrollContainer.Child then
-		map.ScrollContainer.Child:SetScale(scale)
-	end
+	_G.WorldMapFrame:SetScale(1)
 end
 
 function Module:SetSmallWorldMap()
@@ -102,26 +105,16 @@ function Module:FirstShow()
 	end
 end
 
+-- Whether a map is a whole continent rather than a zone. Travel pins and zone
+-- levels both draw differently there.
+function Module.IsContinent(mapID)
+	local info = mapID and _G.C_Map.GetMapInfo(mapID)
+	return info and _G.Enum.UIMapType and info.mapType == _G.Enum.UIMapType.Continent or false
+end
+
 -- ---------------------------------------------------------------------------
 -- Coordinates
 -- ---------------------------------------------------------------------------
-
-local function PlayerXY()
-	local mapID = C_Map.GetBestMapForUnit("player")
-	if not mapID then
-		return
-	end
-	local pos = C_Map.GetPlayerMapPosition(mapID, "player")
-	if not pos then
-		return
-	end
-	local x, y = pos:GetXY()
-	-- Instanced content can hand back a secret position, which cannot be scaled.
-	if not x or IsSecret(x) then
-		return
-	end
-	return x, y
-end
 
 function Module:UpdateCoords()
 	local map = _G.WorldMapFrame
@@ -129,11 +122,13 @@ function Module:UpdateCoords()
 		return
 	end
 
+	-- The cursor position is clamped to 0..1, so off the map art it would read
+	-- as the nearest edge. Only the canvas under the mouse gives a real spot.
 	local sc = map.ScrollContainer
-	if sc and sc:IsMouseOver() then
+	local canvas = sc and sc.Child
+	if sc and sc:IsMouseOver() and canvas and canvas:IsMouseOver() then
 		local mx, my = sc:GetNormalizedCursorPosition()
-		-- Past the map art the position runs over 1, which is off the map.
-		if mx and my and mx >= 0 and my >= 0 and mx <= 1 and my <= 1 then
+		if mx and my then
 			coords.mouse:SetFormattedText("%s:  %s", MOUSE_LABEL, K.FormatCoords(mx * 100, my * 100))
 		else
 			coords.mouse:SetText("")
@@ -142,7 +137,7 @@ function Module:UpdateCoords()
 		coords.mouse:SetText("")
 	end
 
-	local px, py = PlayerXY()
+	local _, px, py = K.PlayerMapXY()
 	if px then
 		coords.player:SetFormattedText("%s:  %s", PLAYER_LABEL, K.FormatCoords(px * 100, py * 100))
 	else

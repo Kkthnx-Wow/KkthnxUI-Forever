@@ -95,8 +95,9 @@ local function Hex(color)
 	return K.RGBToHex(color)
 end
 
--- The colour the fps and ms labels wear, per the config. The class colour is
--- copied once, this runs on every refresh.
+-- The colour the fps and ms labels wear, per the config. This runs on every
+-- refresh, so the class colour is copied once and white is a shared constant.
+local WHITE = { 1, 1, 1 }
 local classLabel
 local function LabelColor()
 	local mode = C.Minimap.PerformanceLabelColor
@@ -107,9 +108,9 @@ local function LabelColor()
 		end
 		return classLabel
 	elseif mode == "Custom" then
-		return C.Minimap.PerformanceCustomColor or { 1, 1, 1 }
+		return C.Minimap.PerformanceCustomColor or WHITE
 	end
-	return { 1, 1, 1 }
+	return WHITE
 end
 
 -- Network stats. The worse latency (the one you feel), both latencies, and the
@@ -398,7 +399,6 @@ function Module:CreatePerformance()
 	-- and the zone name sit on theirs, so every readout around the map lines up.
 	text:SetPoint("TOP", perf, "TOP", 0, -2)
 	perf.Text = text
-	self.performance = perf
 
 	-- The shared strip, spanning the whole readout like the zone name, the clock
 	-- and the coordinates do.

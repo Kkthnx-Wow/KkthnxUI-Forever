@@ -105,7 +105,7 @@ end
 local SOUL_FAMILY = 4
 local function IsSoulBag(bag)
 	local _, family = C_Container.GetContainerNumFreeSlots(bag)
-	return family ~= nil and not IsSecret(family) and bit.band(family, SOUL_FAMILY) > 0
+	return not IsSecret(family) and family ~= nil and bit.band(family, SOUL_FAMILY) > 0
 end
 
 -- Under one stack of arrows or bullets the quiver count turns red, so a hunter
@@ -119,7 +119,7 @@ local function CountAmmo(bag)
 	for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
 		local info = C_Container.GetContainerItemInfo(bag, slot)
 		local stack = info and info.stackCount
-		if stack and not IsSecret(stack) then
+		if not IsSecret(stack) and stack then
 			total = total + stack
 		end
 	end
@@ -215,7 +215,7 @@ local function CanAssign(bag)
 		return false
 	end
 	local _, family = C_Container.GetContainerNumFreeSlots(bag)
-	return not (family and not IsSecret(family) and family ~= 0)
+	return not (not IsSecret(family) and family and family ~= 0)
 end
 
 local function GetFlag(bag, flag)

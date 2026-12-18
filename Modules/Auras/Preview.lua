@@ -95,7 +95,7 @@ end
 function Module:ToggleTest()
 	local db = C.Auras
 	if not db.Enable then
-		K.Print("Enable the aura display first.")
+		K.Print(L["Enable the aura display first."])
 		return
 	end
 

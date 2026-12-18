@@ -170,7 +170,7 @@ local PORTRAIT_CLASS = { DEATHKNIGHT = "DeathKnight", DEMONHUNTER = "DemonHunter
 local function SetClassIcon(texture, class)
 	local name = PORTRAIT_CLASS[class] or (class:sub(1, 1) .. class:sub(2):lower())
 	local atlas = "UI-HUD-UnitFrame-Player-Portrait-ClassIcon-" .. name
-	if _G.C_Texture and _G.C_Texture.GetAtlasInfo(atlas) then
+	if GUI.HasAtlas(atlas) then
 		texture:SetAtlas(atlas)
 		return true
 	end
@@ -376,7 +376,7 @@ function GUI.CustomPanels.About(parent)
 	signature:SetText("Kkthnx")
 
 	local heartAtlas = "GarrisonTroops-Health"
-	if _G.C_Texture and _G.C_Texture.GetAtlasInfo(heartAtlas) then
+	if GUI.HasAtlas(heartAtlas) then
 		local heart = letter:CreateTexture(nil, "ARTWORK")
 		heart:SetSize(16, 16)
 		heart:SetAtlas(heartAtlas)

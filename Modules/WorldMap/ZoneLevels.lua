@@ -115,8 +115,7 @@ end
 
 local function IsContinentShown()
 	local map = _G.WorldMapFrame
-	local info = map and map.GetMapID and C_Map.GetMapInfo(map:GetMapID())
-	return info and Enum.UIMapType and info.mapType == Enum.UIMapType.Continent
+	return map and map.GetMapID and Module.IsContinent(map:GetMapID()) or false
 end
 
 -- The area label and our line under it, built once and reused across toggles.

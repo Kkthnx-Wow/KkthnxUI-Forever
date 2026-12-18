@@ -13,7 +13,7 @@
 		}
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local pairs = pairs
 local type = type
@@ -221,7 +221,7 @@ function K:SetProfile(name)
 		KkthnxUIDB.profiles[name] = {}
 	end
 	KkthnxUIDB.profileKeys[GetCharKey()] = name
-	K.Print("Profile set to '%s'. Reload the UI to apply.", name)
+	K.Print(L["Profile set to '%s'. Reload the UI to apply."], name)
 end
 
 function K:ResetProfile()
@@ -233,7 +233,7 @@ function K:ResetProfile()
 	if movers then
 		wipe(movers)
 	end
-	K.Print("Active profile reset. Reload the UI to apply.")
+	K.Print(L["Active profile reset. Reload the UI to apply."])
 end
 
 -- Create an empty profile (no-op if it already exists).
@@ -289,7 +289,7 @@ function K:CopyProfile(fromName)
 		target[k] = v
 	end
 
-	K.Print("Copied profile '%s'. Reload the UI to apply.", fromName)
+	K.Print(L["Copied profile '%s'. Reload the UI to apply."], fromName)
 	return true
 end
 
@@ -304,10 +304,7 @@ end
 local EXPORT_TAG = "KKUI1:"
 local EXPORT_LIMIT = 262144
 
-local ANCHORS = {
-	CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
-	TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true,
-}
+local ANCHORS = K.ValidAnchors
 
 -- Free form tables (favorites, item assignments, custom colours) default to an
 -- empty table, so their content has no template to check against. Plain strings,
@@ -317,7 +314,7 @@ local function CleanLoose(value, depth)
 	if kind == "string" or kind == "boolean" then
 		return value
 	elseif kind == "number" then
-		if value == value and value ~= math.huge and value ~= -math.huge then
+		if K.IsFinite(value) then
 			return value
 		end
 	elseif kind == "table" and depth < 4 then
@@ -362,9 +359,7 @@ end
 
 -- A NaN or infinite offset from an edited string would put a frame nowhere, with
 -- no box left on screen to drag it back.
-local function Finite(value)
-	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
-end
+local Finite = K.IsFinite
 
 local function SanitizeMovers(data)
 	local out = {}
@@ -484,6 +479,26 @@ local function MigrateHealthColor(settings)
 		frames.HealthColor = "Class"
 	end
 	frames.ClassHealth = nil
+end
+
+-- The Test border style shipped in 1.1.17 and is now called Rounded, in its
+-- own folder. A profile that picked it keeps it. Run on every saved profile
+-- and on imports, like the two above.
+local function MigrateBorderStyle(settings)
+	local general = type(settings) == "table" and settings.General
+	if type(general) == "table" and general.BorderStyle == "KkthnxUI_Test" then
+		general.BorderStyle = "KkthnxUI_Rounded"
+	end
+end
+
+-- The "KkthnxUI" bar texture shipped in 1.1.17 and is now "KkthnxUI Blizzard",
+-- the same picture at a higher resolution. A profile that picked it keeps the
+-- look instead of falling back to the default bar.
+local function MigrateBarTexture(settings)
+	local frames = type(settings) == "table" and settings.Unitframe
+	if type(frames) == "table" and frames.Texture == "KkthnxUI" then
+		frames.Texture = "KkthnxUI Blizzard"
+	end
 end
 
 -- An import string can be edited by hand. Sanitize only checks types, so a
@@ -614,6 +629,8 @@ function K:ImportProfile(text, name)
 	MigrateClassLists(payload.settings)
 	MigrateRewardMode(payload.settings)
 	MigrateHealthColor(payload.settings)
+	MigrateBorderStyle(payload.settings)
+	MigrateBarTexture(payload.settings)
 	local profile = Sanitize(payload.settings, K.ConfigDefaults)
 	ClampImport(profile)
 	KkthnxUIDB.profiles[name] = profile
@@ -677,6 +694,8 @@ local function DropRetired(db)
 		if type(settings) == "table" then
 			MigrateRewardMode(settings)
 			MigrateHealthColor(settings)
+			MigrateBorderStyle(settings)
+			MigrateBarTexture(settings)
 			for group, keys in pairs(RETIRED_OPTIONS) do
 				local section = settings[group]
 				if type(section) == "table" then

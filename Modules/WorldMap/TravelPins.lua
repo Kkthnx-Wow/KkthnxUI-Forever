@@ -390,10 +390,7 @@ local function PinName(entry)
 	return entry[6]
 end
 
-local function IsContinent(mapID)
-	local info = C_Map.GetMapInfo(mapID)
-	return info and Enum.UIMapType and info.mapType == Enum.UIMapType.Continent
-end
+local IsContinent = Module.IsContinent
 
 -- ---------------------------------------------------------------------------
 -- Spirit healers beyond the data
@@ -450,13 +447,8 @@ end
 -- CONFIRM_XP_LOSS: you have just asked a spirit healer to resurrect you, so
 -- you stand beside one. Kept for the account, one entry per graveyard.
 local function LearnSpirit()
-	local mapID = C_Map.GetBestMapForUnit("player")
-	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
-	if not pos then
-		return
-	end
-	local x, y = pos:GetXY()
-	if not (x and y and x > 0 and y > 0) or KnownSpirit(mapID, x, y) then
+	local mapID, x, y = K.PlayerMapXY()
+	if not mapID or KnownSpirit(mapID, x, y) then
 		return
 	end
 	local db = _G.KkthnxUIDB
@@ -499,7 +491,8 @@ local function Refresh()
 	local faction = PlayerFaction()
 	-- Like retail, a continent shows none of these. Flight points, entrances,
 	-- boats and zeppelins wait until you open a zone.
-	local data = not IsContinent(mapID) and Module.TravelData and Module.TravelData[mapID]
+	local zone = not IsContinent(mapID)
+	local data = zone and Module.TravelData and Module.TravelData[mapID]
 	for _, entry in ipairs(data or {}) do
 		local kind = entry[3]
 		-- Like retail, flight points, boats and zeppelins of the other faction are hidden.
@@ -511,7 +504,6 @@ local function Refresh()
 	end
 
 	-- Spirit healers for everyone, innkeepers of your faction and neutral ones.
-	local zone = not IsContinent(mapID)
 	local services = zone and Module.ServiceData and Module.ServiceData[mapID]
 	for _, entry in ipairs(services or {}) do
 		local kind, side = entry[3], entry[5]
@@ -606,8 +598,7 @@ function Module:CaptureMapPin(text)
 		K.Print(L["Usage: /kk mappin boat|zeppelin|tram|portal|dungeon|raid <name>, or /kk mappin undo, or /kk mappin clear"])
 		return
 	end
-	local mapID = C_Map.GetBestMapForUnit("player")
-	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+	local mapID, x, y, pos = K.PlayerMapXY()
 	local continent, world
 	if pos then
 		continent, world = C_Map.GetWorldPosFromMapPos(mapID, pos)
@@ -616,7 +607,6 @@ function Module:CaptureMapPin(text)
 		K.Print(L["Your position can't be read here."])
 		return
 	end
-	local x, y = pos:GetXY()
 	local wx, wy = world:GetXY()
 	_G.KkthnxUIDB.mapPins = _G.KkthnxUIDB.mapPins or {}
 	local list = _G.KkthnxUIDB.mapPins

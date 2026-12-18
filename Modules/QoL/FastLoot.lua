@@ -79,7 +79,7 @@ end
 -- and a special bag counts only for items of its kind. An item the client has
 -- not loaded yet is let through, the server has the final word anyway.
 local function HasRoom(link, quantity)
-	if not link or IsSecret(link) then
+	if IsSecret(link) or not link then
 		return true
 	end
 	local stackSize = select(8, C_Item.GetItemInfo(link))
@@ -121,7 +121,7 @@ local function OnLootReady(_, _, autoLoot)
 		local _, _, quantity, _, quality, locked = GetLootSlotInfo(i)
 		local isItem = GetLootSlotType(i) == SLOT_ITEM
 		-- At or above the threshold the roll or the loot master decides.
-		local forRoll = isItem and threshold and quality and not IsSecret(quality) and quality >= threshold
+		local forRoll = isItem and threshold and not IsSecret(quality) and quality and quality >= threshold
 		if not locked and not forRoll then
 			if isItem and not HasRoom(GetLootSlotLink(i), quantity) then
 				leftForSpace = true

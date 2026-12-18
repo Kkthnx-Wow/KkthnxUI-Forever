@@ -201,6 +201,8 @@ local WARN_AT = 60 -- the count starts warming up from here
 -- Visible bytes in the box. Colour codes, links and texture tags take no room.
 local function VisibleBytes(text)
 	text = gsub(text, "|c%x%x%x%x%x%x%x%x", "")
+	-- Named colours, such as the |cnIQ4: quality token newer clients write.
+	text = gsub(text, "|cn[^:]+:", "")
 	text = gsub(text, "|r", "")
 	text = gsub(text, "|H.-|h", "")
 	text = gsub(text, "|h", "")
@@ -654,15 +656,21 @@ function Module.DecoratesNames()
 	return db.NameLevels or db.NameClassIcon or db.NameRaceIcon
 end
 
--- One rewrite per stored line, for both the short channel tags and the levels
--- and icons on names (Extras.lua). Two hooks would each compare against the line the
--- other had already changed, so they share this one.
+-- One rewrite per stored line, for the short channel tags, the levels and icons
+-- on names and our coins in place of Blizzard's (Extras.lua). Two hooks would
+-- each compare against the line the other had already changed, so they share
+-- this one.
 local function RewriteLine(text)
 	if C.Chat.ShortenChannels and text:find("|Hchannel:", 1, true) then
 		text = ShortenLine(text)
 	end
 	if Module.DecoratesNames() and Module.DecorateNames and not Module.historyRestoring then
 		text = Module.DecorateNames(text)
+	end
+	-- Another addon's print goes straight to AddMessage and never meets the
+	-- message filter that swaps coins in game lines, so its coins change here.
+	if C.Chat.CoinIcons and Module.CoinMarkup then
+		text = Module.CoinMarkup(text)
 	end
 	return text
 end
@@ -672,7 +680,7 @@ local function ShortenNewest(frame, text)
 	if type(text) ~= "string" or IsSecret(text) then
 		return
 	end
-	if not (text:find("|Hchannel:", 1, true) or text:find("|Hplayer:", 1, true)) then
+	if not (text:find("|Hchannel:", 1, true) or text:find("|Hplayer:", 1, true) or (C.Chat.CoinIcons and text:find("|T", 1, true))) then
 		return
 	end
 	local buffer = frame.historyBuffer
@@ -680,25 +688,35 @@ local function ShortenNewest(frame, text)
 	local message = entry and entry.message
 	-- Only the entry this call stored. Compared only once it is known not to be
 	-- secret, since comparing a secret errors.
-	if not message or IsSecret(message) or message ~= text then
+	if IsSecret(message) or not message or message ~= text then
 		return
 	end
 	local short = RewriteLine(text)
-	if short ~= text then
-		entry.message = short
-		frame:MarkDisplayDirty()
+	if short == text then
+		return
 	end
+	-- The stored line is replaced through the frame's own TransformMessages, a
+	-- secure method that builds the new entry itself. Writing entry.message from
+	-- here would leave an addon-written field in Blizzard's line list, which the
+	-- chat frame's OnUpdate reads on every redraw. An older entry with the very
+	-- same text gets the same rewrite, which is what it would have had anyway.
+	frame:TransformMessages(function(stored)
+		return not IsSecret(stored) and stored == text
+	end, function(_, ...)
+		return short, ...
+	end)
 end
 
 local shortened = {}
 
 local function HookShortening(frame)
-	if shortened[frame] or not frame.historyBuffer then
+	if shortened[frame] or not frame.historyBuffer or not frame.TransformMessages then
 		return
 	end
 	shortened[frame] = true
 	hooksecurefunc(frame, "AddMessage", ShortenNewest)
 end
+Module.HookShortening = HookShortening
 
 -- ---------------------------------------------------------------------------
 -- Class colored names
@@ -1001,9 +1019,12 @@ end
 
 -- Drop textures and atlases so the copied text is clean, keeping the colour.
 local function CleanMessage(msg, r, g, b)
-	-- Emoji icons go back to the text that was typed rather than vanishing.
+	-- Emoji and coin icons go back to text rather than vanishing.
 	if Module.RestoreEmojis then
 		msg = Module.RestoreEmojis(msg)
+	end
+	if Module.RestoreCoins then
+		msg = Module.RestoreCoins(msg)
 	end
 	-- Matched to the nearest closing code, since a texture with no size has no
 	-- colon and would otherwise eat text up to a later one.
@@ -1018,6 +1039,10 @@ end
 -- The words a reader sees, without colour codes, link data or icons, lower case,
 -- so a search matches what is on screen and not the markup around it.
 local function PlainText(msg)
+	-- Coin icons stand for words, so "/find gold" still finds money lines.
+	if Module.RestoreCoins then
+		msg = Module.RestoreCoins(msg)
+	end
 	msg = gsub(msg, "|c%x%x%x%x%x%x%x%x", "")
 	-- Named colours, such as the |cnIQ4: quality token newer clients write.
 	msg = gsub(msg, "|cn[^:]+:", "")
@@ -1041,7 +1066,7 @@ function Module:CopyChat(chatFrame, search)
 	local lines = {}
 	for i = 1, chatFrame:GetNumMessages() do
 		local msg, r, g, b = chatFrame:GetMessageInfo(i)
-		if msg and not IsSecret(msg) and (not needle or strfind(PlainText(msg), needle, 1, true)) then
+		if not IsSecret(msg) and msg and (not needle or strfind(PlainText(msg), needle, 1, true)) then
 			lines[#lines + 1] = CleanMessage(msg, r, g, b)
 		end
 	end
@@ -1384,7 +1409,7 @@ function Module:StyleFrame(index, target)
 	-- The Combat Log (window 2) prints a line per event and its text is not player
 	-- chat, so the rewrite and the history capture stay off it.
 	if name ~= "ChatFrame2" then
-		if db.ShortenChannels or Module.DecoratesNames() then
+		if db.ShortenChannels or Module.DecoratesNames() or db.CoinIcons then
 			HookShortening(frame)
 		end
 
@@ -1844,7 +1869,6 @@ function Module:OnEnable()
 	if self.SetupEmojis then
 		self:SetupEmojis()
 	end
-	-- Before the history replay, so the longer scrollback is in place for it.
 	if self.SetupExtras then
 		self:SetupExtras()
 	end

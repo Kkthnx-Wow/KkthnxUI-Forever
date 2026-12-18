@@ -12,26 +12,13 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local Module = K:GetModule("Minimap")
 
 local _G = _G
-local C_Map = _G.C_Map
-local IsSecret = K.IsSecret
 
 local Minimap = _G.Minimap
 
+-- The player's position in percent, or nil where the map has none or it is secret.
 local function PlayerXY()
-	if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then
-		return nil
-	end
-	local mapID = C_Map.GetBestMapForUnit("player")
-	if not mapID then
-		return nil
-	end
-	local pos = C_Map.GetPlayerMapPosition(mapID, "player")
-	if not pos then
-		return nil
-	end
-	local x, y = pos:GetXY()
-	-- Guard the Midnight secret case before any arithmetic or formatting.
-	if not x or not y or IsSecret(x) or IsSecret(y) or (x == 0 and y == 0) then
+	local _, x, y = K.PlayerMapXY()
+	if not x then
 		return nil
 	end
 	return x * 100, y * 100
@@ -100,5 +87,4 @@ function Module:CreateCoords()
 	end
 	Refresh()
 	K.NewTicker(driver, 0.5, Refresh)
-	self.coordsDriver = driver
 end

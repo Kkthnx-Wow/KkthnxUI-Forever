@@ -77,7 +77,7 @@ function K.ColorHex(color)
 	end
 	local hex = hexCache[color]
 	if not hex then
-		hex = format("|cff%02x%02x%02x", color[1] * 255 + 0.5, color[2] * 255 + 0.5, color[3] * 255 + 0.5)
+		hex = K.RGBToHex(color[1], color[2], color[3])
 		hexCache[color] = hex
 	end
 	return hex
@@ -164,9 +164,43 @@ K.TotemColors = {
 	air = { 0.62, 0.86, 0.95 },
 }
 
+-- Spell schools as bit masks, for scrolling combat text. Physical is the text
+-- colour; the rest sit with the Steel palette and stay readable over a dark
+-- game world. Holy is a pale cream so it does not read as the gold crit
+-- (highlight), and Fire a red flame so it does not read as low health (warning).
+K.SchoolColors = {
+	[1] = P.text, -- Physical
+	[2] = { 1.000, 0.941, 0.702 }, -- #FFF0B3 Holy
+	[4] = { 1.000, 0.361, 0.200 }, -- #FF5C33 Fire
+	[8] = { 0.396, 0.847, 0.435 }, -- #65D86F Nature
+	[16] = { 0.451, 0.769, 1.000 }, -- #73C4FF Frost
+	[32] = { 0.686, 0.435, 0.945 }, -- #AF6FF1 Shadow
+	[64] = { 0.929, 0.447, 0.800 }, -- #ED72CC Arcane
+}
+
+-- The colour for a school mask: an exact match, else the lowest set school
+-- that is not Physical, else Physical. A secret or missing mask is Physical.
+function K.SchoolColor(mask)
+	local colors = K.SchoolColors
+	if type(mask) ~= "number" or K.IsSecret(mask) then
+		return colors[1]
+	end
+	if colors[mask] then
+		return colors[mask]
+	end
+	local bit = 2
+	while bit <= 64 do
+		if math.floor(mask / bit) % 2 == 1 then
+			return colors[bit]
+		end
+		bit = bit * 2
+	end
+	return colors[1]
+end
+
 -- r, g, b for a class file name ("MAGE"). White for an unknown or secret one.
 function K.ClassColorRGB(class)
-	local c = class and not K.IsSecret(class) and K.ClassColors[class]
+	local c = not K.IsSecret(class) and class and K.ClassColors[class]
 	if c then
 		return c[1], c[2], c[3]
 	end
@@ -175,7 +209,7 @@ end
 
 -- "|cffRRGGBB" for a class file name, for text built with markup.
 function K.ClassColorHex(class)
-	local c = class and not K.IsSecret(class) and K.ClassColors[class]
+	local c = not K.IsSecret(class) and class and K.ClassColors[class]
 	return c and K.ColorHex(c) or "|cffffffff"
 end
 
@@ -219,7 +253,7 @@ end
 -- friends list and the who list hand them over. A class file passes through.
 local classFileByName
 function K.ClassFileFromName(name)
-	if not name or K.IsSecret(name) then
+	if K.IsSecret(name) or not name then
 		return nil
 	end
 	if K.ClassColors[name] then

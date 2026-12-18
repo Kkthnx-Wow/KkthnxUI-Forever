@@ -50,13 +50,18 @@ end
 -- inside the frame edge, about 0.4 units in, so a border never covers more of
 -- an icon in one style than another. KkthnxUI's 6 px band at 12 does that with
 -- offset 4. The beveled AzeriteUI band is twice as wide (12 px, inner edge at
--- px 24.5), so it draws at 10 with offset 3, 3.6 units thick.
+-- px 24.5), so it draws at 10 with offset 3, 3.6 units thick. Rounded's cells
+-- hold 16 px of art at two texels each, the ring packed against the cell's
+-- inner side so its corners reach no further in than the ring does. Its inner
+-- edge is at px 13.8: at 16 that is one unit per art pixel, and offset 5 puts
+-- the edge 2.8 in on purpose, so the ring sits mostly on the frame and packed
+-- buttons and bars keep room between them.
 local STYLES = {
 	KkthnxUI = { size = 12, offset = -4, gold = { 0.96, 0.709, 0.384, 1 } }, -- band 0.53
 	KkthnxUI_Pixel = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 } }, -- band 0.87
 	AzeriteUI = { size = 10, offset = -3, gold = { 1, 0.738, 0.4, 1 } }, -- band 0.45
 	KkthnxUI_Blank = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 } },
-	KkthnxUI_Test = { size = 24, offset = -8, gold = { 0.96, 0.709, 0.384, 1 } }, -- band 0.53
+	KkthnxUI_Rounded = { size = 16, offset = -5, gold = { 1, 0.738, 0.4, 1 } }, -- band 0.31
 }
 
 -- The style is read when it is used, not when this file loads, because the
@@ -104,7 +109,7 @@ end
 -- The fourth value says whether it is a quality colour.
 function K.ItemQualityColor(quality)
 	local common = Enum.ItemQuality and Enum.ItemQuality.Common or 1
-	if quality and not K.IsSecret(quality) and quality > common and C_Item and C_Item.GetItemQualityColor then
+	if not K.IsSecret(quality) and quality and quality > common and C_Item and C_Item.GetItemQualityColor then
 		local r, g, b = C_Item.GetItemQualityColor(quality)
 		if r then
 			return r, g, b, true
@@ -118,20 +123,56 @@ end
 -- Tiling math
 -- ---------------------------------------------------------------------------
 
-local function GetTileCount(border, width)
+local function GetTileCount(border, length)
 	local size = border.__size or K.BorderSize
 	if size == 0 then
 		return 1
 	end
 	local offset = border.__offset or 0
-	return (width + 2 * offset) / size
+	return (length + 2 * offset) / size
 end
 
-local function UpdateTexCoords(border, tile)
-	border.TOP:SetTexCoord(0.25, tile, 0.375, tile, 0.25, 0, 0.375, 0)
-	border.BOTTOM:SetTexCoord(0.375, tile, 0.5, tile, 0.375, 0, 0.5, 0)
-	border.LEFT:SetTexCoord(0, 0.125, 0, tile)
-	border.RIGHT:SetTexCoord(0.125, 0.25, 0, tile)
+-- Top and bottom tile across the width, the sides down the height. Without a
+-- readable height the sides keep the tiling they had.
+local function UpdateTexCoords(border, across, down)
+	border.TOP:SetTexCoord(0.25, across, 0.375, across, 0.25, 0, 0.375, 0)
+	border.BOTTOM:SetTexCoord(0.375, across, 0.5, across, 0.375, 0, 0.5, 0)
+	if down then
+		border.LEFT:SetTexCoord(0, 0.125, 0, down)
+		border.RIGHT:SetTexCoord(0.125, 0.25, 0, down)
+	end
+end
+
+-- Anchor the corners offset from the frame's corners. A negative offset pulls
+-- them inside the frame by that much.
+local function PlaceCorners(border, offset)
+	if border.__offset == offset then
+		return
+	end
+	border.__offset = offset
+	local p = border.__parent
+	border.TOPLEFT:SetPoint("BOTTOMRIGHT", p, "TOPLEFT", -offset, offset)
+	border.TOPRIGHT:SetPoint("BOTTOMLEFT", p, "TOPRIGHT", offset, offset)
+	border.BOTTOMLEFT:SetPoint("TOPRIGHT", p, "BOTTOMLEFT", -offset, -offset)
+	border.BOTTOMRIGHT:SetPoint("TOPLEFT", p, "BOTTOMRIGHT", offset, -offset)
+end
+
+-- The offset a frame of this size can take. Corners pulled in further than
+-- half the frame's shorter side would cross the opposite corners and turn the
+-- edges between them inside out (a 6 unit slider track under a style that
+-- pulls in 8), so on such a frame the border is pushed out until they meet.
+local function FitOffset(offset, width, height)
+	if offset >= 0 then
+		return offset
+	end
+	local short = width
+	if not IsSecret(height) and height and height < short then
+		short = height
+	end
+	if short > 0 and -offset > short / 2 then
+		return -short / 2
+	end
+	return offset
 end
 
 local function OnResize(frame)
@@ -148,10 +189,15 @@ local function OnResize(frame)
 	if IsSecret(width) then
 		return
 	end
-	UpdateTexCoords(border, GetTileCount(border, width))
+	local height = frame:GetHeight()
+	if border.__baseOffset then
+		PlaceCorners(border, FitOffset(border.__baseOffset, width, height))
+	end
+	local down = not IsSecret(height) and height and GetTileCount(border, height) or nil
+	UpdateTexCoords(border, GetTileCount(border, width), down)
 end
 
--- The tile count depends on the frame width, so something has to see resizes.
+-- The tile counts depend on the frame's size, so something has to see resizes.
 -- That is not done with a script on the framed object. Tooltips, trackers and
 -- other Blizzard frames get resized from inside Blizzard code, and the engine
 -- dispatches OnSizeChanged for that synchronously, so an insecure handler on the
@@ -159,7 +205,19 @@ end
 -- (A widget tooltip built on a map point then fails on a secret number.) A child
 -- frame stretched over the object is resized by the layout pass instead, outside
 -- any Blizzard function, and its handler is ours alone.
+--
+-- A frame this file made itself, such as a highlight host, is already that kind
+-- of child: no Blizzard code sizes it, so it carries the script and spares one
+-- frame per highlight.
+local ownHosts = setmetatable({}, { __mode = "k" })
+
 local function AttachSizeWatcher(frame)
+	if ownHosts[frame] then
+		frame:SetScript("OnSizeChanged", function()
+			OnResize(frame)
+		end)
+		return
+	end
 	local watcher = CreateFrame("Frame", nil, frame)
 	watcher:SetAllPoints(frame)
 	watcher:EnableMouse(false)
@@ -177,15 +235,13 @@ function Border:SetOffset(offset)
 		return
 	end
 	offset = K.Scale(offset)
-	self.__offset = offset
+	-- The offset asked for. OnResize may place the corners closer to the edge
+	-- on a small frame, see FitOffset; it is placed here first so a frame
+	-- whose size cannot be read still gets its corners.
+	self.__baseOffset = offset
+	PlaceCorners(self, offset)
 
-	local p = self.__parent
-	self.TOPLEFT:SetPoint("BOTTOMRIGHT", p, "TOPLEFT", -offset, offset)
-	self.TOPRIGHT:SetPoint("BOTTOMLEFT", p, "TOPRIGHT", offset, offset)
-	self.BOTTOMLEFT:SetPoint("TOPRIGHT", p, "BOTTOMLEFT", -offset, -offset)
-	self.BOTTOMRIGHT:SetPoint("TOPLEFT", p, "BOTTOMRIGHT", offset, -offset)
-
-	OnResize(p)
+	OnResize(self.__parent)
 end
 
 function Border:SetTexture(texture)
@@ -372,6 +428,7 @@ function K.CreateHighlightBorder(frame, r, g, b, a)
 	local host = CreateFrame("Frame", nil, frame)
 	host:SetAllPoints(frame)
 	host:SetFrameLevel(frame:GetFrameLevel() + 3)
+	ownHosts[host] = true
 
 	local glow = K.CreateBorder(host, "OVERLAY", 7)
 	glow:SetTexture(K.GetBorderMedia("Highlight"))
@@ -583,8 +640,6 @@ function K.SetBorderColor(border, r, g, b, a)
 	border:SetVertexColor(r, g, b, a or 1)
 end
 
--- Put one border back to the configured colour. Used when something that
--- temporarily owned the colour (threat, dispel school) lets go of it.
 -- Tint a border to an item quality above common, or put it back to the
 -- configured colour. Returns whether it got a quality colour.
 function K.SetQualityBorder(border, quality)
@@ -600,6 +655,8 @@ function K.SetQualityBorder(border, quality)
 	return isQuality
 end
 
+-- Put one border back to the configured colour. Used when something that
+-- temporarily owned the colour (threat, dispel school) lets go of it.
 function K.ResetBorderColor(border)
 	if not border then
 		return

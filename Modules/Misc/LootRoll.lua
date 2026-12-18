@@ -37,6 +37,7 @@ local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 local Module = K:NewModule("LootRoll")
 
 local _G = _G
+local format = string.format
 local ipairs = ipairs
 local max = math.max
 local next = next
@@ -50,7 +51,6 @@ local tinsert = table.insert
 local tremove = table.remove
 
 local CreateFrame = CreateFrame
-local EnumerateFrames = EnumerateFrames
 local GetNumGroupMembers = GetNumGroupMembers
 local GetTime = GetTime
 local IsInRaid = IsInRaid
@@ -109,7 +109,7 @@ local pool = {} -- hidden rows ready for reuse
 local nextSerial = 0 -- tells a reused row from the roll a timer was set for
 
 local function QualityColor(quality)
-	if quality and not IsSecret(quality) and GetItemQualityColor then
+	if not IsSecret(quality) and quality and GetItemQualityColor then
 		local r, g, b = GetItemQualityColor(quality)
 		if r then
 			return r, g, b
@@ -295,8 +295,10 @@ function Module.ParseLootLine(msg, me)
 		return nil
 	end
 	for _, form in ipairs(matchers or Module.BuildMatchers()) do
-		local caps = { msg:match(form.pattern) }
-		if caps[1] then
+		-- find first, so the captures table is only built for the one form that
+		-- matches and not for each of the thirty or so tried on every loot line.
+		local caps = msg:find(form.pattern) and { msg:match(form.pattern) }
+		if caps and caps[1] then
 			local link, name, roll, nameArg, rollArg
 			for index, slot in ipairs(form.slots) do
 				local value = caps[index]
@@ -539,9 +541,9 @@ local function GroupClass(name)
 	local short = ShortName(name)
 	local function Check(unit)
 		local unitName = UnitName(unit)
-		if unitName and not IsSecret(unitName) and unitName == short then
+		if not IsSecret(unitName) and unitName and unitName == short then
 			local _, class = UnitClass(unit)
-			if class and not IsSecret(class) then
+			if not IsSecret(class) and class then
 				return class
 			end
 		end
@@ -670,7 +672,7 @@ local function ButtonClick(button)
 		return
 	end
 	if row.fake then
-		K.Print("test roll clicked " .. tostring(button.tip))
+		K.Print(format(L["Test roll: %s clicked."], tostring(button.tip)))
 		return
 	end
 	if row.rollID then
@@ -694,7 +696,7 @@ local function RowUpdate(row, elapsed)
 		left = max(((row.endsAt or 0) - GetTime()) * 1000, 0)
 	else
 		left = GetLootRollTimeLeft(row.rollID)
-		if not left or IsSecret(left) then
+		if IsSecret(left) or not left then
 			return
 		end
 		row.endsAt = GetTime() + left / 1000
@@ -866,7 +868,7 @@ end
 
 local function Me()
 	local name = UnitName("player")
-	return (name and not IsSecret(name)) and name or nil
+	return (not IsSecret(name) and name) and name or nil
 end
 
 local function IndexOf(row)
@@ -957,7 +959,7 @@ local function SetItemLevel(row, link, r, g, b, retried)
 		return
 	end
 	local level = GetDetailedItemLevelInfo(link)
-	if level and not IsSecret(level) then
+	if not IsSecret(level) and level then
 		if level > 1 then
 			row.level:SetText(level)
 			row.level:SetTextColor(r, g, b)
@@ -1208,135 +1210,15 @@ local function FillTestTally(row, seed)
 	RefreshResults(row)
 end
 
-local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
-local overlay
-local marks = {}
-local markRun = 0
-
--- The same chat prefix every other message uses, with the parts joined by
--- spaces like print would.
-local function Say(...)
-	local parts = { ... }
-	for i = 1, select("#", ...) do
-		parts[i] = tostring(parts[i])
-	end
-	K.Print("roll test " .. tconcat(parts, " "))
-end
-
--- The frame that would take a click at this screen point, the highest strata,
--- then the highest level, among shown frames that take mouse clicks.
--- Some frames answer with secret values, which cannot be tested. They are
--- skipped and counted, so a blocker hidden among them is not ruled out.
-local function TopFrameAt(x, y)
-	local best, bestStrata, bestLevel
-	local unreadable = 0
-	-- The frame walk is not documented for this client, so it may be missing.
-	local frame = EnumerateFrames and EnumerateFrames()
-	while frame do
-		local visible, mouse = false, false
-		if frame ~= overlay and not frame:IsForbidden() then
-			visible, mouse = frame:IsVisible(), frame:IsMouseEnabled()
-			if IsSecret(visible) or IsSecret(mouse) then
-				unreadable = unreadable + 1
-				visible = false
-			end
-		end
-		if visible and mouse then
-			local left, bottom, width, height = frame:GetRect()
-			if IsSecret(left) or IsSecret(bottom) or IsSecret(width) or IsSecret(height) then
-				unreadable = unreadable + 1
-				left = nil
-			end
-			if left then
-				local scale = frame:GetEffectiveScale()
-				left, bottom, width, height = left * scale, bottom * scale, width * scale, height * scale
-				if x >= left and x <= left + width and y >= bottom and y <= bottom + height then
-					local strata = STRATA[frame:GetFrameStrata()] or 0
-					local level = frame:GetFrameLevel()
-					if not best or strata > bestStrata or (strata == bestStrata and level > bestLevel) then
-						best, bestStrata, bestLevel = frame, strata, level
-					end
-				end
-			end
-		end
-		frame = EnumerateFrames(frame)
-	end
-	return best, unreadable
-end
-
-local function Mark(index, target, r, g, b)
-	local mark = marks[index]
-	if not mark then
-		mark = overlay:CreateTexture(nil, "OVERLAY")
-		marks[index] = mark
-	end
-	mark:ClearAllPoints()
-	mark:SetAllPoints(target)
-	mark:SetColorTexture(r, g, b, 0.45)
-	mark:Show()
-end
-
-local function ClearMarks()
-	for _, mark in ipairs(marks) do
-		mark:Hide()
-	end
-end
-
-local function FrameName(frame)
-	return frame:GetDebugName() or tostring(frame)
-end
-
--- Paint every shown roll button green when a click there reaches it, or red
--- when another frame would take the click, and name that frame in chat.
-local function HitTest()
-	if not overlay then
-		overlay = CreateFrame("Frame", nil, UIParent)
-		overlay:SetAllPoints(UIParent)
-		overlay:SetFrameStrata("TOOLTIP")
-		overlay:EnableMouse(false)
-	end
-	ClearMarks()
-
-	local count, blocked, unreadable = 0, 0, 0
-	for _, row in ipairs(rows) do
-		for rollType, button in next, row.buttons do
-			if button:IsVisible() then
-				count = count + 1
-				local x, y = button:GetCenter()
-				local scale = button:GetEffectiveScale()
-				local top, skipped = TopFrameAt(x * scale, y * scale)
-				unreadable = skipped
-				local roll = ButtonClick == button:GetScript("OnClick") and (button:GetParent():GetParent().rollID ~= nil)
-				if top == button and roll then
-					Mark(count, button, 0, 1, 0)
-				else
-					blocked = blocked + 1
-					Mark(count, button, 1, 0, 0)
-					if top ~= button then
-						Say(BUTTON_ART[rollType].tip, "is covered by", top and FrameName(top) or "nothing that takes clicks")
-					end
-					if not roll then
-						Say(BUTTON_ART[rollType].tip, "has no roll to act on")
-					end
-				end
-			end
-		end
-	end
-	Say(count, "buttons checked,", blocked, "blocked,", unreadable, "frames unreadable. Marks clear in 10 seconds.")
-	-- Only the latest check clears its marks, so a quick rerun keeps them up.
-	markRun = markRun + 1
-	local run = markRun
-	C_Timer.After(10, function()
-		if run == markRun then
-			ClearMarks()
-		end
-	end)
+-- Test roll messages share the chat prefix every other message uses.
+local function Say(text, ...)
+	K.Print(format(text, ...))
 end
 
 local function AddTestRoll(spec, link)
 	local name, itemLink, quality, _, _, _, _, _, _, texture, _, _, _, bindType = GetItemInfo(link or spec.id)
 	if not name then
-		Say("item", link or spec.id, "is not in this client.")
+		Say(L["Item %s is not in this client."], tostring(link or spec.id))
 		return
 	end
 	local row = AddRoll(nextTestID, TEST_TIME, {
@@ -1365,7 +1247,7 @@ local function LoadTestRoll(spec, link)
 	-- A missing item never calls back, so rule it out first.
 	local exists = C_Item and C_Item.DoesItemExistByID
 	if item:IsItemEmpty() or (spec.id and exists and not exists(spec.id)) then
-		Say("item", link or spec.id, "is not in this client.")
+		Say(L["Item %s is not in this client."], tostring(link or spec.id))
 		return
 	end
 	item:ContinueOnItemLoad(function()
@@ -1382,7 +1264,7 @@ local function AddTestRolls()
 	if weapon then
 		LoadTestRoll({ need = true, left = 0.1 }, weapon)
 	end
-	Say("adding test rolls. Click their buttons, or /kkroll hit to check them.")
+	Say(L["Adding test rolls. Their buttons print instead of rolling."])
 end
 
 local function ClearTestRolls()
@@ -1392,75 +1274,16 @@ local function ClearTestRolls()
 		end
 	end
 	Layout()
-	ClearMarks()
-end
-
--- Names cut short with an ellipsis, to judge whether a width is enough.
-local function ReportTruncated()
-	local cut = {}
-	for _, row in ipairs(rows) do
-		if row.name:IsTruncated() then
-			tinsert(cut, row.name:GetText())
-		end
-	end
-	Say(#cut, "of", #rows, "names cut:", #cut > 0 and tconcat(cut, ", ") or "none")
-end
-
--- Try a width on the rows that are up, for this session only. The setting in
--- the options is what new rows and the next login use.
-local function TryWidth(width)
-	width = tonumber(width)
-	if not width then
-		Say("width needs a number, for example /kkroll width 380")
-		return
-	end
-	for _, row in ipairs(rows) do
-		row:SetWidth(width)
-	end
-	for _, row in ipairs(pool) do
-		row:SetWidth(width)
-	end
-	Say("rows set to", width, "wide.")
-	ReportTruncated()
-end
-
--- Try a spark blend mode, or mix to alternate them row by row so both show at once.
-local function TryBlend(mode)
-	mode = mode and mode:upper()
-	if mode ~= "ADD" and mode ~= "BLEND" and mode ~= "MIX" then
-		Say("blend takes add, blend or mix")
-		return
-	end
-	for index, row in ipairs(rows) do
-		local rowMode = mode
-		if mode == "MIX" then
-			rowMode = index % 2 == 1 and "ADD" or "BLEND"
-		end
-		row.spark:SetBlendMode(rowMode)
-	end
-	-- Pooled rows too, so a later roll shows the mode being tried.
-	for _, row in ipairs(pool) do
-		row.spark:SetBlendMode(mode == "MIX" and "ADD" or mode)
-	end
-	Say("spark blend set to", mode == "MIX" and "ADD on odd rows, BLEND on even rows" or mode)
 end
 
 local function RollSlash(msg)
-	local command, arg = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
+	local command = (msg or ""):lower():match("^%s*(%S*)")
 	if command == "test" then
 		AddTestRolls()
-	elseif command == "hit" then
-		HitTest()
 	elseif command == "clear" then
 		ClearTestRolls()
-	elseif command == "width" then
-		TryWidth(arg)
-	elseif command == "blend" then
-		TryBlend(arg)
-	elseif command == "cut" then
-		ReportTruncated()
 	else
-		Say("/kkroll test, hit, clear, cut, width <number>, blend add|blend|mix")
+		Say(L["/kkroll test adds test rolls, /kkroll clear removes them."])
 	end
 end
 

@@ -239,9 +239,6 @@ end
 env.GetMoney = function()
 	return 50000
 end
-env.GetMoneyString = function()
-	return "5g"
-end
 env.C_Map = {
 	GetBestMapForUnit = function()
 		return 1436
@@ -265,7 +262,8 @@ end
 check(byKey.zone.read() == "Westfall is meant for levels 10 to 20.", "zone reader")
 check(byKey.level.read() == "You are 25% of the way through level 20, 3k experience to go. 40 levels left until 60.", "level reader")
 check(byKey.rested.read() == "Your rested bonus covers 50% of this level.", "rested reader")
-check(byKey.money.read() == "You are carrying 5g.", "money reader")
+-- 5 gold, through our coin formatter (Core/Media.lua).
+check(byKey.money.read() == "You are carrying " .. K.CoinString(50000) .. ".", "money reader")
 check(byKey.session.read({ online = 120, away = 0 }) == "You have been logged in for 2m this session.", "session reader")
 Facts.random = function()
 	return 1

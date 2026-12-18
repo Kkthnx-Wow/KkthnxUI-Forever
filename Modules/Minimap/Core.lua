@@ -357,7 +357,6 @@ function Module:OnEnable()
 	local mover = K.CreateMover(Minimap, "Minimap", "Minimap", { "TOPRIGHT", UIParent, "TOPRIGHT", -4, -4 }, size, size)
 	Minimap:ClearAllPoints()
 	Minimap:SetPoint("TOPRIGHT", mover)
-	self.mover = mover
 
 	-- Border in the KkthnxUI style, optional.
 	if db.ShowBorder ~= false then

@@ -128,7 +128,7 @@ local function ShowEntry(element, entry, data)
 	end
 
 	local apps = data.applications
-	if apps and not IsSecret(apps) and apps > 1 then
+	if not IsSecret(apps) and apps and apps > 1 then
 		button.Count:SetText(apps)
 	else
 		button.Count:SetText("")
@@ -155,12 +155,12 @@ local function MatchAura(element, filter, data)
 	-- name that reads as secret. With both secret the aura is skipped.
 	local key
 	local name = data.name
-	if name and not IsSecret(name) then
+	if not IsSecret(name) and name then
 		key = element.byName[name]
 	end
 	if not key then
 		local spellId = data.spellId
-		if spellId and not IsSecret(spellId) and element.watch[spellId] then
+		if not IsSecret(spellId) and spellId and element.watch[spellId] then
 			key = spellId
 		end
 	end
@@ -171,6 +171,9 @@ local function MatchAura(element, filter, data)
 		ShowEntry(element, entry, data)
 	end
 end
+
+-- Unreadable auras in a row before the walk gives up on a filter.
+local MAX_MISSES = 3
 
 local function Update(self, _, unit)
 	if unit and unit ~= self.unit then
@@ -188,14 +191,23 @@ local function Update(self, _, unit)
 	end
 
 	for _, filter in ipairs(element.filters) do
+		local misses = 0
 		for i = 1, 40 do
 			local data, failed = K.GetAuraData(unit, i, filter)
 			-- A read that threw is one unreadable aura, not the end of the list,
-			-- so the walk carries on past it.
+			-- so the walk carries on past it. A first aura that throws, or a run
+			-- of them, means the client refuses this unit's auras as a whole, and
+			-- trying all forty on every UNIT_AURA would only pile up errors.
 			if data then
+				misses = 0
 				MatchAura(element, filter, data)
 			elseif not failed then
 				break
+			else
+				misses = misses + 1
+				if i == 1 or misses >= MAX_MISSES then
+					break
+				end
 			end
 		end
 	end

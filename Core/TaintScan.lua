@@ -242,18 +242,7 @@ local function Flag(frame, method)
 	return tostring(value)
 end
 
-local function Describe(region)
-	if type(region) ~= "table" then
-		return tostring(region)
-	end
-	local ok, name = pcall(function()
-		return region.GetName and region:GetName()
-	end)
-	if ok and name then
-		return name
-	end
-	return "unnamed"
-end
+local Describe = Debug.Describe
 
 -- Anchoring is what makes GetStringHeight secret, so read it directly, and follow
 -- the tooltip's anchors one hop to see what it is attached to.

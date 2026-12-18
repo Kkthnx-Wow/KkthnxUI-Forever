@@ -318,16 +318,11 @@ function Module:OnEnable()
 		-- player asked for that, and left as the game made it otherwise. The menu
 		-- itself is untouched, so the game's own layout code keeps working, and
 		-- keybinds still open every panel.
+		-- enableAfterCombat holds this whole function until combat ends, so the
+		-- reparent is never blocked here.
 		local stock = C.MicroMenu.HideStock and _G.MicroMenuContainer
 		if stock then
-			local hidden = K.HiddenParent
-			if InCombatLockdown() then
-				K.DeferCombat("MicroMenuStockHide", function()
-					stock:SetParent(hidden)
-				end)
-			else
-				stock:SetParent(hidden)
-			end
+			stock:SetParent(K.HiddenParent)
 		end
 		return
 	end

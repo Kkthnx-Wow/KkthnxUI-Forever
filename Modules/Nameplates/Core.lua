@@ -103,26 +103,40 @@ end
 
 -- Console variables that shape the plates. Kept conservative and only applied
 -- when out of combat, since some of these are protected during combat.
-function Module:SetupCVars()
+-- Runs at enable and on every loading screen. The layout values are put back
+-- each time, but the switches that show or hide whole kinds of plate are only
+-- written at login or reload, so one the player flips with the game's own keys
+-- or options (Ctrl-V for enemies) holds through zoning. Enemy Combat Only is
+-- the exception: it needs enemy plates hidden out of combat, so it always writes.
+function Module:SetupCVars(event, isInitialLogin, isReloadingUi)
 	-- A login or reload in combat would otherwise wait for the next loading screen.
 	if InCombatLockdown() then
 		K.DeferCombat("NameplateCVars", function()
-			Module:SetupCVars()
+			Module:SetupCVars(event, isInitialLogin, isReloadingUi)
 		end)
 		return
 	end
 	local db = C.Nameplate
+	local atLogin = event ~= "PLAYER_ENTERING_WORLD" or isInitialLogin or isReloadingUi
 
-	SetCVar("nameplateShowAll", 1)
-	SetCVar("nameplateShowSelf", 0)
+	if atLogin then
+		SetCVar("nameplateShowAll", 1)
+		SetCVar("nameplateShowSelf", 0)
+		SetCVar("nameplateShowEnemyMinions", 1)
+	end
 	-- Out of combat here, so the combat only option starts with them hidden.
-	SetCVar("nameplateShowEnemies", db.EnemyCombatOnly and 0 or 1)
-	SetCVar("nameplateShowEnemyMinions", 1)
+	if db.EnemyCombatOnly then
+		SetCVar("nameplateShowEnemies", 0)
+	elseif atLogin then
+		SetCVar("nameplateShowEnemies", 1)
+	end
+	-- Gives back friendly player plates still held from a fight.
+	ReleaseFriendlyPlates()
 	-- Off by default in the client, which leaves friendly NPCs with a widgets only
 	-- plate that oUF keeps hidden, so quest givers and vendors got no name at all.
-	-- Also gives back friendly player plates still held from a fight.
-	ReleaseFriendlyPlates()
-	SetCVar("nameplateShowFriendlyNpcs", db.ShowFriendlyNPCs and 1 or 0)
+	if atLogin then
+		SetCVar("nameplateShowFriendlyNpcs", db.ShowFriendlyNPCs and 1 or 0)
+	end
 	-- Keep Blizzard's Show Only Name box in step with Friendly Name Only, so the
 	-- two never disagree. Skipped where the client has no such setting.
 	if GetCVar("nameplateShowOnlyNameForFriendlyPlayerUnits") ~= nil then
@@ -231,6 +245,12 @@ function Module:OnEnable()
 	-- the option works without a reload.
 	self:RegisterEvent("PLAYER_REGEN_DISABLED", HoldFriendlyPlates)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", ReleaseFriendlyPlates)
+
+	-- Your focus colour is repainted on the two plates it moves between, see
+	-- Module:OnFocusChanged in Style.lua.
+	if C.Nameplate.FocusHighlight then
+		self:RegisterEvent("PLAYER_FOCUS_CHANGED", "OnFocusChanged")
+	end
 
 	if self.SetupTargetPower then
 		self:SetupTargetPower()

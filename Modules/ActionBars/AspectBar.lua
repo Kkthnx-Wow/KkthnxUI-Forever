@@ -162,12 +162,6 @@ local function UpdateHotKeys(bar)
 	end
 end
 
-local function ApplyFont(button)
-	local db = C.ActionBar
-	local flag = db.FontFlag ~= "NONE" and db.FontFlag or ""
-	button.HotKey:SetFont(K.GetFont(db.Font), db.FontSize, flag)
-end
-
 -- The rank that would be cast, for the tooltip.
 local function ShowTooltip(self)
 	local spell = spellOf[self]
@@ -214,7 +208,7 @@ local function CreateAspectButton(bar, index, id, name)
 	hotkey:SetPoint("TOPRIGHT", button, "TOPRIGHT", -2, -2)
 	hotkey:SetJustifyH("RIGHT")
 	button.HotKey = hotkey
-	ApplyFont(button)
+	Module:ApplyHotKeyFont(hotkey)
 
 	-- Scripts first. The style below hooks them for the hover glow, and setting a
 	-- script afterwards would throw those hooks away.
@@ -268,9 +262,10 @@ function Module:LayoutAspectBar()
 	self:LayoutAuxGrid(bar, C.ActionBar.AspectBar, known)
 	for i, button in ipairs(bar.buttons) do
 		button:SetShown(i <= known)
-		ApplyFont(button)
 	end
 	bar.known, bar.knownSet = known, set
+	-- The mana tint can change in the options, which lays the bar out again.
+	UpdateUsable(bar)
 end
 
 -- Moves and shows protected buttons, so a change in combat waits for it to end.
@@ -352,7 +347,19 @@ function Module:CreateAspectBar()
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", function()
 		Module:UpdateAspectBar()
 	end)
-	self:RegisterUnitEvent("UNIT_AURA", function()
+	-- Aspects change rarely and the player's auras change many times a second in
+	-- a fight, so an event that only ticked, stacked or refreshed an aura (no
+	-- aura added or removed) cannot have changed the aspect and is skipped. A
+	-- payload that is missing, a full update or one that cannot be read rescans.
+	-- In combat the table itself can be readable while its fields are secret,
+	-- and testing a secret errors, so each field is checked before it is used.
+	self:RegisterUnitEvent("UNIT_AURA", function(_, _, _, info)
+		if type(info) == "table" and not IsSecret(info) and not (canaccesstable and not canaccesstable(info)) then
+			local full, added, removed = info.isFullUpdate, info.addedAuras, info.removedAuraInstanceIDs
+			if not IsSecret(full) and not IsSecret(added) and not IsSecret(removed) and not full and not added and not removed then
+				return
+			end
+		end
 		UpdateChecked(bar)
 	end, "player")
 	-- Marks left alone while auras were withheld are set again once they are not.

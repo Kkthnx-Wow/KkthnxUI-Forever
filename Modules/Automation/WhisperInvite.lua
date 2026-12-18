@@ -55,7 +55,8 @@ end
 
 local function OnWhisper(_, event, message, sender, ...)
 	local db = C.Automation
-	if not db.WhisperInvite or not message or not sender then
+	-- In a boss fight whispers arrive secret, and a secret is never tested.
+	if not db.WhisperInvite or IsSecret(message) or IsSecret(sender) or not message or not sender then
 		return
 	end
 	-- A whisper hidden as a stranger's is ignored, keyword or not.

@@ -18,7 +18,7 @@
 		deprecated shim and is not used.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("Auras")
 
@@ -203,6 +203,12 @@ function Module:UpdateWeaponEnchants()
 	if not buttons then
 		return
 	end
+	-- /kk auras fills these with stand-ins. An event, the expiry timer or a
+	-- re-read would put the real state back mid preview, so they wait. Turning
+	-- the preview off refreshes them.
+	if self.PreviewOn then
+		return
+	end
 
 	local count = CollectEnchants()
 	local soonest
@@ -307,7 +313,7 @@ function Module:SetupWeaponEnchants()
 		self.enchantAnchor = buffs
 	else
 		local point = { "TOPRIGHT", _G.Minimap or UIParent, "BOTTOMRIGHT", 0, -db.Spacing }
-		K.CreateMover(holder, "WeaponEnchant", "Weapon Enchants", point, MAX_BUTTONS * step, size, "TOPRIGHT")
+		K.CreateMover(holder, "WeaponEnchant", L["Weapon Enchants"], point, MAX_BUTTONS * step, size, "TOPRIGHT")
 	end
 
 	self.WeaponEnchant = holder

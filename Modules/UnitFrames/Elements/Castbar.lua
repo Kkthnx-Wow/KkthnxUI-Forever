@@ -8,12 +8,12 @@
 
 		Midnight notes: cast progress is driven by the client through
 		SetTimerDuration and a DurationObject, so nothing here does start/end
-		arithmetic. "Can I interrupt this" arrives as a possibly secret boolean,
-		so it is fed to a tint texture through SetAlphaFromBoolean instead of an
-		if statement.
+		arithmetic. "Can I interrupt this" arrives as a possibly secret boolean.
+		A secret one goes to the bar texture through SetVertexColorFromBoolean
+		(see Recolor), and only a plain one is tested with an if.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
@@ -83,7 +83,7 @@ end
 local function UpdatePushback(self, unit, isStart)
 	local text = self.Pushback
 	local endMS, channel = CastEnd(unit)
-	if not endMS or IsSecret(endMS) then
+	if IsSecret(endMS) or not endMS then
 		self.__pushEnd = nil
 		text:SetText("")
 		return
@@ -405,7 +405,7 @@ function Build.DetachedCastbar(self, key, label, width, height, point, iconSide)
 		cast:Hide()
 	end)
 
-	K.CreateMover(holder, key, label, point, totalWidth, height)
+	K.CreateMover(holder, key, L[label], point, totalWidth, height)
 	return cast
 end
 

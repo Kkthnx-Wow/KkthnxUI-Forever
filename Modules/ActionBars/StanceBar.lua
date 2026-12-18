@@ -13,7 +13,7 @@
 		mark and usable tint current from the form events.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("ActionBars")
 
@@ -112,7 +112,7 @@ function Module:CreateStanceBar()
 	if not w or w <= 0 then
 		w, h = cfg.Size, cfg.Size
 	end
-	K.CreateMover(bar, "StanceBar", "Stance Bar", self:AuxBarDefaultPoint(), w, h)
+	K.CreateMover(bar, "StanceBar", L["Stance Bar"], self:AuxBarDefaultPoint(), w, h)
 
 	-- Forms change when a talent or spec does, and the buttons need telling what
 	-- each form looks like whenever one is used.

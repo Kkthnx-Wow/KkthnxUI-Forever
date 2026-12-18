@@ -154,7 +154,7 @@ local function SetCardIcon(s)
 	end
 	local unit = s.unit
 	local guid = unit and UnitGUID(unit)
-	if guid and K.IsReadable(guid) and guid == s.guid then
+	if K.IsReadable(guid) and guid == s.guid then
 		SetPortraitTexture(icon, unit)
 		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	else

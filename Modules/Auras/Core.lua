@@ -10,7 +10,7 @@
 		the player still sees their auras.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("Auras")
 
@@ -111,11 +111,11 @@ function Module:OnEnable()
 
 	-- Buffs to the left of the minimap, debuffs stacked directly below the buff
 	-- block (right edges aligned), both movable.
-	self.Buffs = BuildBlock("PlayerBuffs", "Player Buffs", "HELPFUL", db.BuffSize, { "TOPRIGHT", minimap, "TOPLEFT", -6, 0 }, true)
+	self.Buffs = BuildBlock("PlayerBuffs", L["Player Buffs"], "HELPFUL", db.BuffSize, { "TOPRIGHT", minimap, "TOPLEFT", -6, 0 }, true)
 
 	local buffs = _G.KKUI_PlayerBuffsAnchor
 	local debuffPoint = buffs and { "TOPRIGHT", buffs, "BOTTOMRIGHT", 0, -(db.Spacing + 42) } or { "TOPRIGHT", minimap, "BOTTOMRIGHT", 0, -6 }
-	self.Debuffs = BuildBlock("PlayerDebuffs", "Player Debuffs", "HARMFUL", db.DebuffSize, debuffPoint, false)
+	self.Debuffs = BuildBlock("PlayerDebuffs", L["Player Debuffs"], "HARMFUL", db.DebuffSize, debuffPoint, false)
 
 	-- Only take over Blizzard's own aura frames when ours actually built, so a
 	-- client without the intrinsic still shows buffs the default way.

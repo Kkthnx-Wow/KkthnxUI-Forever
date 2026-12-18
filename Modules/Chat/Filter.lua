@@ -119,7 +119,7 @@ end
 local flee
 
 local function FleeFilter(_, _, msg)
-	if not msg or IsSecret(msg) then
+	if IsSecret(msg) or not msg then
 		return false
 	end
 	return msg == flee

@@ -8,7 +8,8 @@
 		unit is classed rare or rare elite, your target and your mouseover. A rare
 		with no vignette is still caught once its plate shows or you point at it.
 		Every sighting goes through Decide, which answers alert, hold (alert once
-		combat ends), record (remember it, no alert) or skip. Nothing is announced
+		combat ends, if the rare is still alive), record (remember it, no alert)
+		or skip. Nothing is announced
 		inside instances, for a creature on your side, or for one already dead.
 		A creature is looked at once per few seconds, alerted once per spawn, and
 		the same rare is not alerted again for a few minutes after that.
@@ -30,6 +31,7 @@ local C_Map = C_Map
 local C_VignetteInfo = C_VignetteInfo
 local GetRealmName = GetRealmName
 local GetTime = GetTime
+local ipairs = ipairs
 local InCombatLockdown = InCombatLockdown
 local IsInInstance = IsInInstance
 local IsSecret = K.IsSecret
@@ -41,6 +43,7 @@ local UnitIsDead = UnitIsDead
 local UnitLevel = UnitLevel
 local UnitName = UnitName
 local UnitQuestTrivialLevelRange = UnitQuestTrivialLevelRange
+local UnitTokenFromGUID = UnitTokenFromGUID
 local find = string.find
 local format = string.format
 local pairs = pairs
@@ -72,7 +75,7 @@ local held
 -- "rare", npcID for a creature, "treasure", objectID for a game object, from the
 -- GUID's type and its sixth field. nil for anything else, a player included.
 local function ParseGUID(guid)
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return nil
 	end
 	local kind, _, _, _, _, id = strsplit("-", guid)
@@ -96,13 +99,12 @@ local Readable = K.IsReadable
 -- Where the player is now, for a sighting with no position of its own (a unit
 -- on a nameplate or under the cursor is close by).
 local function PlayerSpot()
-	local mapID = C_Map.GetBestMapForUnit("player")
-	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
-	if pos then
-		local x, y = pos:GetXY()
+	local mapID, x, y = K.PlayerMapXY()
+	if mapID then
 		return mapID, x, y
 	end
-	return mapID
+	-- No usable position (missing, secret or 0,0), but the map still names the zone.
+	return C_Map.GetBestMapForUnit("player")
 end
 
 local function FromVignette(vignetteGUID)
@@ -371,6 +373,10 @@ local function Sighting(s)
 	if not s then
 		return
 	end
+	-- The rare held for after the fight was just seen dead: no alert for it.
+	if s.dead and held and held.guid == s.guid then
+		held = nil
+	end
 	local action = Decide(s)
 	if action == "skip" then
 		return
@@ -383,20 +389,68 @@ local function Sighting(s)
 	end
 end
 
+-- A unit token that shows this GUID now, or nil. UnitTokenFromGUID misses an
+-- NPC that only has a nameplate, so the plates are walked too (as the chat
+-- bubbles do).
+local MAX_PLATES = 40
+
+local function TokenShows(unit, guid)
+	local seen = unit and UnitGUID(unit)
+	return Readable(seen) and seen == guid
+end
+
+local function UnitFor(guid, hint)
+	if TokenShows(hint, guid) then
+		return hint
+	end
+	local unit = UnitTokenFromGUID and UnitTokenFromGUID(guid)
+	if Readable(unit) then
+		return unit
+	end
+	for i = 1, MAX_PLATES do
+		local plate = "nameplate" .. i
+		if TokenShows(plate, guid) then
+			return plate
+		end
+	end
+end
+
+-- The vignette info for a GUID, its own vignette first, else any on the map.
+local function VignetteFor(guid, vignetteGUID)
+	local info = vignetteGUID and C_VignetteInfo.GetVignetteInfo(vignetteGUID)
+	if info then
+		return info
+	end
+	for _, id in ipairs(C_VignetteInfo.GetVignettes and C_VignetteInfo.GetVignettes() or {}) do
+		info = Readable(id) and C_VignetteInfo.GetVignetteInfo(id)
+		if info and Readable(info.objectGUID) and info.objectGUID == guid then
+			return info
+		end
+	end
+end
+
+-- Whether the held rare is still worth an alert: alive on a unit you can see,
+-- else alive on a vignette. Found on neither, it is a corpse (a dead NPC loses
+-- its nameplate) or it has gone out of sight, and an alert for either would
+-- send you to nothing. A secret death state is taken as alive.
+local function StillAlive(s)
+	local unit = UnitFor(s.guid, s.unit)
+	if unit then
+		local dead = UnitIsDead(unit)
+		return not (Readable(dead) and dead)
+	end
+	local info = VignetteFor(s.guid, s.vignetteGUID)
+	return info ~= nil and not info.isDead
+end
+
 -- A held alert shows once the fight is over, unless the rare died in it.
 local function ReleaseHeld()
 	local s = held
 	held = nil
-	if not s then
+	if not s or alertedSpawn[s.guid] then
 		return
 	end
-	if s.vignetteGUID then
-		local info = C_VignetteInfo.GetVignetteInfo(s.vignetteGUID)
-		if not info or info.isDead then
-			return
-		end
-	end
-	if not alertedSpawn[s.guid] then
+	if StillAlive(s) then
 		Alert(s)
 	end
 end
@@ -421,12 +475,11 @@ local function TestCard()
 	if not Module.ShowRareCard then
 		return
 	end
-	local mapID = C_Map.GetBestMapForUnit("player")
-	local here = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
-	local x, y
-	if here then
-		x, y = here:GetXY()
+	local mapID, x, y = K.PlayerMapXY()
+	if x then
 		x = math.min(x + 0.01, 1)
+	else
+		mapID = C_Map.GetBestMapForUnit("player")
 	end
 	local s = {
 		kind = "rare",

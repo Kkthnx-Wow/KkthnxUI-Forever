@@ -359,7 +359,15 @@ local STEPS = {
 			panel.checks = {}
 			local BOX = 24
 			local top = -14
-			for i, tweak in ipairs(CVAR_TWEAKS) do
+			-- Combat Text turns the game's floating numbers off while it is on, so
+			-- the tweak that turns them on is not offered then.
+			local tweaks = {}
+			for _, tweak in ipairs(CVAR_TWEAKS) do
+				if not (tweak.key == "combatText" and C.CombatText and C.CombatText.Enable) then
+					tweaks[#tweaks + 1] = tweak
+				end
+			end
+			for i, tweak in ipairs(tweaks) do
 				local cb = Check(panel, tweak.label, false, BOX)
 				cb:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, top - (i - 1) * (BOX + GAP))
 				cb.tweak = tweak
@@ -409,7 +417,7 @@ local STEPS = {
 					done:SetText(CHECK .. " " .. K.ColorText("positive", L["Applied"]))
 				end
 			end)
-			apply:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, top - #CVAR_TWEAKS * (BOX + GAP) - 8)
+			apply:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, top - #tweaks * (BOX + GAP) - 8)
 			done:SetPoint("LEFT", apply, "RIGHT", 10, 0)
 		end,
 	},

@@ -49,7 +49,7 @@ local GetMoney = GetMoney
 local C_Item = C_Item
 local C_MerchantFrame = C_MerchantFrame
 local C_Timer = C_Timer
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local CoinString = K.CoinString
 
 -- Purchases are spaced out, since the server refuses a burst.
 local BUY_INTERVAL = 0.25
@@ -222,7 +222,7 @@ function Module:Restock()
 		end
 		expected[buy.id] = C_Item.GetItemCount(buy.id) + buy.quantity
 	end
-	K.Print(L["Restocking %d items for %s."], count, GetCoinTextureString(total))
+	K.Print(L["Restocking %d items for %s."], count, CoinString(total))
 	BuyNext()
 	if #queue > 0 then
 		buyTicker = C_Timer.NewTicker(BUY_INTERVAL, BuyNext)
@@ -255,9 +255,9 @@ local function ShowTooltip(self)
 				if buy.short then
 					left = left .. " " .. K.ColorText("warning", L["(not enough)"])
 				end
-				GameTooltip:AddDoubleLine(left, GetCoinTextureString(buy.cost), 1, 1, 1, 1, 1, 1)
+				GameTooltip:AddDoubleLine(left, CoinString(buy.cost), 1, 1, 1, 1, 1, 1)
 			end
-			GameTooltip:AddDoubleLine(L["Total"], GetCoinTextureString(total))
+			GameTooltip:AddDoubleLine(L["Total"], CoinString(total))
 		end
 	end
 	GameTooltip:Show()

@@ -123,8 +123,8 @@ local function PatchLine(guid, value, append)
 	-- shownGUID still names the player, so check the tooltip still shows that unit
 	-- or the level would land on the spell or item.
 	local _, unit = tt:GetUnit()
-	local showing = unit and not IsSecret(unit) and UnitGUID(unit)
-	if not showing or IsSecret(showing) or showing ~= guid then
+	local showing = not IsSecret(unit) and unit and UnitGUID(unit)
+	if IsSecret(showing) or not showing or showing ~= guid then
 		return
 	end
 	if line and lineGUID == guid then
@@ -226,7 +226,7 @@ local function TryInspect(token, guid, unit)
 
 	-- The token may now point at someone else, or at a unit we cannot read.
 	local current = UnitGUID(unit)
-	if not current or IsSecret(current) or current ~= guid or not (CanInspect and CanInspect(unit)) then
+	if IsSecret(current) or not current or current ~= guid or not (CanInspect and CanInspect(unit)) then
 		GiveUp(guid)
 		return
 	end
@@ -269,7 +269,7 @@ end
 -- that still have to load are waited on without holding the inspect.
 local function Resolve(guid, unit, tries)
 	local current = UnitGUID(unit)
-	if not current or IsSecret(current) or current ~= guid then
+	if IsSecret(current) or not current or current ~= guid then
 		Release()
 		-- The server did answer, only the mouseover moved on. Without this the
 		-- player was barred from a new try for 30 seconds.
@@ -308,7 +308,7 @@ end
 
 function Module:AddInspectInfo(tt, unit)
 	local guid = UnitGUID(unit)
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return
 	end
 	shownGUID = guid
@@ -321,7 +321,7 @@ function Module:AddInspectInfo(tt, unit)
 	local isSelf = UnitIsUnit(unit, "player")
 	if not IsSecret(isSelf) and isSelf then
 		local _, equipped = GetAverageItemLevel()
-		if equipped and not IsSecret(equipped) and equipped > 0 then
+		if not IsSecret(equipped) and equipped and equipped > 0 then
 			AddLine(tt, guid, FormatLevel(equipped))
 		end
 		return
@@ -372,7 +372,7 @@ function Module:SetupInspect()
 		-- A cached player changed gear, so the next hover asks again.
 		if event == "UNIT_INVENTORY_CHANGED" then
 			local guid = arg and UnitGUID(arg)
-			if guid and not IsSecret(guid) then
+			if not IsSecret(guid) and guid then
 				Forget(guid)
 			end
 			return

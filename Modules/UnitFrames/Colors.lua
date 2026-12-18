@@ -23,14 +23,14 @@ local SELECTION_REACTION = { [0] = 2, [1] = 3, [2] = 4, [3] = 5 }
 -- attack you reads unfriendly orange, and turns red once it fights you.
 function K.UnitReactionIndex(unit)
 	local selection = UnitSelectionType and UnitSelectionType(unit, true)
-	if selection and not IsSecret(selection) then
+	if not IsSecret(selection) and selection then
 		local index = SELECTION_REACTION[selection]
 		if index then
 			return index
 		end
 	end
 	local reaction = UnitReaction(unit, "player")
-	if reaction and not IsSecret(reaction) then
+	if not IsSecret(reaction) and reaction then
 		return reaction
 	end
 end

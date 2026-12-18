@@ -137,9 +137,15 @@ end
 -- itself out through its own function.
 local AUX_LAYOUT = { PetBar = "LayoutPetBar", StanceBar = "LayoutStanceBar", PossessBar = "LayoutPossessBar", AspectBar = "LayoutAspectBar", TotemBar = "LayoutTotemBar" }
 
--- Grid layout shared by those three. `shown` is how many buttons are in use, which
--- decides the footprint, while every button keeps its own grid slot. The mover
--- follows the footprint. Moves protected buttons, so out of combat only.
+-- Grid layout for the numbered bars and the pet, stance, possess and aspect
+-- bars. The totem bar places its stock buttons its own way. `shown` is how many
+-- buttons are in use, which decides the footprint, while every button keeps its
+-- own grid slot. A bar with fewer buttons than one row is only as wide as its
+-- buttons, so a centred bar stays centred on what is actually shown. The bar
+-- hangs off its mover's top left corner, so the mover follows a live size
+-- change: left at its old size, a bar given a second row grew down past its
+-- anchor and off the bottom of the screen until a reload. Moves protected
+-- buttons, so out of combat only.
 function Module:LayoutAuxGrid(bar, cfg, shown)
 	local size, space, perRow = cfg.Size, cfg.Space, cfg.PerRow
 	shown = shown or #bar.buttons
@@ -163,6 +169,7 @@ end
 
 -- Hotkey text on the stock buttons, shown or hidden from the bar's own setting.
 -- Alpha rather than Hide, since the stock code shows and hides these itself.
+-- The font follows the action bar font settings like every other bar.
 function Module:ApplyAuxHotKeys(bar, cfg)
 	local alpha = cfg.HotKey and 1 or 0
 	for _, button in ipairs(bar.buttons) do
@@ -170,6 +177,7 @@ function Module:ApplyAuxHotKeys(bar, cfg)
 		local hotkey = button.HotKey or (name and _G[name .. "HotKey"])
 		if hotkey then
 			hotkey:SetAlpha(alpha)
+			self:ApplyHotKeyFont(hotkey)
 		end
 	end
 end
@@ -194,32 +202,12 @@ function Module:UpdateBar(key)
 		return
 	end
 
-	local size = cfg.Size
-	local space = cfg.Space
-	local perRow = cfg.PerRow
 	local count = cfg.Buttons
-	local rows = ceil(count / perRow)
-	-- A bar with fewer buttons than one row is only as wide as its buttons, so a
-	-- centred bar stays centred on what is actually shown.
-	local cols = count < perRow and count or perRow
-
-	bar:SetSize(cols * size + (cols - 1) * space, rows * size + (rows - 1) * space)
-	-- The bar hangs off its mover's top left corner, so the mover has to follow
-	-- a live size change. Left at its old size, a bar given a second row grew
-	-- down past its anchor and off the bottom of the screen until a reload.
-	local mover = bar.KKUI_Mover
-	if mover then
-		mover:SetSize(bar:GetWidth(), bar:GetHeight())
-	end
+	self:LayoutAuxGrid(bar, cfg, count)
 
 	local keyDown = self:GetKeyDownSetting()
 	for i, button in ipairs(bar.buttons) do
 		if i <= count then
-			button:SetSize(size, size)
-			local col = (i - 1) % perRow
-			local row = floor((i - 1) / perRow)
-			button:ClearAllPoints()
-			button:SetPoint("TOPLEFT", bar, "TOPLEFT", col * (size + space), -row * (size + space))
 			-- The matching Blizzard binding gives the hotkey text.
 			self.Kit:SetOptions(button, self:GetButtonOptions(key, bar.bindName and (bar.bindName .. i)))
 			self:ApplyButtonFonts(button)
@@ -235,8 +223,10 @@ function Module:UpdateBar(key)
 
 	self.Kit:SetFlyoutDirection(bar, self:GetFlyoutDirection(bar, cfg))
 	self:SetupFade(bar, cfg)
-	-- The button count may have changed which keys this bar should hold.
-	if self.bindingsReady then
+	-- Only the button count changes which keys this bar holds, so a font, colour
+	-- or mover change leaves the bindings as they are. ReassignBindings records
+	-- the count it bound, and one deferred by combat runs when the fight ends.
+	if self.bindingsReady and bar.boundCount ~= count then
 		self:ReassignBindings()
 	end
 end
@@ -257,10 +247,20 @@ function Module:GetFlyoutDirection(bar, cfg)
 	return x > GetScreenWidth() / 2 and "LEFT" or "RIGHT"
 end
 
--- Update every bar (used after a global change like font or texture).
+-- Update every bar (used after a global change like font or texture). The
+-- pet, stance, possess, totem and aspect bars take the same font and tints.
 function Module:UpdateAllBars()
 	for _, def in ipairs(self.BarDefs) do
 		self:UpdateBar(def.key)
+	end
+	for key in pairs(AUX_LAYOUT) do
+		if self.bars[key] then
+			self:UpdateBar(key)
+		end
+	end
+	local quest = K:GetModule("QuestItemButton", true)
+	if quest and quest.ApplyFonts then
+		quest:ApplyFonts()
 	end
 end
 
@@ -281,6 +281,7 @@ function Module:ReassignBindings()
 			-- Only the buttons the bar shows, so a hidden slot's key does nothing.
 			local cfg = C.ActionBar[def.key]
 			local shown = cfg and cfg.Buttons or #bar.buttons
+			bar.boundCount = shown
 			for i, button in ipairs(bar.buttons) do
 				local binding = def.bindName .. i
 				local count = i <= shown and select("#", GetBindingKey(binding)) or 0
@@ -464,9 +465,9 @@ function Module:SetupFade(bar, cfg)
 
 	local state = {
 		target = cfg.Alpha,
-		-- Alpha the bar rests at while faded. Zero for a pure mouseover bar, or the
-		-- configured value for a combat fade that leaves the bar dimly visible.
-		faded = cfg.FadeAlpha or 0,
+		-- A faded bar rests fully hidden, whether it fades for the mouse or for
+		-- combat.
+		faded = 0,
 		mouseover = cfg.Mouseover and true or false,
 		-- Whether a fight brings the bar up. Always for a combat fade bar, and
 		-- for a mouseover bar unless its Show in Combat is turned off.
@@ -559,8 +560,6 @@ end
 -- Paging
 -- ---------------------------------------------------------------------------
 
--- Main bar paging. The page driver picks a page and the library sets it on the
--- bar, where the buttons' secure clicks read it.
 -- Ask the game which page a form or stance really pages to, once, and remember
 -- it. This is how a form that is not in the starting table gets its page without
 -- anyone guessing. It only learns while nothing else is overriding the bar, with
@@ -625,6 +624,8 @@ local function LearnBonusBars()
 	end
 end
 
+-- Main bar paging. The page driver picks a page and the library sets it on the
+-- bar, where the buttons' secure clicks read it.
 -- Forever puts the vehicle, temp shapeshift and override pages at 31, 32 and 33
 -- (read live on 1.60.1). The library works out any page's slots from the page
 -- number, so no page range has to be prepared.

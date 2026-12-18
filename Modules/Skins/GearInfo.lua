@@ -110,7 +110,7 @@ local function EnchantText(unit, id)
 	local data = C_TooltipInfo.GetInventoryItem(unit, id)
 	for _, line in ipairs(data and data.lines or {}) do
 		local text = line.leftText
-		if text and not IsSecret(text) then
+		if not IsSecret(text) and text then
 			local enchant = text:match(ENCHANTED_PATTERN)
 			if enchant then
 				return enchant
@@ -215,6 +215,10 @@ local function Place(slot, overlay, id)
 		frame:SetPoint("TOPRIGHT", slot, "TOPLEFT", -ICON_GAP - step, -2)
 	end
 	frame.gemID, frame.isMissing, frame.isEnchanted, frame.slotName = nil, nil, nil, nil
+	-- An empty socket draws an atlas, which leaves the atlas crop on the texture,
+	-- and SetTexture keeps it. A reused icon would then show only a corner of
+	-- the next gem or enchant icon, so the icon crop goes back first.
+	frame.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
 	frame:Show()
 	return frame
 end
@@ -234,7 +238,7 @@ end
 -- red markers. An unknown or hidden level counts as not at the cap.
 local function AtLevelCap(unit)
 	local level = unit and UnitLevel(unit)
-	if not level or IsSecret(level) then
+	if IsSecret(level) or not level then
 		return false
 	end
 	return level >= GetMaxLevelForPlayerExpansion()
@@ -288,7 +292,7 @@ function Module.UpdateGear(slot, unit, id, link)
 		frame.icon:SetVertexColor(1, 1, 1)
 
 		local gemID = C_Item.GetItemGemID and C_Item.GetItemGemID(link, socket)
-		if gemID and not IsSecret(gemID) then
+		if not IsSecret(gemID) and gemID then
 			frame.gemID = gemID
 			local texture = C_Item.GetItemIconByID(gemID)
 			if texture then
@@ -309,7 +313,7 @@ function Module.UpdateGear(slot, unit, id, link)
 						waits[gemID] = nil
 						-- The slot may show another item or another player by now.
 						local now = GetInventoryItemLink(unit, id)
-						if now and not IsSecret(now) and now == link then
+						if not IsSecret(now) and now and now == link then
 							Module.UpdateGear(slot, unit, id, link)
 						end
 					end)

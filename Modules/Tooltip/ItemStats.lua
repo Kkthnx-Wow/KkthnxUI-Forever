@@ -251,7 +251,7 @@ local function ShortenLines(tt)
 		end
 		local text = line:GetText()
 		-- Cheap plain-text check first; most lines never reach the patterns.
-		if text and not IsSecret(text) and strfind(text, "Equip:", 1, true) then
+		if not IsSecret(text) and text and strfind(text, "Equip:", 1, true) then
 			local short = Module.ShortEquipText(text)
 			if short then
 				line:SetText(short)

@@ -95,14 +95,14 @@ local seenCount = 0
 
 local function ReadGUID(unit)
 	local guid = UnitGUID(unit)
-	if guid and not IsSecret(guid) then
+	if not IsSecret(guid) and guid then
 		return guid
 	end
 end
 
 local function UnitForGUID(guid)
 	local unit = UnitTokenFromGUID and UnitTokenFromGUID(guid)
-	if unit and not IsSecret(unit) then
+	if not IsSecret(unit) and unit then
 		return unit
 	end
 	for i = 1, MAX_PLATES do
@@ -117,7 +117,7 @@ end
 local function LevelText(unit)
 	local level = UnitLevel(unit)
 	local cap = GetMaxLevelForPlayerExpansion and GetMaxLevelForPlayerExpansion()
-	if not level or IsSecret(level) or level <= 0 or (cap and level >= cap) then
+	if IsSecret(level) or not level or level <= 0 or (cap and level >= cap) then
 		return ""
 	end
 	local color = K.UnitDifficultyColor and K.UnitDifficultyColor(unit)
@@ -198,7 +198,7 @@ local function SpeakerPrefix(entry)
 	local color, level = nil, ""
 	if guid and guid ~= "" then
 		local _, class = GetPlayerInfoByGUID(guid)
-		if class and not IsSecret(class) then
+		if not IsSecret(class) and class then
 			color = K.ClassColors[class]
 		end
 		-- An NPC takes the reaction colour its nameplate and health bar use, so a
@@ -274,7 +274,7 @@ local function SetMirrorText(mirror, message, r, g, b, prefix)
 	-- Wrapped lines are often shorter than the cap, so the box hugs them rather
 	-- than leaving a strip on the right.
 	local wrapped = fs.GetWrappedWidth and fs:GetWrappedWidth()
-	if wrapped and not IsSecret(wrapped) and wrapped > 0 and wrapped < width then
+	if not IsSecret(wrapped) and wrapped and wrapped > 0 and wrapped < width then
 		width = wrapped
 		fs:SetWidth(width + 1)
 	end
@@ -315,7 +315,7 @@ local function Follow(bubble, mirror)
 
 	local message = str:GetText()
 	-- The secret test comes first, since comparing a secret value is an error.
-	if not message or IsSecret(message) or message == "" then
+	if IsSecret(message) or not message or message == "" then
 		-- Nothing we may read, so hand the bubble back to the client.
 		Release(bubble, holder)
 		return false
@@ -373,7 +373,7 @@ local function OnUpdate(self)
 	if GetTime() < scanUntil then
 		-- The list can come back as a secret table, which cannot be walked.
 		local list = GetAllChatBubbles()
-		if list and not IsSecret(list) then
+		if not IsSecret(list) and list then
 			for _, bubble in pairs(list) do
 				Adopt(bubble)
 			end
@@ -409,7 +409,7 @@ local function Stash(message, sender, guid, isNPC)
 		queue = {}
 		speakers[message] = queue
 	end
-	queue[#queue + 1] = { isNPC and sender or Ambiguate(sender, "none"), (guid and not IsSecret(guid)) and guid or nil, GetTime() }
+	queue[#queue + 1] = { isNPC and sender or Ambiguate(sender, "none"), (not IsSecret(guid) and guid) and guid or nil, GetTime() }
 end
 
 local function OnEvent(self, event, message, sender, _, _, _, _, _, _, _, _, _, guid)

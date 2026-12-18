@@ -23,7 +23,7 @@ local GetMoney = GetMoney
 local UnitName = UnitName
 local UnitClass = UnitClass
 local UnitFactionGroup = UnitFactionGroup
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local CoinString = K.CoinString
 local CreateFrame = CreateFrame
 local CreateAtlasMarkup = CreateAtlasMarkup
 local GetAtlasInfo = C_Texture.GetAtlasInfo
@@ -121,12 +121,12 @@ local function ShowGoldTooltip(anchor, point)
 		local name = K.ClassColorText(entry.class, entry.name)
 		GameTooltip:AddDoubleLine(
 			entry.online and (OnlineMark() .. name) or name,
-			GetCoinTextureString(entry.gold), 1, 1, 1, 1, 1, 1
+			CoinString(entry.gold), 1, 1, 1, 1, 1, 1
 		)
 	end
 
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddDoubleLine(L["Total"], GetCoinTextureString(total), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddDoubleLine(L["Total"], CoinString(total), 1, 0.82, 0, 1, 1, 1)
 	GameTooltip:Show()
 end
 

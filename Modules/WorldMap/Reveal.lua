@@ -38,8 +38,8 @@ local C_MapExplorationInfo = C_MapExplorationInfo
 local WorldMapFrame = _G.WorldMapFrame
 local GameTooltip = _G.GameTooltip
 
--- Scratch tables reused across refreshes so a redraw never churns garbage.
-local exploredKeys, fileIDs = {}, {}
+-- Scratch table reused across refreshes so a redraw never churns garbage.
+local exploredKeys = {}
 
 -- Our own tile textures, per pin, kept here rather than as a field on the pin.
 -- A redraw reuses them from the start and hides whatever is left over.
@@ -57,10 +57,28 @@ local function ShapeFromKey(key)
 end
 
 local function FileIDsFromString(str)
-	wipe(fileIDs)
+	local ids = {}
 	for id in gmatch(str, "%d+") do
-		tinsert(fileIDs, tonumber(id))
+		tinsert(ids, tonumber(id))
 	end
+	return ids
+end
+
+-- The overlay data never changes in a session, so each map art's regions are
+-- parsed once, the first time that map is drawn, and kept with their keys for
+-- the explored check.
+local parsedByArt = {}
+local function ParsedRegions(artID, data)
+	local regions = parsedByArt[artID]
+	if not regions then
+		regions = {}
+		for key, idString in pairs(data) do
+			local width, height, offsetX, offsetY = ShapeFromKey(key)
+			regions[#regions + 1] = { key = key, width = width, height = height, x = offsetX, y = offsetY, ids = FileIDsFromString(idString) }
+		end
+		parsedByArt[artID] = regions
+	end
+	return regions
 end
 
 -- Smallest power of two at or above n, for the ragged edge tiles whose file is
@@ -139,10 +157,10 @@ local function DrawReveal(pin)
 	local shade = C.WorldMap.RevealDim and 0.7 or 1
 	local used = 0
 
-	for key, idString in pairs(data) do
-		if not exploredKeys[key] then
-			local width, height, offsetX, offsetY = ShapeFromKey(key)
-			FileIDsFromString(idString)
+	for _, region in ipairs(ParsedRegions(artID, data)) do
+		if not exploredKeys[region.key] then
+			local width, height, offsetX, offsetY = region.width, region.height, region.x, region.y
+			local fileIDs = region.ids
 			local wide = ceil(width / tileW)
 			local tall = ceil(height / tileH)
 

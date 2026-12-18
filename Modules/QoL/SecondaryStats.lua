@@ -56,7 +56,7 @@ local function Read(fn, ...)
 		return nil
 	end
 	local value = fn(...)
-	if value == nil or IsSecret(value) then
+	if IsSecret(value) or value == nil then
 		return nil
 	end
 	return value
@@ -68,7 +68,7 @@ local function TotalPower(fn)
 		return nil
 	end
 	local base, pos, neg = fn("player")
-	if base == nil or IsSecret(base) or IsSecret(pos) or IsSecret(neg) then
+	if IsSecret(base) or base == nil or IsSecret(pos) or IsSecret(neg) then
 		return nil
 	end
 	return base + (pos or 0) + (neg or 0)
@@ -82,7 +82,7 @@ local function BestSchool(fn)
 	local best
 	for school = FIRST_SCHOOL, LAST_SCHOOL do
 		local value = fn(school)
-		if value ~= nil and not IsSecret(value) then
+		if not IsSecret(value) and value ~= nil then
 			best = best and max(best, value) or value
 		end
 	end
@@ -107,7 +107,7 @@ local function ManaRegen()
 		return nil
 	end
 	local base, casting = GetManaRegen()
-	if base == nil or casting == nil or IsSecret(base) or IsSecret(casting) then
+	if IsSecret(base) or IsSecret(casting) or base == nil or casting == nil then
 		return nil
 	end
 	return format("%d / %d", base * 5 + 0.5, casting * 5 + 0.5)

@@ -50,7 +50,7 @@ end
 -- reads secret (another unit inside an instance).
 local function SafeTargetName()
 	local name = UnitName("target")
-	if not name or IsSecret(name) then
+	if IsSecret(name) or not name then
 		return ""
 	end
 	return name
@@ -125,8 +125,4 @@ function Module:OnInitialize()
 	SlashCmdList.KKUI_PULL = function(msg)
 		Module:Start(msg)
 	end
-end
-
-function Module:OnDisable()
-	ResetTicker()
 end

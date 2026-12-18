@@ -31,60 +31,42 @@ GUI.refreshers = {}
 -- reload icon beside the row, shown once the setting is changed.
 GUI.reloadMarks = {}
 
--- Whether the client has an atlas. The white UI tool icons below are not used
--- anywhere in the game's own interface code, so each one falls back to art that
--- is, rather than drawing nothing on a client without it.
+-- Whether the client has an atlas, so art that is not on every client can fall
+-- back to art that is, rather than drawing nothing.
 local function HasAtlas(name)
 	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
 end
 GUI.HasAtlas = HasAtlas
 
--- Row marks in the gutter beside a control. The icons are 20 by 20 and white, so
--- each takes the colour of what it marks. Drawn a little under their size so
--- they fit the gutter.
+-- Row marks in the gutter beside a control, from the white UI icon sheet, so
+-- each takes the colour of what it marks.
 GUI.MARK_SIZE = 14
 GUI.RELOAD_COLOR = K.Colors.warning
 GUI.CHANGED_COLOR = K.Colors.warning
-local RELOAD_ATLAS = "uitools-icon-refresh"
-local RELOAD_FALLBACK = "Legacy-Tree-Frame-reset-button"
-local CHANGED_ATLAS = "uitools-icon-warning"
+
+-- An icon from the sheet at a square size, tinted with a palette colour.
+local function SetIcon(tex, name, size, color)
+	K.Icon(tex, name)
+	tex:SetSize(size, size)
+	tex:SetVertexColor(color[1], color[2], color[3])
+end
+GUI.SetIcon = SetIcon
 
 function GUI.SetReloadIcon(tex)
-	tex:SetSize(GUI.MARK_SIZE, GUI.MARK_SIZE)
-	if HasAtlas(RELOAD_ATLAS) then
-		tex:SetAtlas(RELOAD_ATLAS, false)
-		local c = GUI.RELOAD_COLOR
-		tex:SetVertexColor(c[1], c[2], c[3])
-	else
-		-- The fallback is coloured art, so it keeps its own colours.
-		tex:SetAtlas(RELOAD_FALLBACK, false)
-		tex:SetVertexColor(1, 1, 1)
-	end
+	SetIcon(tex, "reset", GUI.MARK_SIZE, GUI.RELOAD_COLOR)
 end
 
--- Without the icon the mark is a small square dot.
 function GUI.SetChangedIcon(tex)
-	local c = GUI.CHANGED_COLOR
-	if HasAtlas(CHANGED_ATLAS) then
-		tex:SetSize(GUI.MARK_SIZE, GUI.MARK_SIZE)
-		tex:SetAtlas(CHANGED_ATLAS, false)
-		tex:SetVertexColor(c[1], c[2], c[3])
-	else
-		tex:SetSize(6, 6)
-		tex:SetColorTexture(c[1], c[2], c[3], 1)
-	end
+	SetIcon(tex, "warning", GUI.MARK_SIZE, GUI.CHANGED_COLOR)
 end
 
--- The reload icon inline in text, for the footer hint, tinted the same way.
+-- The reload icon inline in text, for the footer hint, tinted the same way:
+-- height, width, x and y offset, the sheet's size, the cell's pixel bounds, then
+-- red, green and blue from 0 to 255.
 function GUI.ReloadIconMarkup()
-	local size = GUI.MARK_SIZE
-	if HasAtlas(RELOAD_ATLAS) then
-		-- Atlas markup with a vertex colour: height, width, x and y offset, then red,
-		-- green and blue from 0 to 255.
-		local c = GUI.RELOAD_COLOR
-		return format("|A:%s:%d:%d:0:0:%d:%d:%d|a", RELOAD_ATLAS, size, size, c[1] * 255, c[2] * 255, c[3] * 255)
-	end
-	return "|A:" .. RELOAD_FALLBACK .. ":" .. size .. ":" .. size .. "|a"
+	local size, c = GUI.MARK_SIZE, GUI.RELOAD_COLOR
+	local t = K.IconCoords.reset
+	return format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d:%d:%d:%d|t", C.Media.Textures.UIIcons, size, size, t[1] * 256, t[2] * 256, t[3] * 256, t[4] * 256, c[1] * 255, c[2] * 255, c[3] * 255)
 end
 GUI.pendingReload = {}
 GUI.pendingCount = 0
@@ -220,6 +202,20 @@ end
 -- greyed row can say what to switch on and a dependency can be followed up its
 -- chain. Built once from the schema.
 local labelByPath, dependsByPath
+
+-- The joined key of a path table. Schema paths never change, and the dependency
+-- walk below runs for every greyable control on every change (each slider step
+-- while dragging), so each path is joined once instead of every time.
+local pathKeys = setmetatable({}, { __mode = "k" })
+local function PathKey(path)
+	local key = pathKeys[path]
+	if not key then
+		key = table.concat(path, ".")
+		pathKeys[path] = key
+	end
+	return key
+end
+
 local function IndexSchema()
 	if labelByPath then
 		return
@@ -249,7 +245,7 @@ end
 
 local function DependencyLabel(path)
 	IndexSchema()
-	return labelByPath[table.concat(path, ".")]
+	return labelByPath[PathKey(path)]
 end
 
 -- The setting that keeps this dependency from counting as on, or nil when the
@@ -265,7 +261,7 @@ local function OffInChain(path)
 		if not GUI.GetValue(path) then
 			off = path
 		end
-		path = dependsByPath[table.concat(path, ".")]
+		path = dependsByPath[PathKey(path)]
 		depth = depth + 1
 	end
 	return off
@@ -482,9 +478,12 @@ end
 
 -- A padlock just after the label of a setting that cannot be changed right
 -- now. The tooltip says which setting has to change first. Made on first need,
--- and kept at full strength while the row itself is faded.
-local LOCK_ATLAS = "legionmission-lock"
-GUI.LOCK_ATLAS = LOCK_ATLAS
+-- and kept at full strength while the row itself is faded. Drawn about the
+-- height of the label text, so it reads as part of the line.
+function GUI.SetLockIcon(tex)
+	SetIcon(tex, "lock", 14, K.Colors.muted)
+end
+
 function GUI.SetLocked(widget, locked)
 	local lock = widget.KKUI_LockIcon
 	if not lock then
@@ -492,10 +491,7 @@ function GUI.SetLocked(widget, locked)
 			return
 		end
 		lock = widget:CreateTexture(nil, "OVERLAY")
-		lock:SetAtlas(LOCK_ATLAS)
-		-- The art is 32 by 42, drawn at that shape about the height of the label
-		-- text so it reads as part of the line.
-		lock:SetSize(12, 16)
+		GUI.SetLockIcon(lock)
 		lock:SetIgnoreParentAlpha(true)
 		lock:SetPoint("LEFT", widget.KKUI_LockAnchor or widget, "RIGHT", 4, 0)
 		widget.KKUI_LockIcon = lock
@@ -576,9 +572,15 @@ function GUI.RefreshDependencies()
 			if enabled and entry.when and not entry.when() then
 				enabled = false
 			end
-			entry.widget.KKUI_Disabled = not enabled
-			entry.widget.KKUI_SetEnabled(enabled)
-			GUI.SetLocked(entry.widget, not enabled)
+			-- Only a row whose state flipped is redrawn. Every pass used to
+			-- re-grey and re-anchor every row, on each slider step. A row not
+			-- set yet (nil) always gets its first state.
+			local widget = entry.widget
+			if widget.KKUI_Disabled ~= not enabled then
+				widget.KKUI_Disabled = not enabled
+				widget.KKUI_SetEnabled(enabled)
+				GUI.SetLocked(widget, not enabled)
+			end
 		end
 	end
 end
@@ -728,28 +730,31 @@ function GUI.CreateSlider(parent, control)
 	K.CreateBorder(track)
 	K.AddBorderHover(track, ACCENT[1], ACCENT[2], ACCENT[3], 0.6, slider)
 
-	-- A crisp square handle to match our square, bordered UI rather than a soft dot:
-	-- a bright fill sitting on a dark backing square that reads as a thin border, and
-	-- an accent line down its middle so it looks like a grabbable knob. The backing
-	-- is anchored to the thumb so it slides along with it.
-	local THUMB = { 0.6, 0.78, 1.0 }
-	local THUMB_HOVER = { 0.82, 0.9, 1.0 }
-
+	-- The tall grip from the icon sheet as the handle, light blue at rest and
+	-- white under the pointer. At 12 by 22 the grip's three lines stay apart;
+	-- smaller, they blur into one. The cell is cut to that shape around the
+	-- grip, which is narrower than 12 px at this height, instead of squeezing
+	-- it. The thumb stands a few pixels above and below the 16 px slider,
+	-- inside the row's own height.
+	local THUMB_W, THUMB_H = 12, 22
 	local thumb = slider:CreateTexture(nil, "OVERLAY")
-	thumb:SetColorTexture(THUMB[1], THUMB[2], THUMB[3], 1)
-	thumb:SetSize(10, 18)
+	K.Icon(thumb, "grip-tall")
+	local cell = K.IconCoords["grip-tall"]
+	local cut = (cell[2] - cell[1]) * (1 - THUMB_W / THUMB_H) / 2
+	thumb:SetTexCoord(cell[1] + cut, cell[2] - cut, cell[3], cell[4])
+	thumb:SetSize(THUMB_W, THUMB_H)
 	slider:SetThumbTexture(thumb)
 
-	local border = slider:CreateTexture(nil, "ARTWORK")
-	border:SetColorTexture(0.04, 0.04, 0.04, 1)
-	border:SetSize(14, 22)
-	border:SetPoint("CENTER", thumb, "CENTER", 0, 0)
-
+	local function TintThumb(hover)
+		local c = (slider:IsEnabled() == false and K.Colors.disabled) or (hover and K.Colors.text) or K.Colors.info
+		thumb:SetVertexColor(c[1], c[2], c[3])
+	end
+	TintThumb(false)
 	slider:HookScript("OnEnter", function()
-		thumb:SetColorTexture(THUMB_HOVER[1], THUMB_HOVER[2], THUMB_HOVER[3], 1)
+		TintThumb(true)
 	end)
 	slider:HookScript("OnLeave", function()
-		thumb:SetColorTexture(THUMB[1], THUMB[2], THUMB[3], 1)
+		TintThumb(false)
 	end)
 
 	local low = holder:CreateFontString(nil, "OVERLAY")
@@ -836,6 +841,7 @@ function GUI.CreateSlider(parent, control)
 	holder.KKUI_SetEnabled = function(enabled)
 		slider:SetEnabled(enabled)
 		valueBox:SetEnabled(enabled)
+		TintThumb(false)
 		holder:SetAlpha(enabled and 1 or 0.4)
 		local c = enabled and K.Colors.text or K.Colors.disabled
 		label:SetTextColor(c[1], c[2], c[3])
@@ -958,23 +964,20 @@ function GUI.CreateDropdown(parent, control)
 	button:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
 	SkinButton(button)
 
-	-- A chevron drawn like the border (outline, grey band, lit top edge), in the
-	-- border colour so it matches whatever colour the border has. It lights to
-	-- the accent on hover and points up while the list is open.
+	-- A chevron from the icon sheet, muted grey at rest, the accent on hover and
+	-- the disabled grey when the setting it needs is off. It points up while the
+	-- list is open.
 	local arrow = button:CreateTexture(nil, "OVERLAY")
-	arrow:SetTexture(K.MediaFolder .. "Textures\\DropdownArrow.tga")
-	arrow:SetSize(18, 18)
-	arrow:SetPoint("RIGHT", -3, 0)
-	K.TintWithBorder(arrow)
+	K.Icon(arrow, "chevron-down")
+	-- Its left edge stays where the old 18 px arrow's was, so the text and the
+	-- previews keep their room.
+	arrow:SetSize(14, 14)
+	arrow:SetPoint("RIGHT", -7, 0)
 	local function TintArrow(hover)
-		arrow.__customColor = hover or nil
-		if hover then
-			arrow:SetVertexColor(ACCENT[1], ACCENT[2], ACCENT[3])
-		else
-			local c = K.GetBorderColor()
-			arrow:SetVertexColor(c[1], c[2], c[3])
-		end
+		local c = (button:IsEnabled() == false and K.Colors.disabled) or (hover and ACCENT) or K.Colors.muted
+		arrow:SetVertexColor(c[1], c[2], c[3])
 	end
+	TintArrow(false)
 	button:HookScript("OnEnter", function(self)
 		if self:IsEnabled() then
 			TintArrow(true)
@@ -1134,7 +1137,7 @@ function GUI.CreateDropdown(parent, control)
 	end
 
 	menu:SetScript("OnShow", function()
-		arrow:SetTexCoord(0, 1, 1, 0)
+		K.Icon(arrow, "chevron-up")
 		content:SetWidth(list:GetWidth())
 		local value = GUI.GetValue(control.path)
 		local current = 1
@@ -1152,7 +1155,7 @@ function GUI.CreateDropdown(parent, control)
 		OpenMenu(menu, button)
 	end)
 	menu:SetScript("OnHide", function()
-		arrow:SetTexCoord(0, 1, 0, 1)
+		K.Icon(arrow, "chevron-down")
 		CloseMenu(menu)
 	end)
 
@@ -1191,6 +1194,7 @@ function GUI.CreateDropdown(parent, control)
 	holder.KKUI_LockAnchor = label
 	holder.KKUI_SetEnabled = function(enabled)
 		button:SetEnabled(enabled)
+		TintArrow(false)
 		holder:SetAlpha(enabled and 1 or 0.4)
 		local c = enabled and K.Colors.text or K.Colors.disabled
 		label:SetTextColor(c[1], c[2], c[3])

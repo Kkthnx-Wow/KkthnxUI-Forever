@@ -29,7 +29,7 @@ local CreateFrame = CreateFrame
 local C_Bank = C_Bank
 local C_Container = C_Container
 local GameTooltip = GameTooltip
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local CoinString = K.CoinString
 
 local SLOT = 28
 local PAD = 6
@@ -70,7 +70,7 @@ local function MakeBuyButton(parent)
 		local data = C_Bank.FetchNextPurchasableBankTabData(CHARACTER)
 		if data and data.tabCost then
 			local g = data.canAfford and 1 or 0.3
-			GameTooltip:AddLine(GetCoinTextureString(data.tabCost), 1, g, g)
+			GameTooltip:AddLine(CoinString(data.tabCost), 1, g, g)
 		end
 		GameTooltip:Show()
 	end)

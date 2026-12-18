@@ -189,7 +189,7 @@ local function RefreshPowerType(tick)
 	tick.lastRise = nil
 
 	local value = tick.enabled and UnitPower("player", powerType)
-	tick.lastValue = (value and not IsSecret(value)) and value or nil
+	tick.lastValue = (not IsSecret(value) and value) and value or nil
 	UpdateShown(tick)
 end
 
@@ -388,7 +388,11 @@ function Build.PowerTick(self)
 	driver:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
 	driver:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
 	driver:SetScript("OnEvent", OnEvent)
-	driver:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
+	-- Power updates only feed the tick spark. With it off the rule spark needs
+	-- nothing but the casts, so the detection is not run on every mana change.
+	if tick.showTick then
+		driver:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
+	end
 	driver:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
 	driver:RegisterEvent("PLAYER_ENTERING_WORLD")
 	driver:RegisterEvent("PLAYER_DEAD")

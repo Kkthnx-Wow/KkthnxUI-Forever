@@ -21,13 +21,12 @@ Engine[1] = K
 Engine[2] = C
 Engine[3] = L
 
-K.Title = AddOnName
 K.Version = C_AddOns.GetAddOnMetadata(AddOnName, "Version") or "dev"
 
 -- Build tag for tracking day to day changes while the public Version stays put.
 -- Bump this every time you push a change so a bug report can be pinned to an exact
 -- build. Format is YYYY.MM.DD.N, N being the build number for that day.
-K.Build = "2026.12.14.2"
+K.Build = "2026.12.18.1"
 
 -- oUF embeds itself onto our shared addon namespace, so it is reachable here
 -- because every file in the addon receives the same private table.
@@ -540,6 +539,8 @@ function moduleMixin:IsHooked(target, method)
 	return false
 end
 
+-- No module calls this today. It is kept as part of the module API, next to
+-- the per-hook switches above, and tests/test_engine_hooks.lua covers it.
 function moduleMixin:UnhookAll()
 	local list = moduleHooks[self]
 	if list then
@@ -554,6 +555,9 @@ end
 -- ---------------------------------------------------------------------------
 -- module:RegisterBucketEvent(events, interval, handler) calls handler(module, args) once per window.
 -- args counts first event arguments (unit, bag id); a secret one is left out of args.
+-- No module uses buckets today, they use K.Coalesce. Buckets are kept as module
+-- API for a handler that needs the counted arguments, and
+-- tests/test_engine_coalesce.lua covers them.
 
 local function FireBucket(bucket)
 	if not bucket.live then

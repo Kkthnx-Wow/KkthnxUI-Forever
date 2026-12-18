@@ -54,7 +54,7 @@ local frame
 -- Name colour for an item quality. Unlike the border every quality keeps its own
 -- colour, grey junk included, and a missing one reads as common like the game's.
 local function NameColor(quality)
-	if not quality or IsSecret(quality) then
+	if IsSecret(quality) or not quality then
 		quality = Enum.ItemQuality and Enum.ItemQuality.Common or 1
 	end
 	if GetItemQualityColor then
@@ -253,7 +253,7 @@ function Populate()
 				end
 
 				widest = max(widest, slot.name:GetStringWidth())
-				if quality and not IsSecret(quality) then
+				if not IsSecret(quality) and quality then
 					best = max(best, quality)
 				end
 

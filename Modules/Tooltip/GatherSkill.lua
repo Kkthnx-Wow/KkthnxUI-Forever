@@ -140,13 +140,13 @@ function Module:SetupGatherSkill()
 		local prefix = tt:GetName()
 		local title = _G[prefix .. "TextLeft1"]
 		local nodeName = title and title:GetText()
-		if not nodeName or IsSecret(nodeName) then
+		if IsSecret(nodeName) or not nodeName then
 			return
 		end
 		for i = 2, tt:NumLines() do
 			local line = _G[prefix .. "TextLeft" .. i]
 			local text = line and line:GetText()
-			local kind = text and not IsSecret(text) and kinds[text]
+			local kind = not IsSecret(text) and text and kinds[text]
 			if kind then
 				local need = kind.nodes[nodeName]
 				if need then

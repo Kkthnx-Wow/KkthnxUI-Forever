@@ -563,7 +563,9 @@ function Module:ToggleBindMode()
 		K.Print(L["Keybind mode cannot be used in combat."])
 		return
 	end
-	if not (C.ActionBar and C.ActionBar.Enable and Module.bars.Bar1) then
+	-- Any bar will do. Bar 1 has its own off switch, and the other bars, the
+	-- pet, stance and aspect bars can all still take keys without it.
+	if not (C.ActionBar and C.ActionBar.Enable and next(Module.bars)) then
 		K.Print(L["The action bars are not enabled."])
 		return
 	end

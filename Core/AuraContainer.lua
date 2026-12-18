@@ -485,8 +485,10 @@ local function MakeInitializer(opts)
 				if not auraDuration then
 					return
 				end
+				-- The duration carries the aura's own values, so IsZero can
+				-- answer with a secret boolean in combat, and testing that errors.
 				local ok, isZero = pcall(auraDuration.IsZero, auraDuration)
-				if ok and isZero then
+				if ok and not K.IsSecret(isZero) and isZero then
 					pcall(self.Clear, self)
 				end
 			end)

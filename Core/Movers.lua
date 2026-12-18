@@ -172,14 +172,8 @@ end
 -- A hand edited or damaged save can hold NaN, infinity or a point name SetPoint
 -- rejects. Place pulls a far offset back on screen but cannot fix those, so such
 -- an entry is ignored and the default position is used instead.
-local ANCHORS = {
-	CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
-	TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true,
-}
-
-local function Finite(value)
-	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
-end
+local ANCHORS = K.ValidAnchors
+local Finite = K.IsFinite
 
 local function SavedFor(mover)
 	local saved = Store()[mover.moverKey]
@@ -1106,9 +1100,31 @@ end
 function K.GetMoverList()
 	local list = {}
 	for _, mover in ipairs(moverOrder) do
-		list[#list + 1] = { key = mover.moverKey, label = mover.moverLabel }
+		if not mover.moverDisabled then
+			list[#list + 1] = { key = mover.moverKey, label = mover.moverLabel }
+		end
 	end
 	return list
+end
+
+-- Keep a mover out of Move UI while the feature it places is switched off, and
+-- bring it back when the feature runs again. Its saved position is kept.
+function K.SetMoverEnabled(key, enabled)
+	local mover = movers[key]
+	if not mover then
+		return
+	end
+	mover.moverDisabled = not enabled or nil
+	if editing then
+		if not enabled then
+			FinishDrag(mover)
+			if popup and popupTarget == mover then
+				popup:Hide()
+			end
+		end
+		mover:EnableMouse(enabled and true or false)
+		mover:SetShown(enabled and true or false)
+	end
 end
 
 -- Reset a single mover to its default.
@@ -1267,14 +1283,8 @@ local function BuildPopup()
 	K.CreateBorder(group)
 
 	-- Directional nudge pad on the left. Shift steps ten pixels, the same as the
-	-- arrow keys. Each button carries a real arrow texture rather than a typed
-	-- character, so it renders crisply regardless of the active font.
-	local ARROW = {
-		up = { 0.45312500, 0.64062500, 0.01562500, 0.20312500 },
-		down = { 0.45312500, 0.64062500, 0.20312500, 0.01562500 },
-		left = { 0.23437500, 0.42187500, 0.01562500, 0.20312500 },
-		right = { 0.42187500, 0.23437500, 0.01562500, 0.20312500 },
-	}
+	-- arrow keys. Each button carries an arrow from the UI icon sheet rather than
+	-- a typed character, so it renders crisply regardless of the active font.
 	local function MakeArrow(dir, x, y, dx, dy)
 		local b = CreateFrame("Button", nil, group, "UIPanelButtonTemplate")
 		b:SetSize(28, 26)
@@ -1282,8 +1292,7 @@ local function BuildPopup()
 		K.SkinButton(b)
 
 		local arrow = b:CreateTexture(nil, "OVERLAY")
-		arrow:SetTexture("Interface\\BUTTONS\\SquareButtonTextures")
-		arrow:SetTexCoord(ARROW[dir][1], ARROW[dir][2], ARROW[dir][3], ARROW[dir][4])
+		K.Icon(arrow, "arrow-" .. dir)
 		arrow:SetVertexColor(THEME.coords[1], THEME.coords[2], THEME.coords[3])
 		arrow:SetSize(12, 12)
 		arrow:SetPoint("CENTER")
@@ -1562,8 +1571,9 @@ function K.ToggleMovers(show)
 	editing = show
 
 	for _, mover in ipairs(moverOrder) do
-		mover:EnableMouse(show)
-		mover:SetShown(show)
+		local on = show and not mover.moverDisabled
+		mover:EnableMouse(on)
+		mover:SetShown(on)
 		if not show then
 			mover:EnableKeyboard(false)
 			mover:SetScript("OnKeyDown", nil)

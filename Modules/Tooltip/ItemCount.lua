@@ -32,7 +32,7 @@ function Module:SetupItemCount()
 			return
 		end
 		local id = data.id
-		if not id or IsSecret(id) then
+		if IsSecret(id) or not id then
 			return
 		end
 

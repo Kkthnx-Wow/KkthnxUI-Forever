@@ -47,11 +47,11 @@ end
 
 local function Announce(unit)
 	local name = UnitName(unit)
-	if not name or IsSecret(name) then
+	if IsSecret(name) or not name then
 		return
 	end
 	local _, class = UnitClass(unit)
-	if class and not IsSecret(class) then
+	if not IsSecret(class) and class then
 		name = K.ClassColorText(class, name)
 	end
 	alert:Flash(format("%s %s %s", SKULL, name, K.ColorText("negative", L["DIED!"])), 1, 1, 1)

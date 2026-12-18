@@ -48,7 +48,7 @@ local NEW_COLOR = K.Colors.highlight
 
 -- Category name to a game icon. These come from the client's own icon library so
 -- there is no art of ours to ship or keep current. A category with no entry here
--- simply draws no icon.
+-- falls back to the icon its Schema entry names, and draws none without one.
 local CATEGORY_ICON = {
 	WhatsNew = "INV_Misc_Note_05",
 	About = "INV_Misc_Book_11",
@@ -59,6 +59,7 @@ local CATEGORY_ICON = {
 	WorldMap = "INV_Misc_Map02",
 	Auras = "Spell_Holy_PowerWordShield",
 	Cooldown = "Spell_Nature_TimeStop",
+	CombatText = "Ability_Warrior_Rampage",
 	Chat = "INV_Letter_15",
 	Nameplate = "Ability_Hunter_MarkedForDeath",
 	Tooltip = "INV_Misc_Note_01",
@@ -79,7 +80,7 @@ local CATEGORY_ICON = {
 -- so a page added to the schema is never lost from the list.
 local TOP_PAGES = { "WhatsNew", "About", "General" }
 local GROUPS = {
-	{ title = L["Combat"], pages = { "Unitframe", "Nameplate", "ActionBar", "Auras", "Cooldown" } },
+	{ title = L["Combat"], pages = { "Unitframe", "Nameplate", "ActionBar", "Auras", "Cooldown", "CombatText" } },
 	{ title = L["Interface"], pages = { "Minimap", "WorldMap", "Chat", "Tooltip", "Bags", "MicroMenu", "ExperienceBar", "Loot", "Skins" } },
 	{ title = L["Gameplay"], pages = { "Automation", "QoL", "GroupTools", "Misc" } },
 	{ title = L["Setup"], pages = { "Movers", "Profiles" } },
@@ -450,8 +451,10 @@ local function PlaceCards(host, hostWidth)
 	return total + topPad
 end
 
--- Lay a control list into titled cards. Exposed on GUI so flyouts reuse it (they
--- pass one column). opts.category names the page for NEW labels and search.
+-- Lay a control list into titled cards. Exposed on GUI so flyouts reuse it. The
+-- flyouts pass no opts, so the column count comes from the width, which is one
+-- column at a flyout's width. opts.category names the page for NEW labels and
+-- search, "flyout" when none is given.
 function GUI.LayoutControls(host, controls, opts)
 	opts = opts or {}
 	local category = opts.category or { name = "flyout" }
@@ -881,11 +884,6 @@ local function BuildLegend(owner, anchor)
 		end
 	end
 
-	local function Lock(tex)
-		tex:SetAtlas(GUI.LOCK_ATLAS)
-		tex:SetSize(12, 16)
-	end
-
 	local function NewWord(centerY)
 		local fs = panel:CreateFontString(nil, "OVERLAY")
 		K.SetFont(fs, 11, "OUTLINE")
@@ -897,7 +895,7 @@ local function BuildLegend(owner, anchor)
 	Row(Icon(GUI.SetChangedIcon), L["Changed from the default. Click the key at the bottom of the window to list every changed setting."])
 	Row(Icon(GUI.SetReloadIcon), L["Changed and waiting on a reload. Reload UI at the bottom applies it."])
 	Row(NewWord, L["New since your last update. It clears once you have opened its page."])
-	Row(Icon(Lock), L["Cannot change right now because of another setting. Point at it to see which."])
+	Row(Icon(GUI.SetLockIcon), L["Cannot change right now because of another setting. Point at it to see which."])
 	if GUI.SetCogIcon then
 		Row(Icon(GUI.SetCogIcon), L["Opens a list you can add to and remove from."])
 	end
@@ -1157,6 +1155,10 @@ local function BuildWindow()
 		local category = name and GUI.categoryByName[name]
 		if category and category.controls and GUI.MarkPageSeen(category) then
 			GUI.HideBadges(name)
+			-- Flyouts are built once and kept, and their cards file NEW labels
+			-- under "flyout" rather than the page. A flyout only opens from the
+			-- page being left, so its labels go with that page's.
+			GUI.HideBadges("flyout")
 		end
 	end
 
@@ -1610,19 +1612,35 @@ local function BuildWindow()
 		legend:SetText(count > 0 and format(L["Changed from the default (%d)"], count) or L["Changed from the default"])
 	end
 	UpdateLegend()
+	-- The count walks every setting in the index. A slider drag refreshes on
+	-- each step, so the count waits for the next frame and runs once for the
+	-- whole burst. The text it shows is the same.
 	local baseRefresh = GUI.RefreshModified
 	GUI.RefreshModified = function()
 		baseRefresh()
-		UpdateLegend()
+		K.Coalesce("GUI.Legend", 0, UpdateLegend)
 	end
 
-	-- Resize grip in the bottom right corner.
+	-- Resize grip in the bottom right corner: the chevron from the icon sheet
+	-- turned to point into the corner, muted at rest, the accent under the
+	-- pointer and the text white while held.
 	local grip = CreateFrame("Button", nil, window)
 	grip:SetSize(16, 16)
 	grip:SetPoint("BOTTOMRIGHT", -3, 3)
-	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	local gripArt = grip:CreateTexture(nil, "OVERLAY")
+	gripArt:SetAllPoints()
+	K.Icon(gripArt, "chevron-right")
+	gripArt:SetRotation(-math.pi / 4)
+	local function TintGrip(color)
+		gripArt:SetVertexColor(color[1], color[2], color[3])
+	end
+	TintGrip(K.Colors.muted)
+	grip:SetScript("OnEnter", function()
+		TintGrip(ACCENT)
+	end)
+	grip:SetScript("OnLeave", function()
+		TintGrip(K.Colors.muted)
+	end)
 	local reflowPending = false
 	local function Reflow()
 		reflowPending = false
@@ -1632,9 +1650,11 @@ local function BuildWindow()
 		end
 	end
 	grip:SetScript("OnMouseDown", function()
+		TintGrip(K.Colors.text)
 		window:StartSizing("BOTTOMRIGHT")
 	end)
-	grip:SetScript("OnMouseUp", function()
+	grip:SetScript("OnMouseUp", function(self)
+		TintGrip(self:IsMouseOver() and ACCENT or K.Colors.muted)
 		window:StopMovingOrSizing()
 		SaveWindow()
 		Reflow()

@@ -78,6 +78,16 @@ function Module.TotalHeight(cfg, gap)
 	return cfg.Height + (gap or Module.GAP) + power
 end
 
+-- Raid frames size their power strip by PowerMode and their own gap. A raid
+-- child is health + gap + power, and the header, the style and the raid look of
+-- the party all lay out from these two numbers, so they live in one place.
+function Module.RaidPowerLayout(cfg)
+	local mode = cfg.PowerMode or "All"
+	local powerHeight = (mode ~= "None") and (cfg.PowerHeight or 0) or 0
+	local gap = powerHeight > 0 and (cfg.PowerGap or 6) or 0
+	return powerHeight, gap
+end
+
 -- Push a widget onto the upward stack above the frame. Each widget spans the
 -- frame width, which also gives aura groups the room they need to wrap.
 function Module.StackUp(self, region, height)
@@ -113,7 +123,7 @@ end
 -- from that instead, matched by GUID.
 local function CleanToken(unit)
 	local guid = UnitGUID(unit)
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return unit
 	end
 	if UnitGUID("player") == guid then
@@ -128,7 +138,7 @@ local function CleanToken(unit)
 	for i = 1, count do
 		local token = prefix .. i
 		local other = UnitGUID(token)
-		if other and not IsSecret(other) and other == guid then
+		if not IsSecret(other) and other and other == guid then
 			return token
 		end
 	end
@@ -193,14 +203,16 @@ end
 -- place. Anchor targets given as strings resolve to a frame spawned earlier.
 -- The companion frames drop 25 below their owner, the 6 gap plus the 19 their
 -- name strip stands above the health bar, so the name clears the frame above.
+-- Their 6 sideways is Module.GAP, the same gap the parent's portrait keeps, so
+-- the companion's bars start at the parent portrait's inner edge.
 
 Module.UnitDefs = {
 	{ unit = "player", key = "Player", style = "Player", mover = "PlayerFrame", point = { "BOTTOM", "UIParent", "BOTTOM", -260, 320 } },
 	{ unit = "target", key = "Target", style = "Target", mover = "TargetFrame", point = { "BOTTOM", "UIParent", "BOTTOM", 260, 320 } },
-	{ unit = "targettarget", key = "TargetOfTarget", style = "Small", mover = "TargetOfTargetFrame", point = { "TOPLEFT", "Target", "BOTTOMRIGHT", 6, -25 }, portraitShift = 1 },
-	{ unit = "pet", key = "Pet", style = "Small", mover = "PetFrame", point = { "TOPRIGHT", "Player", "BOTTOMLEFT", -6, -25 }, portraitShift = -1 },
-	{ unit = "focus", key = "Focus", style = "Focus", mover = "FocusFrame", point = { "BOTTOMRIGHT", "Player", "TOPLEFT", -60, 200 } },
-	{ unit = "focustarget", key = "FocusTarget", style = "Small", mover = "FocusTargetFrame", point = { "TOPLEFT", "Focus", "BOTTOMRIGHT", 6, -25 }, portraitShift = 1 },
+	{ unit = "targettarget", key = "TargetOfTarget", style = "Small", mover = "TargetOfTargetFrame", point = { "TOPLEFT", "Target", "BOTTOMRIGHT", 6, -25 } },
+	{ unit = "pet", key = "Pet", style = "Small", mover = "PetFrame", point = { "TOPRIGHT", "Player", "BOTTOMLEFT", -6, -25 } },
+	{ unit = "focus", key = "Focus", label = "Focus Frame", style = "Focus", mover = "FocusFrame", point = { "BOTTOMRIGHT", "Player", "TOPLEFT", -60, 200 } },
+	{ unit = "focustarget", key = "FocusTarget", style = "Small", mover = "FocusTargetFrame", point = { "TOPLEFT", "Focus", "BOTTOMRIGHT", 6, -25 } },
 }
 
 -- Resolve an anchor token to a real frame.
@@ -239,16 +251,11 @@ function Module:SpawnUnit(def)
 	end
 
 	local point = def.point
-	local x = point[4]
-	-- The companion frames carry their portrait on the side facing their parent.
-	-- Step them out by that portrait's width, so the portrait sits under the
-	-- parent's portrait and clear of the aura rows below the parent's bar.
-	if def.portraitShift and frame.PortraitHolder then
-		x = x + def.portraitShift * (Module.GAP + frame:GetHeight())
-	end
 	-- The key is one word (FocusTarget). Spaced out it reads as a name on the mover.
-	K.CreateMover(frame, def.mover, (def.key:gsub("(%l)(%u)", "%1 %2")), {
-		point[1], self:ResolveAnchor(point[2]), point[3], x, point[5],
+	-- A def can name its label instead: "Focus" alone is also the hunter's
+	-- resource, and some languages translate the two differently.
+	K.CreateMover(frame, def.mover, L[def.label or (def.key:gsub("(%l)(%u)", "%1 %2"))], {
+		point[1], self:ResolveAnchor(point[2]), point[3], point[4], point[5],
 	}, frame:GetWidth(), frame:GetHeight())
 
 	self.frames[def.key] = frame
@@ -293,7 +300,7 @@ function Module:SpawnBoss()
 	-- The mover takes in the strips and castbar above the first frame too.
 	local holder = CreateFrame("Frame", "KKUI_BossHolder", UIParent)
 	holder:SetSize(cfg.Width, reach + height * MAX_BOSS_FRAMES + step * (MAX_BOSS_FRAMES - 1))
-	K.CreateMover(holder, "BossFrames", "Boss Frames", { "BOTTOMRIGHT", UIParent, "RIGHT", -560, 140 }, holder:GetWidth(), holder:GetHeight())
+	K.CreateMover(holder, "BossFrames", L["Boss Frames"], { "BOTTOMRIGHT", UIParent, "RIGHT", -560, 140 }, holder:GetWidth(), holder:GetHeight())
 
 	self.Boss = {}
 	for i = 1, MAX_BOSS_FRAMES do
@@ -325,7 +332,7 @@ function Module:SpawnArena()
 	local step = cfg.Spacing + reach
 	local holder = CreateFrame("Frame", "KKUI_ArenaHolder", UIParent)
 	holder:SetSize(cfg.Width, reach + height * MAX_ARENA_FRAMES + step * (MAX_ARENA_FRAMES - 1))
-	K.CreateMover(holder, "ArenaFrames", "Arena Frames", { "TOPRIGHT", UIParent, "RIGHT", -320, 260 }, holder:GetWidth(), holder:GetHeight())
+	K.CreateMover(holder, "ArenaFrames", L["Arena Frames"], { "TOPRIGHT", UIParent, "RIGHT", -320, 260 }, holder:GetWidth(), holder:GetHeight())
 
 	self.Arena = {}
 	for i = 1, MAX_ARENA_FRAMES do
@@ -389,9 +396,7 @@ function Module:SpawnParty()
 	local width, height
 	if useRaid then
 		local rc = C.Unitframe.Raid
-		local rmode = rc.PowerMode or "All"
-		local rpower = (rmode ~= "None") and (rc.PowerHeight or 0) or 0
-		local rgap = rpower > 0 and (rc.PowerGap or 6) or 0
+		local rpower, rgap = Module.RaidPowerLayout(rc)
 		width = rc.Width
 		height = rc.Height + rgap + rpower
 	else
@@ -451,7 +456,7 @@ function Module:SpawnParty()
 	-- none and the mover must not keep room for one.
 	local hasPortrait = C.Unitframe.Portrait and cfg.Portrait and not Module.PortraitOverlay(Module.UnitPortraitStyle(cfg))
 	local portraitExtent = (not useRaid) and hasPortrait and (Module.GAP + Module.TotalHeight(cfg)) or 0
-	K.CreateMover(header, "PartyFrames", "Party", { "TOPLEFT", UIParent, "TOPLEFT", 4, -300 }, width + portraitExtent, header:GetHeight())
+	K.CreateMover(header, "PartyFrames", L["Party"], { "TOPLEFT", UIParent, "TOPLEFT", 4, -300 }, width + portraitExtent, header:GetHeight())
 	if portraitExtent > 0 then
 		header:ClearAllPoints()
 		header:SetPoint("TOPLEFT", header.KKUI_Mover, "TOPLEFT", portraitExtent, 0)
@@ -463,6 +468,8 @@ function Module:SpawnParty()
 	if cfg.ShowSolo then
 		visibility = "[nogroup] show; " .. visibility
 	end
+	-- Kept on the header so leaving test mode can put the same driver back.
+	header.__visibility = visibility
 	RegisterStateDriver(header, "visibility", visibility)
 
 	-- Config mode shows five phantom frames from this starting index (player + four).
@@ -521,7 +528,8 @@ function Module:SpawnPartyTargets(cfg, partyWidth, partyHeight, barHeight, party
 	if cfg.Debuffs and not useRaid then
 		offset = offset + Module.GAP + 3 * cfg.Height + 2 * Module.GAP
 	end
-	K.CreateMover(header, "PartyTargetFrames", "Party Targets", { "TOPLEFT", partyBlock, "TOPRIGHT", offset, 0 }, width, header:GetHeight())
+	K.CreateMover(header, "PartyTargetFrames", L["Party Targets"], { "TOPLEFT", partyBlock, "TOPRIGHT", offset, 0 }, width, header:GetHeight())
+	header.__visibility = visibility
 	RegisterStateDriver(header, "visibility", visibility)
 
 	header.__testStart = -4
@@ -555,7 +563,8 @@ function Module:SpawnPartyPets(cfg, partyWidth, visibility, partyBlock)
 		"oUF-initialConfigFunction", InitialConfig(width, PET_HEIGHT))
 
 	header:SetSize(width, PET_HEIGHT * 5 + gap * 4)
-	K.CreateMover(header, "PartyPetFrames", "Party Pets", { "TOPLEFT", partyBlock, "BOTTOMLEFT", 0, -24 }, width, header:GetHeight())
+	K.CreateMover(header, "PartyPetFrames", L["Party Pets"], { "TOPLEFT", partyBlock, "BOTTOMLEFT", 0, -24 }, width, header:GetHeight())
+	header.__visibility = visibility
 	RegisterStateDriver(header, "visibility", visibility)
 
 	header.__testStart = -4
@@ -676,9 +685,7 @@ function Module:SpawnRaid()
 
 	-- Child height is health + gap + power. Mana mode reserves the power slot so
 	-- every frame stays the same size, non-mana members just fill it with health.
-	local mode = cfg.PowerMode or "All"
-	local powerHeight = (mode ~= "None") and (cfg.PowerHeight or 0) or 0
-	local gap = powerHeight > 0 and (cfg.PowerGap or 6) or 0
+	local powerHeight, gap = Module.RaidPowerLayout(cfg)
 	local layout = RaidLayout(cfg)
 
 	-- Big raids can get shorter frames. That is a second full set built at the
@@ -693,7 +700,7 @@ function Module:SpawnRaid()
 	-- The header shrinks to the members it shows, so pin it by the corner the grid
 	-- grows from, or an upward or right-to-left raid drifts as people join.
 	local corner = Module.RaidAnchorCorner(layout.orient)
-	K.CreateMover(frame, "RaidFrames", "Raid", { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, frame:GetWidth(), frame:GetHeight(), corner)
+	K.CreateMover(frame, "RaidFrames", L["Raid"], { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, frame:GetWidth(), frame:GetHeight(), corner)
 	self.RaidHeaders = headers
 	self:FinishRaidLayout(frame, layout, headers, split and SMALL_RAID_VISIBILITY or RAID_VISIBILITY, split and "small" or nil)
 
@@ -881,7 +888,7 @@ function Module:UpdateRaidGroupLabels()
 	local members = IsInRaid() and GetNumGroupMembers() or 0
 	for i = 1, members do
 		local _, _, subgroup = GetRaidRosterInfo(i)
-		if subgroup and not IsSecret(subgroup) then
+		if not IsSecret(subgroup) and subgroup then
 			occupied[subgroup] = true
 		end
 	end
@@ -996,7 +1003,7 @@ local TEST_MESSAGES = {
 -- different preview while one is on switches to it, anything else turns it off.
 function Module:ToggleTest(group)
 	if InCombatLockdown() then
-		K.Print("Cannot toggle test mode in combat.")
+		K.Print(L["Cannot toggle test mode in combat."])
 		return
 	end
 	group = TEST_GROUPS[group] and group or nil

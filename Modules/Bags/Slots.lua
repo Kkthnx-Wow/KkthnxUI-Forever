@@ -298,7 +298,7 @@ end
 function Module:ToggleFavorite(button)
 	local info = C_Container.GetContainerItemInfo(button:GetBagID(), button:GetID())
 	local itemID = info and info.itemID
-	if not itemID or IsSecret(itemID) then
+	if IsSecret(itemID) or not itemID then
 		return
 	end
 	K:SetConfig({ "Bags", "Favorites", itemID }, not C.Bags.Favorites[itemID] or nil)
@@ -375,7 +375,7 @@ end
 -- Grey vendor trash, or an item the player flagged as junk. Grey gear with a look
 -- the character has not collected is not junk.
 local function IsJunk(info)
-	local flagged = info.itemID and not IsSecret(info.itemID) and C.Bags.JunkList and C.Bags.JunkList[info.itemID]
+	local flagged = not IsSecret(info.itemID) and info.itemID and C.Bags.JunkList and C.Bags.JunkList[info.itemID]
 	local quality = info.quality
 	local grey = not IsSecret(quality) and quality == POOR and not K.IsUncollectedAppearance(info.hyperlink)
 	return (grey or flagged) and not info.hasNoValue and true or false
@@ -556,7 +556,7 @@ function Module:UpdateSlot(button, bag, slot)
 
 	-- Favourite star.
 	if button.KKUI_Fav then
-		button.KKUI_Fav:SetShown(info.itemID and not IsSecret(info.itemID) and C.Bags.Favorites[info.itemID] and true or false)
+		button.KKUI_Fav:SetShown(not IsSecret(info.itemID) and info.itemID and C.Bags.Favorites[info.itemID] and true or false)
 	end
 
 	-- Junk coin on grey items.
@@ -610,7 +610,7 @@ function Module:UpdateSlot(button, bag, slot)
 	-- Item level for gear.
 	if button.KKUI_ItemLevel then
 		local text = ""
-		if C.Bags.ShowItemLevel and info.itemID and not IsSecret(info.itemID) then
+		if C.Bags.ShowItemLevel and not IsSecret(info.itemID) and info.itemID then
 			-- Only true gear carries a meaningful item level. Gate on the Weapon and
 			-- Armor item classes (the approach the item level display addons use) so
 			-- consumables, reagents, quest items, and containers stay clean. Cosmetic
@@ -648,7 +648,10 @@ function Module:UpdateSlot(button, bag, slot)
 		local text = ""
 		if C.Bags.ShowItemBind and info.hyperlink and not info.isBound and not IsSecret(info.itemID) then
 			local bindType = select(14, C_Item.GetItemInfo(info.hyperlink))
-			if bindType == 2 then
+			if bindType == nil then
+				-- Not cached yet, ItemInfoArrived redraws once it is.
+				Module.pendingItems[info.itemID] = true
+			elseif bindType == 2 then
 				text = "BoE"
 			elseif bindType == 3 then
 				text = "BoU"

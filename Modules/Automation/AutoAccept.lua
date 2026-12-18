@@ -94,7 +94,7 @@ local function AcceptInvite()
 end
 
 local function OnInvite(_, _, _, _, _, _, _, _, guid)
-	if not C.Automation.AutoInvite or not guid or IsSecret(guid) then
+	if not C.Automation.AutoInvite or IsSecret(guid) or not guid then
 		return
 	end
 	-- Already grouped, queued, or the same person asking again after a decline.

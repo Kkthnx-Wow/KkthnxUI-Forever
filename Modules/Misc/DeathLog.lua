@@ -85,9 +85,16 @@ local function IsSecretTable(t)
 	return check ~= nil and check(t) == true
 end
 
--- Group digits so 12345 reads 12,345. Vanilla numbers rarely need more.
+-- Group digits so 12345 reads 12,345, or 12.345 and 12 345 where the client
+-- writes them so. The game's BreakUpLargeNumbers knows the separator. The comma
+-- version below is for when it is missing, as in the headless tests.
 function Module.FormatNumber(value)
-	local text = format("%d", floor(value + 0.5))
+	local rounded = floor(value + 0.5)
+	local breakUp = _G.BreakUpLargeNumbers
+	if type(breakUp) == "function" then
+		return breakUp(rounded)
+	end
+	local text = format("%d", rounded)
 	local sign, digits = text:match("^(-?)(%d+)$")
 	if not digits then
 		return text
@@ -132,7 +139,7 @@ local function SpellIcon(spellId)
 		return nil
 	end
 	local ok, icon = pcall(spell.GetSpellTexture, spellId)
-	if ok and icon ~= nil and not IsSecret(icon) then
+	if ok and not IsSecret(icon) and icon ~= nil then
 		return icon
 	end
 end
@@ -153,11 +160,11 @@ function Module.BuildRecord(rawEvents, maxHealth, stamp, zone)
 	end
 	local partial = false
 	local function Plain(v, kind)
-		if v == nil then
-			return nil
-		end
 		if IsSecret(v) then
 			partial = true
+			return nil
+		end
+		if v == nil then
 			return nil
 		end
 		if type(v) ~= kind then

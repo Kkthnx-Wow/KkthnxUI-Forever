@@ -111,7 +111,7 @@ end
 
 local function ActiveProbes()
 	local form = K.Class == "DRUID" and GetShapeshiftFormID and GetShapeshiftFormID()
-	local key = (form and not IsSecret(form) and FORM_HARM[form]) and form or "class"
+	local key = (not IsSecret(form) and form and FORM_HARM[form]) and form or "class"
 	local list = probeCache[key]
 	if not list then
 		list = KnownList(key == "class" and HARM[K.Class] or FORM_HARM[key])
@@ -186,8 +186,9 @@ local activePlates = {}
 local targetPlate
 local ticker
 
--- Read fresh, since the target's plate can appear after the target change and a
--- reused plate can be handed to another unit.
+-- Read fresh at the start of every pass, since the target's plate can appear
+-- after the target change and a reused plate can be handed to another unit.
+-- Only the pass reads it, so nothing else needs to look it up.
 local function RefreshTargetPlate()
 	targetPlate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target") or nil
 end
@@ -258,7 +259,6 @@ function Module.WakeRangeFade()
 end
 
 local function OnTargetChanged()
-	RefreshTargetPlate()
 	Module.WakeRangeFade()
 end
 
@@ -561,8 +561,6 @@ end
 function Module.OnPlateAdded(frame)
 	Module.ResetBadge(frame)
 	activePlates[frame] = true
-	-- The target's plate may only now exist.
-	RefreshTargetPlate()
 	if C.Nameplate.RangeFade then
 		-- A pooled plate may still carry the last unit's fade.
 		SetPlateAlpha(frame, 1)
@@ -573,11 +571,6 @@ end
 function Module.OnPlateRemoved(frame)
 	activePlates[frame] = nil
 	Module.ResetBadge(frame)
-	RefreshTargetPlate()
-	-- The game can still name this plate for the target while it is released.
-	if targetPlate ~= nil and targetPlate == frame:GetParent() then
-		targetPlate = nil
-	end
 	if frame.__rangeAlpha ~= 1 then
 		frame.__rangeAlpha = nil
 		SetPlateAlpha(frame, 1)
@@ -588,7 +581,6 @@ function Module:SetupExtras()
 	self:RegisterEvent("PLAYER_TARGET_CHANGED", OnTargetChanged)
 	-- New spells or a new form change which attacks are asked.
 	self:RegisterEvent("SPELLS_CHANGED", ResetProbes)
-	RefreshTargetPlate()
 end
 
 -- The power bar and the badge, built with the plate by Module.Style.

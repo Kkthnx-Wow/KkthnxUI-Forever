@@ -60,8 +60,16 @@ oUF.Tags.Methods["kkui:namecolor"] = function(unit)
 		return K.ColorHex("disabled")
 	end
 
+	-- Either flag can be a secret boolean on restricted units, and testing one
+	-- throws. Such a name stays uncoloured, as UnitBorderColor in Bars.lua does.
+	local isPlayer = UnitIsPlayer(unit)
+	local isAI = UnitInPartyIsAI(unit)
+	if IsSecret(isPlayer) or IsSecret(isAI) then
+		return ""
+	end
+
 	local color
-	if UnitIsPlayer(unit) or UnitInPartyIsAI(unit) then
+	if isPlayer or isAI then
 		-- The class token can be a Midnight secret value, which cannot be used as
 		-- a table key. Fall back to the client's own class color lookup.
 		local _, class = UnitClass(unit)
@@ -103,7 +111,7 @@ end
 -- players without a surname have no second value. The name passed in is already
 -- known not to be secret, and a secret surname cannot be joined, so it is left off.
 local function FullName(name, surname)
-	if C.Unitframe.FirstNameOnly or not surname or IsSecret(surname) or surname == "" then
+	if C.Unitframe.FirstNameOnly or IsSecret(surname) or not surname or surname == "" then
 		return name
 	end
 	return name .. SURNAME_SEPARATOR .. surname
@@ -213,7 +221,7 @@ oUF.Tags.Methods["kkui:level"] = function(unit)
 	-- Either can come back secret on a restricted unit, and a secret cannot be
 	-- compared, so those fall back the same way an unknown level does.
 	local level = UnitLevel(unit)
-	if not level or IsSecret(level) or level <= 0 then
+	if IsSecret(level) or not level or level <= 0 then
 		return "??"
 	end
 
@@ -255,7 +263,7 @@ oUF.Tags.Methods["kkui:threat"] = function(unit)
 		return ""
 	end
 	local _, status, percent = UnitDetailedThreatSituation("player", unit)
-	if percent == nil or IsSecret(percent) or IsSecret(status) or percent <= 0 then
+	if IsSecret(percent) or percent == nil or IsSecret(status) or percent <= 0 then
 		return ""
 	end
 	local hex = ""

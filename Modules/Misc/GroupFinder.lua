@@ -77,7 +77,7 @@ end
 
 -- "new", "12m", "3h". Listings live for hours at most, so days never show.
 local function FormatAge(seconds)
-	if not seconds or IsSecret(seconds) then
+	if IsSecret(seconds) or not seconds then
 		return nil
 	end
 	if seconds < 60 then
@@ -115,7 +115,7 @@ local function HasRoomForMe(resultID, info)
 	end
 	for role, key in pairs(ROLE_KEY) do
 		local have = counts[key]
-		if roles[role] and have and not IsSecret(have) and have < EXPECTED[key] then
+		if roles[role] and not IsSecret(have) and have and have < EXPECTED[key] then
 			return true
 		end
 	end
@@ -131,7 +131,7 @@ local function ActivityTag(resultID, info)
 	end
 	local notes = K.PlayerNotes
 	local leader = info.leaderName
-	if notes and leader and not IsSecret(leader) then
+	if notes and not IsSecret(leader) and leader then
 		local tag = notes.Tag(leader)
 		if tag ~= "" then
 			tagParts[#tagParts + 1] = tag
@@ -170,7 +170,7 @@ local function UpdateRow(row)
 	if not isSolo then
 		local leader = C_LFGList.GetSearchResultLeaderInfo(resultID)
 		local level = leader and leader.level
-		if level and not IsSecret(level) and row.Level then
+		if not IsSecret(level) and level and row.Level then
 			row.Level:SetText((_G.LEVEL_ABBR or "Lvl") .. " " .. level)
 			row.Level:Show()
 			-- The game sizes the name for a row with no level, so give the level its
@@ -195,7 +195,7 @@ local function UpdateRow(row)
 	elseif not dimmed and row.Level and row.Level:IsShown() then
 		local member = C_LFGList.GetSearchResultPlayerInfo(resultID, 1)
 		local level = member and member.level
-		if level and not IsSecret(level) then
+		if not IsSecret(level) and level then
 			ColorLevel(row.Level, level)
 		end
 	end
@@ -204,7 +204,7 @@ local function UpdateRow(row)
 	local tag = activity and not dimmed and ActivityTag(resultID, info)
 	if tag then
 		local text = activity:GetText()
-		if text and not IsSecret(text) then
+		if not IsSecret(text) and text then
 			activity:SetText(text .. "  " .. tag)
 		end
 	end

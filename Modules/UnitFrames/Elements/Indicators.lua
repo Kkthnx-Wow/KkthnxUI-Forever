@@ -125,7 +125,7 @@ end
 local function ThreatPostUpdate(element, _, status, color)
 	local frame = element.__owner
 	-- The threat state can come back secret, which cannot be compared.
-	frame.__threatColor = (status and not IsSecret(status) and status > 0) and color or nil
+	frame.__threatColor = (not IsSecret(status) and status and status > 0) and color or nil
 	Module.RefreshHealthBorder(frame)
 end
 
@@ -203,7 +203,7 @@ local function Update(self, event, unit)
 	local data = K.GetAuraData(unit, 1, DISPEL_FILTER)
 	if data then
 		local dispel = data.dispelName
-		if dispel and not IsSecret(dispel) then
+		if not IsSecret(dispel) and dispel then
 			color = DispelColor(dispel)
 		end
 		color = color or UNKNOWN_SCHOOL

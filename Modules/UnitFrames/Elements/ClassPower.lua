@@ -2,8 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Elements/ClassPower.lua
 	Purpose:
-		Class resources above the player frame: combo points, holy power, soul
-		shards and arcane charges.
+		Combo points above the player frame, the one segmented class resource
+		Forever has.
 
 		Only the widget the player's class can actually use is built, so a warrior
 		never reserves empty space above their health bar.
@@ -28,11 +28,6 @@ local MAX_SEGMENTS = 10
 
 -- Per-point colours for combo points, shared with the nameplate row.
 local COMBO_COLORS = K.ComboColors
--- Classes whose ClassPower element is combo points.
-local COMBO_CLASS = {
-	ROGUE = true,
-	DRUID = true,
-}
 
 -- Spread `count` segments across the holder width. Called from the element's
 -- PostUpdate (the maximum changes with spec and talents) and again whenever the
@@ -108,9 +103,8 @@ function Build.ClassPower(self)
 	local holder, bars = CreateSegmented(self, MAX_SEGMENTS)
 
 	-- The element hands us the live maximum, which is the only reliable moment
-	-- to re-divide the row. Combo-point classes also get the per-point ramp so
-	-- each point reads distinctly.
-	local combo = COMBO_CLASS[K.Class]
+	-- to re-divide the row. Every point also gets its own colour from the ramp so
+	-- each one reads distinctly.
 	-- Arguments are (element, cur, max, hasCurChanged, hasMaxChanged, ...). Reading
 	-- the wrong flag here left the row undivided when only the maximum changed.
 	bars.PostUpdate = function(_, _, max, _, hasMaxChanged)
@@ -120,12 +114,10 @@ function Build.ClassPower(self)
 	end
 	-- The ramp goes on after oUF paints the row its single colour, the only time
 	-- it does, rather than again on every point gained or spent.
-	if combo then
-		bars.PostUpdateColor = function()
-			for i = 1, #bars do
-				local col = COMBO_COLORS[i] or COMBO_COLORS[#COMBO_COLORS]
-				bars[i]:SetStatusBarColor(col[1], col[2], col[3])
-			end
+	bars.PostUpdateColor = function()
+		for i = 1, #bars do
+			local col = COMBO_COLORS[i] or COMBO_COLORS[#COMBO_COLORS]
+			bars[i]:SetStatusBarColor(col[1], col[2], col[3])
 		end
 	end
 

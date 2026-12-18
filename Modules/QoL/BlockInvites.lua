@@ -119,7 +119,7 @@ end
 
 -- Someone invites you.
 local function OnInvite(_, _, name, _, _, _, _, _, guid)
-	if not guid or IsSecret(guid) or UsingGroupFinder() or K.IsKnownPlayer(guid) or Whispered(name, guid) or AskingForLayerSwap() then
+	if IsSecret(guid) or not guid or UsingGroupFinder() or K.IsKnownPlayer(guid) or Whispered(name, guid) or AskingForLayerSwap() then
 		return
 	end
 	DeclineGroup()
@@ -139,7 +139,7 @@ local function OnRequest()
 		return
 	end
 	local _, _, guid = GetInviteConfirmationInfo(invite)
-	if not guid or IsSecret(guid) or UsingGroupFinder() or K.IsKnownPlayer(guid) then
+	if IsSecret(guid) or not guid or UsingGroupFinder() or K.IsKnownPlayer(guid) then
 		return
 	end
 	RespondToInviteConfirmation(invite, false)
@@ -155,7 +155,7 @@ local function OnQuestDetail()
 		return
 	end
 	local isPlayer = UnitIsPlayer("npc")
-	if not isPlayer or IsSecret(isPlayer) then
+	if IsSecret(isPlayer) or not isPlayer then
 		return
 	end
 	if K.IsKnownPlayer(UnitGUID("npc")) then
@@ -163,7 +163,7 @@ local function OnQuestDetail()
 	end
 	local name = UnitName("npc")
 	DeclineQuest()
-	K.Print(format(L["Declined a quest shared by %s."], (name and not IsSecret(name)) and name or UNKNOWN))
+	K.Print(format(L["Declined a quest shared by %s."], (not IsSecret(name) and name) and name or UNKNOWN))
 end
 
 function Module:SetupBlockInvites()
@@ -315,7 +315,7 @@ function K.HidesWhisper(event, ...)
 		return false
 	end
 	local lineID = select(11, ...)
-	if lineID ~= nil and IsSecret(lineID) then
+	if IsSecret(lineID) then
 		lineID = nil
 	end
 	if lineID and verdicts[lineID] ~= nil then

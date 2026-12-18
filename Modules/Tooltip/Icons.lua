@@ -16,6 +16,7 @@ local Module = K:GetModule("Tooltip")
 local _G = _G
 local gsub = string.gsub
 local strfind = string.find
+local match = string.match
 local select = select
 local next = next
 local IsSecret = K.IsSecret
@@ -28,6 +29,15 @@ local C_MountJournal = C_MountJournal
 -- default icon border. Reused for every inline icon so they all crop the same.
 local CROP = "0:0:64:64:5:59:5:59"
 
+-- Only markup with no size, or a height and width, is cropped. A longer tail
+-- already names its own texcoords, such as one cell of a sprite sheet, and
+-- the 64x64 crop would show the wrong part of it. Returning nil keeps it.
+local function CropIcon(path, tail)
+	if tail == "" or match(tail, "^:%d*$") or match(tail, "^:%d*:%d*$") then
+		return "|T" .. path .. ":14:14:" .. CROP .. "|t"
+	end
+end
+
 -- Prepend the icon to the title line and crop any inline body icons.
 function Module:AddTooltipIcon(icon)
 	if not C.Tooltip.ShowIcons then
@@ -36,7 +46,7 @@ function Module:AddTooltipIcon(icon)
 
 	local title = icon and _G[self:GetName() .. "TextLeft1"]
 	local titleText = title and title:GetText()
-	if titleText and not IsSecret(titleText) and not strfind(titleText, ":20:20:") then
+	if not IsSecret(titleText) and titleText and not strfind(titleText, ":20:20:") then
 		title:SetFormattedText("|T%s:20:20:" .. CROP .. "|t %s", icon, titleText)
 	end
 
@@ -46,8 +56,8 @@ function Module:AddTooltipIcon(icon)
 			break
 		end
 		local text = line:GetText()
-		if text and not IsSecret(text) and text ~= " " and strfind(text, "|T", 1, true) then
-			local newText = gsub(text, "|T([^:]-):[%d+:]+|t", "|T%1:14:14:" .. CROP .. "|t")
+		if not IsSecret(text) and text and text ~= " " and strfind(text, "|T", 1, true) then
+			local newText = gsub(text, "|T([^:|]+)([%d:]*)|t", CropIcon)
 			-- An icon already cropped on an earlier refresh comes out the same,
 			-- so only write the line when the text changed.
 			if newText ~= text then
@@ -94,17 +104,18 @@ function Module:SetupIcons()
 			if watched[tt] and not tt:IsForbidden() then
 				local data = tt:GetTooltipData()
 				local id = data and data.id
-				if id and not IsSecret(id) then
+				if not IsSecret(id) and id then
 					Module.AddTooltipIcon(tt, getTex(id))
 				end
 			end
 		end)
 	end
 
-	-- Aura tooltips carry no data.id, so crop their inline icons without a title.
-	if _G.GameTooltip.SetUnitAura then
-		hooksecurefunc(_G.GameTooltip, "SetUnitAura", function(tt)
-			if not tt:IsForbidden() then
+	-- Aura tooltips get no title icon, only their inline icons cropped. The one
+	-- post call covers every aura setter (see Module.ReadTooltipAura).
+	if Enum.TooltipDataType.UnitAura then
+		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.UnitAura, function(tt)
+			if watched[tt] and not tt:IsForbidden() then
 				Module.AddTooltipIcon(tt)
 			end
 		end)

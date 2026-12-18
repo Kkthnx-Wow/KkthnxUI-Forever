@@ -224,7 +224,7 @@ function Ticks.Update(cast, unit, isStart)
 	end
 
 	local name, _, _, startMS, endMS, _, _, spellID, isEmpowered = UnitChannelInfo(unit)
-	if not name or IsSecret(name) or IsSecret(startMS) or IsSecret(endMS) or IsSecret(spellID) or isEmpowered then
+	if IsSecret(name) or not name or IsSecret(startMS) or IsSecret(endMS) or IsSecret(spellID) or isEmpowered then
 		Ticks.Hide(cast)
 		return
 	end

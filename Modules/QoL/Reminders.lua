@@ -235,7 +235,20 @@ local CONSUMABLES = {
 -- Checks
 -- ---------------------------------------------------------------------------
 
-local function Known(spellID)
+-- A spell's name does not change during a session, and a group refresh asks for
+-- the same few dozen names over and over, so each is looked up once.
+local spellNames = {}
+
+local function SpellName(spellID)
+	local name = spellNames[spellID]
+	if not name then
+		name = C_Spell.GetSpellName(spellID)
+		spellNames[spellID] = name
+	end
+	return name
+end
+
+local function LookupKnown(spellID)
 	if C_SpellBook.IsSpellKnown(spellID) then
 		return true
 	end
@@ -246,10 +259,29 @@ local function Known(spellID)
 	end
 	-- Forever made some talents trainable (Divine Spirit), and a reworked spell
 	-- can teach its ranks under new IDs. The name still finds the rank you know.
-	local name = C_Spell.GetSpellName(spellID)
+	local name = SpellName(spellID)
 	local info = name and C_Spell.GetSpellInfo(name)
 	local known = info and info.spellID
 	return known ~= nil and known ~= spellID and C_SpellBook.IsSpellKnown(known) and true or false
+end
+
+-- What you know only changes with the spellbook, so answers are kept until one
+-- of the spellbook events marks them stale (MarkSpellsDirty). The cache is only
+-- trusted once SetupReminders has registered those events; before that every
+-- call asks the game.
+local knownCache = {}
+local knownWatched = false
+
+local function Known(spellID)
+	if not knownWatched then
+		return LookupKnown(spellID)
+	end
+	local known = knownCache[spellID]
+	if known == nil then
+		known = LookupKnown(spellID)
+		knownCache[spellID] = known
+	end
+	return known
 end
 
 local function FirstKnown(list)
@@ -271,17 +303,19 @@ end
 -- Whether the unit has one of the buffs: true, false, or nil when the answer is
 -- withheld. Under the client's aura restrictions the lookup returns nothing
 -- for a secret aura, so a nil read of a spell it may hide proves nothing.
-local function ReadBuffs(unit, list, filter)
+-- A caller reading many units asks once whether auras are restricted and passes
+-- `restricted`; false then skips the withheld check on every miss.
+local function ReadBuffs(unit, list, filter, restricted)
 	local unreadable = false
 	for _, id in ipairs(list) do
-		local name = C_Spell.GetSpellName(id)
+		local name = SpellName(id)
 		if name then
 			local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, unit, name, filter or "HELPFUL")
 			if not ok or K.IsSecret(aura) then
 				unreadable = true
 			elseif aura then
 				return true
-			elseif K.AuraMayBeWithheld(id) then
+			elseif restricted ~= false and K.AuraMayBeWithheld(id) then
 				unreadable = true
 			end
 		end
@@ -338,8 +372,10 @@ end
 local trainable = {}
 local trainableDirty = true
 
-local function MarkTrainableDirty()
+-- The spellbook changed: the trainable list and the known spells are stale.
+local function MarkSpellsDirty()
 	trainableDirty = true
+	wipe(knownCache)
 end
 
 local function TrainableSpells(names)
@@ -388,18 +424,27 @@ local function ShownIn(kind)
 	return C.QoL[CONTENT_SETTING[kind]] ~= false
 end
 
+-- Unit tokens built once, so a refresh does not join strings per member.
+local RAID_UNITS, PARTY_UNITS = {}, {}
+for i = 1, 40 do
+	RAID_UNITS[i] = "raid" .. i
+end
+for i = 1, 4 do
+	PARTY_UNITS[i] = "party" .. i
+end
+
 -- The group's unit tokens, the player included. Empty while solo. In a raid the
 -- player is one of the raidN tokens.
 local function GroupUnits(units)
 	wipe(units)
 	if IsInRaid() then
 		for i = 1, GetNumGroupMembers() do
-			units[#units + 1] = "raid" .. i
+			units[#units + 1] = RAID_UNITS[i] or ("raid" .. i)
 		end
 	elseif IsInGroup() then
 		units[1] = "player"
 		for i = 1, GetNumSubgroupMembers() do
-			units[#units + 1] = "party" .. i
+			units[#units + 1] = PARTY_UNITS[i] or ("party" .. i)
 		end
 	end
 	return units
@@ -484,12 +529,14 @@ local function CountMissing(family, units)
 	local filter = family.mine and "HELPFUL|PLAYER" or "HELPFUL"
 	-- Ranged by name, so the highest rank you know is the one asked.
 	local probeID = FirstKnown(family.single)
-	local probe = probeID and C_Spell.GetSpellName(probeID)
+	local probe = probeID and SpellName(probeID)
+	-- Asked once for the whole roster rather than on every missed aura.
+	local restricted = K.AurasRestricted()
 	local missing, total, unreadable, first = 0, 0, 0, nil
 	for _, unit in ipairs(units) do
 		if Reachable(unit, probe) then
 			total = total + 1
-			local has = ReadBuffs(unit, spells, filter)
+			local has = ReadBuffs(unit, spells, filter, restricted)
 			if has == nil then
 				unreadable = unreadable + 1
 			elseif not has then
@@ -505,7 +552,7 @@ end
 -- client folds that into whether the spell is usable. Short mana still counts
 -- as usable, it comes back by itself.
 local function Usable(spellID)
-	local name = C_Spell.GetSpellName(spellID)
+	local name = SpellName(spellID)
 	if not name then
 		return false
 	end
@@ -518,12 +565,12 @@ end
 local lastBlessing
 
 local function FamilyIndex(family, spellID)
-	local name = C_Spell.GetSpellName(spellID)
+	local name = SpellName(spellID)
 	if not name then
 		return nil
 	end
 	for i, id in ipairs(family.single) do
-		if C_Spell.GetSpellName(id) == name or C_Spell.GetSpellName(family.group[i]) == name then
+		if SpellName(id) == name or SpellName(family.group[i]) == name then
 			return i
 		end
 	end
@@ -561,13 +608,39 @@ end
 local wanted = {}
 local lastDemon
 
+-- Entry tables are reused from one refresh to the next instead of made anew.
+-- ResetEntries hands them all back; it runs at the start of every Collect.
+local entryPool = {}
+local entriesUsed = 0
+
+local function ResetEntries()
+	entriesUsed = 0
+end
+
+local function NewEntry(kind)
+	entriesUsed = entriesUsed + 1
+	local entry = entryPool[entriesUsed]
+	if entry then
+		wipe(entry)
+	else
+		entry = {}
+		entryPool[entriesUsed] = entry
+	end
+	entry.kind = kind
+	return entry
+end
+
 -- A buff goes on the player. Without that a friendly target would get it.
 local function AddSpell(spellID, reason, unit)
-	wanted[#wanted + 1] = { kind = "spell", spell = spellID, reason = reason, unit = unit }
+	local entry = NewEntry("spell")
+	entry.spell, entry.reason, entry.unit = spellID, reason, unit
+	wanted[#wanted + 1] = entry
 end
 
 local function AddItem(itemID, slot, reason)
-	wanted[#wanted + 1] = { kind = "item", item = itemID, slot = slot, reason = reason }
+	local entry = NewEntry("item")
+	entry.item, entry.slot, entry.reason = itemID, slot, reason
+	wanted[#wanted + 1] = entry
 end
 
 -- `covered` holds the GROUP_BUFFS families already counted for the whole group,
@@ -651,23 +724,18 @@ local function CollectTalents()
 	if C_ClassTalents and C_ClassTalents.HasUnspentTalentPoints then
 		local has, classPoints, specPoints = C_ClassTalents.HasUnspentTalentPoints()
 		if has then
-			wanted[#wanted + 1] = {
-				kind = "click",
-				button = "TalentMicroButton",
-				icon = TALENT_ICON,
-				reason = format(L["%d unspent talent points"], (classPoints or 0) + (specPoints or 0)),
-			}
+			local entry = NewEntry("click")
+			entry.button, entry.icon = "TalentMicroButton", TALENT_ICON
+			entry.reason = format(L["%d unspent talent points"], (classPoints or 0) + (specPoints or 0))
+			wanted[#wanted + 1] = entry
 		end
 	end
 	local names = TrainableSpells(trainable)
 	if #names > 0 then
-		wanted[#wanted + 1] = {
-			kind = "click",
-			button = "SpellbookMicroButton",
-			icon = TRAINING_ICON,
-			reason = L["New spells to train"],
-			lines = names,
-		}
+		local entry = NewEntry("click")
+		entry.button, entry.icon = "SpellbookMicroButton", TRAINING_ICON
+		entry.reason, entry.lines = L["New spells to train"], names
+		wanted[#wanted + 1] = entry
 	end
 end
 
@@ -694,13 +762,10 @@ local function CollectGroupBuffs(kind)
 			covered[family.key] = true
 			local missing, total, first = CountMissing(family, units)
 			if missing > 0 then
-				groupWanted[#groupWanted + 1] = {
-					kind = "spell",
-					spell = cast,
-					unit = first,
-					count = missing,
-					reason = format(L["%d of %d group members in range lack it"], missing, total),
-				}
+				local entry = NewEntry("spell")
+				entry.spell, entry.unit, entry.count = cast, first, missing
+				entry.reason = format(L["%d of %d group members in range lack it"], missing, total)
+				groupWanted[#groupWanted + 1] = entry
 			end
 		end
 	end
@@ -718,7 +783,9 @@ end
 local function CollectConsumables(kind)
 	for _, item in ipairs(CONSUMABLES) do
 		if ConsumableOn(item) and item.where[kind] and ReadBuffs("player", item.auras) == false then
-			wanted[#wanted + 1] = { kind = "info", icon = C_Spell.GetSpellTexture(item.auras[1]), reason = item.reason }
+			local entry = NewEntry("info")
+			entry.icon, entry.reason = C_Spell.GetSpellTexture(item.auras[1]), item.reason
+			wanted[#wanted + 1] = entry
 		end
 	end
 end
@@ -730,6 +797,7 @@ end
 -- Everything the row should show right now, in display order.
 local function Collect()
 	wipe(wanted)
+	ResetEntries()
 	local kind = ContentKind()
 	if Blocked() or not ShownIn(kind) then
 		return wanted
@@ -779,6 +847,7 @@ Module.ReminderLogic = {
 	-- The weapon reminders alone, on an empty list.
 	CollectWeapons = function()
 		wipe(wanted)
+		ResetEntries()
 		CollectWeapons()
 		return wanted
 	end,
@@ -854,20 +923,30 @@ local function CreateButton(index)
 	return button
 end
 
--- Secure attributes for one entry. Runs out of combat only.
+-- Secure attributes for one entry. Runs out of combat only. A group refresh
+-- mostly changes only the count, so a button already set up for the same
+-- action on the same target keeps its attributes and icon.
 local function Assign(button, entry)
 	button.entry = entry
+	button.Count:SetText(entry.count and entry.count > 0 and entry.count or "")
+
+	local action = entry.spell or entry.item or entry.button or entry.icon
+	if button.assignedKind == entry.kind and button.assignedAction == action and button.assignedUnit == entry.unit and button.assignedSlot == entry.slot then
+		return
+	end
+	button.assignedKind, button.assignedAction = entry.kind, action
+	button.assignedUnit, button.assignedSlot = entry.unit, entry.slot
+
 	button:SetAttribute("type", nil)
 	button:SetAttribute("unit", nil)
 	button:SetAttribute("spell", nil)
 	button:SetAttribute("macrotext", nil)
 	button:SetAttribute("clickbutton", nil)
-	button.Count:SetText(entry.count and entry.count > 0 and entry.count or "")
 
 	if entry.kind == "spell" then
 		button:SetAttribute("type", "spell")
 		button:SetAttribute("unit", entry.unit)
-		button:SetAttribute("spell", C_Spell.GetSpellName(entry.spell))
+		button:SetAttribute("spell", SpellName(entry.spell))
 		button.Icon:SetTexture(C_Spell.GetSpellTexture(entry.spell))
 	elseif entry.kind == "item" then
 		-- Use the item, then point it at the weapon slot.
@@ -951,7 +1030,7 @@ local function OnUnitEvent(_, _, unit)
 end
 
 local function OnSpellcast(_, _, unit, _, spellID)
-	if unit ~= "player" or K.IsSecret(spellID) then
+	if K.IsSecret(unit) or unit ~= "player" or K.IsSecret(spellID) then
 		return
 	end
 	if DEMON_SET[spellID] then
@@ -1028,8 +1107,11 @@ function Module:SetupReminders()
 
 	-- Registered before the refresh handlers so the cache is marked stale first.
 	for _, event in ipairs({ "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "TRAIT_CONFIG_UPDATED", "LEARNED_SPELL_IN_SKILL_LINE" }) do
-		self:RegisterEvent(event, MarkTrainableDirty)
+		self:RegisterEvent(event, MarkSpellsDirty)
 	end
+	-- From here on a spellbook change empties the known-spell cache, so it can
+	-- be trusted.
+	knownWatched = true
 	self:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE", QueueRefresh)
 
 	local refresh = function()

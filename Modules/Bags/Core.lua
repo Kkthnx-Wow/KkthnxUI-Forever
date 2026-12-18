@@ -36,7 +36,7 @@ local IsSecret = K.IsSecret
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local GetMoney = GetMoney
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local CoinString = K.CoinString
 local C_Container = C_Container
 local C_Item = C_Item
 local SetItemButtonCount = SetItemButtonCount
@@ -64,6 +64,15 @@ Module.KeyringBag = KEYRING_BAG
 
 function Module.HasKeyring()
 	return C_ActionBar and C_ActionBar.ShouldShowKeyring and C_ActionBar.ShouldShowKeyring() and true or false
+end
+
+-- Whether a spell is waiting for an item target (Disenchant, a sharpening stone,
+-- a poison, an enchant). UseContainerItem or a pickup would then hand the item
+-- to the spell instead of selling or moving it. The stack merger, the search's
+-- send button and the junk seller in Automation all ask here first.
+function Module.SpellWantsItem()
+	local wants = (SpellIsTargeting and SpellIsTargeting()) or (SpellCanTargetItem and SpellCanTargetItem()) or (SpellCanTargetItemID and SpellCanTargetItemID())
+	return wants and true or false
 end
 
 -- Within a section. Higher quality first, then group identical item ids. The
@@ -184,16 +193,17 @@ end
 -- Categorised layout
 -- ---------------------------------------------------------------------------
 
--- Rebuild one container's grid from the current contents of its bags. Empty
--- slots are gathered into a trailing block so items can still be dragged in.
 -- Vendor value of a list of bag entries (bag, slot, quality, itemID, stack).
+-- An item not cached yet is asked for again once its data arrives.
 local function JunkShelfValue(list)
 	local total = 0
 	for _, entry in ipairs(list) do
 		local itemID = entry[4]
 		if itemID and itemID > 0 then
 			local price = select(11, C_Item.GetItemInfo(itemID))
-			if price and price > 0 then
+			if price == nil then
+				Module.pendingItems[itemID] = true
+			elseif price > 0 then
 				total = total + price * (entry[5] or 1)
 			end
 		end
@@ -255,6 +265,8 @@ local function FullSlotButton(f)
 	return button
 end
 
+-- Rebuild one container's grid from the current contents of its bags. Empty
+-- slots are gathered into a trailing block so items can still be dragged in.
 function Module:LayoutContainer(f)
 	if not f or not f:IsShown() then
 		return
@@ -271,6 +283,10 @@ function Module:LayoutContainer(f)
 
 	self:ReleaseSlots(f)
 	ReleaseHeaders(f)
+	-- What the last search read may be out of date by now (Search.CachedFacts).
+	if f.factsCache then
+		wipe(f.factsCache)
+	end
 
 	-- The bag slot strip is its own panel attached below the frame, so it needs no
 	-- room reserved inside. Just keep its icons current while it is shown.
@@ -282,7 +298,8 @@ function Module:LayoutContainer(f)
 	-- shelf is its own section, its empties pool apart so the free reagent slots can
 	-- show under that shelf instead of vanishing into the general free-slot count.
 	-- Reagent empties sit under that shelf when it is shown as its own ungrouped
-	-- section, and get their own trailing free button otherwise. A single-pouch window (detached reagent bag) renders flat, so it opts out of
+	-- section, and get their own trailing free button otherwise.
+	-- A single-pouch window (detached reagent bag) renders flat, so it opts out of
 	-- categories for both the bucketing and the render below.
 	-- Empties in a special bag (a quiver, ammo pouch, soul bag, the reagent pouch)
 	-- only take items of that kind, so they never join the general pool. The free
@@ -341,9 +358,9 @@ function Module:LayoutContainer(f)
 				local entry = {
 					bag,
 					slot,
-					(quality and not IsSecret(quality)) and quality or -1,
-					(itemID and not IsSecret(itemID)) and itemID or 0,
-					(stack and not IsSecret(stack)) and stack or 1,
+					(not IsSecret(quality) and quality) and quality or -1,
+					(not IsSecret(itemID) and itemID) and itemID or 0,
+					(not IsSecret(stack) and stack) and stack or 1,
 				}
 				tinsert(buckets[key], entry)
 				bagRecords[slot] = { link = info.hyperlink, count = stack, key = key, entry = entry }
@@ -396,7 +413,7 @@ function Module:LayoutContainer(f)
 			header:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, y)
 			header:SetWidth(rowWidth)
 			header.Toggle:SetText(collapsed and "+" or "-")
-			header.Text:SetText(label .. "  (" .. #list .. ")" .. (value > 0 and ("  -  " .. GetCoinTextureString(value)) or ""))
+			header.Text:SetText(label .. "  (" .. #list .. ")" .. (value > 0 and ("  -  " .. CoinString(value)) or ""))
 			header:SetEnabled(key ~= nil)
 			y = y - HEADER_H
 		end
@@ -646,7 +663,7 @@ end
 -- Refresh the money and free-slot readouts on a container.
 function Module:UpdateInfoText(f)
 	if f.Money then
-		f.Money:SetText(GetCoinTextureString(GetMoney()))
+		f.Money:SetText(CoinString(GetMoney()))
 	end
 	-- General slots only, by the same rule as the free slot button and the game's own
 	-- backpack count, special bags and the reagent pouch take only their own kind.
@@ -784,6 +801,9 @@ function Module:ApplySearch(f, text)
 	-- question of the same slots straight after (see GetSendMatches).
 	local matches = f == self.BagFrame and query and { text = text } or nil
 	self.searchMatches = matches
+	if query and not f.factsCache then
+		f.factsCache = {}
+	end
 	for i = 1, (f.poolUsed or 0) do
 		local button = f.pool[i]
 		local alpha = 1
@@ -791,7 +811,7 @@ function Module:ApplySearch(f, text)
 			local bag, slot = button:GetBagID(), button:GetID()
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			if query then
-				local hit = info and Search.Match(query, Search.Facts(bag, slot, info)) and true or false
+				local hit = info and Search.Match(query, Search.CachedFacts(f.factsCache, bag, slot, info)) and true or false
 				if matches and info then
 					matches[bag * 1000 + slot] = hit
 				end
@@ -807,6 +827,18 @@ function Module:ApplySearch(f, text)
 	-- The send button counts what the inventory search picks out.
 	if f == self.BagFrame and self.UpdateSendButton then
 		self:UpdateSendButton()
+	end
+end
+
+-- Forget every window's cached search facts, for a change no relayout follows.
+function Module:DropSearchFacts()
+	for _, f in ipairs({ self.BagFrame, self.ReagentFrame, self.KeyringFrame, self.BankFrame }) do
+		if f and f.factsCache then
+			wipe(f.factsCache)
+			if f:IsShown() and f.Search and f.Search:GetText() ~= "" then
+				self:ApplySearch(f, f.Search:GetText())
+			end
+		end
 	end
 end
 
@@ -901,12 +933,14 @@ function Module:CreateContainer(name, title, bags, perRow)
 	f.Sort = sort
 
 	-- Bag bar toggle, folding the bag slot strip (bags) or the tab bar (bank) in and
-	-- out of this window.
+	-- out. Both windows share the one setting, so both follow the click.
 	local bagToggle = IconButton("BagToggle", nil, 133633, L["Toggle Bag Bar"], function()
 		local strip = f.BagStrip or f.BankBar
 		if strip then
 			K:SetConfig({ "Bags", "ShowBagBar" }, not strip:IsShown())
-			Module:ToggleBagStrip(f, C.Bags.ShowBagBar)
+			for _, window in ipairs({ Module.BagFrame, Module.BankFrame }) do
+				Module:ToggleBagStrip(window, C.Bags.ShowBagBar)
+			end
 		end
 	end, "INV_Misc_Bag_08")
 	-- Combine partial stacks, beside the sort it complements (Stack.lua).
@@ -964,8 +998,13 @@ function Module:CreateContainer(name, title, bags, perRow)
 	search:SetTextInsets(4, 4, 0, 0)
 	search:SetScript("OnEscapePressed", search.ClearFocus)
 	search:SetScript("OnEnterPressed", search.ClearFocus)
+	-- Typing fast gives one search pass per frame, not one per letter.
+	local searchKey = "Bags.Search." .. name
+	local function RunSearch()
+		Module:ApplySearch(f, search:GetText())
+	end
 	search:SetScript("OnTextChanged", function(self)
-		Module:ApplySearch(f, self:GetText())
+		K.Coalesce(searchKey, 0, RunSearch)
 		if self.Placeholder then
 			self.Placeholder:SetShown(self:GetText() == "")
 		end
@@ -1063,10 +1102,12 @@ end
 -- combat does. A potion drunk mid-fight leaves its slot at once, and the free
 -- slot button never points at a slot that just filled. AcquireSlot defers what
 -- would need a new button to the end of combat.
+local function RefreshAll()
+	Module:UpdateAll()
+end
+
 function Module:MarkDirty()
-	K.Coalesce("Bags.Refresh", 0, function()
-		self:UpdateAll()
-	end)
+	K.Coalesce("Bags.Refresh", 0, RefreshAll)
 end
 
 -- ---------------------------------------------------------------------------
@@ -1196,10 +1237,7 @@ function Module:BagsSettled()
 		end
 	end
 	-- What UpdateAll refreshes besides the layout.
-	self:UpdateSellButton(self.BagFrame)
-	if self.UpdateSendButton then
-		self:UpdateSendButton()
-	end
+	self:UpdateMerchantButtons()
 	if self.Manager and self.Manager:IsShown() then
 		self:RefreshManager()
 	end
@@ -1238,6 +1276,17 @@ function Module:PrewarmAll()
 	end
 end
 
+-- The send and sell buttons share a spot. The send button settles the sell
+-- button as well, so the junk value is read once per refresh, not twice.
+function Module:UpdateMerchantButtons()
+	local f = self.BagFrame
+	if self.UpdateSendButton and f and f.SendButton then
+		self:UpdateSendButton()
+	else
+		self:UpdateSellButton(f)
+	end
+end
+
 function Module:UpdateAll()
 	self:PrewarmAll()
 	if self.BagFrame and self.BagFrame:IsShown() then
@@ -1255,10 +1304,7 @@ function Module:UpdateAll()
 		self.BankFrame.bags = self:GetBankBags()
 		self:LayoutContainer(self.BankFrame)
 	end
-	self:UpdateSellButton(self.BagFrame)
-	if self.UpdateSendButton then
-		self:UpdateSendButton()
-	end
+	self:UpdateMerchantButtons()
 	-- The sections panel shows live counts and the current tree.
 	if self.Manager and self.Manager:IsShown() then
 		self:RefreshManager()
@@ -1269,18 +1315,6 @@ end
 -- Merchant helpers
 -- ---------------------------------------------------------------------------
 
--- Is this an item we should vendor, grey, or one the player flagged as junk.
-local function IsSellable(info)
-	if not info or not info.hyperlink or info.hasNoValue then
-		return false
-	end
-	local poor = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
-	if not IsSecret(info.quality) and info.quality == poor and not K.IsUncollectedAppearance(info.hyperlink) then
-		return true
-	end
-	return info.itemID and not IsSecret(info.itemID) and C.Bags.JunkList and C.Bags.JunkList[info.itemID] and true or false
-end
-
 -- Greys and the items the player flagged as junk, through the one shared seller
 -- (Automation/SellJunk.lua), so this button and the auto sell never run two
 -- queues at once.
@@ -1290,16 +1324,24 @@ function Module:SellJunk()
 	end
 end
 
--- Total vendor value of the sellable items sitting in the bags.
+-- Total vendor value of what a click on Sell would sell. The seller's own test
+-- (Automation/SellJunk.lua) decides, so excluded bags and outgrown gear count
+-- the same way here as in the sale.
 function Module:GetJunkValue()
+	local isForSale = K.IsJunkForSale
+	if not isForSale then
+		return 0
+	end
 	local total = 0
 	for _, bag in ipairs(self.BagIDs) do
 		local numSlots = C_Container.GetContainerNumSlots(bag) or 0
 		for slot = 1, numSlots do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
-			if IsSellable(info) then
+			if info and isForSale(bag, slot, info, true) then
 				local price = select(11, C_Item.GetItemInfo(info.hyperlink))
-				if price and price > 0 then
+				if price == nil then
+					self.pendingItems[info.itemID] = true
+				elseif price > 0 then
 					total = total + price * (info.stackCount or 1)
 				end
 			end
@@ -1318,13 +1360,18 @@ function Module:UpdateSellButton(f)
 	if not f or not f.SellButton then
 		return
 	end
+	-- Hidden bags need no value, OpenBags refreshes the button when they show.
+	if not f:IsShown() then
+		f.SellButton:Hide()
+		return
+	end
 	local value = merchantOpen and self:GetJunkValue() or 0
 	-- The send button takes this spot while a search picks out items to sell.
 	if value <= 0 or (f.SendButton and f.SendButton:IsShown()) then
 		f.SellButton:Hide()
 		return
 	end
-	f.SellButton.Text:SetText(L["Sell Junk"] .. "  " .. GetCoinTextureString(value))
+	f.SellButton.Text:SetText(L["Sell Junk"] .. "  " .. CoinString(value))
 	f.SellButton:SetWidth(f.SellButton.Text:GetStringWidth() + 16)
 	f.SellButton:Show()
 end
@@ -1343,6 +1390,8 @@ function Module:OpenBags()
 		self.ReagentFrame:Show()
 		self:LayoutContainer(self.ReagentFrame)
 	end
+	-- The sell button is left alone while the bags are closed.
+	self:UpdateMerchantButtons()
 end
 
 function Module:CloseBags()
@@ -1749,15 +1798,15 @@ function Module:OnEnable()
 
 	self:HookBlizzard()
 
-	-- Keep the grid current as items move, and auto-sell junk at a merchant.
+	-- Keep the grid current as items move. Quest log changes are QuestDone.lua's,
+	-- which relays out only while the bags are open.
 	self:RegisterEvent("BAG_UPDATE", "BagChanged")
 	self:RegisterEvent("BAG_UPDATE_DELAYED", "BagsSettled")
 	self:RegisterEvent("GET_ITEM_INFO_RECEIVED", "ItemInfoArrived")
 	self:RegisterEvent("BAG_UPDATE_COOLDOWN", "UpdateCooldowns")
 	self:RegisterEvent("ITEM_LOCK_CHANGED", "UpdateLocked")
-	self:RegisterEvent("QUEST_ACCEPTED", "MarkDirty")
-	-- Your own quest log only. Party members' changes have nothing to do with your bags.
-	self:RegisterUnitEvent("UNIT_QUEST_LOG_CHANGED", "MarkDirty", "player")
+	-- A saved set changes what "set" finds without moving anything in the bags.
+	self:RegisterEvent("EQUIPMENT_SETS_CHANGED", "DropSearchFacts")
 	self:RegisterEvent("PLAYER_MONEY", function()
 		if self.CaptureGold then
 			self:CaptureGold()
@@ -1769,8 +1818,8 @@ function Module:OnEnable()
 			end
 		end
 	end)
-	-- Auto-sell on merchant open lives in Automation now (SellJunk.lua) so it works
-	-- with the bags disabled. This only updates the manual Sell Junk button.
+	-- Selling lives in Automation (SellJunk.lua) so it works with the bags
+	-- disabled. These only keep the bags' Sell Junk button current.
 	self:RegisterEvent("MERCHANT_SHOW", function()
 		merchantOpen = true
 		self:UpdateSellButton(self.BagFrame)

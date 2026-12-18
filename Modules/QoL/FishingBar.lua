@@ -42,6 +42,7 @@ local GameTooltip_Hide = GameTooltip_Hide
 local GetBindingKey = GetBindingKey
 local GetBindingText = GetBindingText
 local GetCVar = GetCVar
+local GetInventoryItemID = GetInventoryItemID
 local GetProfessionInfo = GetProfessionInfo
 local GetProfessions = GetProfessions
 local InCombatLockdown = InCombatLockdown
@@ -164,24 +165,49 @@ local function UpdateLureText()
 	lureButton.Count:SetText(count > 1 and count or "")
 end
 
--- The spell and the lure macro, out of combat only.
+-- Whether a fishing pole is in the main hand, the only time the bar shows.
+local function PoleEquipped()
+	local itemID = GetInventoryItemID("player", MAIN_HAND)
+	if not itemID then
+		return false
+	end
+	local _, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(itemID)
+	return classID == Enum.ItemClass.Weapon and subclassID == Enum.ItemWeaponSubclass.Fishingpole
+end
+
+-- What the buttons were last given, so an unchanged value is not written again.
+-- False until the first write, which nil (no spell, no lure) must still trigger.
+local appliedSpell, appliedLure = false, false
+
+-- The spell and the lure macro, out of combat only. Bags change all the time
+-- while questing, so nothing is read or written while no pole is in hand; the
+-- bar is hidden then, and equipping one runs this again.
 local function Apply()
+	if not PoleEquipped() then
+		return
+	end
 	if InCombatLockdown() then
 		K.DeferCombat("FishingBar", Apply)
 		return
 	end
 	local spellID = FishingSpellID()
-	fishButton:SetAttribute("spell", spellID)
-	local info = spellID and C_Spell.GetSpellInfo(spellID)
-	fishButton.icon:SetTexture(info and info.iconID or 136245)
+	if spellID ~= appliedSpell then
+		appliedSpell = spellID
+		fishButton:SetAttribute("spell", spellID)
+		local info = spellID and C_Spell.GetSpellInfo(spellID)
+		fishButton.icon:SetTexture(info and info.iconID or 136245)
+	end
 
 	lureItem = BestLure()
-	if lureItem then
-		lureButton:SetAttribute("macrotext1", format("/use item:%d\n/use %d", lureItem, MAIN_HAND))
-		lureButton.icon:SetTexture(C_Item.GetItemIconByID(lureItem))
-	else
-		lureButton:SetAttribute("macrotext1", nil)
-		lureButton.icon:SetTexture(C_Item.GetItemIconByID(LURES[#LURES][1]))
+	if lureItem ~= appliedLure then
+		appliedLure = lureItem
+		if lureItem then
+			lureButton:SetAttribute("macrotext1", format("/use item:%d\n/use %d", lureItem, MAIN_HAND))
+			lureButton.icon:SetTexture(C_Item.GetItemIconByID(lureItem))
+		else
+			lureButton:SetAttribute("macrotext1", nil)
+			lureButton.icon:SetTexture(C_Item.GetItemIconByID(LURES[#LURES][1]))
+		end
 	end
 	UpdateLureText()
 end
@@ -324,7 +350,7 @@ local function BoostSound()
 end
 
 local function OnChannelStart(_, _, unit, _, spellID)
-	if unit ~= "player" or not K.IsReadable(spellID) then
+	if K.IsSecret(unit) or unit ~= "player" or not K.IsReadable(spellID) then
 		return
 	end
 	local fishing = FishingSpellID()

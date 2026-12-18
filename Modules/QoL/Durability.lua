@@ -57,6 +57,14 @@ function Module:SetupDurability()
 	Check()
 end
 
+-- For the threshold slider: look again with the new value while the warning
+-- is running, rather than waiting for gear to wear or a loading screen.
+function Module:RefreshDurability()
+	if alert and C.QoL.LowDurability then
+		Check()
+	end
+end
+
 function Module:StopDurability()
 	if alert then
 		alert:Clear()

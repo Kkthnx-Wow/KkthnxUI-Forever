@@ -143,7 +143,7 @@ local function SpellLabel(id, onLoaded)
 	end
 	local info = C_Spell.GetSpellInfo(id)
 	local name = info and info.name
-	if name and not IsSecret(name) and name ~= "" then
+	if not IsSecret(name) and name and name ~= "" then
 		return name, info.iconID or QUESTION_ICON
 	end
 	if not requested[id] and Spell and onLoaded then
@@ -249,7 +249,7 @@ end
 
 local function TargetNPC()
 	local guid = UnitGUID("target")
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return nil
 	end
 	local unitType, id = strmatch(guid, "^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
@@ -269,7 +269,7 @@ local function ItemLabel(id, onLoaded)
 		return nil, nil
 	end
 	local name = C_Item.GetItemNameByID(itemID)
-	if name and not IsSecret(name) and name ~= "" then
+	if not IsSecret(name) and name and name ~= "" then
 		return name, icon
 	end
 	if not itemRequested[itemID] and Item and onLoaded then
@@ -644,23 +644,14 @@ end
 -- The row on the page
 -- ---------------------------------------------------------------------------
 
--- A white settings cog, 20 by 20, tinted for each state and drawn a little
--- above the label's height. A client without it gets the gamepad menu cog,
--- which brings its own pressed and disabled art.
-local COG_WHITE = "uitools-icon-settings"
-local COG = "gamepad-radial-icon-gamemenu2"
-local COG_DOWN = "gamepad-radial-icon-gamemenu2-down"
-local COG_DISABLED = "gamepad-radial-icon-gamemenu2-disabled"
-local USE_WHITE = GUI.HasAtlas(COG_WHITE)
-local COG_SIZE = USE_WHITE and 16 or 22
+-- The gear from the UI icon sheet, tinted for each state.
+local COG_SIZE = 16
 local COG_Y = 0
+local COG_COLORS = { hover = K.Colors.accent, pressed = K.Colors.accent, disabled = K.Colors.disabled }
 
 -- The cog at rest, for the window's key to the row marks.
 function GUI.SetCogIcon(tex)
-	tex:SetSize(COG_SIZE, COG_SIZE)
-	tex:SetAtlas(USE_WHITE and COG_WHITE or COG)
-	local c = K.Colors.muted
-	tex:SetVertexColor(c[1], c[2], c[3])
+	GUI.SetIcon(tex, "gear", COG_SIZE, K.Colors.muted)
 end
 
 local function CountText(control)
@@ -696,35 +687,17 @@ function GUI.CreateListButton(parent, control)
 	hover:SetColorTexture(K.Colors.raised[1], K.Colors.raised[2], K.Colors.raised[3], 0.6)
 	hover:Hide()
 
-	-- Quiet grey at rest, the accent on hover, the game's pressed art while held,
-	-- and its disabled art when the setting it needs is off.
+	-- Quiet grey at rest, the accent on hover and while held, and the disabled
+	-- grey when the setting it needs is off.
 	local cog = row:CreateTexture(nil, "ARTWORK")
 	-- Right after the count, where the eye already is, rather than out at the
 	-- far edge of the row.
 	cog:SetPoint("LEFT", count, "RIGHT", 4, COG_Y)
-	cog:SetSize(COG_SIZE, COG_SIZE)
+	GUI.SetCogIcon(cog)
 
 	local function CogState(state)
-		local atlas, color = COG, K.Colors.muted
-		if state == "hover" then
-			color = K.Colors.accent
-		elseif state == "pressed" then
-			atlas, color = COG_DOWN, K.Colors.accent
-		elseif state == "disabled" then
-			atlas, color = COG_DISABLED, nil
-		end
-		if USE_WHITE then
-			-- One white cog for every state. Disabled stays the quiet grey, and the
-			-- row's own alpha does the fading.
-			atlas = COG_WHITE
-			color = color or K.Colors.muted
-		end
-		cog:SetAtlas(atlas)
-		if color then
-			cog:SetVertexColor(color[1], color[2], color[3])
-		else
-			cog:SetVertexColor(1, 1, 1)
-		end
+		local color = COG_COLORS[state] or K.Colors.muted
+		cog:SetVertexColor(color[1], color[2], color[3])
 		hover:SetShown(state == "hover" or state == "pressed")
 	end
 	CogState()
@@ -755,6 +728,8 @@ function GUI.CreateListButton(parent, control)
 		end
 	end)
 
+	-- The flyout this row opens, once it has been opened.
+	local flyout
 	row:SetScript("OnClick", function(_, button)
 		-- Right click is the reset, hooked on by AttachTooltip below.
 		if button ~= "LeftButton" then
@@ -763,6 +738,7 @@ function GUI.CreateListButton(parent, control)
 		local extra = GUI.CreateExtraGUI(control.name, control.label, function(child)
 			BuildPage(child, control, UpdateText)
 		end)
+		flyout = extra
 		if extra:IsShown() then
 			extra:Hide()
 		else
@@ -784,6 +760,11 @@ function GUI.CreateListButton(parent, control)
 		count:SetAlpha(alpha)
 		cog:SetAlpha(alpha)
 		CogState(not enabled and "disabled" or nil)
+		-- An open list would stay editable while its feature is off, unlike every
+		-- other greyed control, so it closes with the row.
+		if not enabled and flyout then
+			flyout:Hide()
+		end
 	end
 	GUI.RegisterDependent(row, control)
 	row.height = 30

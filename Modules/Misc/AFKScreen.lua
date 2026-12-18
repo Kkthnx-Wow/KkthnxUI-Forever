@@ -56,9 +56,8 @@ local GetBindingAction = GetBindingAction
 local GetCurrentKeyBoardFocus = _G.GetCurrentKeyBoardFocus
 local GetGuildInfo = GetGuildInfo
 local GetInventoryItemDurability = GetInventoryItemDurability
-local GetMaxPlayerLevel = _G.GetMaxPlayerLevel
 local GetMoney = GetMoney
-local GetMoneyString = GetMoneyString
+local CoinString = K.CoinString
 local GetPlayerInfoByGUID = GetPlayerInfoByGUID
 local GetSessionTime = _G.GetSessionTime
 local GetSubZoneText = _G.GetSubZoneText
@@ -68,7 +67,6 @@ local GetZoneText = _G.GetZoneText
 local HasNewMail = _G.HasNewMail
 local InCombatLockdown = InCombatLockdown
 local IsResting = _G.IsResting
-local IsXPUserDisabled = IsXPUserDisabled
 local MoveViewLeftStart = _G.MoveViewLeftStart
 local MoveViewLeftStop = _G.MoveViewLeftStop
 local Screenshot = Screenshot
@@ -322,15 +320,8 @@ local function FormatElapsed(seconds)
 	return format("%02d:%02d", minutes, seconds % 60)
 end
 
-local function FormatDuration(seconds)
-	seconds = floor(seconds)
-	local hours = floor(seconds / 3600)
-	local minutes = floor(seconds % 3600 / 60)
-	if hours > 0 then
-		return format(L["%dh %dm"], hours, minutes)
-	end
-	return format(L["%dm"], minutes)
-end
+-- AFKFacts.lua loads first and already has it.
+local FormatDuration = K.AFKFacts.FormatDuration
 
 -- "Wednesday, November 26 2026", in the client's language.
 local function FormatDate()
@@ -368,8 +359,9 @@ local function InSceneOrBattle()
 	return C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle() or false
 end
 
+-- The XP bar's rule (ExpRep.lua), which knows the effective level cap.
 local function IsLeveling()
-	return UnitLevel("player") < GetMaxPlayerLevel() and not IsXPUserDisabled()
+	return not K.IsPlayerAtMaxLevel()
 end
 
 -- ---------------------------------------------------------------------------
@@ -447,9 +439,9 @@ local function RefreshStats()
 
 	local delta = GetMoney() - session.money
 	if delta > 0 then
-		SetValue(rows.gold, "+" .. GetMoneyString(delta, true), "positive")
+		SetValue(rows.gold, "+" .. CoinString(delta), "positive")
 	elseif delta < 0 then
-		SetValue(rows.gold, "-" .. GetMoneyString(-delta, true), "negative")
+		SetValue(rows.gold, "-" .. CoinString(-delta), "negative")
 	else
 		SetValue(rows.gold, L["No change"], "muted")
 	end
@@ -560,7 +552,7 @@ end
 local function RefreshDetails()
 	local zone, subZone = GetZoneText() or "", GetSubZoneText() or ""
 	SetValue(ui.zone, (subZone ~= "" and subZone ~= zone) and (subZone .. ", " .. zone) or zone)
-	SetValue(ui.gold, GetMoneyString(GetMoney(), true))
+	SetValue(ui.gold, CoinString(GetMoney()))
 
 	local lowest = LowestDurability()
 	if lowest then
@@ -1302,7 +1294,7 @@ function Module:OnChatEvent(event, ...)
 	else
 		name = Ambiguate(sender, "short")
 		local classFile
-		if guid and not IsSecret(guid) and guid ~= "" then
+		if not IsSecret(guid) and guid and guid ~= "" then
 			local _, englishClass = GetPlayerInfoByGUID(guid)
 			classFile = englishClass
 		end

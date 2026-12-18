@@ -128,6 +128,7 @@ local function Describe(value)
 	end
 	return tostring(value)
 end
+Debug.Describe = Describe
 
 function streamMixin:Push(text)
 	local lines = self.lines

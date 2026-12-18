@@ -38,7 +38,20 @@ local DoReadyCheck = C_PartyInfo.DoReadyCheck
 
 -- Can the player run leader-only tools (leader anywhere, or an assist in a raid)?
 local function CanLead()
-	return IsInGroup() and (UnitIsGroupLeader("player") or (IsInRaid() and UnitIsGroupAssistant("player")))
+	if not IsInGroup() then
+		return false
+	end
+	-- Group roles can come back secret where identity is restricted; a secret
+	-- answer counts as no.
+	local leader = UnitIsGroupLeader("player")
+	if not IsSecret(leader) and leader then
+		return true
+	end
+	if not IsInRaid() then
+		return false
+	end
+	local assist = UnitIsGroupAssistant("player")
+	return not IsSecret(assist) and assist and true or false
 end
 
 local NAME_SEPARATORS = Constants and Constants.CharacterNameSeparatorConsts
@@ -49,7 +62,7 @@ local NAME_SEPARATORS = Constants and Constants.CharacterNameSeparatorConsts
 -- a different player. nil when the name can not be read.
 local function UninviteName(unit)
 	local name, surname = UnitName(unit)
-	if not name or IsSecret(name) or IsSecret(surname) then
+	if IsSecret(name) or not name or IsSecret(surname) then
 		return nil
 	end
 	if surname and surname ~= "" and NAME_SEPARATORS then
@@ -264,9 +277,11 @@ function Module:BuildPanel(tab)
 	end
 	y = y - ROW - PAD
 
-	-- Battle rez charges, the one raid number worth having in front of you.
-	self:BuildCombatRes(panel, y)
-	y = y - ICON - PAD
+	-- Battle rez charges, the one raid number worth having in front of you, on a
+	-- client that has the shared charge pool at all.
+	if self:BuildCombatRes(panel, y) then
+		y = y - ICON - PAD
+	end
 
 	-- World marker bar. Secure worldmarker action, left places, right clears.
 	local wmLabel = panel:CreateFontString(nil, "OVERLAY")
@@ -374,9 +389,19 @@ end
 -- SetFormattedText, which is a C call that accepts a secret, the colour is only
 -- applied when the value can actually be compared, and the recharge time is drawn
 -- by a real Cooldown frame rather than by us subtracting timestamps.
+--
+-- On Forever, Rebirth is a plain 30 minute cooldown with no charges, so
+-- GetSpellCharges gives nothing and the row would only ever be an empty band in
+-- the panel. It is built, and its events heard, only when the pool is there.
 local BATTLE_REZ = 20484
 
 function Module:BuildCombatRes(panel, y)
+	local getCharges = C_Spell and C_Spell.GetSpellCharges
+	local pool = getCharges and getCharges(BATTLE_REZ)
+	if type(pool) ~= "table" then
+		return nil
+	end
+
 	local row = CreateFrame("Frame", nil, panel)
 	row:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, y)
 	row:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -PAD, y)
@@ -641,7 +666,7 @@ function Module:OnEnable()
 	tab:Hide()
 	self.Tab = tab
 
-	K.CreateMover(tab, "GroupTools", "Group Tools", { "TOP", UIParent, "TOP", 0, -26 }, 120, 24)
+	K.CreateMover(tab, "GroupTools", L["Group Tools"], { "TOP", UIParent, "TOP", 0, -26 }, 120, 24)
 
 	self:BuildRoleBar(tab)
 	self:BuildPanel(tab)
@@ -667,17 +692,20 @@ function Module:OnEnable()
 	self:RegisterEvent("PARTY_LEADER_CHANGED", "UpdateVisibility")
 	self:RegisterEvent("PLAYER_ROLES_ASSIGNED", "UpdateRoleCount")
 	-- The spell events fire on every global cooldown, and the res row they feed
-	-- sits inside the panel, so they are only heard while the panel is open.
-	self.Panel:HookScript("OnShow", function()
-		Module:RegisterEvent("SPELL_UPDATE_CHARGES", "UpdateCombatRes")
-		Module:RegisterEvent("SPELL_UPDATE_COOLDOWN", "UpdateCombatRes")
-		Module:UpdateCombatRes()
-	end)
-	self.Panel:HookScript("OnHide", function()
-		Module:UnregisterEvent("SPELL_UPDATE_CHARGES", "UpdateCombatRes")
-		Module:UnregisterEvent("SPELL_UPDATE_COOLDOWN", "UpdateCombatRes")
-	end)
-	self:RegisterEvent("ENCOUNTER_START", "UpdateCombatRes")
-	self:RegisterEvent("ENCOUNTER_END", "UpdateCombatRes")
+	-- sits inside the panel, so they are only heard while the panel is open, and
+	-- not at all when there is no row.
+	if self.ResRow then
+		self.Panel:HookScript("OnShow", function()
+			Module:RegisterEvent("SPELL_UPDATE_CHARGES", "UpdateCombatRes")
+			Module:RegisterEvent("SPELL_UPDATE_COOLDOWN", "UpdateCombatRes")
+			Module:UpdateCombatRes()
+		end)
+		self.Panel:HookScript("OnHide", function()
+			Module:UnregisterEvent("SPELL_UPDATE_CHARGES", "UpdateCombatRes")
+			Module:UnregisterEvent("SPELL_UPDATE_COOLDOWN", "UpdateCombatRes")
+		end)
+		self:RegisterEvent("ENCOUNTER_START", "UpdateCombatRes")
+		self:RegisterEvent("ENCOUNTER_END", "UpdateCombatRes")
+	end
 	self:UpdateVisibility()
 end

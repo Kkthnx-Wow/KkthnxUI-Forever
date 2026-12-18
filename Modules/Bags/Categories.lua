@@ -151,7 +151,7 @@ function Module:GetCategory(bag, slot, info)
 	local cfg = C.Bags
 
 	local itemID = info.itemID
-	if itemID and not IsSecret(itemID) then
+	if not IsSecret(itemID) and itemID then
 		-- An explicit per-item assignment wins over the automatic sorting.
 		local assigned = cfg.ItemAssignments and cfg.ItemAssignments[itemID]
 		if assigned and self:IsSectionOn(assigned) then
@@ -192,7 +192,7 @@ function Module:GetCategory(bag, slot, info)
 		return "Quest"
 	end
 
-	if itemID and not IsSecret(itemID) then
+	if not IsSecret(itemID) and itemID then
 		local _, _, _, equipLoc, _, classID, subclassID = GetItemInfoInstant(itemID)
 		if classID == ItemClass.Questitem then
 			return Pick("Quest")

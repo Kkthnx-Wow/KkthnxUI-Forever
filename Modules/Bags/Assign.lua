@@ -85,7 +85,7 @@ function Module:ShowAssignMenu(button)
 	local slot = button:GetID()
 	local info = C_Container.GetContainerItemInfo(bag, slot)
 	local itemID = info and info.itemID
-	if not itemID or IsSecret(itemID) then
+	if IsSecret(itemID) or not itemID then
 		return
 	end
 

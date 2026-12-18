@@ -69,20 +69,26 @@ local function OnChannelMenu(_, rootDescription)
 	end)
 end
 
+-- The count is taken from the arguments, since a nil among them would cut #.
+local function PackList(...)
+	return { ... }, select("#", ...)
+end
+
 -- GetChannelList returns id, name, disabled for each channel in turn.
 local function OnTabMenu(_, rootDescription)
 	if K.MenuBlocked(true) then
 		return
 	end
-	local count = select("#", GetChannelList())
+	-- Read once: the list is built anew on every call.
+	local list, count = PackList(GetChannelList())
 	if count == 0 then
 		return
 	end
 	rootDescription:CreateDivider()
 	local submenu = rootDescription:CreateButton(L["Leave Channel"])
 	for i = 1, count, 3 do
-		local id, name = select(i, GetChannelList())
-		if id and name and not IsSecret(name) then
+		local id, name = list[i], list[i + 1]
+		if id and not IsSecret(name) and name then
 			submenu:CreateButton(format("%d. %s", id, name), function()
 				Leave(id)
 			end)

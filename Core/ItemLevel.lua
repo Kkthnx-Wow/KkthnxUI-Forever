@@ -76,7 +76,7 @@ function K.AverageFromLinks(links)
 			return nil
 		end
 		local level = C_Item.GetDetailedItemLevelInfo(link)
-		if level and not IsSecret(level) then
+		if not IsSecret(level) and level then
 			total = total + level
 			-- A two-hander with nothing in the off hand fills both hands.
 			if slot == MAIN_HAND and not links[OFF_HAND] then
@@ -140,7 +140,7 @@ function K.LoadMissingGear(unit, done)
 	local OnLoad, Add, Count, Finish = Waiter(done)
 	for _, slot in pairs(SLOTS) do
 		local id = not GetInventoryItemLink(unit, slot) and GetInventoryItemID and GetInventoryItemID(unit, slot)
-		if id and not IsSecret(id) and not (C_Item.IsItemDataCachedByID and C_Item.IsItemDataCachedByID(id)) then
+		if not IsSecret(id) and id and not (C_Item.IsItemDataCachedByID and C_Item.IsItemDataCachedByID(id)) then
 			Add()
 			Item:CreateFromItemID(id):ContinueOnItemLoad(OnLoad)
 		end
@@ -159,7 +159,7 @@ end
 function K.GetInspectAverage(unit, links)
 	local api = C_PaperDollInfo and C_PaperDollInfo.GetInspectItemLevel
 	local level = api and api(unit)
-	if level and not IsSecret(level) and level > 0 then
+	if not IsSecret(level) and level and level > 0 then
 		return level
 	end
 	local complete, secret = K.CollectGearLinks(unit, links)

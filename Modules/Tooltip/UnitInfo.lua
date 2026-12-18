@@ -40,6 +40,7 @@ local GetGuildInfo = GetGuildInfo
 local C_Item = C_Item
 local C_MountJournal = C_MountJournal
 local IsSecret = K.IsSecret
+local canaccesstable = _G.canaccesstable
 local wipe = wipe
 
 local targetedBy = {}
@@ -112,7 +113,7 @@ local function FindLine(tt, predicate, skip)
 	for i = 2, tt:NumLines() do
 		local fs = _G["GameTooltipTextLeft" .. i]
 		local text = fs and fs ~= skip and fs:GetText()
-		if text and not IsSecret(text) and predicate(text) then
+		if not IsSecret(text) and text and predicate(text) then
 			return fs, i
 		end
 	end
@@ -124,11 +125,11 @@ end
 -- A secret answer counts as no.
 local function IsPetUnit(unit)
 	local wild = UnitIsWildBattlePet and UnitIsWildBattlePet(unit)
-	if wild and not IsSecret(wild) then
+	if not IsSecret(wild) and wild then
 		return true
 	end
 	local companion = UnitIsBattlePetCompanion and UnitIsBattlePetCompanion(unit)
-	return companion and not IsSecret(companion) and true or false
+	return not IsSecret(companion) and companion and true or false
 end
 
 -- Colour for a unit. Class colour for players, reaction colour otherwise.
@@ -137,7 +138,7 @@ local function UnitColor(unit)
 		local _, class = UnitClass(unit)
 		-- The class token can be a secret on some units, and a secret can never be
 		-- used as a table key, so skip the palette lookup when it is.
-		if class and not IsSecret(class) then
+		if not IsSecret(class) and class then
 			-- The theme's class palette, so the tooltip matches the frames.
 			return K.ClassColorRGB(class)
 		end
@@ -167,7 +168,7 @@ function Module:OnUnitTooltip(tt)
 	-- The unit token itself can be a secret value in Midnight (world objects,
 	-- arena opponents). Unit APIs reject secret arguments while our code runs
 	-- tainted, so bail before touching it.
-	if not unit or IsSecret(unit) then
+	if IsSecret(unit) or not unit then
 		return
 	end
 	if not UnitExists(unit) then
@@ -188,11 +189,11 @@ function Module:OnUnitTooltip(tt)
 	-- quality tints it (see the item post-call below).
 	if isPlayer and line then
 		local name = line:GetText()
-		if name and not IsSecret(name) then
+		if not IsSecret(name) and name then
 			-- Swap in the PvP name (which carries the player's title) if wanted.
 			if db.ShowTitle then
 				local pvpName = UnitPVPName(unit)
-				if pvpName and not IsSecret(pvpName) and pvpName ~= "" then
+				if not IsSecret(pvpName) and pvpName and pvpName ~= "" then
 					name = pvpName
 				end
 			end
@@ -203,14 +204,14 @@ function Module:OnUnitTooltip(tt)
 			local prefix = ""
 			if db.ShowFactionIcon then
 				local faction = UnitFactionGroup(unit)
-				if faction and not IsSecret(faction) and FACTION_ICON[faction] then
+				if not IsSecret(faction) and faction and FACTION_ICON[faction] then
 					prefix = FACTION_ICON[faction]
 				end
 			end
 			-- Raid target marker (skull, star, ...) ahead of the name.
 			if db.ShowRaidIcon and ICON_LIST then
 				local mark = GetRaidTargetIndex(unit)
-				if mark and not IsSecret(mark) and ICON_LIST[mark] then
+				if not IsSecret(mark) and mark and ICON_LIST[mark] then
 					prefix = prefix .. ICON_LIST[mark] .. "14|t "
 				end
 			end
@@ -219,11 +220,11 @@ function Module:OnUnitTooltip(tt)
 				-- Secret for a restricted member, and a secret can key nothing, so
 				-- the icon is simply skipped when it cannot be read.
 				local role = UnitGroupRolesAssigned(unit)
-				if role and not IsSecret(role) and ROLE_ICON[role] then
+				if not IsSecret(role) and role and ROLE_ICON[role] then
 					local icon = ROLE_ICON[role]
 					if role == "DAMAGER" then
 						local _, class = UnitClass(unit)
-						if class and not IsSecret(class) and RANGED_CLASS[class] then
+						if not IsSecret(class) and class and RANGED_CLASS[class] then
 							icon = RANGED_DPS_ICON
 						end
 					end
@@ -249,13 +250,13 @@ function Module:OnUnitTooltip(tt)
 	local guildLine
 	if db.ShowGuild and isPlayer then
 		local guild, rank = GetGuildInfo(unit)
-		if guild and not IsSecret(guild) then
+		if not IsSecret(guild) and guild then
 			guildLine = FindLine(tt, function(t)
 				return t:find(guild, 1, true) ~= nil
 			end)
 			if guildLine then
 				local text = ColorText("positive", "<" .. guild .. ">")
-				if rank and not IsSecret(rank) and rank ~= "" then
+				if not IsSecret(rank) and rank and rank ~= "" then
 					text = text .. " " .. ColorText("muted", "(" .. rank .. ")")
 				end
 				guildLine:SetText(text)
@@ -284,7 +285,7 @@ function Module:OnUnitTooltip(tt)
 	-- class-colour the spec line just below so the identity reads as one block.
 	-- Battle pets and companions keep the client's own pet level line.
 	local level = UnitLevel(unit)
-	if level and not IsSecret(level) and LEVEL and not IsPetUnit(unit) then
+	if not IsSecret(level) and level and LEVEL and not IsPetUnit(unit) then
 		-- The guild line comes first and a guild name can hold the word Level, so
 		-- the rewritten guild line is skipped here.
 		local levelLine = FindLine(tt, function(t)
@@ -307,32 +308,32 @@ function Module:OnUnitTooltip(tt)
 				local className, class = UnitClass(unit)
 				-- The class token can be a secret, and a secret can never key a table.
 				local parts = { levelText }
-				if race and not IsSecret(race) then
+				if not IsSecret(race) and race then
 					parts[#parts + 1] = race
 				end
-				if className and not IsSecret(className) then
-					parts[#parts + 1] = (class and not IsSecret(class)) and K.ClassColorText(class, className) or className
+				if not IsSecret(className) and className then
+					parts[#parts + 1] = (not IsSecret(class) and class) and K.ClassColorText(class, className) or className
 				end
 				levelLine:SetText(tconcat(parts, " "))
 				levelLine:SetTextColor(K.Colors.text[1], K.Colors.text[2], K.Colors.text[3])
-			elseif text and not IsSecret(text) then
+			elseif not IsSecret(text) and text then
 				-- "5 Hostile Beast Elite": the creature line minus its "Level 5"
 				-- opening. Forever sends a bare "Level 1" for many NPCs, which left
 				-- the number alone on its line, so the creature type and the
 				-- reaction are filled in from the unit when the line lacks them.
 				local rest = text:gsub("^" .. LEVEL .. "%s+%S+%s*", "")
 				local creature = UnitCreatureType(unit)
-				if creature and not IsSecret(creature) and not rest:find(creature, 1, true) then
+				if not IsSecret(creature) and creature and not rest:find(creature, 1, true) then
 					rest = creature .. (rest ~= "" and (" " .. rest) or "")
 				end
 				local reaction = UnitReaction(unit, "player")
-				local standing = reaction and not IsSecret(reaction) and _G["FACTION_STANDING_LABEL" .. reaction]
+				local standing = not IsSecret(reaction) and reaction and _G["FACTION_STANDING_LABEL" .. reaction]
 				if standing then
 					local r, g, b = UnitColor(unit)
 					rest = RGBText(r, g, b, standing) .. (rest ~= "" and (" " .. rest) or "")
 				end
 				local classify = UnitClassification(unit)
-				local suffix = classify and not IsSecret(classify) and CLASSIFICATION[classify] or ""
+				local suffix = not IsSecret(classify) and classify and CLASSIFICATION[classify] or ""
 				levelLine:SetText(levelText .. (rest ~= "" and (" " .. rest) or "") .. suffix)
 				levelLine:SetTextColor(K.Colors.text[1], K.Colors.text[2], K.Colors.text[3])
 			end
@@ -344,7 +345,7 @@ function Module:OnUnitTooltip(tt)
 		local targetName = UnitName(unit .. "target")
 		-- A secret name cannot be compared or formatted into a string while tainted,
 		-- so the line is left out rather than erroring the whole tooltip.
-		if targetName and not IsSecret(targetName) then
+		if not IsSecret(targetName) and targetName then
 			local value
 			-- By unit, not by name, so a player or pet sharing your name is not you.
 			local isYou = UnitIsUnit(unit .. "target", "player")
@@ -370,7 +371,7 @@ function Module:OnUnitTooltip(tt)
 				break
 			end
 			local spellID = data and data.spellId
-			if spellID and not IsSecret(spellID) and C_MountJournal.GetMountFromSpell(spellID) then
+			if not IsSecret(spellID) and spellID and Module.MountFromSpell(spellID) then
 				tt:AddLine(Labelled(_G.MOUNT or "Mount", ColorText("text", data.name)))
 				break
 			end
@@ -392,7 +393,7 @@ function Module:OnUnitTooltip(tt)
 				local isTarget = UnitIsUnit(member .. "target", unit)
 				if not IsSecret(isTarget) and isTarget then
 					local mname = UnitName(member)
-					if mname and not IsSecret(mname) then
+					if not IsSecret(mname) and mname then
 						local r, g, b = UnitColor(member)
 						names[#names + 1] = RGBText(r, g, b, mname)
 					end
@@ -422,7 +423,7 @@ function Module:HidePvPLine(tt)
 	for i = 2, tt:NumLines() do
 		local fsLine = _G["GameTooltipTextLeft" .. i]
 		local text = fsLine and fsLine:GetText()
-		if text and not IsSecret(text) and text == PVP_ENABLED then
+		if not IsSecret(text) and text and text == PVP_ENABLED then
 			fsLine:SetText(nil)
 		end
 	end
@@ -476,8 +477,12 @@ function Module:SetupUnitInfo()
 			if tt ~= _G.GameTooltip then
 				return
 			end
-			local text = lineData and lineData.leftText
-			if not text or IsSecret(text) then
+			-- The line table can be out of reach in combat, and indexing one errors.
+			if type(lineData) ~= "table" or IsSecret(lineData) or (canaccesstable and canaccesstable(lineData) == false) then
+				return
+			end
+			local text = lineData.leftText
+			if IsSecret(text) or not text then
 				return
 			end
 			-- The PvP flag line, dropped here so no blank row is left.
@@ -504,7 +509,7 @@ function Module:SetupUnitInfo()
 			-- into the level line. Pets keep the client's lines untouched.
 			if unit and not IsPetUnit(unit) then
 				local creature = UnitCreatureType(unit)
-				if creature and not IsSecret(creature) and text == creature then
+				if not IsSecret(creature) and creature and text == creature then
 					return true
 				end
 			end

@@ -343,15 +343,21 @@ local function SessionFact(ctx)
 	return ctx and Facts.FormatSession(ctx.online, ctx.away)
 end
 
+-- The XP bar's max level rule (ExpRep.lua) knows the effective cap, which a
+-- GetMaxPlayerLevel check alone misses.
+local function AtMaxLevel()
+	return K.IsPlayerAtMaxLevel ~= nil and K.IsPlayerAtMaxLevel()
+end
+
 local function LevelFact()
-	if _G.IsXPUserDisabled and _G.IsXPUserDisabled() then
+	if (_G.IsXPUserDisabled and _G.IsXPUserDisabled()) or AtMaxLevel() then
 		return nil
 	end
 	return Facts.FormatLevelProgress(_G.UnitLevel("player"), _G.UnitXP("player"), _G.UnitXPMax("player"), _G.GetMaxPlayerLevel())
 end
 
 local function RestedFact()
-	if _G.UnitLevel("player") >= _G.GetMaxPlayerLevel() then
+	if AtMaxLevel() or _G.UnitLevel("player") >= _G.GetMaxPlayerLevel() then
 		return nil
 	end
 	return Facts.FormatRested(_G.GetXPExhaustion() or 0, _G.UnitXPMax("player"))
@@ -359,7 +365,7 @@ end
 
 local function MoneyFact()
 	local money = _G.GetMoney()
-	return Facts.FormatMoney(money, Number(money) and _G.GetMoneyString(money, true))
+	return Facts.FormatMoney(money, Number(money) and K.CoinString(money))
 end
 
 -- One of the player's professions, a different one each time it comes up.

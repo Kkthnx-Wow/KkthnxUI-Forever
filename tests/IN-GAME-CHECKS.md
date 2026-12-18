@@ -210,3 +210,52 @@ Run `/console scriptErrors 1` and `/console taintLog 1` first; check `Logs/taint
 - [ ] Show IDs on, in an instance in combat: hover an enemy buff on the target frame, no error.
 - [ ] Minimap tracking menu > AddOns: a right-click on an entry reaches that addon.
 - [ ] /dump K.AbbreviateNumbers(3000) gives 3K, /dump K.AbbreviateNumbers(1234) gives 1.2K.
+
+## Combat Text (Modules/CombatText, 2026-12-17)
+- `/dump C_CVar.GetCVarInfo("floatingCombatTextCombatHealing_v2")` (the CVar exists on this client).
+- Turn Combat Text on: `/dump GetCVar("enableFloatingCombatText")` reads 0 and Blizzard's own text is gone. Turn it off: the old value is back.
+- Solo fight: hits taken left, hits dealt right, alerts above. A crit punches in bigger. A heal shows green. A dodge or parry shows the word.
+- Number check in a real fight (not a dummy): amounts show with thousands separators and no Lua error (secret amounts through `BreakUpLargeNumbers`).
+- Target a friendly NPC or party member being hit: nothing in the Outgoing area. Heal them: a green number there.
+- In a group: no outgoing text until Show in Groups is on.
+- Holy and Shadow spells: right colours? (the school can come back swapped on this client).
+- Spell icon on a hit right after a cast; a white swing shows none. Watch whether PLAYER_SWING or UNIT_COMBAT arrives first.
+- Add a 30 s+ cooldown to Spells to Watch, cast it in combat, stay in combat: one "<Spell> Ready". `/dump C_Spell.GetSpellCooldown(<id>)` in combat: are isActive and isOnGCD there? Does SPELL_UPDATE_COOLDOWN fire on expiry?
+- Below 35% health: one "Low Health". `/run print(issecretvalue(UnitHealth("player")))` in combat.
+- Untick Enable mid-fight, `/reload` before combat ends: Blizzard's text comes back after the reload.
+- Move UI: three Combat Text movers while on, none while off. Each style (Arc, Straight, Static) at font size 12 and 32, and the Test button.
+
+## Chat cleanup (2026-12-17)
+Turn on Short Loot and XP Lines. Group Learned Spells and Coin Icons are on by default. `/reload` after each switch.
+- Reputation: kill a mob that gives reputation, or turn in a quest that does. The line reads `+25 Stormwind`. A loss reads `-25 ...`. Not confirmed on thott.bot: `/dump FACTION_STANDING_INCREASED, FACTION_STANDING_INCREASED_GENERIC, FACTION_STANDING_INCREASED_BONUS, FACTION_STANDING_INCREASED_ACH_BONUS`. If the line stays long, compare it with those strings.
+- Skill: mine a node or pick a herb until it goes up. The line reads `Mining 76`. Learn a new profession: `New skill: Mining`.
+- Quests: accept a quest. The line reads `Quest: <name>`. Turn it in: `Completed: <name>`. Not confirmed on thott.bot: `/dump ERR_QUEST_ACCEPTED_S, ERR_QUEST_COMPLETE_S`. Also check that no other system line ending in "completed." gets turned into `Completed: ...` by mistake.
+- AFK/DND: `/afk` gives `AFK: Away from Keyboard` (or `AFK`), and moving gives `No longer AFK`. `/dnd busy` gives `DND: busy`, and `/dnd` again gives `No longer DND`. Not confirmed on thott.bot: `/dump MARKED_AFK, MARKED_AFK_MESSAGE, CLEARED_AFK, MARKED_DND, CLEARED_DND`.
+- Friends: a friend logs in. The line reads `[Name] online`, and clicking the name opens a whisper. Logging out reads `Name offline`.
+- Exploration: enter a new subzone. The line reads `Discovered: Goldshire (+85 XP)`. At max level it reads `Discovered: Goldshire`.
+- Trainer: learn three or more spells at once. A single `Learned: [a], [b], [c]` line appears about half a second later, in the system colour. The links show a tooltip on hover. With a second chat tab that shows system messages, that tab gets the same single line too, not two and not none. Learn a single spell: you get `Learned: [a]`. Turn the option off: the full lines come back.
+- Coin icons: loot money from a mob. The line reads `Money: 12[g] 34[s] 56[c]` with Short Lines on, and `You loot 12[g] 34[s] 56[c]` with it off. Check money split in a group, and the quest reward money line (`Received ...`). The icons sit on the text line and are not blurry. A client in another language uses its own GOLD_AMOUNT text, so check one if you can.
+- No Lua errors during any of the above, with BugSack open.
+
+## Coin icons across the UI (2026-12-18)
+The Coin Icons switch is now on the General page and covers more than chat. With it on, every place below shows the KkthnxUI gold, silver and copper art, never Blizzard's round coins. Turn it off and `/reload`: Blizzard's coins come back everywhere.
+- Item tooltips: hover a grey or white item in your bags. The sell price line has our coins, sized to the line.
+- Merchant: the price under each item, the buyback tab and your money at the bottom of the window. Repair cost in the Auto Repair chat line and the Sell Junk line.
+- Bags: the money line at the bottom of the bag window, the Sell Junk button, the junk section header and the gold tooltip with each character's money. Bank tab cost tooltip. Delete Cheapest confirm text.
+- Mail: the C.O.D. and attached money on an open letter, the money field when you send, and the Waiting tooltip on the mail icon.
+- Trainer: the cost of each spell, the Train All tooltip and its `Learned N for ...` line.
+- AFK screen: the gold row and the money fact.
+- Chat: loot, money split and quest money lines as before, plus a print from another addon that uses Blizzard's coin markup. To test the last one: `/run print(C_CurrencyInfo.GetCoinTextureString(123456))` shows our three coins.
+- Colourblind mode (Options, Accessibility): Blizzard's money frames show `g s c` letters, unchanged by us.
+- Taint: open a merchant, sell and buy in and out of combat, open mail and the trainer. Nothing in `Logs/taint.log` names KkthnxUI.
+
+## Profession bars (Skins/Professions.lua, 2026-12-18)
+Skin Profession Bars is on by default (Skins page). `/reload` after turning it off or on, or after picking another bar texture.
+- Open the profession book page. Each rank bar ("Skinning 94/150") uses the bar texture picked under Unit Frames, with a thin border and a trough in a dark shade of the bar's colour. No teal or brown art strip shows under or around it.
+- Each profession has its own colour: Skinning teal, Leatherworking tan, Herbalism green, Mining stone, and so on. A profession at 1/75 still shows its colour in the trough, not black.
+- The rank text sits on top of the bar and reads clearly. On a trial account at the cap, the red cap note still shows.
+- Open a crafting profession. The rank bar at the top of the crafting page has the same look and colour.
+- Skill up once (craft or gather). The bar moves to the new value and keeps its colour. No sparkle at the bar's edge.
+- Click the Unlearn button (cancel the popup) and the spell buttons on the book page in and out of combat. Nothing in `Logs/taint.log` names KkthnxUI.
+- `/dump C_TradeSkillUI.GetProfessionInfoBySkillLineID(393).profession` gives 11 on Forever. If it gives nil, the colour still comes from the skill line.
+- Turn the option off and `/reload`: Blizzard's own bars come back.

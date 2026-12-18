@@ -220,7 +220,7 @@ end
 
 local function SpellLabel(id)
 	local name = GetSpellName(id)
-	return string_format("%s (%d)", (name and not IsSecret(name)) and name or "?", id)
+	return string_format("%s (%d)", (not IsSecret(name) and name) and name or "?", id)
 end
 
 -- An item probe, marked so it is not read as a spell with the same number.

@@ -4,7 +4,7 @@
 	Purpose:
 		Tell the group when you accept or finish a quest, with a clickable quest
 		link, so a party working through the same story stays in step. Nothing is
-		said while solo, and world quests and profession quests are left out.
+		said while solo, and world quests are left out.
 		Objective progress can be told too: each finished objective, every step,
 		or a few milestones sized to how many the objective needs.
 

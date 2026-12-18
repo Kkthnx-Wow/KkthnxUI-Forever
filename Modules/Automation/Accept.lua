@@ -51,7 +51,7 @@ function Module:HandleGossipQuests()
 	-- A quest on hold (full bags, not enough gold) is passed over, so the next one
 	-- in the list still gets its turn instead of the window retrying the first.
 	for _, quest in next, C_GossipInfo.GetActiveQuests() do
-		if quest.isComplete and not IsSecret(quest.isComplete) and self:ShouldTurnIn(quest.questID, quest.frequency, quest.repeatable or false) and self:TryAction("select", quest.questID) then
+		if not IsSecret(quest.isComplete) and quest.isComplete and self:ShouldTurnIn(quest.questID, quest.frequency, quest.repeatable or false) and self:TryAction("select", quest.questID) then
 			C_GossipInfo.SelectActiveQuest(quest.questID)
 			return true
 		end

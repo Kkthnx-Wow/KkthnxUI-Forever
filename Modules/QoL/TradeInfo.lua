@@ -28,7 +28,7 @@ local label
 
 -- Returns the text and its colour for a GUID, or nil when nothing can be said.
 local function Describe(guid)
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return
 	end
 	if C_FriendList.IsFriend(guid) then
@@ -86,9 +86,4 @@ function Module:BuildTradeInfo()
 	label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	label:SetPoint("TOPLEFT", TradeFrameRecipientNameText, "BOTTOMLEFT", 0, -4)
 	label:SetJustifyH("LEFT")
-end
-
--- Exposed for testing. Shows the label for any unit without opening a trade.
-function Module:DescribeTradeUnit(unit)
-	return Describe(UnitGUID(unit))
 end

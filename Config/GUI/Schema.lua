@@ -40,6 +40,13 @@ local function ApplyAllBars()
 	end
 end
 
+local function ApplyCooldownText()
+	local cd = K:GetModule("Cooldown", true)
+	if cd and cd.Apply then
+		cd:Apply()
+	end
+end
+
 local function ApplyBags()
 	local B = K:GetModule("Bags", true)
 	if B and B.UpdateAll then
@@ -105,6 +112,14 @@ local function RefreshReminders()
 	end
 end
 
+-- Live apply for the durability threshold: check the gear again with the new value.
+local function RefreshDurability()
+	local m = K:GetModule("QoL", true)
+	if m and m.RefreshDurability then
+		m:RefreshDurability()
+	end
+end
+
 local function ApplyQoL()
 	local m = K:GetModule("QoL", true)
 	if m and m.Refresh then
@@ -115,7 +130,22 @@ local function ApplyQoL()
 	end
 end
 
--- Live apply for the alert-frame stack spacing / talking head toggle.
+-- Live apply for the combat text options. The module is looked up when a
+-- control fires, since the GUI loads before the modules.
+local function ApplyCombatText()
+	local m = K:GetModule("CombatText", true)
+	if m and m.Apply then
+		m:Apply()
+	end
+end
+
+local STYLES = {
+	{ text = L["Arc"], value = "ARC" },
+	{ text = L["Straight"], value = "STRAIGHT" },
+	{ text = L["Static"], value = "STATIC" },
+}
+
+-- Live apply for the alert frame stack spacing.
 local function ApplyAlertFrames()
 	local m = K:GetModule("AlertFrames", true)
 	if m and m.Refresh then
@@ -137,7 +167,7 @@ local BORDER_STYLES = {
 	{ text = "KkthnxUI", value = "KkthnxUI" },
 	{ text = L["Pixel"], value = "KkthnxUI_Pixel" },
 	{ text = L["Blank"], value = "KkthnxUI_Blank" },
-	{ text = L["Test"], value = "KkthnxUI_Test" },
+	{ text = L["Rounded"], value = "KkthnxUI_Rounded" },
 	{ text = L["Beveled"], value = "AzeriteUI" },
 }
 
@@ -633,6 +663,10 @@ GUI.schema = {
 			{ kind = "dropdown", label = L["Font"], path = { "General", "Font" }, options = MediaOptions(C.Media.Fonts), reload = true },
 			{ kind = "check", label = L["Use Font in Blizzard Windows"], path = { "General", "BlizzardFonts" }, since = "1.1.13", reload = true, tooltip = L["Blizzard's own windows, like the quest log, mail and tooltips, use the font above too. Only the typeface changes: sizes and outlines stay as Blizzard made them, and number and chat text keep their fonts. Does nothing while the font above is the game's own."] },
 			{ kind = "check", label = L["Font Outline"], path = { "General", "FontOutline" }, reload = true, tooltip = L["Draw a thin outline around the addon text so it stays readable on bright backgrounds."] },
+			-- Stored under Chat because it began as a chat option, and moving the path
+			-- would drop the choice players already made. The money frame hook is only
+			-- installed at login, so a change needs a reload.
+			{ kind = "check", label = L["Coin Icons"], path = { "Chat", "CoinIcons" }, since = "1.1.18", reload = true, tooltip = L["Show gold, silver and copper with the KkthnxUI coin icons in chat, bags, tooltips and merchant money."] },
 			{ kind = "check", label = L["Welcome Message"], path = { "General", "WelcomeMessage" }, tooltip = L["Print the version and a short tip in chat when you log in."] },
 			{ kind = "check", label = L["New Version Notice"], path = { "General", "VersionCheck" }, reload = true, since = "1.1.3", tooltip = L["Print one line in chat when someone in your guild or group runs a newer KkthnxUI. Your version is shared with them the same way, outside combat."] },
 			{ kind = "button", label = L["Run Setup"], since = "1.1.3", tooltip = L["Open the setup wizard for this character. Each character gets it once on its first login. Also /kk install."], onClick = function()
@@ -666,13 +700,16 @@ GUI.schema = {
 			end },
 			{ kind = "header", label = L["Border"] },
 			{ kind = "dropdown", label = L["Border Style"], path = { "General", "BorderStyle" }, options = BORDER_STYLES, reload = true, tooltip = L["The border texture used around frames and panels."] },
-			{ kind = "check", label = L["Use Forever Gold"], path = { "General", "ForeverGold" }, since = "1.0.0-beta6", tooltip = L["Use the gold trim Forever puts on its own windows for every border. Your own border color comes back when this is off."], apply = function()
+			-- Both border colour options recolour live, but a debuff button with no dispel
+			-- school keeps the colour it was built with (Core/AuraContainer.lua), so they
+			-- also ask for a reload.
+			{ kind = "check", label = L["Use Forever Gold"], path = { "General", "ForeverGold" }, since = "1.0.0-beta6", reload = true, tooltip = L["Use the gold trim Forever puts on its own windows for every border. Your own border color comes back when this is off."], apply = function()
 				K.RefreshBorderColors()
 			end },
 			{ kind = "color", label = L["Backdrop Color"], path = { "General", "BackdropColor" }, since = "1.1.13", tooltip = L["The color of the gradient behind windows, bars and panels. It keeps its fade from top to bottom and each window keeps its own opacity."], apply = function()
 				K.RefreshBackdropColor()
 			end },
-			{ kind = "color", label = L["Border Color"], path = { "General", "BorderColor" }, disabledWhen = { "General", "ForeverGold" }, tooltip = L["The color of every border."], apply = function()
+			{ kind = "color", label = L["Border Color"], path = { "General", "BorderColor" }, disabledWhen = { "General", "ForeverGold" }, reload = true, tooltip = L["The color of every border."], apply = function()
 				K.RefreshBorderColors()
 			end },
 		},
@@ -809,6 +846,7 @@ GUI.schema = {
 			{ kind = "slider", label = L["Overlay Opacity"], path = { "Unitframe", "PortraitOverlayAlpha" }, min = 0.1, max = 1, step = 0.05, since = "1.1.7", reload = true, dependsOn = { "Unitframe", "Portrait" }, enabledWhen = function()
 				return C.Unitframe.PortraitPosition == "Overlay"
 			end, whenReason = L["Set Portrait Position to Over the Health Bar."], tooltip = L["How strongly the portrait shows on the health bar. Only used when the portrait is over the health bar."] },
+			{ kind = "check", label = L["Class Icons for Players Only"], path = { "Unitframe", "ClassIconPlayersOnly" }, since = "1.1.18", reload = true, dependsOn = { "Unitframe", "Portrait" }, tooltip = L["With a class icon portrait style, players show their class and NPCs and mobs show their 2D portrait. Turn it off to show a class icon on every unit that has a class."] },
 
 			-- Grouped so the list reads in the order you actually think about it:
 			-- the frames you always have up, then the ones tied to a target, then
@@ -821,7 +859,7 @@ GUI.schema = {
 			{ kind = "header", label = L["Target Frames"] },
 			ExtraButton(L["Target"], "UF_Target", UnitControls("Target", { power = true, buffs = true, debuffs = true, pvp = true, threat = true }), L["Whatever you currently have targeted."]),
 			ExtraButton(L["Target of Target"], "UF_ToT", UnitControls("TargetOfTarget", { power = true }), L["Who your target is targeting, which is how you spot what a boss is attacking."]),
-			ExtraButton(L["Focus"], "UF_Focus", UnitControls("Focus", { power = true, debuffs = true }), L["Your focus target, set with the focus keybind or the unit menu."]),
+			ExtraButton(L["Focus Frame"], "UF_Focus", UnitControls("Focus", { power = true, debuffs = true }), L["Your focus target, set with the focus keybind or the unit menu."]),
 			ExtraButton(L["Focus Target"], "UF_FocusTarget", UnitControls("FocusTarget", { power = true }), L["Who your focus is targeting."]),
 
 			{ kind = "header", label = L["Group Frames"] },
@@ -874,7 +912,7 @@ GUI.schema = {
 				{ kind = "header", label = L["Target"] },
 				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "TargetWidth" }, min = 120, max = 500, step = 2, reload = true, dependsOn = CASTBAR_DEP },
 				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "TargetHeight" }, min = 12, max = 50, step = 1, reload = true, dependsOn = CASTBAR_DEP },
-				{ kind = "header", label = L["Focus"] },
+				{ kind = "header", label = L["Focus Frame"] },
 				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "FocusWidth" }, min = 120, max = 500, step = 2, reload = true, dependsOn = CASTBAR_DEP },
 				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "FocusHeight" }, min = 12, max = 50, step = 1, reload = true, dependsOn = CASTBAR_DEP },
 			}),
@@ -1027,7 +1065,7 @@ GUI.schema = {
 		tags = L["cd timer countdown numbers"],
 		controls = {
 			{ kind = "header", label = L["Cooldown Numbers"], fullWidth = true },
-			{ kind = "check", label = L["Enable Cooldown Text"], path = { "Cooldown", "Enable" }, reload = true, tooltip = L["Show the game's own countdown numbers on cooldowns, the only ones that can show now that the game hides cooldown times from addons. Turning this off puts back the game's Show Numbers for Cooldowns setting. If numbers stay, turn that off in the game's Action Bars options."] },
+			{ kind = "check", label = L["Enable Cooldown Text"], path = { "Cooldown", "Enable" }, apply = ApplyCooldownText, tooltip = L["Show the game's own countdown numbers on cooldowns, the only ones that can show now that the game hides cooldown times from addons. Turning this off puts back the game's Show Numbers for Cooldowns setting. If numbers stay, turn that off in the game's Action Bars options."] },
 
 			{ kind = "header", label = L["GCD Bar"], fullWidth = true },
 			{ kind = "check", label = L["Enable GCD Bar"], path = { "Misc", "GCDBar" }, reload = true, tooltip = L["A bar tracking the global cooldown, with the icon of the spell that started it."] },
@@ -1105,7 +1143,8 @@ GUI.schema = {
 			{ kind = "check", label = L["Characters Left Count"], path = { "Chat", "CharacterCount" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["While you type, the right of the chat box shows how many characters you have left. It turns from gold to red as you near the limit."] },
 			{ kind = "check", label = L["Hyperlink Hover Tooltips"], path = { "Chat", "HyperlinkTooltip" }, reload = true, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Loot Icons"], path = { "Chat", "LootIcons" }, since = "1.0.0-beta5", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show the item icon in front of items in loot messages."] },
-			{ kind = "check", label = L["Short Loot and XP Lines"], path = { "Chat", "ShortLines" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Shorten loot, money, currency and experience messages, for example Loot: [Linen Cloth] x2 or XP: +120 (Kobold Miner)."] },
+			{ kind = "check", label = L["Short System Lines"], path = { "Chat", "ShortLines" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Shorten loot, money, currency, experience, reputation, skill, quest, AFK, friend and exploration messages, for example Loot: [Linen Cloth] x2, +25 Stormwind or Quest: The Fargodeep Mine."] },
+			{ kind = "check", label = L["Group Learned Spells"], path = { "Chat", "GroupLearned" }, since = "1.1.18", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["When a trainer teaches you several spells at once, show one Learned: line listing them all instead of a line for each."] },
 			{ kind = "check", label = L["Item Level in Links"], path = { "Chat", "LinkItemLevel" }, since = "1.0.0-beta5", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show the item level inside the brackets of weapon and armor links in chat."] },
 			{ kind = "header", label = L["Filters"] },
 			{ kind = "check", label = L["Repeat Spam Filter"], path = { "Chat", "SpamFilter" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Drop identical messages repeated in public channels within 30 seconds."] },
@@ -1285,7 +1324,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Show Icons"], path = { "Tooltip", "ShowIcons" }, reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show the item, spell, or mount icon beside the tooltip title."] },
 			{ kind = "check", label = L["Short Equip Stats"], path = { "Tooltip", "ShortStats" }, since = "1.1.13", dependsOn = { "Tooltip", "Enable" }, tooltip = L["Shorten the green Equip lines on items into stat text, such as Equip: +1% Crit instead of Equip: Improves your chance to get a critical strike by 1%. Lines it does not recognize stay as they are. English game clients only."] },
 			{ kind = "check", label = L["Show Mount Source"], path = { "Tooltip", "ShowMountSource" }, reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Hold Shift over a player's mount buff to see its collection status and source."] },
-			{ kind = "check", label = L["Show IDs"], path = { "Tooltip", "ShowIDs" }, reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Add spell, item, currency and mount IDs to tooltips."] },
+			{ kind = "check", label = L["Show IDs"], path = { "Tooltip", "ShowIDs" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Add spell, item, currency and mount IDs to tooltips."] },
 			{ kind = "check", label = L["Show Item Count"], path = { "Tooltip", "ShowItemCount" }, reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show how many of an item you hold in the bags and the bank."] },
 			{ kind = "check", label = L["Quest Starting Items"], path = { "Tooltip", "QuestItemInfo" }, since = "1.1.2", reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["On a bag item that starts a quest, name the quest and say whether you have not started it, have it in your log or already finished it."] },
 			{ kind = "check", label = L["Gathering Skill on Nodes"], path = { "Tooltip", "GatherSkill" }, since = "1.1.4", reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["On a herb or ore node, show the skill it needs, such as Requires Mining (175), colored by your chance to skill up there: orange, yellow, green or grey. English node names only."] },
@@ -1543,7 +1582,7 @@ GUI.schema = {
 				{ text = L["Choose Myself"], value = "OFF" },
 			}, tooltip = L["When a quest offers a choice of rewards, take the one that sells for the most, mark it with a coin and let you pick, or leave the choice to you. Rewards with no sell value are always left to you."] },
 			{ kind = "check", label = L["Prefer Upgrades"], path = { "AutoQuest", "PreferUpgrades" }, since = "1.1.2", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Pick a reward that is an upgrade over what you wear, marked with a green arrow, before the best seller. Uses Pawn when it is loaded. Without Pawn a piece only counts when it is the same armor or weapon kind you wear in that slot and has a higher item level, or fills an empty slot."] },
-			{ kind = "check", label = L["Skip Gossip"], path = { "AutoQuest", "SkipGossip" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Click through an NPC with only a single gossip option. Never for flight masters, quest givers, locked options or inside a raid."] },
+			{ kind = "check", label = L["Skip Gossip"], path = { "AutoQuest", "SkipGossip" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Click through an NPC with only a single gossip option. Never for flight masters, quest givers, locked options or in dungeons and raids."] },
 			{ kind = "check", label = L["Ignore Trivial Quests"], path = { "AutoQuest", "IgnoreTrivial" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Do not pick up low-level grey quests. Grey quests you already have are still handed in."] },
 			{ kind = "check", label = L["Repeatable Quests"], path = { "AutoQuest", "Repeatable" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Also accept and hand in daily and repeatable quests. Off by default, since these usually take your materials each time."] },
 			{ kind = "check", label = L["Skip Quests That Cost Gold"], path = { "AutoQuest", "SkipGoldCost" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Leave a quest for you to hand in when it asks for gold."] },
@@ -1560,6 +1599,55 @@ GUI.schema = {
 	},
 
 	{
+		name = "CombatText",
+		icon = "Interface/ICONS/Ability_Warrior_Rampage",
+		title = L["Combat Text"],
+		controls = {
+			{ kind = "header", label = L["General"] },
+			{ kind = "check", label = L["Enable Combat Text"], path = { "CombatText", "Enable" }, since = "1.1.18", apply = ApplyCombatText, tooltip = L["Show damage and heals as scrolling text. This replaces the game's own floating combat text, and turning it off puts your old setting back. Turn it off before you remove KkthnxUI to get the game's text back."] },
+			{ kind = "slider", label = L["Font Size"], path = { "CombatText", "FontSize" }, min = 12, max = 32, step = 1, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" } },
+			{ kind = "slider", label = L["Crit Size"], path = { "CombatText", "CritScale" }, min = 1.0, max = 2.5, step = 0.1, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["How much larger a critical hit is drawn."] },
+			{ kind = "check", label = L["Show Spell Icons"], path = { "CombatText", "Icons" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show spell icons beside your outgoing hits and Ready alerts. A hit shows the icon of the last spell you cast, so a tick within a second of the cast can carry it too. Melee swings show none."] },
+			{ kind = "check", label = L["Color by School"], path = { "CombatText", "SchoolColors" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Color your outgoing hits by spell school. Some schools may show the wrong color on this client."] },
+			{ kind = "check", label = L["Short Numbers"], path = { "CombatText", "ShortNumbers" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show big numbers shortened, 12.3K in place of 12,345."] },
+			{ kind = "check", label = L["Gold Crits"], path = { "CombatText", "CritHighlight" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Draw critical hits in gold."] },
+			{ kind = "button", label = L["Test Combat Text"], since = "1.1.18", dependsOn = { "CombatText", "Enable" }, tooltip = L["Show a few sample lines in each area."], onClick = function()
+				local m = K:GetModule("CombatText", true)
+				if m and m.Test then
+					m:Test()
+				end
+			end },
+
+			{ kind = "header", label = L["Areas"] },
+			{ kind = "dropdown", label = L["Incoming Style"], path = { "CombatText", "IncomingStyle" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, options = STYLES, tooltip = L["Arc curves the text up and out, Straight rises in a line, Static stacks the lines in place."] },
+			{ kind = "dropdown", label = L["Outgoing Style"], path = { "CombatText", "OutgoingStyle" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, options = STYLES, tooltip = L["Arc curves the text up and out, Straight rises in a line, Static stacks the lines in place."] },
+			{ kind = "dropdown", label = L["Alert Style"], path = { "CombatText", "AlertStyle" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, options = STYLES, tooltip = L["Arc curves the text up and out, Straight rises in a line, Static stacks the lines in place."] },
+			{ kind = "description", label = L["Move each area from Move UI."] },
+
+			{ kind = "header", label = L["Incoming"] },
+			{ kind = "check", label = L["Incoming Damage"], path = { "CombatText", "IncomingDamage" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show the damage you take."] },
+			{ kind = "check", label = L["Incoming Heals"], path = { "CombatText", "IncomingHeals" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show the healing you receive."] },
+			{ kind = "check", label = L["Misses and Dodges"], path = { "CombatText", "IncomingAvoids" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show a word when an attack on you misses or is dodged, parried, blocked, resisted, absorbed, evaded, deflected or reflected, and when you are immune to it."] },
+
+			{ kind = "header", label = L["Outgoing"] },
+			{ kind = "check", label = L["Show Outgoing"], path = { "CombatText", "Outgoing" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show the damage and healing you deal to your target."] },
+			{ kind = "check", label = L["Show in Groups"], path = { "CombatText", "OutgoingInGroup" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["The game does not say whose hit it was, so your pet's hits on your target show as yours. In a group, your groupmates' hits on your target show too."] },
+
+			{ kind = "header", label = L["Alerts"] },
+			{ kind = "check", label = L["Combat Start and End"], path = { "CombatText", "CombatState" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show +Combat and -Combat when a fight starts and ends. The Combat Alert under Quality of Life takes precedence when it is on."] },
+			{ kind = "check", label = L["Low Health"], path = { "CombatText", "LowHealth" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show a warning when your health drops below the chosen percentage. It shows once, then again after you recover."] },
+			{ kind = "slider", label = L["Warn Below"], path = { "CombatText", "LowHealthPercent" }, min = 10, max = 60, step = 5, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "LowHealth" }, tooltip = L["Health percentage that starts the warning."] },
+			{ kind = "check", label = L["Cooldown Ready"], path = { "CombatText", "CooldownAlerts" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show a line when a spell on the list below is ready to use again."] },
+			{ kind = "list", entry = "spell", name = "List_CombatTextCooldowns", label = L["Spells to Watch"], path = { "CombatText", "CooldownList" }, since = "1.1.18", dependsOn = { "CombatText", "CooldownAlerts" }, tooltip = L["Spells that show a line when their cooldown ends."], help = L["Type a spell ID."], apply = function()
+				local m = K:GetModule("CombatText", true)
+				if m and m.RefreshCooldownList then
+					m:RefreshCooldownList()
+				end
+			end },
+		},
+	},
+
+	{
 		name = "QoL",
 		icon = "Interface/ICONS/INV_Misc_Gear_01",
 		title = L["Quality of Life"],
@@ -1567,7 +1655,7 @@ GUI.schema = {
 			{ kind = "header", label = L["Alerts"], tab = L["Alerts"] },
 			{ kind = "check", label = L["Combat Alert"], path = { "QoL", "CombatAlert" }, apply = ToggleQoL("CombatAlert"), tooltip = L["Show +Combat and -Combat in the middle of the screen when combat starts and ends."] },
 			{ kind = "check", label = L["Low Durability Warning"], path = { "QoL", "LowDurability" }, apply = ToggleQoL("LowDurability"), tooltip = L["Pulse a warning while your most worn piece of gear is below the chosen percentage."] },
-			{ kind = "slider", label = L["Warn Below"], path = { "QoL", "DurabilityThreshold" }, min = 5, max = 75, step = 5, dependsOn = { "QoL", "LowDurability" }, tooltip = L["Durability percentage that starts the warning."] },
+			{ kind = "slider", label = L["Warn Below"], path = { "QoL", "DurabilityThreshold" }, min = 5, max = 75, step = 5, apply = RefreshDurability, dependsOn = { "QoL", "LowDurability" }, tooltip = L["Durability percentage that starts the warning."] },
 			{ kind = "check", label = L["Breath Warning"], path = { "QoL", "BreathWarning" }, reload = true, since = "1.1.6", tooltip = L["Count down in the middle of the screen, with a warning sound, when you are about to drown or your fatigue in deep water is about to run out."] },
 			{ kind = "slider", label = L["Warn with Seconds Left"], path = { "QoL", "BreathWarningSeconds" }, min = 5, max = 60, step = 5, since = "1.1.6", dependsOn = { "QoL", "BreathWarning" }, tooltip = L["How many seconds of breath or fatigue are left when the warning starts."] },
 			{ kind = "check", label = L["Server Restart Warning"], path = { "QoL", "ShutdownWarning" }, apply = ToggleQoL("ShutdownWarning"), since = "1.1.11", tooltip = L["Show the time left in the middle of the screen when the server announces a restart or shutdown. The last minute counts down with a warning sound. Reads the server's own [SERVER] chat lines, so it only works on realms that send them."] },
@@ -1691,6 +1779,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Social Class Colors"], path = { "Skins", "SocialColors" }, reload = true, tooltip = L["Class colored names, and levels colored by difficulty, in the Friends and Who panels."] },
 			{ kind = "check", label = L["Skin Game Menu"], path = { "Skins", "GameMenu" }, reload = true, tooltip = L["Restyle the pause menu and add a KkthnxUI button that opens these options."] },
 			{ kind = "check", label = L["Skin Damage Meter"], path = { "Skins", "DamageMeter" }, since = "1.1.2", reload = true, tooltip = L["Restyle the game's own damage meter to match the UI. Size, bar style and opacity still come from Edit Mode."] },
+			{ kind = "check", label = L["Skin Profession Bars"], path = { "Skins", "Professions" }, since = "1.1.18", reload = true, tooltip = L["Draw the skill bars in the professions window with the UI's bar texture, in a color for each profession."] },
 			{ kind = "check", label = L["Skin Objective Tracker"], path = { "Skins", "ObjectiveTracker" }, reload = true, tooltip = L["Strip the quest tracker to text with our font and collapse arrows, border its quest item buttons, and recolor its bars."] },
 			{ kind = "check", label = L["Class Colored Bars"], path = { "Skins", "ObjectiveTrackerClassColor" }, reload = true, tooltip = L["Tint quest progress and timer bars with your class color instead of the accent color."], dependsOn = { "Skins", "ObjectiveTracker" } },
 

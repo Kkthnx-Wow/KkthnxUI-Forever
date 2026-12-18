@@ -20,7 +20,12 @@
 		Loot, money, currency and experience lines can be shortened, for example
 		"Loot: [Linen Cloth] x2" in place of the full sentence. The patterns are
 		built from the game's own text, so they follow the client language, and a
-		line that does not match is left as it was.
+		line that does not match is left as it was. Reputation, skill, quest,
+		AFK and DND, friend and exploration lines are shortened the same way.
+
+		Money in loot and reward lines can be drawn with coin icons, whether or
+		not the line is shortened. A burst of "You have learned" lines from a
+		trainer can be printed as one line.
 
 		Channel colours are remembered by channel name. The game keeps colours by
 		channel number, and numbers move between sessions, so the colour you gave
@@ -39,10 +44,13 @@ local type = type
 local format = string.format
 local gsub = string.gsub
 local match = string.match
+local strlower = string.lower
 local strupper = string.upper
+local tconcat = table.concat
 local tremove = table.remove
 local tonumber = tonumber
 local CreateFrame = CreateFrame
+local C_Timer = C_Timer
 local hooksecurefunc = hooksecurefunc
 local UnitGUID = UnitGUID
 local UnitLevel = UnitLevel
@@ -176,13 +184,40 @@ end
 -- ---------------------------------------------------------------------------
 
 -- A string with numbered arguments gives no pattern, and its lines stay long.
+-- The reputation bonus lines print the bonus as %.1f, which FormatToPattern
+-- does not know, so it is read as text here.
 local function Compile(global)
-	return K.FormatToPattern(_G[global])
+	local text = _G[global]
+	if type(text) == "string" then
+		text = gsub(text, "%%%.%d+f", "%%s")
+	end
+	return K.FormatToPattern(text)
 end
 
 -- Tried in order, the longer forms first, since "You receive loot: %s" would
--- also take a line meant for "You receive loot: %sx%d".
+-- also take a line meant for "You receive loot: %sx%d". The quest complete
+-- line is only "%s completed.", which reads almost anything, so it goes last.
+-- Templates without words are not translated.
 local RULES = {
+	{ "FACTION_STANDING_INCREASED_BONUS", "+%2$s %1$s (+%3$s)", true },
+	{ "FACTION_STANDING_INCREASED_ACH_BONUS", "+%2$s %1$s (+%3$s)", true },
+	{ "FACTION_STANDING_INCREASED", "+%2$s %1$s", true },
+	{ "FACTION_STANDING_DECREASED", "-%2$s %1$s", true },
+	{ "FACTION_STANDING_INCREASED_GENERIC", "+ %s", true },
+	{ "FACTION_STANDING_DECREASED_GENERIC", "- %s", true },
+	{ "SKILL_RANK_UP", "%s %s", true },
+	{ "ERR_SKILL_GAINED_S", "New skill: %s" },
+	{ "ERR_QUEST_ACCEPTED_S", "Quest: %s" },
+	{ "MARKED_AFK_MESSAGE", "AFK: %s" },
+	{ "MARKED_AFK", "AFK" },
+	{ "CLEARED_AFK", "No longer AFK" },
+	{ "MARKED_DND", "DND: %s" },
+	{ "CLEARED_DND", "No longer DND" },
+	-- The name stays a player link, so it can still be clicked to whisper.
+	{ "ERR_FRIEND_ONLINE_SS", "|Hplayer:%1$s|h[%2$s]|h online" },
+	{ "ERR_FRIEND_OFFLINE_S", "%s offline" },
+	{ "ERR_ZONE_EXPLORED_XP", "Discovered: %s (+%s XP)" },
+	{ "ERR_ZONE_EXPLORED", "Discovered: %s" },
 	{ "LOOT_ITEM_SELF_MULTIPLE", "Loot: %s x%s" },
 	{ "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "Loot: %s x%s" },
 	{ "LOOT_ITEM_CREATED_SELF_MULTIPLE", "Created: %s x%s" },
@@ -203,35 +238,163 @@ local RULES = {
 	{ "COMBATLOG_XPGAIN_FIRSTPERSON", "XP: +%2$s (%1$s)" },
 	{ "COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED_GROUP", "XP: +%s (+%s group)" },
 	{ "COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED", "XP: +%s" },
+	{ "ERR_QUEST_COMPLETE_S", "Completed: %s" },
 }
 
 local compiled
 
 -- Lua 5.1 format has no numbered arguments, so the reordered templates are
--- filled by hand.
+-- filled by hand. Filled by hand in every case, so a translation with more
+-- %s than the line has captures gets blanks instead of an error.
 local function Fill(template, ...)
-	if not template:find("%$") then
-		return format(template, ...)
-	end
 	local args = { ... }
-	return (gsub(template, "%%(%d)%$s", function(n)
-		return args[n + 0] or ""
+	if template:find("%$") then
+		return (gsub(template, "%%(%d)%$s", function(n)
+			return args[n + 0] or ""
+		end))
+	end
+	local i = 0
+	return (gsub(template, "%%s", function()
+		i = i + 1
+		return args[i] or ""
 	end))
 end
 
-local function Shorten(_, _, msg, ...)
-	if type(msg) ~= "string" or IsSecret(msg) then
-		return false
-	end
+local function ShortText(msg)
 	-- Captures go straight into locals, so a line that matches no rule, which
 	-- is most of them, makes no table. Five is the most any rule captures.
 	for _, rule in ipairs(compiled) do
 		local a, b, c, d, e = match(msg, rule[1])
 		if a then
-			return false, Fill(rule[2], a, b, c, d, e), ...
+			return Fill(rule[2], a, b, c, d, e)
 		end
 	end
-	return false
+	return nil
+end
+
+-- ---------------------------------------------------------------------------
+-- Coin icons
+-- ---------------------------------------------------------------------------
+
+-- Money in these lines is the game's "%d Gold" strings joined by commas or
+-- spaces. Each amount gets the coin picture after its number, and the commas
+-- between coins go, since the pictures already set them apart.
+local COINS = {
+	{ "GOLD_AMOUNT", "Coin_Gold.tga" },
+	{ "SILVER_AMOUNT", "Coin_Silver.tga" },
+	{ "COPPER_AMOUNT", "Coin_Copper.tga" },
+}
+
+-- The game's amount string for each coin picture, to turn it back into words.
+local COIN_WORDS = {
+	Gold = "GOLD_AMOUNT",
+	Silver = "SILVER_AMOUNT",
+	Copper = "COPPER_AMOUNT",
+}
+
+local coinPatterns
+
+local function BuildCoins()
+	coinPatterns = {}
+	for _, coin in ipairs(COINS) do
+		local text = _G[coin[1]]
+		-- A client without the string, or with one that has no number in it,
+		-- keeps that coin as text.
+		if type(text) == "string" and not IsSecret(text) and (text:find("%%d") or text:find("%%s")) then
+			local pattern = gsub(text, "%%[ds]", "\001")
+			pattern = gsub(pattern, "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+			pattern = gsub(pattern, "\001", "(%%d+)")
+			coinPatterns[#coinPatterns + 1] = { pattern, "%1|T" .. K.MediaFolder .. "Textures\\" .. coin[2] .. ":0|t" }
+		end
+	end
+end
+
+-- Blizzard's coin pictures, as the game's money formatters and other addons
+-- write them: |TInterface\MoneyFrame\UI-GoldIcon:14:14:2:0|t and the
+-- like. The path is matched in lower case with either slash, so any spelling,
+-- size or offset arguments and a .blp ending all count.
+local BLIZZARD_COINS = {
+	goldicon = "Gold",
+	silvericon = "Silver",
+	coppericon = "Copper",
+}
+
+local function SwapCoinMarkup(inner)
+	local path = strlower(match(inner, "^[^:]*"))
+	local kind = match(path, "moneyframe[\\/]ui%-(%a+)")
+	local coin = kind and BLIZZARD_COINS[kind]
+	if coin then
+		return "|T" .. K.CoinTextures[coin] .. ":0|t"
+	end
+end
+
+local function CoinMarkup(text)
+	if not text:find("|T", 1, true) then
+		return text
+	end
+	return (gsub(text, "|T([^|]-)|t", SwapCoinMarkup))
+end
+Module.CoinMarkup = CoinMarkup
+
+local function CoinText(text)
+	if not coinPatterns then
+		BuildCoins()
+	end
+	text = CoinMarkup(text)
+	local changed = false
+	for _, coin in ipairs(coinPatterns) do
+		local count
+		text, count = gsub(text, coin[1], coin[2])
+		changed = changed or count > 0
+	end
+	if changed then
+		text = gsub(text, "(Coin_%a+%.tga:0|t),%s*(%d)", "%1 %2")
+	end
+	return text
+end
+Module.CoinText = CoinText
+
+-- Copy Chat and /find drop every texture, so a coin line would read as bare
+-- numbers. Each "5<gold picture>" goes back to the game's "5 Gold".
+local function CoinWords(count, kind)
+	local text = _G[COIN_WORDS[kind]]
+	if type(text) ~= "string" or IsSecret(text) then
+		return nil
+	end
+	return (gsub(text, "%%[ds]", count, 1))
+end
+
+function Module.RestoreCoins(text)
+	if not text:find("Coin_", 1, true) then
+		return text
+	end
+	return (gsub(text, "(%d+)|T[^|]-Coin_(%a+)%.tga:0|t", CoinWords))
+end
+
+-- ---------------------------------------------------------------------------
+-- The rewrite filter
+-- ---------------------------------------------------------------------------
+
+-- Short lines and coin icons are one filter, so the order is fixed: the line
+-- is shortened first and the money in the result gets its icons. Two filters
+-- would each see the other's output. On loot lines the link filters
+-- (LinkInfo.lua) have already run, so the link can carry an icon in front and
+-- an item level inside its brackets. That only works because K.FormatToPattern
+-- turns each %s into a loose (.-): a tighter capture would stop loot lines
+-- shortening.
+local function Rewrite(_, _, msg, ...)
+	if type(msg) ~= "string" or IsSecret(msg) then
+		return false
+	end
+	local db = C.Chat
+	local text = db.ShortLines and compiled and ShortText(msg) or msg
+	if db.CoinIcons then
+		text = CoinText(text)
+	end
+	if text == msg then
+		return false
+	end
+	return false, text, ...
 end
 
 local SHORT_EVENTS = {
@@ -239,19 +402,128 @@ local SHORT_EVENTS = {
 	"CHAT_MSG_CURRENCY",
 	"CHAT_MSG_MONEY",
 	"CHAT_MSG_COMBAT_XP_GAIN",
+	"CHAT_MSG_COMBAT_FACTION_CHANGE",
+	"CHAT_MSG_SKILL",
 	"CHAT_MSG_SYSTEM",
 }
 
-local function SetupShortLines()
-	compiled = {}
-	for _, rule in ipairs(RULES) do
-		local pattern = Compile(rule[1])
-		if pattern then
-			compiled[#compiled + 1] = { pattern, L[rule[2]] }
+-- Money turns up in looted coins and splits, and in quest rewards.
+local COIN_EVENTS = {
+	"CHAT_MSG_MONEY",
+	"CHAT_MSG_SYSTEM",
+}
+
+local function SetupRewrite(shortLines, coinIcons)
+	if shortLines then
+		compiled = {}
+		for _, rule in ipairs(RULES) do
+			local pattern = Compile(rule[1])
+			if pattern then
+				compiled[#compiled + 1] = { pattern, rule[3] and rule[2] or L[rule[2]] }
+			end
 		end
 	end
-	for _, event in ipairs(SHORT_EVENTS) do
-		_G.ChatFrameUtil.AddMessageEventFilter(event, Shorten)
+	if not (shortLines or coinIcons) then
+		return
+	end
+	for _, event in ipairs(shortLines and SHORT_EVENTS or COIN_EVENTS) do
+		_G.ChatFrameUtil.AddMessageEventFilter(event, Rewrite)
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Learned spells
+-- ---------------------------------------------------------------------------
+
+-- A trainer visit prints a line per spell. Those lines are held back and,
+-- once none has come for half a second, printed as one: "Learned: [a], [b]".
+-- Every chat window that shows system lines runs the filter for the same line,
+-- so each window keeps its own list and gets its own combined line.
+local LEARN_DELAY = 0.5
+
+local LEARN_RULES = {
+	{ "ERR_LEARN_SPELL_S", "learned" },
+	{ "ERR_LEARN_ABILITY_S", "learned" },
+	{ "ERR_LEARN_PASSIVE_S", "learned" },
+	{ "ERR_LEARN_RECIPE_S", "learned" },
+	{ "ERR_SPELL_UNLEARNED_S", "unlearned" },
+}
+
+local learnPatterns
+-- Windows in the order they first got a line, each with its lists by kind.
+local learnFrames, learnLists = {}, {}
+local learnBurst = 0
+
+local function PrintLearned()
+	local info = _G.ChatTypeInfo and _G.ChatTypeInfo.SYSTEM
+	local r, g, b = info and info.r or 1, info and info.g or 1, info and info.b or 0
+	for _, frame in ipairs(learnFrames) do
+		local lists = learnLists[frame]
+		if lists.learned then
+			frame:AddMessage(format(L["Learned: %s"], tconcat(lists.learned, ", ")), r, g, b)
+		end
+		if lists.unlearned then
+			frame:AddMessage(format(L["Unlearned: %s"], tconcat(lists.unlearned, ", ")), r, g, b)
+		end
+	end
+	wipe(learnFrames)
+	wipe(learnLists)
+end
+
+local function Hold(frame, kind, name)
+	local lists = learnLists[frame]
+	if not lists then
+		lists = {}
+		learnLists[frame] = lists
+		learnFrames[#learnFrames + 1] = frame
+	end
+	local list = lists[kind]
+	if not list then
+		list = {}
+		lists[kind] = list
+	end
+	-- A spell the window already holds is not listed twice.
+	for _, held in ipairs(list) do
+		if held == name then
+			return
+		end
+	end
+	list[#list + 1] = name
+end
+
+local function GroupLearned(frame, _, msg)
+	if not C.Chat.GroupLearned or type(msg) ~= "string" or IsSecret(msg) then
+		return false
+	end
+	for _, rule in ipairs(learnPatterns) do
+		local name = match(msg, rule[1])
+		if name then
+			Hold(frame or _G.DEFAULT_CHAT_FRAME, rule[2], name)
+			-- Each line starts the wait again, and only the timer of the last
+			-- line in the burst prints.
+			learnBurst = learnBurst + 1
+			local burst = learnBurst
+			C_Timer.After(LEARN_DELAY, function()
+				if burst == learnBurst then
+					PrintLearned()
+				end
+			end)
+			return true
+		end
+	end
+	return false
+end
+
+local function SetupGroupLearned()
+	learnPatterns = {}
+	for _, rule in ipairs(LEARN_RULES) do
+		local pattern = K.FormatToPattern(_G[rule[1]])
+		if pattern then
+			learnPatterns[#learnPatterns + 1] = { pattern, rule[2] }
+		end
+	end
+	if #learnPatterns > 0 then
+		_G.ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_SYSTEM", GroupLearned)
 	end
 end
 
@@ -369,7 +641,7 @@ local MAX_KNOWN = 2000
 local levels, knownCount = {}, 0
 
 local function Remember(guid, level)
-	if not guid or IsSecret(guid) or type(level) ~= "number" or IsSecret(level) or level <= 0 then
+	if IsSecret(guid) or not guid or type(level) ~= "number" or IsSecret(level) or level <= 0 then
 		return
 	end
 	if levels[guid] == nil then
@@ -508,7 +780,7 @@ local function Decorate(data, display)
 		return nil
 	end
 	local ok, guid = pcall(C_ChatInfo.GetChatLineSenderGUID, lineID)
-	if not ok or not guid or IsSecret(guid) then
+	if not ok or IsSecret(guid) or not guid then
 		return nil
 	end
 	local inner = match(display, "^%[(.*)%]$")
@@ -574,8 +846,9 @@ function Module:SetupExtras()
 	else
 		ForgetSentLines()
 	end
-	if C.Chat.ShortLines then
-		SetupShortLines()
+	SetupRewrite(C.Chat.ShortLines, C.Chat.CoinIcons)
+	if C.Chat.GroupLearned then
+		SetupGroupLearned()
 	end
 	if C.Chat.ChannelColorMemory then
 		SetupChannelColors()

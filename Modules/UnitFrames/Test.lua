@@ -593,15 +593,6 @@ local function UnforceHeader(header, visibility)
 	RegisterStateDriver(header, "visibility", visibility)
 end
 
--- The real visibility drivers, rebuilt so the headers go back to normal on exit.
-local function PartyVisibility()
-	local visibility = "[group:party,nogroup:raid] show; hide"
-	if C.Unitframe.Party.ShowSolo then
-		visibility = "[nogroup] show; " .. visibility
-	end
-	return visibility
-end
-
 -- The group headers the preview forces on: the party and its pets and targets,
 -- the raid, or the big raid set (the raid when that set is off).
 local function PreviewedHeaders(self)
@@ -658,7 +649,9 @@ function Module:ExitConfigMode()
 		end
 	end
 	for _, header in ipairs(PreviewedHeaders(self)) do
-		UnforceHeader(header, header.__visibility or PartyVisibility())
+		-- Each header keeps the driver it was spawned with, so it goes back to
+		-- the same show rule.
+		UnforceHeader(header, header.__visibility)
 	end
 	if self.UpdateRaidGroupLabels then
 		self:UpdateRaidGroupLabels()

@@ -30,7 +30,7 @@ local Enum = Enum
 local ItemLocation = ItemLocation
 local GetMoney = GetMoney
 local InCombatLockdown = InCombatLockdown
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local CoinString = K.CoinString
 local format = string.format
 local CreateFrame = CreateFrame
 local ipairs = ipairs
@@ -102,7 +102,7 @@ local function PrintReport()
 				parts[#parts + 1] = format("|cff%02x%02x%02x%d %s|r", (r or 1) * 255, (g or 1) * 255, (b or 1) * 255, n, name)
 			end
 		end
-		K.Print(L["Sold %d items for %s (%s)."], report.items, GetCoinTextureString(gained), tconcat(parts, ", "))
+		K.Print(L["Sold %d items for %s (%s)."], report.items, CoinString(gained), tconcat(parts, ", "))
 	end
 	if report.held > 0 then
 		K.Print(L["Safe selling kept %d more junk items, open the merchant again to sell them."], report.held)
@@ -119,10 +119,18 @@ local function Finish(done)
 	end)
 end
 
+-- A spell waiting for an item target would take the next item instead of the
+-- merchant. The test lives with the bags (Bags/Core.lua), which load first.
+local function SpellWantsItem()
+	local bags = K:GetModule("Bags", true)
+	return bags and bags.SpellWantsItem and bags.SpellWantsItem() or false
+end
+
 local function SellNext(done)
 	local entry = tremove(sellQueue, 1)
-	-- Stop if the merchant closes or combat starts, the rest stay in the bags.
-	if not entry or not merchantOpen or InCombatLockdown() then
+	-- Stop if the merchant closes, combat starts or a spell waits for an item
+	-- target, the rest stay in the bags.
+	if not entry or not merchantOpen or InCombatLockdown() or SpellWantsItem() then
 		wipe(sellQueue)
 		Finish(done)
 		return
@@ -135,7 +143,7 @@ local function SellNext(done)
 	end
 	-- Re-read the slot, the bag may have changed since the queue was built.
 	local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
-	if info and info.itemID and not IsSecret(info.itemID) and info.itemID == entry.itemID and not info.hasNoValue and not info.isLocked then
+	if info and not IsSecret(info.itemID) and info.itemID and info.itemID == entry.itemID and not info.hasNoValue and not info.isLocked then
 		C_Container.UseContainerItem(entry.bag, entry.slot)
 		soldThisVisit = soldThisVisit + 1
 		Count(entry.quality, info.stackCount or 1, entry.itemID)
@@ -158,7 +166,7 @@ local function IsOutgrownGear(bag, slot, info)
 		return false
 	end
 	local quality = info.quality
-	if not quality or IsSecret(quality) or quality < COMMON or quality > RARE then
+	if IsSecret(quality) or not quality or quality < COMMON or quality > RARE then
 		return false
 	end
 	local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(info.itemID)
@@ -179,7 +187,7 @@ local function IsOutgrownGear(bag, slot, info)
 		return false
 	end
 	local level = C_Item.GetCurrentItemLevel(ItemLocation:CreateFromBagAndSlot(bag, slot))
-	if not level or IsSecret(level) then
+	if IsSecret(level) or not level then
 		return false
 	end
 	local ratio = (C.Automation.SellOldGearPercent or 50) / 100
@@ -189,23 +197,13 @@ local function IsOutgrownGear(bag, slot, info)
 			return false
 		end
 		local wornLevel = C_Item.GetCurrentItemLevel(worn)
-		if not wornLevel or IsSecret(wornLevel) or level >= wornLevel * ratio then
+		if IsSecret(wornLevel) or not wornLevel or level >= wornLevel * ratio then
 			return false
 		end
 	end
 	return true
 end
 
--- The one junk seller, used by the auto sell, the bags' Sell button and the key
--- binding. Grey items go through Blizzard's bulk sell, which takes every one of
--- them, including a piece whose look the character has not collected, so it is
--- only used when there is no such piece and safe selling is off. Otherwise the
--- greys are sold one by one and those are skipped. A grey the player flagged as
--- junk is sold either way, that is their call. With includeFlagged, flagged
--- items of any quality are sold too. Everything sold one by one shares a single
--- queue and timer, so two callers can never double the sell rate. done runs
--- once the selling has settled. oneByOne skips the bulk sell, for a call no
--- click or key press started.
 -- A bag the player set to "Exclude from Sell All Junk" in the game's own bag
 -- menu (the backpack has its own switch) is never sold from.
 local function SellExcluded(bag)
@@ -218,6 +216,48 @@ local function SellExcluded(bag)
 		and api.GetBagSlotFlag(bag, flags.ExcludeJunkSell) and true or false
 end
 
+-- What the seller would do with one bag slot: "grey" for a grey it sells,
+-- "kept" for a grey it keeps for its uncollected look, "other" for a flagged
+-- item (with includeFlagged) or outgrown gear, nil for anything it leaves. The
+-- caller has already checked that the bag is not excluded.
+local function Classify(bag, slot, info, includeFlagged)
+	local itemID = info and info.itemID
+	if not (info and info.hyperlink and not info.hasNoValue and not IsSecret(itemID) and itemID) then
+		return nil
+	end
+	local flagged = C.Bags and C.Bags.JunkList and C.Bags.JunkList[itemID]
+	local quality = not IsSecret(info.quality) and info.quality or nil
+	if quality == POOR then
+		if not flagged and K.IsUncollectedAppearance(info.hyperlink) then
+			return "kept", quality
+		end
+		return "grey", quality
+	elseif (flagged and includeFlagged) or IsOutgrownGear(bag, slot, info) then
+		return "other", quality
+	end
+	return nil
+end
+
+-- Whether a click on Sell would sell this slot, so the bags' Sell button can
+-- show the value of exactly what the click sells.
+function K.IsJunkForSale(bag, slot, info, includeFlagged)
+	if SellExcluded(bag) then
+		return false
+	end
+	local kind = Classify(bag, slot, info, includeFlagged)
+	return kind == "grey" or kind == "other"
+end
+
+-- The one junk seller, used by the auto sell, the bags' Sell button and the key
+-- binding. Grey items go through Blizzard's bulk sell, which takes every one of
+-- them, including a piece whose look the character has not collected, so it is
+-- only used when there is no such piece and safe selling is off. Otherwise the
+-- greys are sold one by one and those are skipped. A grey the player flagged as
+-- junk is sold either way, that is their call. With includeFlagged, flagged
+-- items of any quality are sold too. Everything sold one by one shares a single
+-- queue and timer, so two callers can never double the sell rate. done runs
+-- once the selling has settled. oneByOne skips the bulk sell, for a call no
+-- click or key press started.
 function K.SellJunkItems(includeFlagged, done, oneByOne)
 	local safe = C.Automation.SellSafe
 	local greys, others, keptSome = {}, {}, false
@@ -225,19 +265,15 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 		local slots = SellExcluded(bag) and 0 or C_Container.GetContainerNumSlots(bag) or 0
 		for slot = 1, slots do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
-			local itemID = info and info.itemID
-			if info and info.hyperlink and not info.hasNoValue and itemID and not IsSecret(itemID) then
-				local flagged = C.Bags and C.Bags.JunkList and C.Bags.JunkList[itemID]
-				local quality = not IsSecret(info.quality) and info.quality or nil
-				local entry = { bag = bag, slot = slot, itemID = itemID, quality = quality }
-				if quality == POOR then
-					if not flagged and K.IsUncollectedAppearance(info.hyperlink) then
-						keptSome = true
-					else
-						entry.stack = info.stackCount or 1
-						greys[#greys + 1] = entry
-					end
-				elseif (flagged and includeFlagged) or IsOutgrownGear(bag, slot, info) then
+			local kind, quality = Classify(bag, slot, info, includeFlagged)
+			if kind == "kept" then
+				keptSome = true
+			elseif kind then
+				local entry = { bag = bag, slot = slot, itemID = info.itemID, quality = quality }
+				if kind == "grey" then
+					entry.stack = info.stackCount or 1
+					greys[#greys + 1] = entry
+				else
 					others[#others + 1] = entry
 				end
 			end
@@ -256,7 +292,7 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 		end
 	-- While a run is going its own bulk sale already took the greys, so a second
 	-- call would sell nothing and only count them twice.
-	elseif #greys > 0 and not selling and merchantOpen and not InCombatLockdown() and C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
+	elseif #greys > 0 and not selling and merchantOpen and not InCombatLockdown() and not SpellWantsItem() and C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
 		C_MerchantFrame.SellAllJunkItems()
 		for _, entry in ipairs(greys) do
 			Count(POOR, entry.stack, entry.itemID)
@@ -274,7 +310,7 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 		end
 		return
 	end
-	if #queue == 0 or not merchantOpen or InCombatLockdown() then
+	if #queue == 0 or not merchantOpen or InCombatLockdown() or SpellWantsItem() then
 		Finish(done)
 		return
 	end

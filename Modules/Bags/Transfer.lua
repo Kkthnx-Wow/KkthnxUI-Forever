@@ -50,9 +50,10 @@ Module.Windows = Windows
 -- ---------------------------------------------------------------------------
 
 -- Whether one item may go to that window. item: { isBound, isLocked, hasNoValue,
--- price, isQuest, refundable }. Bound items cannot be traded or mailed, quest
--- items and refundable purchases are never sold from here, and only items with
--- a sell price go to a merchant.
+-- price, isQuest, refundable, inSet, favourite }. Bound items cannot be traded
+-- or mailed. Quest items, refundable purchases, equipment set pieces and
+-- favourites are never sold from here, and only items with a sell price go to
+-- a merchant.
 function Transfer.Eligible(where, item)
 	if not item or item.isLocked then
 		return false
@@ -60,7 +61,7 @@ function Transfer.Eligible(where, item)
 	if where == "trade" or where == "mail" then
 		return not item.isBound and not item.isQuest
 	elseif where == "vendor" then
-		return not item.hasNoValue and not item.isQuest and not item.refundable and (item.price or 0) > 0
+		return not item.hasNoValue and not item.isQuest and not item.refundable and not item.inSet and not item.favourite and (item.price or 0) > 0
 	elseif where == "bank" then
 		return true
 	end
@@ -146,12 +147,8 @@ local function ClientSays(kind, frameName)
 	return answer
 end
 
--- A spell waiting for an item target (Disenchant, a sharpening stone, a poison).
--- UseContainerItem would hand it the item instead of moving it.
-local function Targeting()
-	local targeting = (SpellIsTargeting and SpellIsTargeting()) or (SpellCanTargetItem and SpellCanTargetItem()) or (SpellCanTargetItemID and SpellCanTargetItemID())
-	return targeting and true or false
-end
+-- A spell waiting for an item target would take the item instead (Core.lua).
+local Targeting = Module.SpellWantsItem
 Transfer.Targeting = Targeting
 
 -- Whether the client agrees that window is really open. The event-tracked
@@ -244,22 +241,27 @@ function Module:GetSendMatches(where)
 				local info = C_Container.GetContainerItemInfo(bag, slot)
 				local link = info and info.hyperlink
 				local hit = known and known[bag * 1000 + slot]
-				if hit == nil and link and not IsSecret(link) then
-					hit = Search.SlotMatches(query, bag, slot, info)
+				if hit == nil and not IsSecret(link) and link then
+					hit = Search.Match(query, Search.CachedFacts(f.factsCache, bag, slot, info))
 				end
-				if link and not IsSecret(link) and hit then
+				if not IsSecret(link) and link and hit then
 					local quest = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
-					local price = 0
+					local price, inSet, favourite = 0, false, false
 					if where == "vendor" then
 						price = (select(11, C_Item.GetItemInfo(link)) or 0) * (info.stackCount or 1)
+						inSet = C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) and true or false
+						local itemID = info.itemID
+						favourite = not IsSecret(itemID) and itemID and C.Bags.Favorites and C.Bags.Favorites[itemID] and true or false
 					end
 					local item = {
-						isBound = info.isBound and not IsSecret(info.isBound),
+						isBound = not IsSecret(info.isBound) and info.isBound,
 						isLocked = info.isLocked,
 						hasNoValue = info.hasNoValue,
 						price = price,
 						isQuest = type(quest) == "table" and (quest.isQuestItem or quest.questID) and true or false,
 						refundable = where == "vendor" and Refundable(bag, slot),
+						inSet = inSet,
+						favourite = favourite,
 					}
 					if Transfer.Eligible(where, item) then
 						out[#out + 1] = { bag = bag, slot = slot, link = link, value = price }
@@ -427,7 +429,7 @@ function Module:UpdateSendButton()
 		for _, item in ipairs(list) do
 			value = value + (item.value or 0)
 		end
-		button.Text:SetText(format(L["Click again to sell %d (%s)"], #list, C_CurrencyInfo.GetCoinTextureString(value)))
+		button.Text:SetText(format(L["Click again to sell %d (%s)"], #list, K.CoinString(value)))
 	else
 		button.Text:SetText(format(LABELS[where], #list))
 	end
@@ -440,10 +442,12 @@ function Module:UpdateSendButton()
 end
 
 -- Coalesce a burst of window and bag events into one update next frame.
+local function SendUpdate()
+	Module:UpdateSendButton()
+end
+
 function Module:QueueSendUpdate()
-	K.Coalesce("Bags.SendUpdate", 0, function()
-		Module:UpdateSendButton()
-	end)
+	K.Coalesce("Bags.SendUpdate", 0, SendUpdate)
 end
 
 function Module:SetupTransfer()

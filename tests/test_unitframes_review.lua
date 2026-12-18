@@ -1,0 +1,203 @@
+-- Review fixes in the unit frames: the name colour tag with a secret player
+-- flag, the aura watch walk on a unit whose auras cannot be read, group members
+-- left to the game's range event instead of the poll, and the power tick not
+-- listening to power updates while its spark is off.
+local K, C = sandbox:loadCore()
+sandbox:setupConfig({})
+local env = sandbox.env
+
+local SECRET = setmetatable({}, { __tostring = function()
+	return "<secret>"
+end })
+env.issecretvalue = function(v)
+	return v == SECRET
+end
+K.IsSecret = env.issecretvalue
+
+-- A stand-in oUF with what the files below touch while loading.
+local elements = {}
+K.oUF = {
+	Tags = { Methods = {}, Events = {} },
+	colors = { class = {}, reaction = {} },
+	AddElement = function(_, name, path)
+		elements[name] = path
+	end,
+}
+
+-- Unit API the tag and the range check read, set before loading since the
+-- files keep their own locals.
+local unitIsPlayer, unitClassCalls = false, 0
+env.UnitIsConnected = function()
+	return true
+end
+env.UnitIsPlayer = function()
+	return unitIsPlayer
+end
+env.UnitInPartyIsAI = function()
+	return false
+end
+env.UnitClass = function()
+	unitClassCalls = unitClassCalls + 1
+	return "Warrior", "WARRIOR"
+end
+
+local inRangeCalls = 0
+env.UnitExists = function()
+	return true
+end
+env.UnitIsUnit = function()
+	return false
+end
+env.UnitPlayerOrPetInParty = function()
+	return true
+end
+env.UnitPlayerOrPetInRaid = function()
+	return false
+end
+env.UnitInRange = function()
+	inRangeCalls = inRangeCalls + 1
+	return true, true
+end
+env.UnitCanAttack = function()
+	return false
+end
+env.UnitCanAssist = function()
+	return false
+end
+env.C_Spell = {
+	IsSpellInRange = function()
+		return nil
+	end,
+	GetSpellName = function()
+		return nil
+	end,
+}
+env.C_SpellBook = {
+	IsSpellKnown = function()
+		return false
+	end,
+}
+local pollFn
+env.C_Timer.NewTicker = function(_, fn)
+	pollFn = fn
+	return { Cancel = function() end }
+end
+env.C_UnitAuras = {
+	GetAuraDataByIndex = function() end,
+}
+
+sandbox:load("Modules/UnitFrames/Core.lua")
+sandbox:load("Modules/UnitFrames/Tags.lua")
+sandbox:load("Modules/UnitFrames/Elements/AuraWatch.lua")
+sandbox:load("Modules/UnitFrames/Elements/Range.lua")
+sandbox:load("Modules/UnitFrames/Elements/PowerTick.lua")
+local Module = sandbox:module("UnitFrames")
+
+-- ---------------------------------------------------------------------------
+-- Name colour tag
+-- ---------------------------------------------------------------------------
+C.Unitframe.NameColor = true
+C.Unitframe.HealthColor = "Dark"
+local tag = K.oUF.Tags.Methods["kkui:namecolor"]
+unitIsPlayer = SECRET
+local result = tag("target")
+check(result == "", "a secret player flag gives no colour, got " .. tostring(result))
+check(unitClassCalls == 0, "a secret player flag is never branched on")
+
+-- ---------------------------------------------------------------------------
+-- Aura watch
+-- ---------------------------------------------------------------------------
+local auraWatch = elements.AuraWatch
+check(type(auraWatch) == "function", "the aura watch element is registered")
+
+local reads = {}
+local readable
+K.GetAuraData = function(_, index, filter)
+	reads[#reads + 1] = filter .. index
+	return readable(index)
+end
+
+local function WatchFrame()
+	local element = { corners = {}, watch = { [1] = {} }, filters = { "HELPFUL", "HARMFUL" }, entryFilter = {}, byName = {} }
+	return { unit = "raid1", AuraWatch = element }
+end
+
+-- The whole unit refuses reads: one try per filter, not forty.
+readable = function()
+	return nil, true
+end
+auraWatch(WatchFrame(), "UNIT_AURA", "raid1")
+check(#reads == 2, "an unreadable unit is tried once per filter, got " .. #reads)
+
+-- One aura that throws among readable ones does not end the walk.
+reads = {}
+readable = function(index)
+	if index == 2 then
+		return nil, true
+	elseif index <= 3 then
+		return { name = "x" }
+	end
+end
+auraWatch(WatchFrame(), "UNIT_AURA", "raid1")
+check(#reads == 8, "a single unreadable aura is stepped over, got " .. #reads)
+
+-- A run of failures past the first aura stops the walk.
+reads = {}
+readable = function(index)
+	if index == 1 then
+		return { name = "x" }
+	end
+	return nil, true
+end
+auraWatch(WatchFrame(), "UNIT_AURA", "raid1")
+check(#reads <= 8, "a run of unreadable auras ends the walk, got " .. #reads)
+
+-- ---------------------------------------------------------------------------
+-- Range
+-- ---------------------------------------------------------------------------
+C.Unitframe.RangeFade = true
+
+local function RangeFrame(unit)
+	local frame = sandbox.newFrame(sandbox, "Frame", nil, env.UIParent)
+	frame.unit = unit
+	Module.Build.Range(frame)
+	return frame
+end
+
+local member = RangeFrame("raid3")
+local target = RangeFrame("target")
+member.Range.Override(member)
+target.Range.Override(target)
+check(member.Range.__byEvent == true, "a group token with a checked answer is left to the range event")
+check(not target.Range.__byEvent, "the target frame is still polled")
+check(type(pollFn) == "function", "the poll ticker started")
+
+inRangeCalls = 0
+pollFn()
+check(inRangeCalls == 1, "the poll only asks for the target, got " .. inRangeCalls)
+
+-- The game's range event still reaches the group member through the override.
+inRangeCalls = 0
+member.Range.Override(member)
+check(inRangeCalls == 1, "the range event still updates a group member")
+
+-- ---------------------------------------------------------------------------
+-- Power tick
+-- ---------------------------------------------------------------------------
+C.Unitframe.Player.PowerTick = false
+C.Unitframe.Player.FiveSecondRule = true
+local player = sandbox.newFrame(sandbox, "Frame", nil, env.UIParent)
+player.Power = sandbox.newFrame(sandbox, "StatusBar", nil, player)
+Module.Build.PowerTick(player)
+local tick = player.Power.PowerTick
+check(tick ~= nil, "the rule spark builds the tick driver")
+if tick then
+	check(not tick.driver:IsEventRegistered("UNIT_POWER_UPDATE"), "power updates are not heard while the tick spark is off")
+	check(tick.driver:IsEventRegistered("UNIT_SPELLCAST_SUCCEEDED"), "casts are still heard for the five second rule")
+end
+
+C.Unitframe.Player.PowerTick = true
+local player2 = sandbox.newFrame(sandbox, "Frame", nil, env.UIParent)
+player2.Power = sandbox.newFrame(sandbox, "StatusBar", nil, player2)
+Module.Build.PowerTick(player2)
+check(player2.Power.PowerTick.driver:IsEventRegistered("UNIT_POWER_UPDATE"), "power updates are heard with the tick spark on")

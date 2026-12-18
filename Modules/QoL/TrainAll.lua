@@ -31,7 +31,7 @@ local GetTrainerServiceStepIndex = GetTrainerServiceStepIndex
 local BuyTrainerService = BuyTrainerService
 local C_Timer_After = C_Timer.After
 local C_Trainer = C_Trainer
-local GetMoneyString = GetMoneyString
+local CoinString = K.CoinString
 
 -- A pause between purchases so the trainer list has updated before the next.
 local STEP_DELAY = 0.15
@@ -101,7 +101,7 @@ end
 local function Finish()
 	training = false
 	if learned > 0 then
-		K.Print(L["Learned %d for %s."], learned, GetMoneyString(spent, true))
+		K.Print(L["Learned %d for %s."], learned, CoinString(spent))
 	end
 	UpdateButton()
 end
@@ -170,12 +170,12 @@ local function OnEnter(self)
 		total = total + cost
 		local label = (subText and subText ~= "") and format("%s (%s)", name, subText) or name
 		local soft = K.Colors.secondary
-		GameTooltip:AddDoubleLine(label, cost > 0 and GetMoneyString(cost, true) or "", soft[1], soft[2], soft[3], 1, 1, 1)
+		GameTooltip:AddDoubleLine(label, cost > 0 and CoinString(cost) or "", soft[1], soft[2], soft[3], 1, 1, 1)
 	end)
 	if total > 0 then
 		GameTooltip:AddLine(" ")
 		local gold = K.Colors.highlight
-		GameTooltip:AddDoubleLine(L["Total"], GetMoneyString(total, true), gold[1], gold[2], gold[3], 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Total"], CoinString(total), gold[1], gold[2], gold[3], 1, 1, 1)
 	end
 	GameTooltip:Show()
 end
@@ -211,7 +211,12 @@ function Module:SetupTrainAll()
 		UpdateButton()
 	end)
 	self:RegisterEvent("TRAINER_UPDATE", OnTrainerUpdate)
-	self:RegisterEvent("PLAYER_MONEY", UpdateButton)
+	-- Money changes all session long; the count only matters with a trainer open.
+	self:RegisterEvent("PLAYER_MONEY", function()
+		if button and button:IsVisible() then
+			UpdateButton()
+		end
+	end)
 	self:RegisterEvent("TRAINER_CLOSED", function()
 		if training then
 			Finish()

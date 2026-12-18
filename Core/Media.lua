@@ -11,6 +11,7 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 
 local ipairs = ipairs
 local pairs = pairs
+local floor = math.floor
 local media = K.MediaFolder
 
 -- Two copies of the library can be in play. Ours is embedded under a suffixed
@@ -24,15 +25,16 @@ C.Media = {
 	Fonts = {
 		Normal = STANDARD_TEXT_FONT,
 		Combat = _G.DAMAGE_TEXT_FONT or STANDARD_TEXT_FONT,
-		Blank = media .. "Fonts\\Invisible.ttf",
 	},
 	-- Every bar texture we actually ship. Most of these sat in Media/Statusbars
 	-- unlisted, so they were on disk but could never be picked.
 	Statusbars = {
-		KkthnxUI = media .. "Statusbars\\Statusbar",
+		["KkthnxUI Blizzard"] = media .. "Statusbars\\KkthnxUI_Blizzard.tga",
 		-- The default. The name stays as it was when this was an atlas, since the
 		-- defaults and saved profiles refer to it by that name.
 		["KkthnxUI Forever"] = media .. "Statusbars\\KkthnxUI_Forever.tga",
+		["KkthnxUI Metallic"] = media .. "Statusbars\\KkthnxUI_Metallic.tga",
+		["KkthnxUI Minimal"] = media .. "Statusbars\\KkthnxUI_Minimal.tga",
 		AltzUI = media .. "Statusbars\\AltzUI.tga",
 		AsphyxiaUI = media .. "Statusbars\\AsphyxiaUI.tga",
 		AzeriteUI = media .. "Statusbars\\AzeriteUI.tga",
@@ -43,6 +45,7 @@ C.Media = {
 		GoldpawUI = media .. "Statusbars\\GoldpawUI.tga",
 		Kui = media .. "Statusbars\\KuiStatusbar.tga",
 		KuiBright = media .. "Statusbars\\KuiStatusbarBright.tga",
+		Neal = media .. "Statusbars\\Neal.tga",
 		Ohi_Dragon = media .. "Statusbars\\Ohi_Dragon.tga",
 		Palooza = media .. "Statusbars\\Palooza.tga",
 		PinkGradient = media .. "Statusbars\\PinkGradient.tga",
@@ -55,10 +58,12 @@ C.Media = {
 	},
 	Textures = {
 		White8x8 = "Interface\\BUTTONS\\WHITE8X8",
-		Glow = media .. "Textures\\GlowTex.tga",
 		-- White, so every spark can take its own colour, a 2px core with a soft
 		-- halo, drawn 16px wide so the core lands on whole pixels.
 		Spark = media .. "Textures\\Spark_Glow.tga",
+		-- The UI icon sheet: white, so each icon takes the palette colour it is
+		-- drawn in. Set one by name with K.Icon.
+		UIIcons = media .. "Textures\\UIIcons.tga",
 	},
 	Sounds = {},
 }
@@ -116,9 +121,10 @@ local fonts = C.Media.Fonts
 
 -- Bar textures that are atlas names rather than files. A StatusBar takes either
 -- through SetStatusBarTexture, but a plain Texture needs SetAtlas for these, and
--- they are never handed to other addons as a file path.
-K.StatusbarAtlases = {
-}
+-- they are never handed to other addons as a file path. Every bar we ship is a
+-- file today, so this is empty. It stays because the unit frame bars and
+-- K.SyncSharedMedia ask it, and an atlas bar added here needs nothing else.
+K.StatusbarAtlases = {}
 
 -- Put a bar texture from the list above on a plain Texture region.
 function K.SetTextureAsset(texture, asset)
@@ -127,6 +133,103 @@ function K.SetTextureAsset(texture, asset)
 	else
 		texture:SetTexture(asset)
 	end
+end
+
+-- Where each UI icon sits in UIIcons.tga, as column and row of its 32 px
+-- cell in the 256 px sheet. Tools/ui-icons.py builds the sheet in this order.
+local ICON_CELLS = {
+	["arrow-up"] = { 0, 0 },
+	["arrow-down"] = { 1, 0 },
+	["arrow-left"] = { 2, 0 },
+	["arrow-right"] = { 3, 0 },
+	["triangle-up"] = { 4, 0 },
+	["triangle-down"] = { 5, 0 },
+	["triangle-left"] = { 6, 0 },
+	["triangle-right"] = { 7, 0 },
+	["chevron-up"] = { 0, 1 },
+	["chevron-down"] = { 1, 1 },
+	["chevron-left"] = { 2, 1 },
+	["chevron-right"] = { 3, 1 },
+	["double-up"] = { 4, 1 },
+	["double-down"] = { 5, 1 },
+	["double-left"] = { 6, 1 },
+	["double-right"] = { 7, 1 },
+	["grip-wide"] = { 0, 2 },
+	["grip-tall"] = { 1, 2 },
+	["grip-ribbed-wide"] = { 2, 2 },
+	["grip-ribbed-tall"] = { 3, 2 },
+	["grip-flat-wide"] = { 4, 2 },
+	["grip-flat-tall"] = { 5, 2 },
+	["lock"] = { 6, 2 },
+	["reset"] = { 7, 2 },
+	["gear"] = { 0, 3 },
+	["warning"] = { 1, 3 },
+}
+
+-- Tex coords for each icon, left, right, top, bottom.
+local ICON_STEP = 32 / 256
+K.IconCoords = {}
+for name, cell in pairs(ICON_CELLS) do
+	local x, y = cell[1] * ICON_STEP, cell[2] * ICON_STEP
+	K.IconCoords[name] = { x, x + ICON_STEP, y, y + ICON_STEP }
+end
+
+-- Put a UI icon on a texture. Returns false, and leaves the texture alone,
+-- for a name the sheet does not have.
+function K.Icon(texture, name)
+	local coords = texture and K.IconCoords[name]
+	if not coords then
+		return false
+	end
+	texture:SetTexture(C.Media.Textures.UIIcons)
+	texture:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+	return true
+end
+
+-- The player's own coin art, used for money everywhere the Coin Icons option
+-- reaches: our text, chat lines and Blizzard's money buttons.
+K.CoinTextures = {
+	Gold = media .. "Textures\\Coin_Gold.tga",
+	Silver = media .. "Textures\\Coin_Silver.tga",
+	Copper = media .. "Textures\\Coin_Copper.tga",
+}
+local GOLD_ICON = "|T" .. K.CoinTextures.Gold .. ":0|t"
+local SILVER_ICON = "|T" .. K.CoinTextures.Silver .. ":0|t"
+local COPPER_ICON = "|T" .. K.CoinTextures.Copper .. ":0|t"
+
+local function BlizzardCoins(copper)
+	return C_CurrencyInfo.GetCoinTextureString(copper)
+end
+
+-- Money as text, laid out like C_CurrencyInfo.GetCoinTextureString: only the
+-- coins that are not zero, "0" and a copper for nothing at all, and thousands
+-- separators in the gold. The icons take the text height (:0) so they sit right
+-- in any font size. Money is never a secret value in the API docs, but anything
+-- that is not a plain number still goes to Blizzard, which can take a secret
+-- where arithmetic here could not.
+function K.CoinString(copper)
+	if not (C.Chat and C.Chat.CoinIcons) or type(copper) ~= "number" or K.IsSecret(copper) then
+		return BlizzardCoins(copper)
+	end
+	if copper < 0 then
+		return "-" .. K.CoinString(-copper)
+	end
+	copper = floor(copper)
+	local gold = floor(copper / 10000)
+	local silver = floor(copper / 100) % 100
+	copper = copper % 100
+
+	local text = ""
+	if gold > 0 then
+		text = (BreakUpLargeNumbers and BreakUpLargeNumbers(gold) or gold) .. GOLD_ICON
+	end
+	if silver > 0 then
+		text = (text ~= "" and text .. " " or "") .. silver .. SILVER_ICON
+	end
+	if copper > 0 or text == "" then
+		text = (text ~= "" and text .. " " or "") .. copper .. COPPER_ICON
+	end
+	return text
 end
 
 -- Resolve a statusbar texture by name, falling back to LSM then our default.
@@ -140,7 +243,9 @@ function K.GetTexture(name)
 			return hit
 		end
 	end
-	return statusbars.KkthnxUI
+	-- A name we no longer ship (the old "KkthnxUI" bar) or a removed shared
+	-- texture lands here, so this must be a texture that exists.
+	return statusbars["KkthnxUI Forever"]
 end
 
 -- Resolve a font by name, falling back to LSM then the game font.

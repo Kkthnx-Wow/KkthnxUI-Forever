@@ -20,7 +20,6 @@ local select = select
 local IsSecret = K.IsSecret
 
 local C_MountJournal = C_MountJournal
-local C_UnitAuras = C_UnitAuras
 local IsShiftKeyDown = IsShiftKeyDown
 local UnitIsPlayer = UnitIsPlayer
 local UnitIsUnit = UnitIsUnit
@@ -36,7 +35,7 @@ local mountCache = {}
 local function MountInfoBySpell(spell)
 	if mountCache[spell] == nil then
 		mountCache[spell] = false
-		local index = C_MountJournal.GetMountFromSpell(spell)
+		local index = Module.MountFromSpell(spell)
 		if index then
 			local _, mSpell = C_MountJournal.GetMountInfoByID(index)
 			if spell == mSpell then
@@ -59,7 +58,7 @@ local function HasLine(tt, text)
 	for i = 1, tt:NumLines() do
 		local line = _G[tt:GetName() .. "TextLeft" .. i]
 		local str = line and line:GetText()
-		if str and not IsSecret(str) and str == text then
+		if not IsSecret(str) and str and str == text then
 			return true
 		end
 	end
@@ -75,7 +74,6 @@ local function AddSourceLines(tt, info)
 	if info.source then
 		tt:AddLine(info.source, 1, 1, 1)
 	end
-	tt:Show()
 end
 
 -- Annotate only while Shift is held over another player (not yourself).
@@ -83,7 +81,7 @@ local function HandleAura(tt, unit, spellID)
 	if not C.Tooltip.ShowMountSource then
 		return
 	end
-	if not spellID or IsSecret(spellID) then
+	if IsSecret(spellID) or not spellID then
 		return
 	end
 	if not IsShiftKeyDown() or not unit then
@@ -106,34 +104,19 @@ function Module:SetupMountSource()
 	if self.mountSourceHooked then
 		return
 	end
-	if not (C_MountJournal and C_UnitAuras) then
+	if not (C_MountJournal and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.UnitAura) then
 		return
 	end
 	self.mountSourceHooked = true
 
-	hooksecurefunc(_G.GameTooltip, "SetUnitAura", function(tt, unit, ...)
-		if tt:IsForbidden() then
+	-- One post call for every aura setter (see Module.ReadTooltipAura). It runs
+	-- before Blizzard shows the tooltip, which sizes it to the added lines, so
+	-- it must not Show the tooltip itself.
+	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.UnitAura, function(tt, data)
+		if tt ~= _G.GameTooltip or tt:IsForbidden() then
 			return
 		end
-		local data = K.GetAuraData(unit, ...)
-		if not data or IsSecret(data) then
-			return
-		end
-		HandleAura(tt, unit, data.spellId)
+		local spellID, unit = Module.ReadTooltipAura(tt, data)
+		HandleAura(tt, unit, spellID)
 	end)
-
-	if _G.GameTooltip.SetUnitBuffByAuraInstanceID then
-		hooksecurefunc(_G.GameTooltip, "SetUnitBuffByAuraInstanceID", function(tt, unit, auraInstanceID)
-			if tt:IsForbidden() then
-				return
-			end
-			-- Guarded like K.GetAuraData, this throws on a secret aura while tainted,
-			-- so never call it bare.
-			local ok, data = pcall(C_UnitAuras.GetAuraDataByAuraInstanceID, unit, auraInstanceID)
-			if not ok or not data or IsSecret(data) then
-				return
-			end
-			HandleAura(tt, unit, data.spellId)
-		end)
-	end
 end

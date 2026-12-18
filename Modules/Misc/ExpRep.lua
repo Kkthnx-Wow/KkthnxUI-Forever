@@ -146,6 +146,9 @@ local function IsMaxLevel()
 	end
 	return false
 end
+-- The AFK screen and its facts load after this file and ask the same question,
+-- so they share this answer rather than a GetMaxPlayerLevel check of their own.
+K.IsPlayerAtMaxLevel = IsMaxLevel
 
 local function SetBarValues(statusbar, minValue, maxValue, value)
 	-- Midnight can hand back secret reputation numbers, which cannot be compared or

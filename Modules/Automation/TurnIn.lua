@@ -40,7 +40,7 @@ local function CostsGold()
 		return false
 	end
 	local money = GetQuestMoneyToGet()
-	return money and not IsSecret(money) and money > 0 or false
+	return not IsSecret(money) and money and money > 0 or false
 end
 
 -- Continue past the progress page when the quest can be turned in.
@@ -126,7 +126,7 @@ local function FindBestChoice(numChoices)
 	local bestIndex, bestValue = nil, 0
 	for index = 1, numChoices do
 		local itemID = select(6, GetQuestItemInfo("choice", index))
-		if itemID and not IsSecret(itemID) then
+		if not IsSecret(itemID) and itemID then
 			local value = select(11, C_Item.GetItemInfo(itemID))
 			if value == nil then
 				return nil, itemID
@@ -154,7 +154,7 @@ local function MainHandIsTwoHanded()
 		return false
 	end
 	local link = C_Item.GetItemLink(worn)
-	if not link or IsSecret(link) then
+	if IsSecret(link) or not link then
 		return false
 	end
 	local _, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
@@ -163,7 +163,7 @@ end
 
 local function UpgradeGain(index)
 	local link = GetQuestItemLink("choice", index)
-	if not link or IsSecret(link) then
+	if IsSecret(link) or not link then
 		return nil
 	end
 	local isUsable = select(5, GetQuestItemInfo("choice", index))
@@ -185,7 +185,7 @@ local function UpgradeGain(index)
 		return nil
 	end
 	local level = C_Item.GetDetailedItemLevelInfo(link)
-	if not level or IsSecret(level) then
+	if IsSecret(level) or not level then
 		return nil
 	end
 
@@ -208,11 +208,11 @@ local function UpgradeGain(index)
 		end
 		local wornLink = C_Item.GetItemLink(worn)
 		local wornClass, wornSubclass
-		if wornLink and not IsSecret(wornLink) then
+		if not IsSecret(wornLink) and wornLink then
 			wornClass, wornSubclass = select(6, C_Item.GetItemInfoInstant(wornLink))
 		end
 		local wornLevel = C_Item.GetCurrentItemLevel(worn)
-		if wornClass and wornClass == classID and wornSubclass == subclassID and wornLevel and not IsSecret(wornLevel) and level > wornLevel then
+		if wornClass and wornClass == classID and wornSubclass == subclassID and not IsSecret(wornLevel) and wornLevel and level > wornLevel then
 			local gain = level - wornLevel
 			if not best or gain > best then
 				best = gain
@@ -228,7 +228,7 @@ local function HasWearableChoice(numChoices)
 	for index = 1, numChoices do
 		local isUsable = select(5, GetQuestItemInfo("choice", index))
 		local link = isUsable and GetQuestItemLink("choice", index)
-		if link and not IsSecret(link) then
+		if not IsSecret(link) and link then
 			local _, _, _, equipLoc, _, classID = C_Item.GetItemInfoInstant(link)
 			if K.GearSlotsFor[equipLoc] and (classID == Enum.ItemClass.Weapon or classID == Enum.ItemClass.Armor) then
 				return true

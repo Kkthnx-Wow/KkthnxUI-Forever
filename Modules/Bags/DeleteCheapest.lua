@@ -24,7 +24,7 @@ local GetCursorInfo = GetCursorInfo
 local ClearCursor = ClearCursor
 local C_Container = C_Container
 local C_Item = C_Item
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local CoinString = K.CoinString
 local format = string.format
 
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
@@ -38,14 +38,14 @@ function Module:FindCheapestJunk()
 		for slot = 1, numSlots do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			if info and info.hyperlink and not info.hasNoValue then
-				local flagged = info.itemID and not IsSecret(info.itemID) and C.Bags.JunkList and C.Bags.JunkList[info.itemID]
+				local flagged = not IsSecret(info.itemID) and info.itemID and C.Bags.JunkList and C.Bags.JunkList[info.itemID]
 				local grey = not IsSecret(info.quality) and info.quality == POOR and not K.IsUncollectedAppearance(info.hyperlink)
 				if grey or flagged then
 					local price = select(11, C_Item.GetItemInfo(info.hyperlink)) or 0
 					local total = price * (info.stackCount or 1)
 					if total > 0 and (not bestPrice or total < bestPrice) then
 						bestPrice = total
-						best = { bag = bag, slot = slot, link = info.hyperlink }
+						best = { bag = bag, slot = slot, link = info.hyperlink, count = info.stackCount }
 					end
 				end
 			end
@@ -63,18 +63,23 @@ function Module:DeleteCheapestJunk()
 		K.Print(L["No junk to delete."])
 		return
 	end
-	K.Confirm(format(L["Delete %s\nworth %s?"], item.link, GetCoinTextureString(price or 0)), function()
+	K.Confirm(format(L["Delete %s\nworth %s?"], item.link, CoinString(price or 0)), function()
 		-- Re-check combat. The dialog stays open across a pull, and the pickup and
 		-- delete pair is blocked once the player is in combat.
 		if InCombatLockdown() then
 			return
 		end
-		-- The bags can change while the dialog is up (a sort, loot, a move), and an
-		-- item already on the cursor would be swapped into the slot. Only delete
-		-- when the slot still holds the item that was named and the cursor was empty.
+		-- The bags can change while the dialog is up (a sort, loot onto the same
+		-- stack, a move), and an item already on the cursor would be swapped into
+		-- the slot. Only delete when the slot still holds the stack that was named
+		-- and priced, unlocked, and the cursor was empty.
 		local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
-		if not info or info.hyperlink ~= item.link or GetCursorInfo() then
+		if not info or info.hyperlink ~= item.link or info.stackCount ~= item.count or info.isLocked or GetCursorInfo() then
 			K.Print(L["Your bags changed, nothing was deleted."])
+			return
+		end
+		-- A spell waiting for an item target would take the pickup as its target.
+		if Module.SpellWantsItem() then
 			return
 		end
 		C_Container.PickupContainerItem(item.bag, item.slot)

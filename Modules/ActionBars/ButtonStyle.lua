@@ -17,20 +17,9 @@ local _G = _G
 -- inner glow on hover, an inner shadow while pressed, and a gold inner ring
 -- while checked (active stance, toggled-on pet ability). Shared by the library
 -- buttons and the stock buttons we reuse. The icon is inset 1, so are these.
+-- The border itself also lights on hover, which StyleButtonStates adds.
 function Module:StyleInteractionTextures(button)
 	K.StyleButtonStates(button, 1)
-end
-
--- Hover also lights the rail itself, on top of the inner glow. The glow is a
--- plain child frame, so showing it from these hooks is fine in combat on a
--- secure button. Built once per button.
-local glowOf = setmetatable({}, { __mode = "k" })
-
-function Module:AttachBorderGlow(button)
-	if glowOf[button] then
-		return
-	end
-	glowOf[button] = K.AddBorderHover(button, 1, 1, 1, 0.5)
 end
 
 -- Pet autocast ring. Blizzard's overlay is a fixed 28px frame with corner art
@@ -118,7 +107,6 @@ function Module:StyleAuxButton(button, noSlot)
 	if not noSlot then
 		K.CreateBorder(button)
 	end
-	self:AttachBorderGlow(button)
 
 	local hotkey = button.HotKey or (name and _G[name .. "HotKey"])
 	if hotkey then
@@ -152,15 +140,20 @@ function Module:GetButtonOptions(key, bindName)
 	}
 end
 
+-- The action bar font settings on one font string. Every bar's key, count and
+-- macro text goes through here, so a change in the options reaches them all.
+-- sizeOffset shrinks or grows it from the set size (macro names run smaller).
+function Module:ApplyHotKeyFont(fontString, sizeOffset)
+	local db = C.ActionBar
+	local flag = db.FontFlag ~= "NONE" and db.FontFlag or ""
+	fontString:SetFont(K.GetFont(db.Font), db.FontSize + (sizeOffset or 0), flag)
+end
+
 -- Fonts for a button's text, from the action bar font settings.
 function Module:ApplyButtonFonts(button)
-	local db = C.ActionBar
-	local font = K.GetFont(db.Font)
-	local size = db.FontSize
-	local flag = db.FontFlag ~= "NONE" and db.FontFlag or ""
-	button.HotKey:SetFont(font, size, flag)
-	button.Count:SetFont(font, size, flag)
-	button.Name:SetFont(font, size - 2, flag)
+	self:ApplyHotKeyFont(button.HotKey)
+	self:ApplyHotKeyFont(button.Count)
+	self:ApplyHotKeyFont(button.Name, -2)
 end
 
 -- Apply our border, fonts and anchors on a single library button.
@@ -221,7 +214,6 @@ function Module:StyleButton(button)
 	self:ApplyButtonFonts(button)
 
 	K.CreateBorder(button)
-	self:AttachBorderGlow(button)
 
 	-- Shorten the hotkey text and keep it shortened on rebind.
 	Module:StyleHotKey(button)

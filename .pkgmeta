@@ -3,6 +3,11 @@ package-as: KkthnxUI
 # Everything is bundled in Libraries, so there is no separate no-lib build.
 enable-nolib-creation: no
 
+# The release notes come from this file instead of the commit list.
+manual-changelog:
+    filename: CHANGELOG.md
+    markup-type: markdown
+
 # Repository furniture that has no business inside the addon folder.
 ignore:
     - .gitignore
@@ -14,5 +19,6 @@ ignore:
     - README.md
     - Tools
     - tests
+    - docs
 
 license-output: LICENSE.txt

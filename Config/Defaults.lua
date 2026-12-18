@@ -9,7 +9,6 @@
 
 local K = KkthnxUI[1]
 
--- Stored on the engine so Core/Config.lua can read it without a global.
 -- Debuffs kept off enemy nameplates by default. The shared part only shows with
 -- Only My Debuffs off: Honorless Target, Recently Bandaged (two IDs), Forbearance,
 -- Weakened Soul, Resurrection Sickness and Deserter. The class part is your own
@@ -70,6 +69,7 @@ local function PerClass(build)
 	return lists
 end
 
+-- Stored on the engine so Core/Config.lua can read it without a global.
 K.ConfigDefaults = {
 	General = {
 		AutoScale = true,
@@ -139,6 +139,7 @@ K.ConfigDefaults = {
 		PortraitStyle = "3D", -- 3D, 2D, Class, ClassArt
 		PortraitPosition = "Beside", -- Beside the frame, or Overlay faded on the health bar
 		PortraitOverlayAlpha = 0.35,
+		ClassIconPlayersOnly = true, -- class portrait styles: NPCs and mobs show their face
 		Smooth = true,
 		HealthPrediction = true,
 		RangeFade = true, -- dim units that are out of range
@@ -416,6 +417,29 @@ K.ConfigDefaults = {
 		-- can read the secret cooldown duration on 12.1)
 	},
 
+	CombatText = {
+		Enable = false, -- scrolling combat text; off until chosen, it turns the game's own floating text off while on
+		FontSize = 18,
+		CritScale = 1.5,
+		Icons = true, -- spell icon beside outgoing hits
+		SchoolColors = true, -- colour outgoing hits by spell school
+		ShortNumbers = false, -- 12.3K in place of 12,345
+		CritHighlight = false, -- crits in the highlight colour
+		IncomingStyle = "ARC", -- ARC, STRAIGHT or STATIC
+		OutgoingStyle = "ARC",
+		AlertStyle = "STRAIGHT",
+		IncomingDamage = true,
+		IncomingHeals = true,
+		IncomingAvoids = true,
+		Outgoing = true,
+		OutgoingInGroup = false, -- in a group the target's hits include your groupmates'
+		CombatState = true, -- +Combat / -Combat, only when the QoL Combat Alert is off
+		LowHealth = true,
+		LowHealthPercent = 35,
+		CooldownAlerts = true,
+		CooldownList = "", -- comma separated spell IDs
+	},
+
 	-- Blizzard frame skins.
 	Skins = {
 		CharacterFrames = true, -- class background behind the model on the Character and Inspect windows
@@ -429,6 +453,7 @@ K.ConfigDefaults = {
 		ObjectiveTracker = false, -- tidy the quest tracker header/minimise and recolour its bars, off while the scenario tracker taint reports are open
 		ObjectiveTrackerClassColor = true, -- class colour the tracker bars instead of the accent
 		DamageMeter = true, -- the game's own damage meter in our bar, border, font and panel style
+		Professions = true, -- profession rank bars in our bar texture, a colour per profession
 		Details = true, -- offer a KkthnxUI skin in the damage meter's skin list, nothing changes until it is picked
 	},
 
@@ -518,7 +543,7 @@ K.ConfigDefaults = {
 		StackSpacing = 0, -- gap between stacked alerts (negative overlaps art padding)
 	},
 
-	-- Group pull timer on /pull (alias /pc). Retail and Classic.
+	-- Group pull timer on /pull (alias /pc).
 	PullCountdown = {
 		Enable = true,
 		Seconds = 10, -- used when /pull is typed with no number
@@ -722,6 +747,8 @@ K.ConfigDefaults = {
 		HistoryPersist = true, -- keep recent player chat across a reload or relog
 		RememberSent = true, -- the edit box arrows reach lines sent in earlier sessions
 		ShortLines = false, -- "Loot: [item]" and "XP: +120" in place of the full sentences
+		GroupLearned = true, -- a burst of "You have learned" lines prints as one line
+		CoinIcons = true, -- our coin icons on money UI-wide (chat, bags, tooltips, merchant); set on the General page
 		ChannelColorMemory = true, -- keep a channel's colour when its number changes
 		KeywordHighlight = true, -- highlight your name and custom keywords in chat
 		KeywordList = "", -- extra keywords, comma separated (your name is always watched)

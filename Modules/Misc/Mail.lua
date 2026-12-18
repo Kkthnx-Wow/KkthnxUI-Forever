@@ -33,7 +33,7 @@ local TakeInboxItem = TakeInboxItem
 local HasInboxItem = HasInboxItem
 local C_Mail = C_Mail
 local C_Item = C_Item
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local CoinString = K.CoinString
 local wipe, pairs, select, format = wipe, pairs, select, string.format
 
 -- Matches OPEN_ALL_MAIL_MIN_DELAY in Blizzard's mail frame. Anything shorter
@@ -279,7 +279,7 @@ local function BuildButtons()
 		_G.GameTooltip:AddLine(L["Take the money from every mail and leave the items alone."], K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3], true)
 		if total > 0 then
 			_G.GameTooltip:AddLine(" ")
-			_G.GameTooltip:AddDoubleLine(L["Waiting"], GetCoinTextureString(total), 1, 1, 1, 1, 1, 1)
+			_G.GameTooltip:AddDoubleLine(L["Waiting"], CoinString(total), 1, 1, 1, 1, 1, 1)
 		end
 		_G.GameTooltip:Show()
 	end)
@@ -352,12 +352,10 @@ function Module:OnEnable()
 
 	goldRunner = CreateFrame("Frame")
 
-	-- The mail frame is load on demand, so wait for it rather than assuming it is
-	-- already there.
+	-- Blizzard_MailFrame is not load on demand. It loads with the game, before
+	-- any addon, so the inbox and its row handler are already here.
 	if _G.InboxFrame then
 		BuildButtons()
-	else
-		self:RegisterEventOnce("MAIL_SHOW", BuildButtons)
 	end
 
 	self:RegisterEvent("MAIL_CLOSED", "MAIL_CLOSED")
@@ -370,11 +368,5 @@ function Module:OnEnable()
 	-- row. InboxFrameItem_OnEnter is what the XML calls and it carries self.index.
 	if _G.InboxFrameItem_OnEnter then
 		hooksecurefunc("InboxFrameItem_OnEnter", ShowAttachments)
-	else
-		self:RegisterEventOnce("MAIL_SHOW", function()
-			if _G.InboxFrameItem_OnEnter then
-				hooksecurefunc("InboxFrameItem_OnEnter", ShowAttachments)
-			end
-		end)
 	end
 end

@@ -76,7 +76,7 @@ end
 -- or the client keeps it secret.
 local function VisitNPC()
 	local guid = UnitGUID("npc")
-	if guid and not IsSecret(guid) then
+	if not IsSecret(guid) and guid then
 		return guid
 	end
 end
@@ -116,7 +116,7 @@ end
 
 -- A questID that is nil, zero, or a secret value is never safe to act on.
 function Module:ValidQuest(questID)
-	return questID and not IsSecret(questID) and questID ~= 0
+	return not IsSecret(questID) and questID and questID ~= 0
 end
 
 -- ---------------------------------------------------------------------------
@@ -127,7 +127,7 @@ end
 -- object, or a GUID the client keeps secret.
 function Module:GetNPCID()
 	local guid = UnitGUID("npc")
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return nil
 	end
 	local unitType, id = match(guid, "^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
@@ -183,7 +183,7 @@ function Module:ToggleBlockedNPC()
 	K:SetConfig({ "AutoQuest", "BlockedNPCs" }, tconcat(ids, ", "))
 
 	local name = UnitName("npc")
-	if not name or IsSecret(name) then
+	if IsSecret(name) or not name then
 		name = tostring(npcID)
 	end
 	if nowBlocked then
@@ -214,7 +214,7 @@ end
 -- A party member offering a quest shows up as a player in the quest window.
 function Module:IsSharedQuest()
 	local isPlayer = UnitIsPlayer("npc")
-	return isPlayer and not IsSecret(isPlayer) or false
+	return not IsSecret(isPlayer) and isPlayer or false
 end
 
 -- Daily, weekly and other repeatable quests. The flags come from the list entry
@@ -314,7 +314,6 @@ end
 -- rest. On top of that no quest gets the same action more than twice in a short
 -- window, so a refusal we do not recognise cannot loop either.
 
-local GetTime = GetTime
 local GetTitleText = GetTitleText
 local C_Container = C_Container
 local strfind = string.find
@@ -384,10 +383,10 @@ Module.FreeBagSlots = FreeBagSlots
 
 local function QuestName(questID)
 	local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(questID)
-	if not title or IsSecret(title) then
+	if IsSecret(title) or not title then
 		title = GetTitleText and GetTitleText()
 	end
-	if not title or IsSecret(title) or title == "" then
+	if IsSecret(title) or not title or title == "" then
 		title = tostring(questID)
 	end
 	return title
@@ -461,7 +460,7 @@ end
 
 -- A refusal right after one of our actions is pinned on that quest.
 function Module:OnQuestError(_, _, message)
-	if not lastAction or not message or IsSecret(message) then
+	if not lastAction or IsSecret(message) or not message then
 		return
 	end
 	if GetTime() - lastAction.at > ERROR_WINDOW then
@@ -522,9 +521,6 @@ function Module:SetupQuests()
 		end
 		if self.SetupTurnIn then
 			self:SetupTurnIn()
-		end
-		if self.SetupGossip then
-			self:SetupGossip()
 		end
 		-- The failure guard. Refusals, and the changes that lift a hold.
 		self:RegisterEvent("UI_ERROR_MESSAGE", "OnQuestError")

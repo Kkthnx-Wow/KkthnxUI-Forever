@@ -46,10 +46,6 @@ local function API()
 	end
 end
 
-function Bridge.IsReady()
-	return ready
-end
-
 -- The icon texture the quest helper would show for this unit, or nil.
 -- Instances are skipped, as the helper does itself there, since unit identity
 -- can be hidden from addons inside them.
@@ -65,7 +61,7 @@ function Bridge.UnitIcon(unit)
 		return nil
 	end
 	local guid = UnitGUID(unit)
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return nil
 	end
 	-- Only creatures carry objectives. A player GUID would come back empty anyway,

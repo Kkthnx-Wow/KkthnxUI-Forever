@@ -13,6 +13,10 @@
 		  object, so nothing runs per frame. The stock bars poll on OnUpdate.
 		  A haste change partway through a swing stretches or shrinks the rest
 		  of it, where the stock bars keep the old length until the next swing.
+		  That needs a readable UnitAttackSpeed, which the game can make secret
+		  in a fight (SecretWhenUnitStatsRestricted), and then the swing keeps
+		  its length. There is no other source: PLAYER_SWING's duration only
+		  comes as a swing starts, and C_SwingTimer has no speed getter.
 		  Visibility has a "while swinging" mode, and "in combat" keeps a swing
 		  that is still running when combat drops.
 		  Per bar colour, fill or drain, and a range dim that can be tuned.
@@ -98,7 +102,7 @@ end
 -- swings, a fist counts. A secret speed is treated as unknown.
 local function EquippedSpeed(bar)
 	local speed = RawSpeed(bar)
-	if speed == nil or IsSecret(speed) or speed <= 0 then
+	if IsSecret(speed) or speed == nil or speed <= 0 then
 		return nil
 	end
 	return speed
@@ -195,7 +199,7 @@ local function Arm(bar, remaining)
 end
 
 local function StartSwing(bar, swingDuration)
-	if swingDuration == nil or IsSecret(swingDuration) or swingDuration <= 0 then
+	if IsSecret(swingDuration) or swingDuration == nil or swingDuration <= 0 then
 		return
 	end
 	bar.duration:SetTimeFromStart(GetTime(), swingDuration)
@@ -258,7 +262,7 @@ local function ReadRange(bar)
 	-- nil means no check could be made (no target, nothing to hit), and the game
 	-- says that must not be read as out of range.
 	local inRange = C_SwingTimer.IsTargetWithinSwingRange(bar.swingType)
-	bar.outOfRange = inRange ~= nil and not IsSecret(inRange) and inRange == false
+	bar.outOfRange = not IsSecret(inRange) and inRange ~= nil and inRange == false
 end
 
 -- ---------------------------------------------------------------------------

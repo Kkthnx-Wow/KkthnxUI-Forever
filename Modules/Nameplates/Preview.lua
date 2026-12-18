@@ -3,7 +3,7 @@
 	File: Modules/Nameplates/Preview.lua
 	Purpose:
 		Test plates. Real nameplates only exist for units in view, so judging the
-		layout means standing next to mobs. This spawns three frames through the
+		layout means standing next to mobs. This spawns four frames through the
 		real nameplate style (an enemy, a targeted enemy, a friendly name-only
 		plate and a totem badge) pointed at the player, and fills them with stand-in content: debuff
 		icons, a cast, a quest marker, an elite badge, a raid marker and private
@@ -15,7 +15,7 @@
 		directly in combat but its non-secure parent can.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("Nameplates")
 local oUF = K.oUF
@@ -200,17 +200,17 @@ end
 
 function Module:TogglePreview()
 	if InCombatLockdown() then
-		K.Print("Cannot show the test plates in combat.")
+		K.Print(L["Cannot show the test plates in combat."])
 		return
 	end
 	if not self.driver then
-		K.Print("Nameplates are turned off, so there is nothing to preview.")
+		K.Print(L["Nameplates are turned off, so there is nothing to preview."])
 		return
 	end
 
 	if preview and preview.holder:IsShown() then
 		self:HidePreview()
-		K.Print("Test plates OFF.")
+		K.Print(L["Test plates OFF."])
 		return
 	end
 
@@ -220,5 +220,5 @@ function Module:TogglePreview()
 	for i, plate in ipairs(preview.plates) do
 		Decorate(plate, VARIANTS[i])
 	end
-	K.Print("Test plates ON. They follow your nameplate settings. Run the command again to hide them.")
+	K.Print(L["Test plates ON. They follow your nameplate settings. Run the command again to hide them."])
 end

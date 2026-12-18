@@ -6,7 +6,9 @@
 		frame height (health, gap, power), squared by the spawn pass.
 
 		Four styles: a 3D model, the flat 2D face texture, the game's class icon,
-		or the painted class icon from Media/Textures/ClassIcons.tga.
+		or the painted class icon from Media/Textures/ClassIcons.tga. The two
+		class styles show a class for players only, and NPCs and mobs get their
+		2D face, unless Class Icons for Players Only is turned off.
 
 		Portrait Position Overlay puts the 3D model on the health bar instead,
 		faded, so the frame loses the box. Only the model goes over the bar. A
@@ -23,6 +25,7 @@ local CreateFrame = CreateFrame
 local UnitClass = UnitClass
 local UnitGUID = UnitGUID
 local UnitIsConnected = UnitIsConnected
+local UnitIsPlayer = UnitIsPlayer
 local UnitIsVisible = UnitIsVisible
 local C_Timer = C_Timer
 local GetTime = GetTime
@@ -60,14 +63,32 @@ local function CropPortrait(element)
 	element:SetTexCoord(0.15, 0.85, 0.15, 0.85)
 end
 
+-- NPCs have a class too (a paladin guard, a warrior mob), and oUF shows the
+-- icon for any unit with one. A class icon only tells you something about a
+-- player, so the class styles turn oUF's class path on per unit, before each
+-- update. A secret answer counts as not a player and shows the face. Class
+-- Icons for Players Only off gives every unit with a class its icon again.
+local function ShowClassForPlayers(element, unit)
+	if C.Unitframe.ClassIconPlayersOnly == false then
+		element.showClass = true
+		return
+	end
+	local player = UnitIsPlayer(unit)
+	element.showClass = not IsSecret(player) and player and true or false
+end
+
 -- The painted style runs oUF's class icon path, then swaps the game's class
 -- atlas for the painted one. oUF only sets the texture when the unit changes,
 -- so that is when the swap happens too. A class the sheet has no icon for keeps
--- the game's, and a unit with no class keeps its face, cropped as usual.
+-- the game's, and a unit with no class, or not a player, keeps its face,
+-- cropped as usual.
 local function PaintClassIcon(element, unit, hasStateChanged)
 	if hasStateChanged then
-		local _, class = UnitClass(unit)
-		local coords = class and not IsSecret(class) and CLASS_ART[class]
+		local _, class
+		if element.showClass then
+			_, class = UnitClass(unit)
+		end
+		local coords = not IsSecret(class) and class and CLASS_ART[class]
 		element.__kkuiClassArt = coords and true or false
 		if coords then
 			element:SetTexture(CLASS_ART_FILE)
@@ -308,7 +329,9 @@ function Build.Portrait(self, side, width, style)
 		portrait = holder:CreateTexture(nil, "ARTWORK")
 		portrait:SetPoint("TOPLEFT", holder, "TOPLEFT", 1, -1)
 		portrait:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -1, 1)
-		portrait.showClass = style == "Class" or style == "ClassArt"
+		if style == "Class" or style == "ClassArt" then
+			portrait.PreUpdate = ShowClassForPlayers
+		end
 		portrait.PostUpdate = style == "ClassArt" and PaintClassIcon or CropPortrait
 		K.CreateBorder(holder)
 	end

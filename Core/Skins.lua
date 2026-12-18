@@ -470,12 +470,8 @@ function K.SkinCloseButton(button)
 	GamepadFocus(button, gold)
 
 	-- Red gradient background so the close button reads as a distinct action.
-	local bg = button:CreateTexture(nil, "BACKGROUND")
-	bg:SetPoint("TOPLEFT", 1, -1)
-	bg:SetPoint("BOTTOMRIGHT", -1, 1)
-	bg:SetColorTexture(1, 1, 1)
+	local bg = GradientBG(button)
 	K.ApplyGradient(bg, "close")
-	button.KKUI_Background = bg
 	K.CreateBorder(button)
 
 	-- Yellow X drawn from two rotated bars, so it stays crisp at any size.
@@ -533,12 +529,8 @@ function K.SkinFoldButton(button)
 
 	GamepadFocus(button, gold)
 
-	local bg = button:CreateTexture(nil, "BACKGROUND")
-	bg:SetPoint("TOPLEFT", 1, -1)
-	bg:SetPoint("BOTTOMRIGHT", -1, 1)
-	bg:SetColorTexture(1, 1, 1)
+	local bg = GradientBG(button)
 	K.ApplyGradient(bg, "buttonRest")
-	button.KKUI_Background = bg
 	K.CreateBorder(button)
 
 	-- Drawn from bars like the close button's X, so it stays crisp at any size.

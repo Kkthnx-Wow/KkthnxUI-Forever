@@ -32,12 +32,18 @@ local function SetProfileFlag(key, on)
 	end
 end
 
+-- Whether this character is set to load another profile on the next reload,
+-- and the footer kept in step with that.
+local function SyncSwitchFlag()
+	local switched = K:GetPendingProfileName() ~= K:GetActiveProfileName()
+	SetProfileFlag("profileSwitch", switched)
+	GUI.MarkReload()
+	return switched
+end
+
 local function AskReload(isSwitch)
 	if isSwitch then
-		local switched = K:GetPendingProfileName() ~= K:GetActiveProfileName()
-		SetProfileFlag("profileSwitch", switched)
-		GUI.MarkReload()
-		if not switched then
+		if not SyncSwitchFlag() then
 			return
 		end
 	else
@@ -87,6 +93,9 @@ function GUI.CustomPanels.Profiles(parent)
 			local name = row.name
 			K.Confirm(format(L["Delete the profile %s?"], name), function()
 				if K:DeleteProfile(name) then
+					-- Deleting the profile picked for the next reload points this
+					-- character back at the one it runs, so nothing is pending.
+					SyncSwitchFlag()
 					Refresh()
 				else
 					K.Print(L["Cannot delete the active profile."])

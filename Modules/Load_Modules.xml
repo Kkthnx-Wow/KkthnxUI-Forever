@@ -5,6 +5,7 @@
 	<Include file="Auras\Load_Auras.xml" />
 	<Include file="Chat\Load_Chat.xml" />
 	<Include file="Cooldown\Load_Cooldown.xml" />
+	<Include file="CombatText\Load_CombatText.xml" />
 	<Include file="Minimap\Load_Minimap.xml" />
 	<Include file="WorldMap\Load_WorldMap.xml" />
 	<Include file="UnitFrames\Load_UnitFrames.xml" />

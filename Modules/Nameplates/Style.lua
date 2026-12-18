@@ -124,7 +124,7 @@ local function IsNameOnlyUnit(unit)
 		return false
 	end
 	local reaction = UnitReaction(unit, "player")
-	if reaction and not IsSecret(reaction) and reaction >= 5 then
+	if not IsSecret(reaction) and reaction and reaction >= 5 then
 		return true
 	end
 	if not UnitIsPlayer(unit) then
@@ -168,7 +168,7 @@ local MAX_NPC_TITLES = 400
 
 local function NPCID(unit)
 	local guid = UnitGUID(unit)
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return nil
 	end
 	local kind, _, _, _, _, id = strsplit("-", guid)
@@ -192,7 +192,7 @@ local function NPCTitle(unit)
 	local data = C_TooltipInfo.GetUnit(unit)
 	local line = data and data.lines and data.lines[2]
 	local text = line and line.leftText
-	if not text or IsSecret(text) then
+	if IsSecret(text) or not text then
 		return nil
 	end
 	local title = false
@@ -213,7 +213,7 @@ end
 oUF.Tags.Methods["kkui:npguild"] = function(unit)
 	if UnitIsPlayer(unit) then
 		local guild = GetGuildInfo(unit)
-		if guild and not IsSecret(guild) then
+		if not IsSecret(guild) and guild then
 			return "<" .. guild .. ">"
 		end
 		return ""
@@ -251,6 +251,12 @@ local function PlateIs(self, token)
 	return plate ~= nil and self:GetParent() == plate
 end
 Module.PlateIs = PlateIs
+
+-- The plate last painted in the focus colour, so a focus change repaints only
+-- the plate that loses it and the one that gains it, not every plate on screen.
+-- The health colour sets it too, which keeps it right when the focus walks out
+-- of view and comes back on a different plate.
+local focusPlate
 
 local function UpdateTargetHighlight(self)
 	local unit = self.unit
@@ -399,10 +405,10 @@ local function ReadQuestTooltip(unit)
 			-- Without it, only a count or percent short of its goal counts.
 			local done = line.completed
 			local text = line.leftText
-			if text ~= nil and IsSecret(text) then
+			if IsSecret(text) then
 				text = nil
 			end
-			if done ~= nil and not IsSecret(done) then
+			if not IsSecret(done) and done ~= nil then
 				if not done then
 					return text and FormatProgress(text) or "", not ownerIsPlayer, text
 				end
@@ -632,7 +638,7 @@ end)
 
 local function CachedQuestProgress(unit, force)
 	local guid = UnitGUID(unit)
-	if not guid or IsSecret(guid) then
+	if IsSecret(guid) or not guid then
 		return QuestProgress(unit)
 	end
 
@@ -931,7 +937,7 @@ local function UpdateClassIcon(self)
 	local atlas = ROLE_ATLAS[role]
 	if not atlas then
 		local class = UnitClassBase(unit)
-		atlas = class and not IsSecret(class) and ("classicon-" .. strlower(class))
+		atlas = not IsSecret(class) and class and ("classicon-" .. strlower(class))
 	end
 	if atlas and C_Texture.GetAtlasInfo(atlas) then
 		icon:SetAtlas(atlas)
@@ -1022,16 +1028,30 @@ local function PostUpdateHealth(health, unit)
 	UpdateQuest(self)
 end
 
--- Unitless oUF events, fired on every plate. The target highlight has to react
--- to target changes on its own, otherwise the old plate keeps the accent and the
--- new one never gets it until its health happens to tick (the "stuck" border).
--- The old focus loses its colour and the new one gains it.
-local function OnFocusChanged(self)
-	if self.unit and self.Health then
-		self.Health:ForceUpdate()
+local function RepaintPlate(plate)
+	local frame = plate and plate.unitFrame
+	if frame and frame.unit and frame.Health then
+		frame.Health:ForceUpdate()
 	end
 end
 
+-- Registered once on the module (Core.lua) while Focus Color is on. The old
+-- focus loses its colour and the new one gains it. A plate handed to another
+-- unit since then is only repainted in its own right colour.
+function Module:OnFocusChanged()
+	local get = C_NamePlate and C_NamePlate.GetNamePlateForUnit
+	local plate = get and get("focus") or nil
+	local old = focusPlate
+	focusPlate = plate
+	if old and old ~= plate then
+		RepaintPlate(old)
+	end
+	RepaintPlate(plate)
+end
+
+-- Unitless oUF event, fired on every plate. The target highlight has to react
+-- to target changes on its own, otherwise the old plate keeps the accent and the
+-- new one never gets it until its health happens to tick (the "stuck" border).
 local function OnTargetChanged(self)
 	UpdateTargetHighlight(self)
 	-- Progress text can be target-only, so refresh it when the target changes.
@@ -1151,7 +1171,7 @@ end
 -- never keeps a stale role, and guarded for a secret power type.
 local function PlateIsCaster(unit)
 	local power = UnitPowerType and UnitPowerType(unit)
-	return power ~= nil and not IsSecret(power) and power == 0
+	return not IsSecret(power) and power ~= nil and power == 0
 end
 
 local customColors = K.NameplateCustomColors
@@ -1194,6 +1214,7 @@ local function CustomHealthColor(health, unit)
 	-- Below the custom list, which the player set per mob, and above the rest.
 	if C.Nameplate.FocusHighlight then
 		if PlateIs(health.__owner, "focus") then
+			focusPlate = health.__owner:GetParent()
 			local c = C.Nameplate.FocusColor
 			health:SetStatusBarColor(c[1], c[2], c[3])
 			return
@@ -1239,7 +1260,7 @@ local function CustomHealthColor(health, unit)
 	end
 	if C.Nameplate.RoleColors and not threatColor then
 		local reaction = UnitReaction(unit, "player")
-		if reaction and not IsSecret(reaction) and reaction <= 4 then
+		if not IsSecret(reaction) and reaction and reaction <= 4 then
 			local c = PlateIsCaster(unit) and C.Nameplate.CasterColor or C.Nameplate.MeleeColor
 			if c then
 				health:SetStatusBarColor(c[1], c[2], c[3])
@@ -1485,7 +1506,7 @@ local function UpdateCastTarget(cast, unit)
 	local isPlayer = UnitIsPlayer(target)
 	if not IsSecret(isPlayer) and isPlayer then
 		local _, class = UnitClass(target)
-		color = class and not IsSecret(class) and oUF.colors.class[class]
+		color = not IsSecret(class) and class and oUF.colors.class[class]
 	end
 	if color then
 		text:SetTextColor(color:GetRGB())
@@ -1560,16 +1581,16 @@ local UNKNOWN_NAME = _G.UNKNOWNOBJECT
 -- castbar words it. oUF has already written plain "Interrupted", which stays when
 -- the GUID or name comes back secret, empty or unknown.
 local function InterrupterText(guid)
-	if not guid or IsSecret(guid) or guid == "" then
+	if IsSecret(guid) or not guid or guid == "" then
 		return nil
 	end
 	local name = UnitNameFromGUID(guid)
-	if not name or IsSecret(name) or name == "" or name == UNKNOWN_NAME then
+	if IsSecret(name) or not name or name == "" or name == UNKNOWN_NAME then
 		return nil
 	end
 	-- A pet or NPC interrupter has no class and keeps the plain text colour.
 	local _, class = UnitClassFromGUID(guid)
-	if class and not IsSecret(class) and K.ClassColors[class] then
+	if not IsSecret(class) and class and K.ClassColors[class] then
 		name = K.ClassColorText(class, name)
 	end
 	return INTERRUPTED_BY_TEXT:format(name)
@@ -2174,9 +2195,6 @@ function Module.Style(self, unit)
 	-- Unitless events, fired on every plate by oUF, keep the target accent and
 	-- the quest marker current without waiting on a health tick.
 	self:RegisterEvent("PLAYER_TARGET_CHANGED", OnTargetChanged, true)
-	if C.Nameplate.FocusHighlight then
-		self:RegisterEvent("PLAYER_FOCUS_CHANGED", OnFocusChanged, true)
-	end
 	self:RegisterEvent("UPDATE_MOUSEOVER_UNIT", OnMouseover, true)
 	self:RegisterEvent("UNIT_FACTION", OnFactionChanged)
 	self.__repaintOnTarget = C.Nameplate.ThreatHealthColor or nil

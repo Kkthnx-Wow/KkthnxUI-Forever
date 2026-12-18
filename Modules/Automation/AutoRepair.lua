@@ -45,7 +45,7 @@ local GetRepairAllCost = GetRepairAllCost
 local IsInGuild = IsInGuild
 local RepairAllItems = RepairAllItems
 local C_Timer = C_Timer
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local CoinString = K.CoinString
 
 -- Seconds to wait for the server before an attempt counts as having done
 -- nothing, and for the durability events of one repair to settle.
@@ -66,7 +66,7 @@ local Attempt
 local Readable = K.IsReadable
 
 local function Money(copper)
-	return GetCoinTextureString(copper)
+	return CoinString(copper)
 end
 
 -- The bill for repairing everything, or nil when nothing needs it.

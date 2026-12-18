@@ -28,7 +28,16 @@ local UnitClassBase = UnitClassBase
 	button only flashes when a popup is attached. It is set on that one button,
 	not on the shared mixin. Only UpdateFlash reads SetFlashing and only
 	SetFlashing reads flashTicker, so no other Blizzard path reads a value we
-	wrote. Nothing in it is protected, so it is safe to run in combat.
+	wrote. Nothing in it is protected.
+
+	The trade-off is taint. Replacing the method means Blizzard's own OnShow,
+	OnHide and OnEvent run our function through UpdateFlash, and OnShow and
+	OnHide fire inside whatever Show or Hide call caused them, so the gamepad
+	bar code above that call carries our taint for the rest of its execution.
+	A protected call later in that same execution can be blocked. A hook can't
+	stop the error, so the replacement stays until a measurement in game
+	(/kkdebug taint on the gamepad bar, pet attack in combat) shows whether it
+	does harm.
 
 	Seen on build 1.60.1.70959. Remove once PetActionFlyout.lua guards self.popup.
 ]]

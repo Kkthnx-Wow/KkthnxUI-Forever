@@ -129,7 +129,7 @@ function Module:StackBlocked()
 		return "cursor"
 	end
 	-- A spell waiting for an item target would take the first pickup as its target.
-	if (SpellIsTargeting and SpellIsTargeting()) or (SpellCanTargetItem and SpellCanTargetItem()) or (SpellCanTargetItemID and SpellCanTargetItemID()) then
+	if self.SpellWantsItem() then
 		return "targeting"
 	end
 	local windows = self.Windows

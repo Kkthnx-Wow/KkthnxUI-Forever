@@ -341,7 +341,9 @@ local inspectStyled
 local inspectArt, inspectFades, inspectLevel, inspectShade, inspectClass
 
 local function ApplyInspectWidth(frame)
-	if InCombatLockdown() then
+	-- InspectFrame is a plain ButtonFrameTemplate, not protected, so it resizes in
+	-- combat too, the same rule as the character window.
+	if InCombatLockdown() and frame:IsProtected() then
 		K.DeferCombat("InspectWidth", function()
 			ApplyInspectWidth(frame)
 		end)
@@ -357,9 +359,10 @@ local function ApplyInspectWidth(frame)
 	end
 end
 
--- Follow the inspected player's class art, a cheap read done on the watcher's
--- slow tick. The art is only shown on the Character tab, the other tabs keep
--- the stock inset.
+-- Follow the inspected player's class art. The art is only shown on the
+-- Character tab, the other tabs keep the stock inset. Both can only change on a
+-- tab switch or a new inspect, so it runs from the tab hook, when the window
+-- opens and when inspect data arrives, not on a timer.
 local function RefreshInspectInfo(frame)
 	local paperDoll = _G.InspectPaperDollFrame
 	local shown = paperDoll and paperDoll:IsShown() or false
@@ -374,7 +377,7 @@ local function RefreshInspectInfo(frame)
 	end
 
 	local _, class = UnitClass(unit)
-	if class and not IsSecret(class) and class ~= inspectClass then
+	if not IsSecret(class) and class and class ~= inspectClass then
 		inspectClass = class
 		SetClassArt(inspectArt, class)
 	end
@@ -447,6 +450,7 @@ local function WatchInspectLevel(frame)
 		stream:Log("window shown unit=%s", tostring(frame.unit))
 		self:RegisterEvent("INSPECT_READY")
 		self:RegisterEvent("UNIT_INVENTORY_CHANGED")
+		RefreshInspectInfo(frame)
 		UpdateInspectLevel(frame, 0)
 	end)
 	events:SetScript("OnHide", function(self)
@@ -462,9 +466,11 @@ local function WatchInspectLevel(frame)
 		end
 		if event == "INSPECT_READY" then
 			local guid = UnitGUID(unit)
-			if IsSecret(arg) or not guid or IsSecret(guid) or arg ~= guid then
+			if IsSecret(arg) or IsSecret(guid) or not guid or arg ~= guid then
 				return
 			end
+			-- A new player in the same open window brings their class art.
+			RefreshInspectInfo(frame)
 		elseif IsSecret(arg) or arg ~= unit then
 			return
 		end
@@ -564,19 +570,11 @@ local function StyleInspectFrame()
 	if _G.InspectSwitchTabs then
 		hooksecurefunc("InspectSwitchTabs", function()
 			ApplyInspectWidth(frame)
+			RefreshInspectInfo(frame)
 		end)
 	end
 	ApplyInspectWidth(frame)
-
-	local watcher = CreateFrame("Frame", nil, frame)
-	local elapsed = 0.5
-	watcher:SetScript("OnUpdate", function(_, delta)
-		elapsed = elapsed + delta
-		if elapsed >= 0.5 then
-			elapsed = 0
-			RefreshInspectInfo(frame)
-		end
-	end)
+	RefreshInspectInfo(frame)
 end
 
 -- ---------------------------------------------------------------------------

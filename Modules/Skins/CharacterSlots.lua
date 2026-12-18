@@ -171,12 +171,12 @@ local function Refresh(slot)
 
 	-- Gems and the missing enchant marker (GearInfo.lua), cleared when the slot is empty.
 	if Module.UpdateGear then
-		Module.UpdateGear(slot, unit, id, link and not IsSecret(link) and link or nil)
+		Module.UpdateGear(slot, unit, id, not IsSecret(link) and link and link or nil)
 	end
 
 	local border = slot.KKUI_Border
 	local level = slot.KKUI_ItemLevel
-	if not link or IsSecret(link) then
+	if IsSecret(link) or not link then
 		if border then
 			K.ResetBorderColor(border)
 		end
@@ -196,7 +196,7 @@ local function Refresh(slot)
 
 	if level then
 		local ilvl = not NO_LEVEL[id] and C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(link)
-		if ilvl and not IsSecret(ilvl) and ilvl > 1 then
+		if not IsSecret(ilvl) and ilvl and ilvl > 1 then
 			level:SetText(ilvl)
 			level:SetTextColor(r, g, b)
 		else

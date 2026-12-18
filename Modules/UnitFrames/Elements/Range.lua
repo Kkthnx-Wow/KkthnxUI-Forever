@@ -18,8 +18,9 @@
 		Range has no event for most units, so the frames that use it are polled
 		together on one short ticker that only runs while at least one of them is
 		shown, and the alpha is only touched when the answer changes. A group
-		member whose answer comes back secret is left to the game's range event
-		until combat ends.
+		member is left to the game's range event (UNIT_IN_RANGE_UPDATE, which
+		oUF registers) once the group check answers for it, and one whose answer
+		comes back secret is left to that event until combat ends.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -82,6 +83,15 @@ local HELP = {
 
 local harm, help = {}, {}
 
+-- Unit tokens the game sends UNIT_IN_RANGE_UPDATE for. Compound tokens such as
+-- party1target and the target or focus never get it, so those stay polled.
+local GROUP_TOKEN = { party = true, raid = true, partypet = true, raidpet = true }
+
+local function IsGroupToken(unit)
+	local base = unit:match("^(%a+)%d+$")
+	return base and GROUP_TOKEN[base] or false
+end
+
 local function Known(list, into)
 	for i = #into, 1, -1 do
 		into[i] = nil
@@ -103,7 +113,7 @@ local function Probe(list, unit)
 	local answered = false
 	for _, id in ipairs(list) do
 		local inRange = IsSpellInRange(id, unit)
-		if inRange ~= nil and not IsSecret(inRange) then
+		if not IsSecret(inRange) and inRange ~= nil then
 			if inRange then
 				return true
 			end
@@ -115,8 +125,9 @@ local function Probe(list, unit)
 	end
 end
 
--- Returns inRange, and a secret flag when the game will only hand back a
--- secret answer, which is then passed straight to SetAlphaFromBoolean.
+-- Returns inRange, a secret flag when the game will only hand back a secret
+-- answer, which is then passed straight to SetAlphaFromBoolean, and a flag for
+-- an answer the game's range event will keep up to date on its own.
 local function UnitRange(unit)
 	-- UnitIsUnit can be secret for compound tokens like targettarget, which this
 	-- poll covers, so its answer is only used when it can be read.
@@ -133,7 +144,7 @@ local function UnitRange(unit)
 			return inRange, true
 		end
 		if checked then
-			return inRange and true or false
+			return inRange and true or false, false, IsGroupToken(unit)
 		end
 	end
 
@@ -150,16 +161,16 @@ local function UnitRange(unit)
 		-- ones are held back), so a unit inside duel range counts as in range.
 		if result == false then
 			local close = CheckInteractDistance(unit, DUEL)
-			if close and not IsSecret(close) then
+			if not IsSecret(close) and close then
 				result = true
 			end
 		end
-	elseif canAssist and not IsSecret(canAssist) then
+	elseif not IsSecret(canAssist) and canAssist then
 		result = Probe(help, unit)
 	end
 	if result == nil and not InCombatLockdown() then
 		local near = CheckInteractDistance(unit, FOLLOW)
-		if near ~= nil and not IsSecret(near) then
+		if not IsSecret(near) and near ~= nil then
 			result = near and true or false
 		end
 	end
@@ -181,7 +192,7 @@ local function Override(self)
 	-- is lost. Its own show and unit updates come through here instead, which is
 	-- where the poll is woken after it went to sleep with nothing on screen.
 	StartPolling()
-	local inRange, secret = UnitRange(unit)
+	local inRange, secret, byEvent = UnitRange(unit)
 	-- A model over the health bar keeps its own alpha whatever its parents do,
 	-- so it is faded here alongside the frame.
 	local model = self.__kkuiOverlayAlpha and self.Portrait
@@ -197,7 +208,10 @@ local function Override(self)
 		end
 		return
 	end
-	element.__byEvent = nil
+	-- The poll skips a frame the range event already covers. The event comes
+	-- through here too, so a member who drops out of the group check (another
+	-- zone) is handed back to the poll on that update.
+	element.__byEvent = byEvent or nil
 	-- Only on a change. Setting the alpha every poll made 3D portraits flicker.
 	if element.__state ~= inRange then
 		element.__state = inRange

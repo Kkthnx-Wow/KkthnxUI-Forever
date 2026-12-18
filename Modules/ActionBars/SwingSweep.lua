@@ -46,7 +46,7 @@ local holding = {}
 -- The spell a slot casts, a macro's spell included, or nil.
 local function SlotSpell(slot)
 	local actionType, id, subType = GetActionInfo(slot)
-	if not id or IsSecret(id) then
+	if IsSecret(id) or not id then
 		return nil
 	end
 	if actionType == "spell" or (actionType == "macro" and subType == "spell") then
@@ -118,7 +118,7 @@ function Module:SetupSwingSweep()
 			ClearAll()
 			return
 		end
-		if swingType ~= mainHand or not next(holding) or not duration or IsSecret(duration) then
+		if swingType ~= mainHand or not next(holding) or IsSecret(duration) or not duration then
 			return
 		end
 		local now = GetTime()

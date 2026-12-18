@@ -68,6 +68,17 @@ local function UpdateTime(frame)
 	text:SetText(second and format("%d", second) or "")
 end
 
+-- A dark plate behind a bar and our border around it. Made here and not with
+-- K.CreateBackground, which keeps a key on the frame, and the border is told to
+-- keep off the frame too.
+local function AddBarBackdrop(bar)
+	local bg = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
+	bg:SetAllPoints()
+	bg:SetColorTexture(K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
+	K.DisablePixelSnap(bg)
+	K.CreateBorder(bar, nil, nil, true)
+end
+
 local function Style(frame)
 	if styled[frame] or not frame.StatusBar then
 		return
@@ -87,13 +98,7 @@ local function Style(frame)
 	bar:SetPoint("TOP", frame, "TOP", 0, -2)
 	bar:SetHeight(BAR_HEIGHT)
 	frame:SetHeight(BAR_HEIGHT + 6)
-	-- Made here and not with K.CreateBackground, which keeps a key on the frame,
-	-- and the border is told to keep off it too.
-	local bg = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
-	bg:SetAllPoints()
-	bg:SetColorTexture(K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
-	K.DisablePixelSnap(bg)
-	K.CreateBorder(bar, nil, nil, true)
+	AddBarBackdrop(bar)
 
 	local label = frame.Text
 	if label then
@@ -140,12 +145,7 @@ local function StyleStartTimer(timer)
 		end
 	end
 
-	-- Made here and not with K.CreateBackground, which keeps a key on the frame.
-	local bg = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
-	bg:SetAllPoints()
-	bg:SetColorTexture(K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
-	K.DisablePixelSnap(bg)
-	K.CreateBorder(bar, nil, nil, true)
+	AddBarBackdrop(bar)
 
 	if bar.timeText then
 		K.SetFont(bar.timeText, 11, K.FontOutlineStyle())

@@ -8,8 +8,8 @@
 
 		The error frame is not modified. It is told to stop listening for error
 		messages, and this file listens in its place and hands the allowed ones
-		back through AddMessage. Turning the option off and reloading restores the
-		stock behaviour.
+		back through AddMessage. Turning the option off gives the event back to
+		the error frame at once, no reload needed.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -51,7 +51,8 @@ local function BuildKeepList()
 end
 
 -- The "not eligible to kick" line is a format string, so it is matched as a
--- pattern. Built once, with the format's own placeholder turned into a wildcard.
+-- pattern. Built once by K.FormatToPattern, which gives nil for a translation
+-- that reorders its arguments; that line is then simply not kept.
 local notEligible
 -- True while this module holds UI_ERROR_MESSAGE in place of the game's frame.
 local tookErrors = false
@@ -64,13 +65,13 @@ local function IsKept(message)
 end
 
 local function OnError(_, _, messageType, message)
-	if not message or IsSecret(message) then
+	if IsSecret(message) or not message then
 		return
 	end
 	if IsKept(message) then
 		-- The frame's own path keeps the message type, so a repeat flashes the
 		-- line already up instead of stacking, and the error sound still plays.
-		if UIErrorsFrame.TryDisplayMessage and _G.RED_FONT_COLOR and messageType and not IsSecret(messageType) then
+		if UIErrorsFrame.TryDisplayMessage and _G.RED_FONT_COLOR and not IsSecret(messageType) and messageType then
 			UIErrorsFrame:TryDisplayMessage(messageType, message, _G.RED_FONT_COLOR:GetRGB())
 		else
 			UIErrorsFrame:AddMessage(message, 1, 0.1, 0.1, 1)
@@ -80,11 +81,7 @@ end
 
 function Module:SetupHideErrors()
 	BuildKeepList()
-	if _G.ERR_PARTY_LFG_BOOT_NOT_ELIGIBLE_S then
-		-- Escape the pattern characters, then turn the %s placeholder into a wildcard.
-		local escaped = _G.ERR_PARTY_LFG_BOOT_NOT_ELIGIBLE_S:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1")
-		notEligible = "^" .. escaped:gsub("%%s", ".+") .. "$"
-	end
+	notEligible = K.FormatToPattern(_G.ERR_PARTY_LFG_BOOT_NOT_ELIGIBLE_S)
 
 	-- Remember whether the game's frame had the event, since a console setting can
 	-- have turned it off on purpose, and only hand back what was taken.
