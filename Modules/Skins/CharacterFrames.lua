@@ -34,6 +34,9 @@ local UnitClass = UnitClass
 local CreateColor = CreateColor
 local UnitGUID = UnitGUID
 local C_Timer = C_Timer
+local C_Texture = C_Texture
+local max = math.max
+local strlower = string.lower
 local IsSecret = K.IsSecret
 
 -- Extra pixels given to the paper doll tab. The model, its background and both
@@ -71,9 +74,29 @@ local ILVL_SIZE = 12
 local INSPECT_LEVEL_DELAY = 0.5
 local INSPECT_LEVEL_TRIES = 5
 
--- The class dressing room art is an atlas per class (checked in the 1.60.1
--- client), already cropped to the painted area. Retail uses the same names.
-local CLASS_ART = "dressingroom-background-"
+-- Our own class art, square files in Media\Skins with the painting filling the
+-- whole file. Tools\class-backgrounds.py fits them to the slot columns, dims
+-- and tints them to sit behind the character and writes them, so nothing is
+-- dimmed here. A class missing from this list gets the order hall art below.
+local function OwnArt(name)
+	return { file = K.MediaFolder .. "Skins\\Class" .. name, width = 512, height = 512, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
+end
+local OWN_ART = {
+	DRUID = OwnArt("Druid"),
+	HUNTER = OwnArt("Hunter"),
+	MAGE = OwnArt("Mage"),
+	PALADIN = OwnArt("Paladin"),
+	PRIEST = OwnArt("Priest"),
+	ROGUE = OwnArt("Rogue"),
+	SHAMAN = OwnArt("Shaman"),
+	WARLOCK = OwnArt("Warlock"),
+	WARRIOR = OwnArt("Warrior"),
+}
+
+-- The order hall talent art, one atlas per class. A class the client has none for
+-- gets its dressing room art, which Retail names the same way.
+local CLASS_ART = "orderhalltalents-background-"
+local CLASS_ART_FALLBACK = "dressingroom-background-"
 
 local function Enabled()
 	return C.Skins and C.Skins.CharacterFrames
@@ -82,33 +105,6 @@ end
 local function Wide()
 	return C.Skins and C.Skins.CharacterFramesWide
 end
-
--- Our own dressing room art, one file per class in Media\Skins, named
--- DressingRoom<Class>.blp. Each is a 512 square file with the painting in its
--- top left 458 by 428, the size the model area has in game with the wide
--- window, so it shows unstretched. A class with no file of ours keeps
--- Blizzard's atlas. Tools\png2blp.py writes the files.
-local SKIN_ART = K.MediaFolder .. "Skins\\DressingRoom"
-local SKIN_ART_FILES = {
-	DRUID = "Druid",
-	HUNTER = "Hunter",
-	MAGE = "Mage",
-	PALADIN = "Paladin",
-	PRIEST = "Priest",
-	ROGUE = "Rogue",
-	SHAMAN = "Shaman",
-	WARLOCK = "Warlock",
-	WARRIOR = "Warrior",
-}
-local SKIN_ART_RIGHT = 458 / 512
-local SKIN_ART_BOTTOM = 428 / 512
--- Our art is dimmed a little so it does not outshine the character and sits
--- closer to the dark stats pane beside it. The priest chapel is far paler than
--- the rest, so it is dimmed more. A touch of colour comes out too, so the
--- paintings read as backdrop next to the coloured gear.
-local SKIN_ART_SHADE = 0.8
-local SKIN_ART_CLASS_SHADE = { PRIEST = 0.65 }
-local SKIN_ART_DESATURATION = 0.2
 
 -- Dark fades around the art. The top one blends it into the level bar (detail
 -- at a painting's top edge looked cut off there), the side ones sit behind the
@@ -154,20 +150,45 @@ local function AddEdgeFades(art, sublevel)
 	return fades
 end
 
-local function SetClassArt(texture, class)
-	local file = SKIN_ART_FILES[class]
-	if file then
-		texture:SetTexture(SKIN_ART .. file)
-		texture:SetTexCoord(0, SKIN_ART_RIGHT, 0, SKIN_ART_BOTTOM)
-		local shade = SKIN_ART_CLASS_SHADE[class] or SKIN_ART_SHADE
-		texture:SetVertexColor(shade, shade, shade)
-		texture:SetDesaturation(SKIN_ART_DESATURATION)
-	else
-		texture:SetTexCoord(0, 1, 0, 1)
-		texture:SetVertexColor(1, 1, 1)
-		texture:SetDesaturation(0)
-		texture:SetAtlas(CLASS_ART .. class)
+-- Cut the art to the shape of the area it fills, evenly from two opposite
+-- sides, so a taller or wider window never stretches it.
+local function CropArt(texture, info)
+	local left, right, top, bottom = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+	local width, height = texture:GetSize()
+	if IsSecret(width) or IsSecret(height) or width <= 0 or height <= 0 then
+		texture:SetTexCoord(left, right, top, bottom)
+		return
 	end
+	local scale = max(width / info.width, height / info.height)
+	local cutX = (right - left) * (1 - width / (info.width * scale)) / 2
+	local cutY = (bottom - top) * (1 - height / (info.height * scale)) / 2
+	texture:SetTexCoord(left + cutX, right - cutX, top + cutY, bottom - cutY)
+end
+
+local artInfo = {}
+
+local function SetClassArt(texture, class)
+	local name = strlower(class)
+	local info = OWN_ART[class] or C_Texture.GetAtlasInfo(CLASS_ART .. name) or C_Texture.GetAtlasInfo(CLASS_ART_FALLBACK .. name)
+	artInfo[texture] = info
+	if info then
+		-- The sheet file, not SetAtlas. After SetAtlas the game counts texture
+		-- coordinates inside the atlas piece, so the crop was applied twice and
+		-- showed a blown up corner of the painting.
+		texture:SetTexture(info.file or info.filename)
+		CropArt(texture, info)
+	end
+end
+Module.SetClassArt = SetClassArt
+
+-- The area changes size with the window, so the cut is made again when it does.
+local function FollowSize(frame, texture)
+	frame:HookScript("OnSizeChanged", function()
+		local info = artInfo[texture]
+		if info then
+			CropArt(texture, info)
+		end
+	end)
 end
 
 -- ---------------------------------------------------------------------------
@@ -309,6 +330,7 @@ local function StyleCharacterFrame()
 		local art = scene:CreateTexture(nil, "BACKGROUND", nil, -8)
 		art:SetAllPoints()
 		SetClassArt(art, class)
+		FollowSize(scene, art)
 		AddEdgeFades(art, -7)
 	end
 
@@ -496,6 +518,7 @@ local function StyleInspectFrame()
 	-- Class art sits over the inset's marble, so the marble is never touched.
 	inspectArt = inset:CreateTexture(nil, "BACKGROUND", nil, -4)
 	inspectArt:SetAllPoints()
+	FollowSize(inset, inspectArt)
 	inspectFades = AddEdgeFades(inspectArt, -3)
 	local _, class = UnitClass("player")
 	if class then

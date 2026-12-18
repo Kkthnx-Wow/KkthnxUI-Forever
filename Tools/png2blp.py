@@ -1,7 +1,7 @@
 # Turn a PNG into a BLP the game reads: DXT1, no alpha, full mip chain.
 # A 256-colour BLP, with or without mipmaps, showed as plain green in game on
 # Forever 1.60.1 (2026-12-13), the same art as DXT1 showed fine.
-# Usage: python Tools/png2blp.py input.png Media/Skins/DressingRoomHunter.blp
+# Usage: python Tools/png2blp.py input.png Media/Skins/ClassHunter.blp
 import sys, struct
 import numpy as np
 from PIL import Image
