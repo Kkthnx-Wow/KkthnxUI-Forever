@@ -37,6 +37,9 @@ local DISPEL_ATLASES = {
 	"RaidFrame-Icon-DebuffPoison",
 }
 
+-- Seconds, so the preview shows every unit a timer can have.
+local SAMPLE_TIMES = { 45, 3540, 7200, 172800 }
+
 -- Fill a holder with count placeholder icons laid out the way the real container
 -- grows, from the top-right, leftwards, wrapping down after perRow. When tints is
 -- given, each icon's border cycles through those colours. shift moves the whole
@@ -47,6 +50,8 @@ local function FillBlock(store, holder, count, size, perRow, spacing, tints, shi
 		return
 	end
 	local step = size + spacing
+	local rowStep = size + K.AuraTimerLineSpacing(size, spacing)
+	local formatter = K.GetAuraDurationFormatter(C.Auras.TimerClassColor)
 	for i = 1, count do
 		local icon = store[i]
 		if not icon then
@@ -58,8 +63,13 @@ local function FillBlock(store, holder, count, size, perRow, spacing, tints, shi
 			tex:SetTexture(PLACEHOLDER)
 			K.CreateBorder(icon)
 			local badge = icon:CreateTexture(nil, "OVERLAY", nil, 3)
-			badge:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+			badge:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
 			icon.Badge = badge
+			-- The same timer the live icons get, above the border.
+			local timer = K.AuraIconText(icon, size, K.AuraTimerSize(size))
+			timer:SetDrawLayer("OVERLAY", 7)
+			timer:SetPoint("CENTER", icon, "BOTTOM", 0, 0)
+			timer:SetText(formatter and formatter:FormatNumber(SAMPLE_TIMES[(i - 1) % #SAMPLE_TIMES + 1]) or "")
 			store[i] = icon
 		end
 		icon:SetFrameLevel(holder:GetFrameLevel() + 10)
@@ -68,7 +78,7 @@ local function FillBlock(store, holder, count, size, perRow, spacing, tints, shi
 		local col = (i - 1) % perRow
 		local row = math.floor((i - 1) / perRow)
 		icon:ClearAllPoints()
-		icon:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -((shift or 0) + col) * step, -row * step)
+		icon:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -((shift or 0) + col) * step, -row * rowStep)
 
 		if tints and icon.KKUI_Border then
 			local slot = ((i - 1) % #tints) + 1

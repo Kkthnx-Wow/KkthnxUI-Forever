@@ -582,6 +582,8 @@ K:RegisterLocale("zhTW", {
 	["How many auras sit in one row before it wraps to the next."] = "一列放幾個光環後換到下一列。",
 	["Spacing"] = "間距",
 	["Show Weapon Enchants"] = "顯示武器附魔",
+	["Class Colored Timer Letters"] = "計時單位職業顏色",
+	["Color the m, h and d after each timer in your class color. The number stays white."] = "用你的職業顏色顯示時間後的m、h和d。數字保持白色。",
 	["Show temporary weapon enchants, such as poisons and sharpening stones, as aura icons."] = "將毒藥和磨刀石等暫時性武器附魔顯示為光環圖示。",
 	["Sort Order"] = "排序方式",
 	["Yours First"] = "自己的優先",

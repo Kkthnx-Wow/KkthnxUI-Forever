@@ -582,6 +582,8 @@ K:RegisterLocale("zhCN", {
 	["How many auras sit in one row before it wraps to the next."] = "一行放多少个光环后换到下一行。",
 	["Spacing"] = "间距",
 	["Show Weapon Enchants"] = "显示武器附魔",
+	["Class Colored Timer Letters"] = "计时单位职业颜色",
+	["Color the m, h and d after each timer in your class color. The number stays white."] = "用你的职业颜色显示时间后的m、h和d。数字保持白色。",
 	["Show temporary weapon enchants, such as poisons and sharpening stones, as aura icons."] = "将临时武器附魔（如毒药和磨刀石）显示为光环图标。",
 	["Sort Order"] = "排序方式",
 	["Yours First"] = "自己的优先",

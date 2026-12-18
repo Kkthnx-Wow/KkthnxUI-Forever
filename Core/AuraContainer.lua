@@ -45,6 +45,7 @@ local pairs = pairs
 local unpack = unpack
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
+local math_ceil = math.ceil
 local math_floor = math.floor
 local math_max = math.max
 
@@ -52,9 +53,9 @@ local math_max = math.max
 -- icon, and at a low UI scale the game draws anything under 14 at 14, so small
 -- icons get text at about half their size through text scale, which applies
 -- after that floor. Icons of 24 and up keep 12 as before.
-local function IconText(parent, iconSize)
+local function IconText(parent, iconSize, size)
 	local text = parent:CreateFontString(nil, "OVERLAY")
-	local size = iconSize < 24 and math_max(8, math_floor(iconSize / 2)) or 12
+	size = size or iconSize < 24 and math_max(8, math_floor(iconSize / 2)) or 12
 	K.SetFont(text, size, "OUTLINE")
 	if size < 12 then
 		K.ShrinkToAskedSize(text, size)
@@ -63,6 +64,18 @@ local function IconText(parent, iconSize)
 end
 -- Config mode builds stand-in icons with the same text.
 K.AuraIconText = IconText
+
+-- The timers by the minimap sit on the icon's bottom border and grow with the
+-- icon, at about 40% of its size.
+function K.AuraTimerSize(iconSize)
+	return math_max(10, math_floor(iconSize * 0.4 + 0.5))
+end
+
+-- The gap between two rows of those icons. Half of each timer hangs below its
+-- icon, so that much is added to the spacing.
+function K.AuraTimerLineSpacing(iconSize, spacing)
+	return spacing + math_ceil(K.AuraTimerSize(iconSize) / 2)
+end
 
 -- The shadow pieces the engine tints by dispel school. One ring texture where
 -- the client can slice it, four edges otherwise.
@@ -192,30 +205,37 @@ local function EnsureLoaded()
 end
 
 -- A compact duration formatter. Bare seconds (no "s"), then "1m", "2h", "3d".
--- Built once, guarded, and reused for every button's duration text.
-local durationFormatter
-local function GetDurationFormatter()
-	if durationFormatter ~= nil then
-		return durationFormatter or nil
+-- With classColor the letter takes the player's class colour and the number
+-- stays white. Each of the two is built once, guarded, and shared by every
+-- button that uses it.
+local durationFormatters = {}
+local function GetDurationFormatter(classColor)
+	classColor = classColor and true or false
+	if durationFormatters[classColor] ~= nil then
+		return durationFormatters[classColor] or nil
 	end
-	durationFormatter = false
+	durationFormatters[classColor] = false
+	local function Unit(letter)
+		return classColor and "%d" .. K.RGBToHex(K.ClassColor) .. letter .. "|r" or "%d" .. letter
+	end
 	if C_StringUtil and C_StringUtil.CreateNumericRuleFormatter and Enum and Enum.NumericRuleFormatRounding then
 		local up = Enum.NumericRuleFormatRounding.Up
 		local down = Enum.NumericRuleFormatRounding.Down
 		local f = C_StringUtil.CreateNumericRuleFormatter()
 		local ok = pcall(f.SetBreakpoints, f, {
 			{ threshold = 0, format = "%d", step = 1, rounding = up },
-			{ threshold = 60, format = "%dm", step = 1, rounding = up, components = { { div = 60 } } },
-			{ threshold = 61, format = "%dm", step = 1, rounding = down, components = { { div = 60 } } },
-			{ threshold = 3600, format = "%dh", step = 1, rounding = down, components = { { div = 3600 } } },
-			{ threshold = 86400, format = "%dd", step = 1, rounding = down, components = { { div = 86400 } } },
+			{ threshold = 60, format = Unit("m"), step = 1, rounding = up, components = { { div = 60 } } },
+			{ threshold = 61, format = Unit("m"), step = 1, rounding = down, components = { { div = 60 } } },
+			{ threshold = 3600, format = Unit("h"), step = 1, rounding = down, components = { { div = 3600 } } },
+			{ threshold = 86400, format = Unit("d"), step = 1, rounding = down, components = { { div = 86400 } } },
 		})
 		if ok then
-			durationFormatter = f
+			durationFormatters[classColor] = f
 		end
 	end
-	return durationFormatter or nil
+	return durationFormatters[classColor] or nil
 end
+K.GetAuraDurationFormatter = GetDurationFormatter
 
 local debugStream
 
@@ -333,11 +353,18 @@ local function MakeInitializer(opts)
 		textParent:SetFrameLevel(cooldown:GetFrameLevel() + 1)
 
 		local count = IconText(textParent, size)
-		count:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", -1, 1)
-
-		local duration = IconText(textParent, size)
-		-- Centred on the icon, not below it.
-		duration:SetPoint("CENTER", skin, "CENTER", 0, 0)
+		local duration
+		if opts.timerOnBorder then
+			-- The timer is centred on the bottom border, so the count moves out of
+			-- the bottom corner.
+			count:SetPoint("TOPRIGHT", skin, "TOPRIGHT", -1, -1)
+			duration = IconText(textParent, size, K.AuraTimerSize(size))
+			duration:SetPoint("CENTER", skin, "BOTTOM", 0, 0)
+		else
+			count:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", -1, 1)
+			duration = IconText(textParent, size)
+			duration:SetPoint("CENTER", skin, "CENTER", 0, 0)
+		end
 
 		-- Nameplate auras wear our soft shadow to match the plate. Everything else
 		-- gets the hard border.
@@ -436,7 +463,8 @@ local function MakeInitializer(opts)
 			end
 		end
 
-		-- A dispel-school badge in the bottom-right corner, the same art the raid
+		-- A dispel-school badge in the bottom-right corner, or the top-left one when
+		-- the timer sits on the bottom border. It is the same art the raid
 		-- frames use (RaidFrame-Icon-DebuffMagic and friends). The engine sets the
 		-- right atlas per school through the Icon style and leaves it blank for a
 		-- debuff with no school, so this needs no tainted dispel-type read.
@@ -444,7 +472,11 @@ local function MakeInitializer(opts)
 			local badgeTex = skin:CreateTexture(nil, "OVERLAY", nil, 3)
 			local badge = size * 0.45
 			badgeTex:SetSize(badge, badge)
-			badgeTex:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", 1, -1)
+			if opts.timerOnBorder then
+				badgeTex:SetPoint("TOPLEFT", skin, "TOPLEFT", -1, 1)
+			else
+				badgeTex:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", 1, -1)
+			end
 			pcall(button.AddDispelTypeTexture, button, badgeTex, {
 				style = Enum.CustomAuraButtonDispelTypeTextureStyle.Icon,
 				showWhenHarmful = true,
@@ -494,7 +526,7 @@ local function MakeInitializer(opts)
 			end)
 		end
 		pcall(button.SetApplicationCount, button, count, {})
-		local fmt = GetDurationFormatter()
+		local fmt = GetDurationFormatter(opts.timerClassColor)
 		pcall(button.SetDurationText, button, duration, fmt and { textFormatter = fmt } or {})
 		if mark then
 			mark("aura button: hook, count and duration")
@@ -602,7 +634,7 @@ function K.CreateAuraContainer(parent, opts)
 				elementWidth = slotSize,
 				elementHeight = slotSize,
 				elementSpacing = spacing,
-				lineSpacing = spacing,
+				lineSpacing = opts.lineSpacing or spacing,
 			},
 		})
 	end

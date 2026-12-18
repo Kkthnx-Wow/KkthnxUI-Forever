@@ -582,6 +582,8 @@ K:RegisterLocale("ruRU", {
 	["How many auras sit in one row before it wraps to the next."] = "Сколько аур помещается в ряд до переноса на следующий.",
 	["Spacing"] = "Отступ",
 	["Show Weapon Enchants"] = "Чары на оружии",
+	["Class Colored Timer Letters"] = "Буквы таймеров цвета класса",
+	["Color the m, h and d after each timer in your class color. The number stays white."] = "Окрашивает m, h и d после времени в цвет вашего класса. Число остаётся белым.",
 	["Show temporary weapon enchants, such as poisons and sharpening stones, as aura icons."] = "Показывает временные чары на оружии, например яды и точильные камни, как значки аур.",
 	["Sort Order"] = "Сортировка",
 	["Yours First"] = "Сначала свои",

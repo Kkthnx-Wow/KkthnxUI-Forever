@@ -75,16 +75,21 @@ end
 local function BuildBlock(key, label, filter, size, point, cancel)
 	local db = C.Auras
 	local step = size + db.Spacing
+	local lineSpacing = K.AuraTimerLineSpacing(size, db.Spacing)
+	local height = 2 * (size + lineSpacing)
 	local sortMethod, sortDirection = SortFor(db)
 	local holder = CreateFrame("Frame", "KKUI_" .. key .. "Anchor", UIParent)
-	holder:SetSize(db.PerRow * step, 2 * step)
-	K.CreateMover(holder, key, label, point, db.PerRow * step, 2 * step, "TOPRIGHT")
+	holder:SetSize(db.PerRow * step, height)
+	K.CreateMover(holder, key, label, point, db.PerRow * step, height, "TOPRIGHT")
 
 	return K.CreateAuraContainer(UIParent, {
 		point = { "TOPRIGHT", holder, "TOPRIGHT", 0, 0 },
 		size = size,
 		perRow = db.PerRow,
 		spacing = db.Spacing,
+		lineSpacing = lineSpacing,
+		timerOnBorder = true,
+		timerClassColor = db.TimerClassColor,
 		anchorPoint = "TOPRIGHT",
 		growthH = "Left",
 		growthV = "Down",

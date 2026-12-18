@@ -75,11 +75,23 @@ local function CreateButton(parent, size, slot)
 	cd:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
 	cd:SetReverse(true)
 	cd:SetHideCountdownNumbers(false)
-	-- The countdown comes in the cooldown's own larger font. The buff durations
-	-- beside it are 12 outline (Core/AuraContainer.lua), so it is set to match.
+	-- The countdown comes in the cooldown's own font, in the middle of the icon.
+	-- It is set to match the buff timers beside it (Core/AuraContainer.lua) in
+	-- size, place and wording.
 	local countdown = cd.GetCountdownFontString and cd:GetCountdownFontString()
 	if countdown then
-		K.SetFont(countdown, 12, "OUTLINE")
+		local textSize = K.AuraTimerSize(size)
+		K.SetFont(countdown, textSize, "OUTLINE")
+		-- Only small text is held below the game's font floor, as on the buffs.
+		if textSize < 12 then
+			K.ShrinkToAskedSize(countdown, textSize)
+		end
+		countdown:ClearAllPoints()
+		countdown:SetPoint("CENTER", button, "BOTTOM", 0, 0)
+	end
+	local formatter = K.GetAuraDurationFormatter(C.Auras.TimerClassColor)
+	if formatter and cd.SetCountdownFormatter then
+		cd:SetCountdownFormatter(formatter)
 	end
 	button.Cooldown = cd
 
@@ -273,12 +285,14 @@ end
 -- to end. Moving the whole block shifts a second row of buffs by the same amount.
 function Module:MakeRoomForEnchants(count)
 	local container, anchor = self.Buffs, self.enchantAnchor
+	-- Kept for a move already waiting on combat, which takes the latest count.
+	self.enchantCount = count
 	if not (container and anchor) or self.enchantRoom == count then
 		return
 	end
 	if InCombatLockdown() and container:IsProtected() then
 		K.DeferCombat("WeaponEnchantRoom", function()
-			Module:MakeRoomForEnchants(count)
+			Module:MakeRoomForEnchants(Module.enchantCount)
 		end)
 		return
 	end

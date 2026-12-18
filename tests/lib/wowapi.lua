@@ -1100,6 +1100,10 @@ function WoWAPI.widgetState(sb)
 			child(self, key):SetAtlas(atlas)
 		end
 	end
+	-- A cooldown's countdown is a real font string, with its points and font.
+	M.GetCountdownFontString = function(self)
+		return child(self, "__countdownString", "FontString")
+	end
 	M.GetFontString = function(self)
 		return child(self, "__fontString", "FontString")
 	end

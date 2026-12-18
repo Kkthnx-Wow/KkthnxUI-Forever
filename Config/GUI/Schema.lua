@@ -1051,6 +1051,7 @@ GUI.schema = {
 			{ kind = "slider", label = L["Per Row"], path = { "Auras", "PerRow" }, min = 4, max = 16, step = 1, reload = true, dependsOn = { "Auras", "Enable" }, tooltip = L["How many auras sit in one row before it wraps to the next."] },
 			{ kind = "slider", label = L["Spacing"], path = { "Auras", "Spacing" }, min = 0, max = 12, step = 1, reload = true, dependsOn = { "Auras", "Enable" } },
 			{ kind = "check", label = L["Show Weapon Enchants"], path = { "Auras", "WeaponEnchant" }, reload = true, dependsOn = { "Auras", "Enable" }, tooltip = L["Show temporary weapon enchants, such as poisons and sharpening stones, as aura icons."] },
+			{ kind = "check", label = L["Class Colored Timer Letters"], path = { "Auras", "TimerClassColor" }, reload = true, since = "1.1.19", dependsOn = { "Auras", "Enable" }, tooltip = L["Color the m, h and d after each timer in your class color. The number stays white."] },
 			{ kind = "dropdown", label = L["Sort Order"], path = { "Auras", "SortMethod" }, options = {
 				{ text = L["Yours First"], value = "Default" },
 				{ text = L["Time Left"], value = "Time" },

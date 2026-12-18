@@ -408,6 +408,7 @@ K.ConfigDefaults = {
 		PerRow = 14,
 		Spacing = 6,
 		WeaponEnchant = true,
+		TimerClassColor = true, -- the m, h and d after a timer in your class color
 		SortMethod = "Default", -- Default (yours first, then order gained), Time or Name
 		SortReverse = false,
 	},

@@ -582,6 +582,8 @@ K:RegisterLocale("koKR", {
 	["How many auras sit in one row before it wraps to the next."] = "한 줄에 놓일 효과 수입니다. 넘으면 다음 줄로 넘어갑니다.",
 	["Spacing"] = "간격",
 	["Show Weapon Enchants"] = "무기 강화 효과 표시",
+	["Class Colored Timer Letters"] = "시간 단위 직업 색상",
+	["Color the m, h and d after each timer in your class color. The number stays white."] = "시간 뒤의 m, h, d를 직업 색상으로 표시합니다. 숫자는 흰색으로 유지됩니다.",
 	["Show temporary weapon enchants, such as poisons and sharpening stones, as aura icons."] = "독이나 숫돌 같은 임시 무기 강화 효과를 효과 아이콘으로 표시합니다.",
 	["Sort Order"] = "정렬 순서",
 	["Yours First"] = "내 효과 먼저",

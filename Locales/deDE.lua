@@ -582,6 +582,8 @@ K:RegisterLocale("deDE", {
 	["How many auras sit in one row before it wraps to the next."] = "Wie viele Auren in einer Reihe sitzen, bevor sie in die nächste umbricht.",
 	["Spacing"] = "Abstand",
 	["Show Weapon Enchants"] = "Waffenverzauberungen anzeigen",
+	["Class Colored Timer Letters"] = "Zeiteinheiten in Klassenfarbe",
+	["Color the m, h and d after each timer in your class color. The number stays white."] = "Färbt das m, h und d hinter jeder Zeit in deiner Klassenfarbe. Die Zahl bleibt weiß.",
 	["Show temporary weapon enchants, such as poisons and sharpening stones, as aura icons."] = "Zeigt temporäre Waffenverzauberungen wie Gifte und Wetzsteine als Aurensymbole.",
 	["Sort Order"] = "Sortierung",
 	["Yours First"] = "Eigene zuerst",
