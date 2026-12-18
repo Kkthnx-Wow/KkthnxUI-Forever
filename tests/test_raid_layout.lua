@@ -146,7 +146,7 @@ Spawn({ Orientation = "RIGHT_DOWN" })
 local g1 = spawned.KKUI_RaidGroup1
 check(g1 and g1:GetAttribute("point") == "LEFT" and g1:GetAttribute("xOffset") == SP and g1:GetAttribute("yOffset") == 0, "a row layout steps each frame to the right")
 check(g1 and g1:GetWidth() == W * 5 + SP * 4, "a row group is five frames wide")
-check(drivers[g1] == "[group:raid] show; hide", "with one raid set the groups show in any raid")
+check(drivers[g1] == "[@raid1,exists] show; hide", "with one raid set the groups show in any raid")
 
 -- Raid-wide rows going left: one header, frames step left.
 Spawn({ Orientation = "LEFT_UP", RaidWide = true, GroupsPerRow = 4 })
@@ -158,8 +158,8 @@ check(wide and wide:GetAttribute("maxColumns") == 4 and wide:GetAttribute("units
 Spawn({ BigRaid = true, BigRaidHeight = 20 })
 local small, big = spawned.KKUI_RaidGroup1, spawned.KKUI_RaidBigGroup1
 check(small and big, "the big raid set is built beside the normal one")
-check(drivers[small] == "[group:raid,@raid21,noexists] show; hide", "the normal set stands down from 21 players")
-check(drivers[big] == "[group:raid,@raid21,exists] show; hide", "the big set takes over from 21 players")
+check(drivers[small] == "[@raid21,exists] hide; [@raid1,exists] show; hide", "the normal set stands down from 21 players")
+check(drivers[big] == "[@raid21,exists] show; hide", "the big set takes over from 21 players")
 check(big and big:GetHeight() < small:GetHeight(), "the big set's groups are shorter")
 local holder, bigHolder = env.KKUI_RaidHolder, env.KKUI_RaidBigHolder
 local _, rel = bigHolder:GetPoint(1)
@@ -230,11 +230,32 @@ check(drivers[small] == "show" and drivers[Module.Party] ~= "show", "the raid pr
 check(sets[1][1]:IsShown() and not sets[2][1]:IsShown(), "the raid preview numbers every group of the normal set")
 
 Module:ToggleTest("bigraid")
-check(drivers[big] == "show" and drivers[small] == "[group:raid,@raid21,noexists] show; hide", "/kk test bigraid shows the big set alone")
+check(drivers[big] == "show" and drivers[small] == "[@raid21,exists] hide; [@raid1,exists] show; hide", "/kk test bigraid shows the big set alone")
 
 Module:ToggleTest()
 check(not Module.testMode, "/kk test turns the preview off")
-check(drivers[big] == "[group:raid,@raid21,exists] show; hide", "the big set gets its own show rule back")
+check(drivers[big] == "[@raid21,exists] show; hide", "the big set gets its own show rule back")
 check(not sets[2][1]:IsShown(), "the numbers go away with the preview")
 
 check(#sandbox.errors == 0, "no errors")
+
+-- The party stands down in a raid. Its rule asks for units, since a [group]
+-- condition is reported not to answer in combat.
+drivers = {}
+Module.TopReach = function()
+	return 0
+end
+Module.TotalHeight = function()
+	return 40
+end
+Module.UnitPortraitStyle = function() end
+Module.PortraitOverlay = function() end
+C.Unitframe.Party.Enable = true
+C.Unitframe.Party.ShowSolo = false
+C.Unitframe.Party.ShowPets = false
+C.Unitframe.Party.ShowTargets = false
+Module:SpawnParty()
+check(drivers[spawned.KKUI_Party] == "[@raid1,exists] hide; [@party1,exists] show; hide", "the party shows in a party and hides in a raid")
+C.Unitframe.Party.ShowSolo = true
+Module:SpawnParty()
+check(drivers[spawned.KKUI_Party] == "[@raid1,exists] hide; show", "with Show Solo the party hides in a raid alone")

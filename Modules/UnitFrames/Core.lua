@@ -463,10 +463,11 @@ function Module:SpawnParty()
 	end
 
 	-- Show in a party but stand down inside a raid, where the raid header takes
-	-- over. Optionally stay up while solo for positioning.
-	local visibility = "[group:party,nogroup:raid] show; hide"
+	-- over. Optionally stay up while solo for positioning. The rules ask for the
+	-- units, not for [group], which oUF reports does not answer in combat.
+	local visibility = "[@raid1,exists] hide; [@party1,exists] show; hide"
 	if cfg.ShowSolo then
-		visibility = "[nogroup] show; " .. visibility
+		visibility = "[@raid1,exists] hide; show"
 	end
 	-- Kept on the header so leaving test mode can put the same driver back.
 	header.__visibility = visibility
@@ -607,11 +608,12 @@ end
 local LABEL_ROOM = 16
 
 -- A raid this size or bigger switches to the big raid frames, when they are on.
--- The macro condition below names the same unit, raid21.
+-- The macro conditions below name the same unit, raid21. They ask for units
+-- rather than [group] for the reason given in SpawnParty.
 Module.BIG_RAID = 21
-local BIG_RAID_VISIBILITY = "[group:raid,@raid21,exists] show; hide"
-local SMALL_RAID_VISIBILITY = "[group:raid,@raid21,noexists] show; hide"
-local RAID_VISIBILITY = "[group:raid] show; hide"
+local BIG_RAID_VISIBILITY = "[@raid21,exists] show; hide"
+local SMALL_RAID_VISIBILITY = "[@raid21,exists] hide; [@raid1,exists] show; hide"
+local RAID_VISIBILITY = "[@raid1,exists] show; hide"
 
 -- How the columns are keyed. GROUP keeps raid groups together (the classic
 -- look). CLASS stacks each class. ROLE sorts by assigned role using Blizzard's
