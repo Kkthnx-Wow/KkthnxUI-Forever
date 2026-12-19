@@ -62,7 +62,7 @@ function GUI.CustomPanels.Profiles(parent)
 	-- The list of profile rows is refreshed whenever profiles change.
 	local listHolder = CreateFrame("Frame", nil, parent)
 	listHolder:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, -12)
-	listHolder:SetSize(460, 10)
+	listHolder:SetSize(450, 10)
 	-- Rows are made once and reused, so a click that refreshes the list does not
 	-- leave a set of hidden frames and skinned buttons behind every time.
 	local rows = {}
@@ -75,7 +75,7 @@ function GUI.CustomPanels.Profiles(parent)
 			return row
 		end
 		row = CreateFrame("Frame", nil, listHolder)
-		row:SetSize(460, 28)
+		row:SetSize(450, 28)
 		K.CreateBackground(row, K.Colors.raised[1], K.Colors.raised[2], K.Colors.raised[3], 0.5)
 		K.CreateBorder(row)
 

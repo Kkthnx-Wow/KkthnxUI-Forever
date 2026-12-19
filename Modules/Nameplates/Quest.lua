@@ -336,6 +336,14 @@ Questie.OnUpdate(function()
 	end
 end)
 
+function Module.ForgetQuestUnit(unit)
+	local guid = UnitGUID(unit)
+	local entry = not IsSecret(guid) and guid and questCache[guid]
+	if entry then
+		entry.epoch = nil
+	end
+end
+
 local function CachedQuestProgress(unit)
 	local guid = UnitGUID(unit)
 	if IsSecret(guid) or not guid then
@@ -449,7 +457,7 @@ end
 
 local function RefreshQuestPlatesNow()
 	for _, frame in next, oUF.objects do
-		if frame.isNamePlate and frame.QuestIcon and frame.unit and frame:IsShown() then
+		if frame.isNamePlate and frame.QuestIcon and frame.unit and frame:IsVisible() then
 			UpdateQuest(frame)
 			Module.UpdateTargetArrows(frame)
 		end

@@ -291,16 +291,23 @@ end
 -- Quests the turn-in stage left for you to finish by hand: a gold cost, a reward
 -- to choose, or nothing worth taking. The NPC's list passes over them, so they
 -- do not get picked again on every visit and crowd out the other quests.
+-- Kept with the settings that decided it, so a changed setting gives each of them
+-- another look.
 local leftAlone = {}
+
+local function TurnInSettings()
+	local cfg = C.AutoQuest
+	return tostring(cfg.RewardMode) .. tostring(cfg.SkipGoldCost) .. tostring(cfg.PreferUpgrades)
+end
 
 function Module:LeaveToPlayer(questID)
 	if self:ValidQuest(questID) then
-		leftAlone[questID] = true
+		leftAlone[questID] = TurnInSettings()
 	end
 end
 
 function Module:IsLeftToPlayer(questID)
-	return questID and leftAlone[questID] or false
+	return questID ~= nil and leftAlone[questID] == TurnInSettings()
 end
 
 -- ---------------------------------------------------------------------------

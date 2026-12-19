@@ -141,6 +141,18 @@ local function PlaceSoftTargetIcon(frame)
 	Module.AnchorSoftIcon(frame)
 end
 
+-- The Friendly NPC Names option on its own, so changing it leaves the plates the
+-- player switched with the game's keys alone.
+function Module:ApplyFriendlyNPCs()
+	if InCombatLockdown() then
+		K.DeferCombat("NameplateFriendlyNPCs", function()
+			Module:ApplyFriendlyNPCs()
+		end)
+		return
+	end
+	SetCVar("nameplateShowFriendlyNpcs", C.Nameplate.ShowFriendlyNPCs and 1 or 0)
+end
+
 -- Console variables that shape the plates. Kept conservative and only applied
 -- when out of combat, since some of these are protected during combat.
 -- Runs at enable and on every loading screen. The layout values are put back
@@ -165,7 +177,9 @@ function Module:SetupCVars(event, isInitialLogin, isReloadingUi)
 		SetCVar("nameplateShowEnemyMinions", 1)
 	end
 	-- Out of combat here, so the combat only option starts with them hidden.
-	if db.EnemyCombatOnly then
+	-- As it was at login, like the handlers that bring them back. The option asks for
+	-- a reload, and hiding them before that left them hidden in fights too.
+	if self.enemyCombatOnly then
 		SetCVar("nameplateShowEnemies", 0)
 	elseif atLogin then
 		SetCVar("nameplateShowEnemies", 1)
@@ -305,13 +319,14 @@ function Module:OnEnable()
 		hooksecurefunc(_G.NamePlateDriverFrame, "UpdateNamePlateOptions", ApplyPlateSize)
 	end
 
+	self.enemyCombatOnly = C.Nameplate.EnemyCombatOnly
 	self:SetupCVars()
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", "SetupCVars")
 
 	-- Enemy plates only while fighting. The setting cannot change during combat,
 	-- but PLAYER_REGEN_DISABLED fires just before the lockdown starts and
 	-- PLAYER_REGEN_ENABLED just after it ends, so both can still write it.
-	if C.Nameplate.EnemyCombatOnly then
+	if self.enemyCombatOnly then
 		self:RegisterEvent("PLAYER_REGEN_DISABLED", function()
 			SetCVar("nameplateShowEnemies", 1)
 		end)

@@ -25,7 +25,6 @@ Module.Styles.Player = function(self)
 	if cfg.CostPrediction ~= false then
 		Build.CostPrediction(self)
 	end
-	Build.PowerTick(self)
 	Build.HealthText(self, 13)
 	Build.PowerText(self, 11)
 
@@ -39,6 +38,7 @@ Module.Styles.Player = function(self)
 	if cfg.AdditionalPower then
 		Build.AdditionalPower(self)
 	end
+	Build.PowerTick(self)
 
 	Build.Indicators(self)
 	Build.PlayerIndicators(self)

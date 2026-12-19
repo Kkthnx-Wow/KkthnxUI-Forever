@@ -85,6 +85,8 @@ local function SmallButton(parent, label, width, onClick)
 	K.SetFont(button.Text, 12, K.FontOutlineStyle())
 	button.Text:SetPoint("CENTER")
 	button.Text:SetText(label)
+	-- Longer in other languages.
+	button:SetWidth(math.max(width, math.ceil(button.Text:GetStringWidth() or 0) + 12))
 	-- Handed to the button so the skin finds it and colours it for rest, hover
 	-- and disabled like every other skinned button.
 	button:SetFontString(button.Text)

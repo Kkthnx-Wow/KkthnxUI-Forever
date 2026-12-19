@@ -49,8 +49,8 @@ local coords
 -- Only frame setters here. Calling Blizzard's own methods (OnFrameSizeChanged,
 -- the nav bar refresh) from these hooks runs them, and the pin layout they drive,
 -- under our taint, and a later pin acquire then hits a protected call
--- (Button:SetPassThroughButtons) and is blocked. The frame still gets its size
--- change event from the engine, so Blizzard runs those itself.
+-- (Button:SetPassThroughButtons) and is blocked. Blizzard fits the
+-- canvas to the new size at the next map change.
 --
 -- The canvas inside the scroll container is left alone. Blizzard keeps its scale
 -- in ScrollContainer.currentScale and reads that back for cursor positions,
@@ -77,7 +77,8 @@ local shrunkWidth, shrunkHeight
 function Module:UpdateMaximizedSize()
 	local map = _G.WorldMapFrame
 	local width, height = map:GetSize()
-	if width == shrunkWidth and height == shrunkHeight then
+	-- The size comes back a little rounded, so it is never exactly what was set.
+	if shrunkWidth and math.abs(width - shrunkWidth) < 0.5 and math.abs(height - shrunkHeight) < 0.5 then
 		return
 	end
 	local magic = (1 - scale) * 100

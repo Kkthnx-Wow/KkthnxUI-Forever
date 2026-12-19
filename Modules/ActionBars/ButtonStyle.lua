@@ -101,7 +101,7 @@ function Module:StyleAuxButton(button, noSlot)
 		self.SlotArt[button] = slot
 	end
 
-	local cooldown = button.cooldown or (name and _G[name .. "Cooldown"])
+	local cooldown = button.cooldown or button.Cooldown or (name and _G[name .. "Cooldown"])
 	if cooldown then
 		cooldown:ClearAllPoints()
 		cooldown:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)

@@ -208,10 +208,9 @@ local function CreateSegment(holder, slot)
 	segment.Icon = icon
 
 	local spark = bar:CreateTexture(nil, "OVERLAY")
-	spark:SetTexture(C.Media.Textures.Spark)
-	spark:SetBlendMode("ADD")
-	spark:SetVertexColor(math.min(1, r + 0.3), math.min(1, g + 0.3), math.min(1, b + 0.3))
-	spark:SetWidth(10)
+	-- The bar sits a pixel inside the segment on each side.
+	K.SetSpark(spark, math.max(1, C.Unitframe.ClassPower.Height - 2), true)
+	K.TintSpark(spark, math.min(1, r + 0.3), math.min(1, g + 0.3), math.min(1, b + 0.3))
 	local fill = bar:GetStatusBarTexture()
 	spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
 	spark:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)

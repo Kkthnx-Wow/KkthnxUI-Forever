@@ -98,7 +98,11 @@ local function SlotOnEnter(self)
 end
 
 local function SlotOnLeave(self)
-	K.ResetBorderColor(self.KKUI_Border)
+	if self.quality then
+		K.SetQualityBorder(self.KKUI_Border, self.quality)
+	else
+		K.ResetBorderColor(self.KKUI_Border)
+	end
 	GameTooltip:Hide()
 end
 
@@ -138,6 +142,7 @@ local function UpdateSlot(button, slot, bought)
 	button.slot = slot
 	button.bought = bought
 	button.hasBag = false
+	button.quality = nil
 
 	local icon = button.Icon
 	icon:SetDesaturated(false)
@@ -155,6 +160,7 @@ local function UpdateSlot(button, slot, bought)
 	if texture then
 		button.hasBag = true
 		icon:SetTexture(texture)
+		button.quality = info.quality
 		K.SetQualityBorder(button.KKUI_Border, info.quality)
 	else
 		-- Bought, nothing in it yet.

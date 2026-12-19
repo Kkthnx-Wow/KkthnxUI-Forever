@@ -526,7 +526,7 @@ local function RefreshDetails()
 
 	local lowest = K.LowestDurability()
 	if lowest then
-		SetValue(ui.durability, format("%d%%", floor(lowest * 100 + 1e-9)), lowest <= 0.2 and "negative" or lowest <= 0.5 and "warning" or "text")
+		SetValue(ui.durability, format("%d%%", floor(lowest * 100 + 1e-9)), K.DurabilityColor(lowest))
 	else
 		SetValue(ui.durability, L["None"], "muted")
 	end

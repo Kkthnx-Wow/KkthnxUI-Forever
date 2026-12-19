@@ -307,10 +307,12 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 
 ## Target arrows (2026-12-18)
 - Target a mob: gold chevrons with a soft dark shadow point at its bar from both sides. Switch targets and they follow at once, none stay behind.
-- Both arrows stand equally far from the bar, also while the mob moves. Their shadow is as soft and thin as the plate's glow at sizes 14, 20 and 28, and does not darken the gold.
+- Both arrows stand equally far from the bar, also while the mob moves. Their shadow is soft and thinner than the plate's gold glow at sizes 14, 20 and 28, with no black outline, and does not darken the gold. The edges are smooth, not stepped.
 - Target an elite and a quest mob: the arrows sit outside the elite icon and the quest count, not on them.
 - Let the target cast: the spell icon under the left arrow is not covered. Sheep it: the crowd control icon is drawn over the arrow.
-- Change the style, size and class color with a target up. Each shows without a reload. Off hides them.
+- Pick Spearheads, Winged, Daggers and Framed in turn: each shows its own shape with nothing of the next one beside it, points at the bar from both sides and stops as far from it as Chevrons do.
+- Target Arrow Color set to Reaction: red on a hostile mob, yellow on a neutral one, and the neutral one turns red when it attacks you. White and Class Color change at once.
+- Change the style, size and color with a target up. Each shows without a reload. Off hides them.
 - Target a friendly name-only player and a totem badge: no arrows, only their own glow.
 
 ## ShestakUI border style (2026-12-18)
@@ -351,6 +353,9 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - `/kk nameplates` opens the page, `/kk castbar` searches, `/kk asdf` prints one line and opens nothing. `/kk` still toggles the window.
 - Reload UI from the window: it opens again on the same page. A plain `/reload` does not open it.
 - Turn off Enable Minimap: Off shows beside Minimap in the list.
+- Change a slider, pick a color, then press Undo with the color picker still open. Only the color goes back.
+- Nameplate test plates: take damage while they show. The sample percentages stay.
+- Fold the stats pane, `/reload`, open the character window: the durability tab is at the bottom right at once.
 
 ## Aura watch (druid, priest, paladin, warlock, in a group)
 - Cast, refresh and dispel a watched buff on a member in combat. The corner icon appears, restarts and goes away.
@@ -379,3 +384,47 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - Horde: a fire at Durotar 52.1, 47.4, Mulgore 46.1, 67.4 and Tirisfal 57.3, 55.5. Alliance: Elwynn 44.9, 63.2, Dun Morogh 46.7, 53.8 and Teldrassil 57.6, 56.6. Both: Zephras Isle 41.7, 44.8. Each pin sits on the fire.
 - The pin is sharp and about as big as the innkeeper's. Its tooltip names the camper, and a click sets a waypoint.
 - Campfires in the map's filter menu and in the options hides them at once.
+
+## Mana and energy sparks (2026-12-18)
+The addon side is tested with a fake clock. How the game refills power is taken from other authors' logs, so check it first.
+- Below full and not casting, run this on a mana user, then on a rogue or a druid in cat form. Gaps near 0.1 mean smooth regen, gaps near 2 mean ticks:
+  `/run local f,n,t=CreateFrame("Frame"),0,GetTime() f:RegisterUnitEvent("UNIT_POWER_FREQUENT","player") f:SetScript("OnEvent",function(_,_,_,p) n=n+1 if n<30 then print(p,format("%.2f",GetTime()-t)) end t=GetTime() end)`
+- With smooth regen, no white spark shows on the power bar: not after login, not after a cast, not after a shapeshift.
+- `/kkdebug powertick`, `/reload`, spend some power, then `/kkdebug dump powertick`. It says the power refills smoothly.
+- Cast a paid spell: the gold spark and countdown run for five seconds, and mana starts to climb as they end. Cast again halfway: it starts over.
+- Wand, Auto Shot, and a spell made free by Clearcasting do not start it.
+- Channel a paid spell longer than five seconds (Blizzard, Tranquility, Hurricane). Note whether mana climbs after five seconds or only when the channel ends. The countdown assumes five seconds.
+- Druid: shift to cat or bear. The gold spark runs along the small mana strip with the seconds above its left end, readable over the health bar. Shift back within five seconds: the countdown moves to the mana bar with the right time.
+- Turn Show Additional Power off and `/reload`: no countdown in a form, and no error.
+
+## New sparks (2026-12-18)
+- Cast a spell, watch a target cast, swing a weapon, start a test roll with `/kkroll`, drop a totem, and look at the experience bar. Each has the new spark, centered on the edge of the fill.
+- The spark is an even line from border to border, with nothing showing above or below the border. Only on the druid strip, which has no border, do its tips reach slightly past the bar.
+- Change the height of a swing timer and of the experience bar: the spark follows, and gets thicker on taller bars.
+- Totem sparks have the color of their element, with no gold in them.
+
+## About page (2026-12-18)
+
+- Restart the game first, the hat and the donation icons are new files.
+- The santa hat sits on the K with no gap under its white band, and its top is not cut off with the page scrolled all the way up.
+- Support KkthnxUI shows PayPal in blue, Buy Me a Coffee in yellow and Ko-fi as a white cup with a red heart. Copy selects each link, and each opens your own page in a browser.
+- Undo and Reset Page are gone on About, What's New, Profiles and Move UI, and sit clear of the line on every other page.
+
+## Durability tab (2026-12-18)
+
+- Open the character window: the tab hangs centered under the stats pane with its top edge behind the window's border and no gap.
+- Its text has the same size, fonts and colors as the stat rows above it, centered in the tab.
+- Fold the details pane: the tab moves to the bottom right of the window. Unfold: it moves back. Open Reputation: it is gone there.
+- Point at it with worn gear on: worst piece first, icons and quality colors right, repair cost close to what a vendor asks (bag items are not in it). The damaged slots glow, red for broken and orange for the rest.
+- Repair with the window open: it changes at once. Take all armor and weapons off: it goes away.
+- With a controller: the button hints under the window and the tab do not cover each other.
+
+## Review fixes, second round (2026-12-18)
+
+- Hunter with 200 or more ammo: every digit of the count shows inside the ammo slot.
+- Social button: friends who play Forever have a Horde or Alliance crest, other friends none.
+- `/kk test`: leave test mode, and every frame shows its own unit again.
+- Warrior or rogue: no five second countdown. Pull a neutral mob: its plate turns red as it starts to fight.
+- Options: point at the track of a slider, a dropdown and a greyed checkbox. Each shows its tooltip, and nothing glows on the greyed one.
+- Sell Junk while moving a grey item: it is sold a moment later, and chat counts it once.
+- German, French or Russian client: no cut or overlapping labels on the bag buttons and in the installer.

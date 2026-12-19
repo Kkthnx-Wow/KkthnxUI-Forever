@@ -501,6 +501,19 @@ local function MigrateBarTexture(settings)
 	end
 end
 
+-- Class Colored Target Arrows was a plain on and off in 1.1.19. An "on" becomes
+-- the Class color.
+local function MigrateArrowColor(settings)
+	local plates = type(settings) == "table" and settings.Nameplate
+	if type(plates) ~= "table" or plates.TargetArrowClassColor == nil then
+		return
+	end
+	if plates.TargetArrowClassColor == true and plates.TargetArrowColor == nil then
+		plates.TargetArrowColor = "Class"
+	end
+	plates.TargetArrowClassColor = nil
+end
+
 -- An import string can be edited by hand. Sanitize only checks types, so a
 -- slider value is held to the range the options window allows (a buttons per
 -- row of 0 laid a bar out at NaN), and a custom colour must be an npcID with
@@ -631,6 +644,7 @@ function K:ImportProfile(text, name)
 	MigrateHealthColor(payload.settings)
 	MigrateBorderStyle(payload.settings)
 	MigrateBarTexture(payload.settings)
+	MigrateArrowColor(payload.settings)
 	local profile = Sanitize(payload.settings, K.ConfigDefaults)
 	ClampImport(profile)
 	KkthnxUIDB.profiles[name] = profile
@@ -684,6 +698,7 @@ local RETIRED_SEEN = {
 	"Chat.MaxLines",
 	"QoL.EasyFishing",
 	"Unitframe.ClassHealth",
+	"Nameplate.TargetArrowClassColor",
 }
 
 local function DropRetired(db)
@@ -696,6 +711,7 @@ local function DropRetired(db)
 			MigrateHealthColor(settings)
 			MigrateBorderStyle(settings)
 			MigrateBarTexture(settings)
+			MigrateArrowColor(settings)
 			for group, keys in pairs(RETIRED_OPTIONS) do
 				local section = settings[group]
 				if type(section) == "table" then

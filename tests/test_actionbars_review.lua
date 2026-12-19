@@ -361,6 +361,10 @@ check(Wrote("nameplateMaxDistance"), "a loading screen still sets the layout")
 C.Nameplate.EnemyCombatOnly = true
 cvarWrites = {}
 NP:SetupCVars("PLAYER_ENTERING_WORLD", false, false)
+check(not Wrote("nameplateShowEnemies"), "Enemy Combat Only hides nothing before the reload it asks for")
+NP.enemyCombatOnly = true
+cvarWrites = {}
+NP:SetupCVars("PLAYER_ENTERING_WORLD", false, false)
 check(Wrote("nameplateShowEnemies"), "Enemy Combat Only still hides enemy plates after a loading screen")
 
 -- ---------------------------------------------------------------------------

@@ -476,6 +476,10 @@ function K:SetupUIScale()
 	if InCombatLockdown() then
 		K.DeferCombat("UIScale", function()
 			K:SetupUIScale()
+			-- Boxes placed meanwhile were kept on a screen of the old size.
+			if K.ReplaceMovers then
+				K.ReplaceMovers()
+			end
 		end)
 		return
 	end
@@ -506,6 +510,28 @@ end
 -- Some retail values are "secret" (protected) and cannot be read in combat.
 K.IsSecret = _G.issecretvalue or function()
 	return false
+end
+
+-- Lower case for accented and Cyrillic capitals too, which string.lower leaves
+-- alone because they take two bytes.
+function K.Lower(text)
+	text = text:lower()
+	if not text:find("[\195\208]") then
+		return text
+	end
+	text = text:gsub("\195([\128-\150\152-\158])", function(c)
+		return "\195" .. string.char(c:byte() + 32)
+	end)
+	text = text:gsub("\208([\129\144-\175])", function(c)
+		local byte = c:byte()
+		if byte == 129 then
+			return "\209\145"
+		elseif byte < 160 then
+			return "\208" .. string.char(byte + 32)
+		end
+		return "\209" .. string.char(byte - 32)
+	end)
+	return text
 end
 
 -- True for a value that is there and can be read. Nil and secret both fail.
@@ -1092,6 +1118,11 @@ function K.LowestDurability()
 		end
 	end
 	return lowest
+end
+
+-- The palette colour for a durability share.
+function K.DurabilityColor(share)
+	return share <= 0.2 and "negative" or share <= 0.5 and "warning" or "text"
 end
 
 -- Free and total slots in the bags that hold anything. A quiver or soul bag is

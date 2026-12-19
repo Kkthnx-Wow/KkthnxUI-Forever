@@ -149,6 +149,8 @@ local function Decorate(plate, variant)
 		health:SetStatusBarColor(hostile:GetRGB())
 	end
 	if plate.HealthText then
+		-- Tags update from one shared frame, so silencing the plate is not enough.
+		plate:Untag(plate.HealthText)
 		plate.HealthText:SetText(variant.pct .. "%")
 	end
 	-- The player is never attackable, so show the execute tick and tint by hand.
@@ -234,6 +236,9 @@ local function Build()
 		plate.__previewBadge = variant.badge or false
 		plate.__previewTarget = variant.target or nil
 		plate:Show()
+		-- A player frame underneath, so your own health or a new target would
+		-- write over the sample content.
+		plate:UnregisterAllEvents()
 		plates[i] = plate
 	end
 	return { holder = holder, plates = plates }

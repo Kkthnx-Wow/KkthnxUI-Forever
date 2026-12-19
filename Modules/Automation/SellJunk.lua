@@ -43,6 +43,8 @@ local wipe = wipe
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
 local COMMON = Enum.ItemQuality and Enum.ItemQuality.Common or 1
 local RARE = Enum.ItemQuality and Enum.ItemQuality.Rare or 3
+-- The top item quality, for the line in chat.
+local HIGHEST = 8
 local WEAPON = Enum.ItemClass and Enum.ItemClass.Weapon
 local ARMOR = Enum.ItemClass and Enum.ItemClass.Armor
 local FISHING_POLE = Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Fishingpole
@@ -59,6 +61,12 @@ local BUYBACK_SIZE = _G.BUYBACK_ITEMS_PER_PAGE or 12
 local SLOTS_FOR = K.GearSlotsFor
 
 local sellQueue, selling = {}, false
+-- A finished run waits a moment before its line in chat, so the gold has landed.
+local reporting = false
+-- How often a slot that is locked at its turn goes to the back of the queue.
+local LOCK_RETRIES = 5
+-- The slot sold last. It still looks full until the server answers.
+local lastSold
 -- Set from the merchant events. MerchantFrame:IsShown() can still be false
 -- while MERCHANT_SHOW is being handled, which stopped the automatic sell.
 local merchantOpen = false
@@ -94,7 +102,7 @@ local function PrintReport()
 	end
 	if gained > 0 and report.items > 0 then
 		local parts = {}
-		for quality = POOR, RARE do
+		for quality = POOR, HIGHEST do
 			local n = report.byQuality[quality]
 			if n then
 				local r, g, b = C_Item.GetItemQualityColor(quality)
@@ -107,12 +115,18 @@ local function PrintReport()
 	if report.held > 0 then
 		K.Print(L["Safe selling kept %d more junk items, open the merchant again to sell them."], report.held)
 	end
+	ResetReport()
 end
 
 local function Finish(done)
 	selling = false
+	local first = not reporting
+	reporting = true
 	C_Timer.After(0.5, function()
-		PrintReport()
+		if first then
+			reporting = false
+			PrintReport()
+		end
 		if done then
 			done()
 		end
@@ -143,8 +157,16 @@ local function SellNext(done)
 	end
 	-- Re-read the slot, the bag may have changed since the queue was built.
 	local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
-	if info and not IsSecret(info.itemID) and info.itemID and info.itemID == entry.itemID and not info.hasNoValue and not info.isLocked then
+	local same = info and not IsSecret(info.itemID) and info.itemID and info.itemID == entry.itemID and not info.hasNoValue
+	if same and info.isLocked then
+		-- Being moved right now, so it gets another turn at the end.
+		entry.tries = (entry.tries or 0) + 1
+		if entry.tries <= LOCK_RETRIES then
+			sellQueue[#sellQueue + 1] = entry
+		end
+	elseif same then
 		C_Container.UseContainerItem(entry.bag, entry.slot)
+		lastSold = entry.bag * 1000 + entry.slot
 		soldThisVisit = soldThisVisit + 1
 		Count(entry.quality, info.stackCount or 1, entry.itemID)
 	end
@@ -280,7 +302,7 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 		end
 	end
 
-	if not selling then
+	if not selling and not reporting then
 		ResetReport()
 	end
 
@@ -292,7 +314,7 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 		end
 	-- While a run is going its own bulk sale already took the greys, so a second
 	-- call would sell nothing and only count them twice.
-	elseif #greys > 0 and not selling and merchantOpen and not InCombatLockdown() and not SpellWantsItem() and C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
+	elseif #greys > 0 and not selling and not reporting and merchantOpen and not InCombatLockdown() and not SpellWantsItem() and C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
 		C_MerchantFrame.SellAllJunkItems()
 		for _, entry in ipairs(greys) do
 			Count(POOR, entry.stack, entry.itemID)
@@ -303,10 +325,16 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 	end
 
 	-- Already selling, so join the running queue rather than drop these. A slot
-	-- queued twice is harmless, SellNext re-reads it and finds it empty.
+	-- already waiting is left out, or safe selling would count it twice.
 	if selling then
+		local waiting = { [lastSold or 0] = true }
+		for _, entry in ipairs(sellQueue) do
+			waiting[entry.bag * 1000 + entry.slot] = true
+		end
 		for _, entry in ipairs(queue) do
-			sellQueue[#sellQueue + 1] = entry
+			if not waiting[entry.bag * 1000 + entry.slot] then
+				sellQueue[#sellQueue + 1] = entry
+			end
 		end
 		return
 	end
@@ -316,7 +344,13 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 	end
 	sellQueue = queue
 	selling = true
+	lastSold = nil
 	SellNext(done)
+end
+
+-- Whether a run is going, so stacks are not merged under it.
+function K.IsSellingJunk()
+	return selling
 end
 
 -- Greys only, plus flagged items and outgrown gear when those are switched on.

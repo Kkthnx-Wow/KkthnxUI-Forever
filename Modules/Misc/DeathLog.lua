@@ -450,7 +450,8 @@ function Module:TryCapture(triesLeft)
 		Module.secretPending = true
 		Module.storedPartial = self.deaths[1] ~= nil and self.deaths[1].partial == true and self.deaths[1].capturedAt == Module.deathCount
 	end
-	if #self.deaths > 0 then
+	-- The last try can come after a very quick resurrection.
+	if #self.deaths > 0 and UnitIsDeadOrGhost("player") then
 		self:ShowDeathButton()
 	end
 end

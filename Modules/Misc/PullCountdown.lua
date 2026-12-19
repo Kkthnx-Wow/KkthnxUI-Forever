@@ -77,6 +77,11 @@ function Module:Start(input)
 		return
 	end
 
+	if K.ChatLocked() then
+		K.Print(L["The game is holding back chat right now, so your group would not see a countdown."])
+		return
+	end
+
 	local delay = tonumber(input)
 	if not delay or delay < 1 then
 		delay = C.PullCountdown.Seconds or 10

@@ -300,7 +300,10 @@ local function PlaceTooltip(owner)
 	end
 end
 
-function GUI.AttachTooltip(frame, control, refresh)
+-- parts lists the mouse-enabled pieces that cover the frame (a slider's track, a
+-- dropdown's button). They take the mouse from it, so they get the same tooltip
+-- and reset.
+function GUI.AttachTooltip(frame, control, refresh, parts)
 	local resettable = control.path ~= nil
 	if not (control.tooltip or resettable) then
 		return
@@ -310,8 +313,8 @@ function GUI.AttachTooltip(frame, control, refresh)
 		GUI.refreshers[control] = refresh
 	end
 
-	frame:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_NONE")
+	local function ShowTip()
+		GameTooltip:SetOwner(frame, "ANCHOR_NONE")
 		GameTooltip:SetText(control.label or "", 1, 1, 1)
 		if control.tooltip then
 			GameTooltip:AddLine(control.tooltip, K.Colors.silver[1], K.Colors.silver[2], K.Colors.silver[3], true)
@@ -359,9 +362,18 @@ function GUI.AttachTooltip(frame, control, refresh)
 			end
 		end
 		GameTooltip:Show()
-		PlaceTooltip(self)
-	end)
+		PlaceTooltip(frame)
+	end
+	frame:HookScript("OnEnter", ShowTip)
 	frame:HookScript("OnLeave", GameTooltip_Hide)
+	for _, part in ipairs(parts or {}) do
+		-- A greyed part still says why it is greyed.
+		if part.SetMotionScriptsWhileDisabled then
+			part:SetMotionScriptsWhileDisabled(true)
+		end
+		part:HookScript("OnEnter", ShowTip)
+		part:HookScript("OnLeave", GameTooltip_Hide)
+	end
 
 	if not resettable then
 		return
@@ -395,6 +407,9 @@ function GUI.AttachTooltip(frame, control, refresh)
 	else
 		frame:HookScript("OnMouseUp", Reset)
 	end
+	for _, part in ipairs(parts or {}) do
+		part:HookScript("OnMouseUp", Reset)
+	end
 end
 
 -- ---------------------------------------------------------------------------
@@ -426,7 +441,7 @@ end
 
 local function RecordUndo(control)
 	local now = GetTime()
-	if control == lastControl and now - lastTime < UNDO_MERGE then
+	if control == lastControl and (control.kind == "slider" or control.kind == "color") and now - lastTime < UNDO_MERGE then
 		lastTime = now
 		return
 	end
@@ -444,7 +459,9 @@ function GUI.BeginEdit()
 	return stepSerial
 end
 
+-- The frame it happened on is kept, see the Undo button.
 function GUI.CancelEdit(control, since)
+	GUI.cancelledAt = GetTime()
 	local step = undoSteps[#undoSteps]
 	while step and step.serial and step.serial > since and step[1].control == control do
 		tremove(undoSteps)
@@ -485,6 +502,12 @@ function GUI.Undo()
 	return step[1].control
 end
 
+-- A setting another one manages, before the reset and after it, is left alone.
+local function StaysManaged(control)
+	local manager = control.disabledWhen
+	return manager and GUI.GetValue(manager) and GUI.GetDefault(manager)
+end
+
 -- Put every setting in one category back to what it ships with. Right-click
 -- already resets a single control, but a page like Unitframes holds dozens and
 -- clicking through them one at a time is not a fix, it is a chore.
@@ -494,7 +517,7 @@ end
 -- one level down rather than stopping at the button that opens them.
 local function ResetControls(controls, count, step)
 	for _, control in ipairs(controls or {}) do
-		if control.path then
+		if control.path and not StaysManaged(control) then
 			local default = GUI.GetDefault(control.path)
 			-- Only settings that differ count, so a page already at its defaults
 			-- reports nothing and flags no reload.
@@ -782,8 +805,14 @@ function GUI.CreateCheck(parent, control)
 	end)
 
 	check.KKUI_LockAnchor = check.Text
+	-- Greyed, it still shows its tooltip, which says what has to be on first.
+	check:SetMotionScriptsWhileDisabled(true)
+	local glow = check:GetHighlightTexture()
 	check.KKUI_SetEnabled = function(enabled)
 		check:SetEnabled(enabled)
+		if glow then
+			glow:SetAlpha(enabled and 1 or 0)
+		end
 		local c = enabled and K.Colors.text or K.Colors.disabled
 		check.Text:SetTextColor(c[1], c[2], c[3])
 	end
@@ -826,21 +855,11 @@ function GUI.CreateSlider(parent, control)
 	track:SetHeight(6)
 	K.CreateBackground(track, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.95)
 	K.CreateBorder(track)
-	K.AddBorderHover(track, ACCENT[1], ACCENT[2], ACCENT[3], 0.6, slider)
+	local glow = K.AddBorderHover(track, ACCENT[1], ACCENT[2], ACCENT[3], 0.6, slider)
+	glow:SetFrameLevel(track:GetFrameLevel())
 
-	-- The tall grip from the icon sheet as the handle, light blue at rest and
-	-- white under the pointer. At 12 by 22 the grip's three lines stay apart;
-	-- smaller, they blur into one. The cell is cut to that shape around the
-	-- grip, which is narrower than 12 px at this height, instead of squeezing
-	-- it. The thumb stands a few pixels above and below the 16 px slider,
-	-- inside the row's own height.
-	local THUMB_W, THUMB_H = 12, 22
 	local thumb = slider:CreateTexture(nil, "OVERLAY")
-	K.Icon(thumb, "grip-tall")
-	local cell = K.IconCoords["grip-tall"]
-	local cut = (cell[2] - cell[1]) * (1 - THUMB_W / THUMB_H) / 2
-	thumb:SetTexCoord(cell[1] + cut, cell[2] - cut, cell[3], cell[4])
-	thumb:SetSize(THUMB_W, THUMB_H)
+	K.SetGripThumb(thumb)
 	slider:SetThumbTexture(thumb)
 
 	local function TintThumb(hover)
@@ -949,7 +968,7 @@ function GUI.CreateSlider(parent, control)
 		slider:SetValue(K.Clamp(Round(reset), control.min, control.max))
 		syncing = false
 		valueBox:SetText(Round(slider:GetValue()))
-	end)
+	end, { slider, valueBox })
 	GUI.RegisterDependent(holder, control)
 
 	holder.KKUI_SetWidth = function(w)
@@ -1287,7 +1306,7 @@ function GUI.CreateDropdown(parent, control)
 
 	GUI.AttachTooltip(holder, control, function()
 		text:SetText(CurrentText())
-	end)
+	end, { button })
 
 	holder.KKUI_LockAnchor = label
 	holder.KKUI_SetEnabled = function(enabled)
@@ -1331,6 +1350,8 @@ function GUI.CreateColor(parent, control)
 	local swatch = CreateFrame("Button", nil, holder)
 	swatch:SetSize(18, 18)
 	swatch:SetPoint("LEFT")
+	-- Greyed out, it still explains why.
+	swatch:SetMotionScriptsWhileDisabled(true)
 	K.CreateBorder(swatch)
 	K.AddBorderHover(swatch, ACCENT[1], ACCENT[2], ACCENT[3], 0.6)
 	-- A checker under the colour, so a colour with some transparency reads as
@@ -1516,7 +1537,7 @@ function GUI.CreateEditBox(parent, control)
 		edit:SetAlpha(enabled and 1 or 0.4)
 		label:SetAlpha(enabled and 1 or 0.4)
 	end
-	GUI.AttachTooltip(holder, control, ShowText)
+	GUI.AttachTooltip(holder, control, ShowText, { edit })
 	GUI.RegisterDependent(holder, control)
 
 	holder.height = 48

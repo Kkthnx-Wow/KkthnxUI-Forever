@@ -537,7 +537,10 @@ function Module:RareCommand(arg)
 	end
 	local sorted = {}
 	for _, entry in pairs(list) do
-		sorted[#sorted + 1] = entry
+		-- An older build could save an entry without these.
+		if entry.name and entry.last then
+			sorted[#sorted + 1] = entry
+		end
 	end
 	if #sorted == 0 then
 		K.Print(L["No rares seen yet on this realm."])
@@ -551,7 +554,7 @@ function Module:RareCommand(arg)
 	for i = 1, math.min(10, #sorted) do
 		local entry = sorted[i]
 		local where = entry.map and C_Map.GetMapInfo(entry.map)
-		K.Print(format("  %s, %s, %s (%d)", entry.name, where and where.name or "?", Ago(now - entry.last), entry.n))
+		K.Print(format("  %s, %s, %s (%d)", entry.name, where and where.name or "?", Ago(now - entry.last), entry.n or 1))
 	end
 end
 

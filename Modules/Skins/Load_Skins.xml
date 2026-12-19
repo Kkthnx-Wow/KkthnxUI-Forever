@@ -3,6 +3,7 @@
 	<Script file="CharacterFrames.lua" />
 	<Script file="CharacterSlots.lua" />
 	<Script file="GearInfo.lua" />
+	<Script file="DurabilityTab.lua" />
 	<Script file="SocialColors.lua" />
 	<Script file="Battlenet.lua" />
 	<Script file="GameMenu.lua" />
@@ -13,4 +14,5 @@
 	<Script file="DamageMeter.lua" />
 	<Script file="MoneyFrames.lua" />
 	<Script file="Professions.lua" />
+	<Script file="SpellBook.lua" />
 </Ui>

@@ -36,15 +36,19 @@ local C_PartyInfo = C_PartyInfo
 
 local DoReadyCheck = C_PartyInfo.DoReadyCheck
 
+-- Group roles can come back secret where identity is restricted; a secret
+-- answer counts as no.
+local function IsLeader()
+	local leader = UnitIsGroupLeader("player")
+	return not IsSecret(leader) and leader and true or false
+end
+
 -- Can the player run leader-only tools (leader anywhere, or an assist in a raid)?
 local function CanLead()
 	if not IsInGroup() then
 		return false
 	end
-	-- Group roles can come back secret where identity is restricted; a secret
-	-- answer counts as no.
-	local leader = UnitIsGroupLeader("player")
-	if not IsSecret(leader) and leader then
+	if IsLeader() then
 		return true
 	end
 	if not IsInRaid() then
@@ -88,7 +92,7 @@ end
 
 -- Uninvite every other member, then leave, which ends the group.
 local function DisbandGroup()
-	if not (UnitIsGroupLeader("player") and C_PartyInfo) then
+	if not (IsLeader() and C_PartyInfo) then
 		return
 	end
 	if IsInRaid() then
@@ -364,6 +368,7 @@ function Module:BuildPanel(tab)
 	SetTip(disband, TEAM_DISBAND or L["Disband"], L["Remove everyone and leave the group."])
 	self.leaderButtons[#self.leaderButtons + 1] = convert
 	self.leaderButtons[#self.leaderButtons + 1] = disband
+	self.disbandButton = disband
 	y = y - ROW - PAD
 
 	-- Role summary along the bottom of the panel too, so it stays visible while the
@@ -536,10 +541,12 @@ function Module:UpdateLeaderState()
 	if not self.leaderButtons then
 		return
 	end
-	local canLead = CanLead()
+	local canLead, isLeader = CanLead(), IsLeader()
 	for _, button in ipairs(self.leaderButtons) do
-		button:SetEnabled(canLead)
-		local c = canLead and K.Colors.text or K.Colors.disabled
+		-- An assistant cannot disband.
+		local on = canLead and (isLeader or button ~= self.disbandButton)
+		button:SetEnabled(on)
+		local c = on and K.Colors.text or K.Colors.disabled
 		button.Text:SetTextColor(c[1], c[2], c[3])
 	end
 end

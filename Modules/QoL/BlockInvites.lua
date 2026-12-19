@@ -307,10 +307,8 @@ end
 local VERDICT_MAX = 50
 local verdicts, verdictCount = {}, 0
 
--- True when this whisper is from a stranger and is being hidden. Takes the
--- event and its payload as the game sends them, so any whisper listener can
--- stay quiet for a line the chat never shows.
-function K.HidesWhisper(event, ...)
+-- True when this whisper is from a stranger and is being hidden.
+local function HidesStranger(event, ...)
 	if not (whisperBlocking and C.QoL.BlockWhispers) or event ~= "CHAT_MSG_WHISPER" then
 		return false
 	end
@@ -331,6 +329,20 @@ function K.HidesWhisper(event, ...)
 		verdictCount = verdictCount + 1
 	end
 	return verdict
+end
+
+-- The same, or hidden by the chat filter as a gold seller's ad or for a blocked
+-- word. Takes the event and its payload as the game sends them, so any whisper
+-- listener can stay quiet for a line the chat never shows.
+function K.HidesWhisper(event, ...)
+	if event ~= "CHAT_MSG_WHISPER" then
+		return false
+	end
+	local chat = K:GetModule("Chat", true)
+	if chat and chat.AdMessageFilter and chat.AdMessageFilter(nil, event, ...) then
+		return true
+	end
+	return HidesStranger(event, ...)
 end
 
 local HIDDEN_MAX = 20 -- newest hidden whispers kept for /kk whispers
@@ -373,13 +385,13 @@ end
 
 -- Once per whisper, unlike the filter, which runs once per chat window.
 local function OnWhisper(_, event, ...)
-	if K.HidesWhisper(event, ...) then
+	if HidesStranger(event, ...) then
 		RememberHidden(select(2, ...), (...))
 	end
 end
 
 local function WhisperFilter(_, event, ...)
-	return K.HidesWhisper(event, ...)
+	return HidesStranger(event, ...)
 end
 
 -- /kk whispers lists what was hidden this session, oldest first. Names are

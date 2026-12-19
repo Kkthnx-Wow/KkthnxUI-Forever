@@ -70,8 +70,7 @@ end
 --   self    the unit frame (owns the regions)
 --   anchor  the frame the strip spans and sits above (health bar / portrait)
 --   size    font size
---   yOffset gap between the anchor top and the label baseline
-function Module.GradientLabel(self, anchor, size, yOffset)
+function Module.GradientLabel(self, anchor, size)
 	local text = NewText(self, size or 12, self.__kkuiExactText)
 	text:SetJustifyH("CENTER")
 
@@ -84,7 +83,7 @@ function Module.GradientLabel(self, anchor, size, yOffset)
 	local height = K.DrawnFontSize(text) + 6
 	-- The strip starts just clear of the border, so the name sits low on it with
 	-- no wide gap underneath.
-	local bottom = (yOffset or 6) - 5
+	local bottom = 1
 
 	-- Span the anchor width and sit above it at a fixed height. Sizing from the
 	-- name fontstring instead (its TOP/BOTTOM) collapsed the strip to nothing on any
@@ -246,23 +245,17 @@ end
 
 -- Health value, centred on the health bar. percentOnly shows the percentage
 -- alone, full health included, whatever the health format is set to.
-function Build.HealthText(self, size, yOffset, anchor, percentOnly)
+function Build.HealthText(self, size, percentOnly)
 	if C.Unitframe.HealthFormat == "None" then
 		return
 	end
 	local text = NewText(self.Health, size or 12, self.__kkuiExactText)
-	if anchor == "RIGHT" then
-		text:SetPoint("RIGHT", self.Health, "RIGHT", -3, yOffset or 0)
-		text:SetJustifyH("RIGHT")
-	else
-		text:SetPoint("CENTER", self.Health, "CENTER", 0, (yOffset or 0) + BAR_TEXT_NUDGE)
-		text:SetJustifyH("CENTER")
-	end
+	text:SetPoint("CENTER", self.Health, "CENTER", 0, BAR_TEXT_NUDGE)
+	text:SetJustifyH("CENTER")
 
 	self.Health.__kkuiText = text
 	self.Health.__kkuiPercentOnly = percentOnly or nil
 	self.Health.PostUpdate = UpdateHealthText
-	self.HealthValue = text
 	return text
 end
 
@@ -333,7 +326,6 @@ function Build.RaidHealthText(self, size, yOffset)
 	self.Health.__kkuiText = text
 	self.Health.__kkuiMode = mode
 	self.Health.PostUpdate = UpdateModeHealthText
-	self.HealthValue = text
 	return text
 end
 
@@ -353,7 +345,6 @@ function Build.PartyHealthText(self, size)
 	self.Health.__kkuiText = text
 	self.Health.__kkuiMode = mode
 	self.Health.PostUpdate = UpdateModeHealthText
-	self.HealthValue = text
 	return text
 end
 

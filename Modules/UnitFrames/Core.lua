@@ -99,16 +99,6 @@ function Module.StackUp(self, region, height)
 	return region
 end
 
--- Push a widget onto the downward stack below the frame.
-function Module.StackDown(self, region, height)
-	local anchor = self.__stackDown or self.Power or self.Health or self
-	region:SetHeight(height)
-	region:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -Module.GAP)
-	region:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -Module.GAP)
-	self.__stackDown = region
-	return region
-end
-
 -- Standard mouse wiring for a unit frame or a header child. `style` also lands
 -- on the frame as `mystyle`, which some oUF elements read to decide whether to
 -- stand down the Blizzard equivalent.

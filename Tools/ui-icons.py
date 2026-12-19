@@ -11,8 +11,14 @@ fills alike. The outline is black in the file, and the game tints by
 multiplying, so it stays dark whatever colour the icon is drawn in. It is
 drawn at four times the size and scaled down, which keeps it soft.
 
-Run: python Tools/ui-icons.py <sheet.png>
+The art itself fades from white at the top of each icon to SHADE at its foot,
+the same step as the config's panels (K.Gradients.panel in Core/Skins.lua). It
+is in the file rather than set in game, so every tint keeps it, and so do the
+icons drawn inside text.
+
+Run: python Tools/ui-icons.py
 """
+import os
 import sys
 from PIL import Image, ImageFilter
 
@@ -26,6 +32,7 @@ NAMES = [
 ]
 CELL, ART, COLS, SIZE = 32, 26, 8, 256
 UP = 4  # outline work is done at this multiple of the cell size
+SHADE = 0.55  # brightness at the foot of an icon, against 1 at the top
 OUTLINE = 0.85  # how dark the rim is at its strongest
 NOISE = 24  # alpha below this is compression dust, not ink
 
@@ -75,6 +82,10 @@ def main(path, dest):
             layer = Image.new("RGBA", (big, big), (0, 0, 0, 0))
             layer.putalpha(rim)
             white = Image.new("RGBA", (big, big), (255, 255, 255, 0))
+            top = (big - size[1]) // 2
+            for y in range(size[1]):
+                v = round(255 * (1 - (1 - SHADE) * y / max(1, size[1] - 1)))
+                white.paste((v, v, v, 0), (0, top + y, big, top + y + 1))
             white.putalpha(mask)
             layer.alpha_composite(white)
             white = layer.resize((CELL, CELL), Image.LANCZOS)
@@ -88,4 +99,8 @@ def main(path, dest):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "Media/Textures/UIIcons.tga")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    main(
+        sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "Tools", "art", "ui-icons.png"),
+        sys.argv[2] if len(sys.argv) > 2 else os.path.join(root, "Media", "Textures", "UIIcons.tga"),
+    )

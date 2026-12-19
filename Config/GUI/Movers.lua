@@ -47,7 +47,8 @@ function GUI.CustomPanels.Movers(parent)
 		end
 
 		row = CreateFrame("Frame", nil, parent)
-		row:SetSize(460, 26)
+		-- Fits the page at the window's narrowest.
+		row:SetSize(450, 26)
 		K.CreateBackground(row, K.Colors.raised[1], K.Colors.raised[2], K.Colors.raised[3], 0.5)
 		K.CreateBorder(row)
 

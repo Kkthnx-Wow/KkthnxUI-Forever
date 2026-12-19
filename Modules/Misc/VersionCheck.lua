@@ -127,13 +127,14 @@ local function Queue(channel)
 	end)
 end
 
+-- Returns false when nothing was sent and nothing will be without another call.
 local function Send(channel)
 	if not channel then
 		return
 	end
 	local now = GetTime()
 	if lastSent[channel] and now - lastSent[channel] < THROTTLE then
-		return
+		return false
 	end
 	if not CanSend() then
 		Queue(channel)
@@ -149,6 +150,9 @@ local function Send(channel)
 		lastSent[channel] = now
 	elseif codes and (result == codes.AddonMessageThrottle or result == codes.ChannelThrottle or result == codes.AddOnMessageLockdown) then
 		Queue(channel)
+	else
+		-- Refused for another reason. The next roster change tries again.
+		return false
 	end
 end
 
@@ -239,8 +243,17 @@ end
 -- Lifecycle
 -- ---------------------------------------------------------------------------
 
+-- Once per group. The roster changes all the time while in one.
 function Module:OnGroupChanged()
-	Send(GroupChannel())
+	local channel = GroupChannel()
+	if channel == self.groupChannel then
+		return
+	end
+	if Send(channel) ~= false then
+		self.groupChannel = channel
+	else
+		self.groupChannel = nil
+	end
 end
 
 function Module:OnEnable()

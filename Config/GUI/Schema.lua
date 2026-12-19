@@ -100,6 +100,11 @@ local function RefreshHealthBorders()
 		return
 	end
 	for _, frame in ipairs(UF.all) do
+		-- The color is only worked out while the option is on, so a health update
+		-- fetches it. Test frames already carry one.
+		if C.Unitframe.ClassColorBorder and not frame.__unitColor and frame.Health and frame:IsVisible() then
+			frame.Health:ForceUpdate()
+		end
 		UF.RefreshHealthBorder(frame)
 	end
 end
@@ -146,6 +151,14 @@ local function RefreshReminders()
 	local m = K:GetModule("QoL", true)
 	if m and m.RefreshReminders then
 		m:RefreshReminders()
+	end
+end
+
+-- Live apply for the tab under the character window.
+local function RefreshDurabilityTab()
+	local m = K:GetModule("DurabilityTab", true)
+	if m and m.Refresh then
+		m:Refresh()
 	end
 end
 
@@ -483,6 +496,11 @@ local function ApplyUnitColors()
 			end
 		end
 	end
+	-- The nameplates are not in that list.
+	local plates = K:GetModule("Nameplates", true)
+	if plates and plates.ApplySettings then
+		plates:ApplySettings()
+	end
 end
 
 -- Colour pickers for the power and reaction palette.
@@ -599,7 +617,7 @@ local function UnitControls(key, opts)
 		Add({ kind = "check", label = L["Show Threat"], path = { "Unitframe", key, "Threat" }, since = "1.1.0", reload = true, dependsOn = dep, tooltip = L["Your share of the target's threat at the left end of its health bar, colored by threat state. 100 means you have or are about to pull it. Shown in a group or with a pet. When the game hides the value, for example on a boss, nothing shows."] })
 	end
 	if opts.powerTick then
-		Add({ kind = "check", label = L["Regen Tick Spark"], path = { "Unitframe", key, "PowerTick" }, reload = true, dependsOn = dep, tooltip = L["A spark that sweeps across your power bar and reaches the end when your next mana or energy tick lands. Only shows for mana and energy."] })
+		Add({ kind = "check", label = L["Regen Tick Spark"], path = { "Unitframe", key, "PowerTick" }, reload = true, dependsOn = dep, tooltip = L["A spark that sweeps across your power bar and reaches the end when your next mana or energy tick lands. It stays hidden while your power refills smoothly, as it does on Forever, since there is no tick to show."] })
 		Add({ kind = "check", label = L["Five Second Rule"], path = { "Unitframe", key, "FiveSecondRule" }, since = "1.0.0-beta7", reload = true, dependsOn = dep, tooltip = L["After you cast a spell that costs mana, a gold spark sweeps the mana bar for five seconds with the time left on its left edge. Spirit regen is paused until it finishes."] })
 		Add({ kind = "check", label = L["Cast Cost Preview"], path = { "Unitframe", key, "CostPrediction" }, since = "1.1.2", reload = true, dependsOn = dep, tooltip = L["While you cast, the part of your power bar the spell will use is marked at the end of the bar."] })
 	end
@@ -1279,8 +1297,8 @@ GUI.schema = {
 			{ kind = "check", label = L["Friendly Name Only"], path = { "Nameplate", "FriendlyNameOnly" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Hide the health bar on friendly units, showing just the name. The game's own Show Only Name option for friendly players follows this."] },
 			{ kind = "check", label = L["Friendly NPC Names"], path = { "Nameplate", "ShowFriendlyNPCs" }, since = "1.0.0-beta7", dependsOn = { "Nameplate", "Enable" }, apply = function()
 				local m = K:GetModule("Nameplates", true)
-				if m and m.SetupCVars then
-					m:SetupCVars()
+				if m and m.ApplyFriendlyNPCs then
+					m:ApplyFriendlyNPCs()
 				end
 			end, tooltip = L["Show a plate over friendly NPCs such as quest givers, vendors and guards. With Friendly Name Only it is just their name. Neutral NPCs you cannot attack get the same look."] },
 			{ kind = "check", label = L["Hide Friendly Plates in Combat"], path = { "Nameplate", "FriendlyCombatHide" }, since = "1.1.7", dependsOn = { "Nameplate", "Enable" }, tooltip = L["Hide friendly player and NPC plates while you are in combat, and bring them back when it ends. Friendly player plates you switched off yourself, in the game's options or with Shift-V, stay off."] },
@@ -1309,7 +1327,7 @@ GUI.schema = {
 			end, whenReason = L["Set Execute Health Percent above zero first."] },
 			{ kind = "header", label = L["Target and Focus"], tab = L["General"] },
 			{ kind = "check", label = L["Target Highlight"], path = { "Nameplate", "TargetHighlight" }, apply = ApplyNameplates, tooltip = L["Light a glow around your target's nameplate."], dependsOn = { "Nameplate", "Enable" } },
-			{ kind = "dropdown", label = L["Target Arrows"], path = { "Nameplate", "TargetArrows" }, since = "1.1.19", dependsOn = { "Nameplate", "Enable" }, options = { { text = L["Chevrons"], value = "Chevrons" }, { text = L["Barbed"], value = "Barbed" }, { text = L["Arrowheads"], value = "Solid" }, { text = L["Off"], value = "Off" } }, apply = function()
+			{ kind = "dropdown", label = L["Target Arrows"], path = { "Nameplate", "TargetArrows" }, since = "1.1.19", dependsOn = { "Nameplate", "Enable" }, options = { { text = L["Chevrons"], value = "Chevrons" }, { text = L["Barbed"], value = "Barbed" }, { text = L["Arrowheads"], value = "Solid" }, { text = L["Spearheads"], value = "Spearheads" }, { text = L["Winged"], value = "Winged" }, { text = L["Daggers"], value = "Daggers" }, { text = L["Framed"], value = "Framed" }, { text = L["Off"], value = "Off" } }, apply = function()
 				local np = K:GetModule("Nameplates", true)
 				if np and np.RefreshTargetArrows then
 					np:RefreshTargetArrows()
@@ -1323,14 +1341,14 @@ GUI.schema = {
 					np:RefreshTargetArrows()
 				end
 			end },
-			{ kind = "check", label = L["Class Colored Target Arrows"], path = { "Nameplate", "TargetArrowClassColor" }, since = "1.1.19", dependsOn = { "Nameplate", "Enable" }, enabledWhen = function()
+			{ kind = "dropdown", label = L["Target Arrow Color"], path = { "Nameplate", "TargetArrowColor" }, since = "1.1.20", dependsOn = { "Nameplate", "Enable" }, options = { { text = L["Gold Glow"], value = "Gold" }, { text = L["White"], value = "White" }, { text = L["Class Color"], value = "Class" }, { text = L["Reaction"], value = "Reaction" } }, enabledWhen = function()
 				return C.Nameplate.TargetArrows ~= "Off"
 			end, whenReason = L["Pick a Target Arrows style first."], apply = function()
 				local np = K:GetModule("Nameplates", true)
 				if np and np.RefreshTargetArrows then
 					np:RefreshTargetArrows()
 				end
-			end, tooltip = L["Color the arrows in your class color instead of gold."] },
+			end, tooltip = L["Gold matches the glow around your target. Reaction uses your health bar colors for hostile, neutral and friendly targets."] },
 			{ kind = "check", label = L["Target Class Resource"], path = { "Nameplate", "TargetPower" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Show your combo points over the target's nameplate while it holds at least one."] },
 			{ kind = "check", label = L["Focus Color"], path = { "Nameplate", "FocusHighlight" }, apply = ApplyNameplates, since = "1.0.0-beta6", dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color your focus's health bar so a crowd control or interrupt target is easy to find. Your custom unit colors still come first."] },
 			{ kind = "color", label = L["Focus Bar Color"], path = { "Nameplate", "FocusColor" }, apply = ApplyNameplates, since = "1.0.0-beta6", dependsOn = { "Nameplate", "FocusHighlight" } },
@@ -1752,7 +1770,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Sell Outgrown Gear"], path = { "Automation", "SellOldGear" }, since = "1.1.2", tooltip = L["Also sell soulbound weapons and armor, up to rare, whose item level is far below the item you wear in that slot. Never sells trinkets, equipment set items or looks you have not collected, and keeps a piece when its slot is empty."] },
 			{ kind = "slider", label = L["Outgrown Below"], path = { "Automation", "SellOldGearPercent" }, since = "1.1.2", min = 10, max = 90, step = 5, dependsOn = { "Automation", "SellOldGear" }, tooltip = L["A piece counts as outgrown when its item level is under this percent of the item you wear in that slot."] },
 			{ kind = "check", label = L["Shift Skips Selling and Repair"], path = { "Automation", "ShiftSkipsMerchant" }, since = "1.1.6", dependsOn = { "Automation", "Enable" }, tooltip = L["Hold Shift while you open a merchant to skip the auto sell and auto repair for that visit."] },
-			{ kind = "check", label = L["Restock Button"], path = { "Automation", "Restock" }, since = "1.1.6", reload = true, dependsOn = { "Automation", "Enable" }, tooltip = L["Put a Restock button under the merchant window. Pressing it tops your bags up to the amounts in the list below, from whatever this merchant sells for gold. Nothing is bought until you press it, and its tooltip shows what it would buy and the cost."] },
+			{ kind = "check", label = L["Restock Button"], path = { "Automation", "Restock" }, since = "1.1.6", reload = true, dependsOn = { "Automation", "Enable" }, tooltip = L["Put a Restock button at the top of the merchant window. Pressing it tops your bags up to the amounts in the list below, from whatever this merchant sells for gold. Nothing is bought until you press it, and its tooltip shows what it would buy and the cost."] },
 			{ kind = "list", entry = "item", name = "RestockList", label = L["Restock List"], since = "1.1.6", dependsOn = { "Automation", "Restock" }, get = function() return K.GetRestockText and K.GetRestockText() or "" end, set = function(text) if K.SetRestockText then K.SetRestockText(text) end end, help = L["Items to keep in your bags on this character, with how many. Type an item ID or drop an item on the box. Adding an item again changes its amount."], tooltip = L["What the Restock button keeps in stock. Kept per character, so each one has its own list."] },
 
 			{ kind = "header", label = L["Social"] },
@@ -1897,6 +1915,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Inspect Item Level"], path = { "Skins", "InspectItemLevel" }, since = "1.1.0", dependsOn = { "Skins", "CharacterFrames" }, tooltip = L["Show the inspected player's average item level on the inspect window, between the model and the weapon slots."] },
 			{ kind = "check", label = L["Character and Inspect Slots"], path = { "Skins", "CharacterSlots" }, reload = true, tooltip = L["Restyle the equipment slots on the Character and Inspect frames. Square icons, a border tinted by item quality, and the item level on each slot."] },
 			{ kind = "check", label = L["Gems and Enchant Markers"], path = { "Skins", "GearInfo" }, reload = true, dependsOn = { "Skins", "CharacterSlots" }, tooltip = L["Show a red marker beside a slot that is missing an enchant, and the gems socketed in each item."] },
+			{ kind = "check", label = L["Durability Tab"], path = { "Skins", "DurabilityTab" }, since = "1.1.20", apply = RefreshDurabilityTab, tooltip = L["Show the durability of your most worn piece on a tab under the character window. Point at it to see what is damaged or broken and what the repair costs."] },
 
 			{ kind = "header", label = L["Windows"] },
 			{ kind = "check", label = L["Loss of Control Alert"], path = { "Skins", "LossOfControl" }, since = "1.1.19", reload = true, tooltip = L["Restyle the alert in the middle of the screen that shows when you are stunned, silenced or feared. Move it with the game's Edit Mode."] },
@@ -1911,6 +1930,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Skin Game Menu"], path = { "Skins", "GameMenu" }, reload = true, tooltip = L["Restyle the pause menu and add a KkthnxUI button that opens these options."] },
 			{ kind = "check", label = L["Skin Damage Meter"], path = { "Skins", "DamageMeter" }, since = "1.1.2", reload = true, tooltip = L["Restyle the game's own damage meter to match the UI. Size, bar style and opacity still come from Edit Mode."] },
 			{ kind = "check", label = L["Skin Profession Bars"], path = { "Skins", "Professions" }, since = "1.1.18", reload = true, tooltip = L["Draw the skill bars in the professions window with the UI's bar texture, in a color for each profession."] },
+			{ kind = "check", label = L["Skin Spellbook Icons"], path = { "Skins", "SpellBook" }, since = "1.1.20", reload = true, tooltip = L["Put the UI's border on the icons in the spellbook and in spell flyouts, with matching hover and press effects. Spells that are not on your action bars pulse gold, and spells you can train pulse green."] },
 			{ kind = "check", label = L["Skin Objective Tracker"], path = { "Skins", "ObjectiveTracker" }, reload = true, tooltip = L["Strip the quest tracker to text with our font and collapse arrows, border its quest item buttons, and recolor its bars."] },
 			{ kind = "check", label = L["Class Colored Bars"], path = { "Skins", "ObjectiveTrackerClassColor" }, reload = true, tooltip = L["Tint quest progress and timer bars with your class color instead of the accent color."], dependsOn = { "Skins", "ObjectiveTracker" } },
 

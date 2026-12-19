@@ -58,9 +58,11 @@ C.Media = {
 	},
 	Textures = {
 		White8x8 = "Interface\\BUTTONS\\WHITE8X8",
-		-- White, so every spark can take its own colour, a 2px core with a soft
-		-- halo, drawn 16px wide so the core lands on whole pixels.
-		Spark = media .. "Textures\\Spark_Glow.tga",
+		-- The spark on the moving edge of a bar, gold, for thin, medium and tall
+		-- bars. K.SetSpark picks one. Built by Tools/sparks.py.
+		SparkSmall = media .. "Textures\\Spark_Small.tga",
+		SparkMedium = media .. "Textures\\Spark_Medium.tga",
+		SparkLarge = media .. "Textures\\Spark_Large.tga",
 		-- The UI icon sheet: white, so each icon takes the palette colour it is
 		-- drawn in. Set one by name with K.Icon.
 		UIIcons = media .. "Textures\\UIIcons.tga",
@@ -114,6 +116,37 @@ function K.SetTrailArt(region, entry)
 		-- showed an atlas before would draw only that corner of the new file.
 		region:SetTexCoord(0, 1, 0, 1)
 	end
+end
+
+-- Dress a texture as the spark of a bar this tall, and size it. Call it again when
+-- the height changes. Placing it is up to the caller. Set inside on a bar with a
+-- border: tips reaching past it would show as loose dots on the far side of the
+-- border. Without it they reach a little past the bar.
+function K.SetSpark(spark, barHeight, inside)
+	local textures = C.Media.Textures
+	local file, width = textures.SparkLarge, 28
+	if barHeight <= 10 then
+		file, width = textures.SparkSmall, 12
+	elseif barHeight <= 20 then
+		file, width = textures.SparkMedium, 20
+	end
+	spark:SetTexture(file)
+	spark:SetBlendMode("ADD")
+	if inside then
+		-- The art tapers to a point at both ends. Only the middle is used, so the
+		-- line is as bright and nearly as wide at the border as in the middle.
+		spark:SetTexCoord(0, 1, 0.26, 0.74)
+		spark:SetSize(width, barHeight)
+	else
+		spark:SetTexCoord(0, 1, 0, 1)
+		spark:SetSize(width, barHeight + 2 * math.max(2, math.floor(barHeight * 0.15 + 0.5)))
+	end
+end
+
+-- Give a spark a colour of its own. The gold goes first, or it muddies the tint.
+function K.TintSpark(spark, r, g, b, a)
+	spark:SetDesaturated(true)
+	spark:SetVertexColor(r, g, b, a or 1)
 end
 
 local statusbars = C.Media.Statusbars

@@ -227,7 +227,7 @@ function OnGroupLootUpdate(self)
 	end
 
 	if lastIdx then
-		self:SetHeight(self.reservedSize * lastIdx)
+		self:SetHeight(self.reservedSize * lastIdx + (lastIdx - 1) * gap)
 		self:Show()
 	else
 		self:Hide()

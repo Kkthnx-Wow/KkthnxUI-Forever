@@ -41,7 +41,8 @@ local function CastShouldShow(cast, unit)
 		return false
 	end
 	-- A totem or minion badge (Extras.lua) has no bar to hang a cast on.
-	if owner.__badgeKind then
+	-- Worked out here if need be, since this can run before the health update does it.
+	if Module.UpdateBadge and Module.UpdateBadge(owner) then
 		cast:Hide()
 		return false
 	end

@@ -48,6 +48,11 @@ local FONT_SIZE = 12
 local ICON_SIZE = 14
 -- Where text starts after an icon.
 local ICON_INDENT = 20
+-- The faction crests of the unit frames.
+local CRESTS = {
+	Horde = "UI-HUD-UnitFrame-SmallCircle-Horde",
+	Alliance = "UI-HUD-UnitFrame-SmallCircle-Alliance",
+}
 -- One coin with room for two digits before it. The art has a pixel of empty edge,
 -- so it is drawn one wider and one further right to end flush with the text.
 local COIN_SIZE = 13
@@ -147,6 +152,9 @@ local function GetRow(index)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ICON_SIZE, ICON_SIZE)
 	row.icon:SetPoint("LEFT")
+
+	row.crest = row:CreateTexture(nil, "ARTWORK")
+	row.crest:SetSize(12, 14)
 
 	-- Copper at the edge, silver and gold to its left.
 	row.coins = {}
@@ -329,6 +337,16 @@ local function DrawIcon(row, icon)
 	row.icon:SetShown(shown)
 end
 
+-- The faction of a row's player, in the place the provider keeps for it.
+local function DrawCrest(row, line)
+	local atlas = line.kind == "row" and provider.crestX and CRESTS[line.faction]
+	if atlas then
+		row.crest:SetAtlas(atlas)
+		row.crest:SetPoint("LEFT", provider.crestX, 0)
+	end
+	row.crest:SetShown(atlas ~= nil and atlas ~= false)
+end
+
 local function DrawRow(row, line, width)
 	row.line = line
 	local kind = line.kind
@@ -342,6 +360,7 @@ local function DrawRow(row, line, width)
 		cell:Hide()
 	end
 	DrawIcon(row, line.icon)
+	DrawCrest(row, line)
 	local edge = DrawMoney(row, line)
 	if row.bar then
 		row.bar:SetShown(kind == "bar")

@@ -230,7 +230,7 @@ local function OnLayout(frame)
 	local flow, inserted = {}, false
 	for _, poolButton in ipairs(order) do
 		flow[#flow + 1] = poolButton
-		if not inserted and poolButton:GetText() == optionsText then
+		if not inserted and poolButton.GetText and poolButton:GetText() == optionsText then
 			flow[#flow + 1] = button
 			inserted = true
 		end

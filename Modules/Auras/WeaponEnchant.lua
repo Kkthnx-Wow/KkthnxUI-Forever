@@ -37,13 +37,14 @@ local ENCHANT_BORDER = { 0.64, 0.21, 0.93 }
 local abs = math.abs
 local ceil = math.ceil
 
--- Inventory slots for the main hand and off hand, and the weapon slot each one is
--- in C_Item.GetWeaponEnchantInfo (Enum.WeaponSlot MainHand 0, OffHand 1).
-local SLOTS = { 16, 17 }
-local WEAPON_SLOT = { [16] = 0, [17] = 1 }
+-- Inventory slots for the main hand, off hand and ranged weapon, and the weapon slot each one is
+-- in C_Item.GetWeaponEnchantInfo (Enum.WeaponSlot MainHand 0, OffHand 1, Ranged 2).
+local SLOTS = { 16, 17, 18 }
+local WEAPON_SLOT = { [16] = 0, [17] = 1, [18] = 2 }
 
--- Up to two enchants a weapon, an imbue and a temporary one.
-local MAX_BUTTONS = #SLOTS * 2
+-- Up to two enchants on each hand, an imbue and a temporary one. A ranged one
+-- takes a free place, so the row stays the size it was.
+local MAX_BUTTONS = 4
 
 -- ---------------------------------------------------------------------------
 -- Buttons

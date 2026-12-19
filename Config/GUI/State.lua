@@ -178,7 +178,7 @@ local function Walk(category, controls, extra)
 				section = section,
 				extra = extra,
 				label = control.label,
-				haystack = (control.label .. " " .. (control.tooltip or "") .. " " .. (section or "") .. " " .. (control.tags or "") .. " " .. pageText):lower(),
+				haystack = K.Lower(control.label .. " " .. (control.tooltip or "") .. " " .. (section or "") .. " " .. (control.tags or "") .. " " .. pageText),
 			}
 		end
 		if control.searchControls then
@@ -220,13 +220,13 @@ end
 -- starts with the query, then a label that contains it, then a match elsewhere.
 function GUI.Search(query, limit)
 	local words = {}
-	for word in query:lower():gmatch("%S+") do
+	for word in K.Lower(query):gmatch("%S+") do
 		words[#words + 1] = word
 	end
 	if #words == 0 then
 		return {}
 	end
-	local whole = query:lower():gsub("^%s+", ""):gsub("%s+$", "")
+	local whole = K.Lower(query):gsub("^%s+", ""):gsub("%s+$", "")
 	local results = {}
 	for _, entry in ipairs(GUI.Index()) do
 		local matches = true
@@ -237,7 +237,7 @@ function GUI.Search(query, limit)
 			end
 		end
 		if matches then
-			local label = entry.label:lower()
+			local label = K.Lower(entry.label)
 			entry.rank = (label:sub(1, #whole) == whole and 1) or (label:find(whole, 1, true) and 2) or 3
 			results[#results + 1] = entry
 		end

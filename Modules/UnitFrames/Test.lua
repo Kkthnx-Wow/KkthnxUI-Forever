@@ -502,7 +502,9 @@ local function ForceFrame(frame)
 		return
 	end
 	frame.__kkuiForced = true
-	frame.__realUnit = frame.unit
+	-- Not __realUnit, which is oUF's own and is cleared when it looks at the unit
+	-- again, as it does on a loading screen.
+	frame.__kkuiSavedUnit = frame.unit
 	frame.unit = "player"
 	frame.__unit = "player"
 	frame:EnableMouse(false)
@@ -521,8 +523,9 @@ local function UnforceFrame(frame)
 	end
 	ClearPreview(frame)
 	frame.__kkuiForced = nil
-	frame.unit = frame.__realUnit
-	frame.__unit = frame.__realUnit
+	frame.unit = frame.__kkuiSavedUnit
+	frame.__unit = frame.__kkuiSavedUnit
+	frame.__kkuiSavedUnit = nil
 	frame.__realUnit = nil
 	frame:EnableMouse(true)
 	UnregisterUnitWatch(frame)

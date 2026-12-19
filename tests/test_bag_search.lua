@@ -560,6 +560,7 @@ Bags.BagFrame = {
 		GetText = function()
 			return searchText
 		end,
+		GetRight = function() end,
 	},
 	IsShown = function()
 		return true

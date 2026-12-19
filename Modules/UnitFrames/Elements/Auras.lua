@@ -151,7 +151,7 @@ function Build.Auras(self, cfg)
 
 	if cfg.Buffs then
 		local container = K.CreateAuraContainer(self, {
-			point = { "TOPLEFT", self.__stackDown or self, "BOTTOMLEFT", 0, -Module.GAP },
+			point = { "TOPLEFT", self, "BOTTOMLEFT", 0, -Module.GAP },
 			size = buffSize,
 			spacing = spacing,
 			perRow = perRow,

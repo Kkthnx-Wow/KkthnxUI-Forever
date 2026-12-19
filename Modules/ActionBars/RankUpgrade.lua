@@ -44,7 +44,7 @@ end
 -- The rank of another rank of this spell sitting in the slot, if there is one.
 local function SlotRank(slot, newID, name)
 	local actionType, id = GetActionInfo(slot)
-	if actionType ~= "spell" or not id or id == newID or (issecretvalue and issecretvalue(id)) then
+	if actionType ~= "spell" or not id or (issecretvalue and issecretvalue(id)) or id == newID then
 		return nil
 	end
 	if C_Spell.GetSpellName(id) ~= name then

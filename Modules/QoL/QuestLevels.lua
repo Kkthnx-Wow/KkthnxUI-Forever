@@ -106,6 +106,10 @@ local function OnGreetingShow()
 		if prefix and text and text ~= prefixed[button] then
 			button:SetText(prefix .. text)
 			prefixed[button] = button:GetText()
+			-- The panel sized the row before the prefix, which can add a line.
+			if button.Icon then
+				button:SetHeight(math.max(button:GetTextHeight() + 2, button.Icon:GetHeight()))
+			end
 		end
 	end
 end

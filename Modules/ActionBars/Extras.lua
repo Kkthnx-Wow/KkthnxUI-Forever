@@ -246,6 +246,20 @@ function Module:StyleVehicleLeave()
 	self:AttachExtraMover(button, "VehicleLeave", L["Leave Vehicle"], point, true)
 end
 
+-- Bar 1's button size changed, and the leave button follows it.
+function Module:SizeVehicleLeave()
+	local button = _G.MainMenuBarVehicleLeaveButton
+	if not (button and button.__kkuiHolder) then
+		return
+	end
+	local size = C.ActionBar.Bar1.Size
+	button:SetSize(size, size)
+	button.__kkuiHolder:SetSize(size, size)
+	if button.__kkuiMover then
+		button.__kkuiMover:SetSize(size, size)
+	end
+end
+
 function Module:CreateExtras()
 	if not C.ActionBar.ExtraBar.Enable then
 		return

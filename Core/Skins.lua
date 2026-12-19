@@ -354,6 +354,10 @@ function K.SkinButton(button, emphasize)
 			glow:Hide()
 		end
 		K.ApplyGradient(bg, "buttonRest")
+		-- A disabled button gets no OnLeave, so the hover border is put back here.
+		if self.KKUI_Border then
+			K.ResetBorderColor(self.KKUI_Border)
+		end
 		RestText(self)
 	end)
 	return button
@@ -598,7 +602,22 @@ end
 -- Scroll bar (UIPanelScrollFrameTemplate's child scroll bar)
 -- ---------------------------------------------------------------------------
 
-function K.SkinScrollBar(bar)
+-- The handle of the sliders and scroll bars. Any smaller than 12 by 22 and the
+-- grip's three lines blur into one.
+local GRIP_W, GRIP_H = 12, 22
+
+function K.SetGripThumb(thumb, scale)
+	scale = scale or 1
+	K.Icon(thumb, "grip-tall")
+	local cell = K.IconCoords["grip-tall"]
+	-- The cell is square, so its empty sides are cut off instead of squeezing it.
+	local cut = (cell[2] - cell[1]) * (1 - GRIP_W / GRIP_H) / 2
+	thumb:SetTexCoord(cell[1] + cut, cell[2] - cut, cell[3], cell[4])
+	thumb:SetSize(GRIP_W * scale, GRIP_H * scale)
+end
+
+-- gripScale is for bars too short for the full size grip.
+function K.SkinScrollBar(bar, gripScale)
 	if not bar or bar.__skinned then
 		return bar
 	end
@@ -624,16 +643,30 @@ function K.SkinScrollBar(bar)
 		end
 	end
 
-	if not bar.KKUI_Background then
-		K.CreateBackground(bar, K.Colors.panel[1], K.Colors.panel[2], K.Colors.panel[3], 0.6)
-	end
+	-- The track and its glow are a level below the bar, so the thumb draws over both.
+	local track = CreateFrame("Frame", nil, bar)
+	track:SetFrameLevel(math.max(0, bar:GetFrameLevel() - 1))
+	track:SetPoint("TOP")
+	track:SetPoint("BOTTOM")
+	track:SetWidth(4)
+	K.CreateBackground(track, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.95)
+	K.CreateBorder(track)
+	local glow = K.AddBorderHover(track, accent[1], accent[2], accent[3], 0.6, bar)
+	glow:SetFrameLevel(track:GetFrameLevel())
 
 	if thumb then
-		thumb:SetTexture(white)
-		thumb:SetVertexColor(accent[1], accent[2], accent[3], 0.8)
-		-- A narrower thumb leaves a small gap to the track on both sides so the
-		-- bar reads as thumb-inside-track rather than a solid filled column.
-		thumb:SetWidth(6)
+		-- Larger than on a slider, to stand out past the sides of the track.
+		K.SetGripThumb(thumb, gripScale or 1.5)
+		local function Tint(color)
+			thumb:SetVertexColor(color[1], color[2], color[3], 1)
+		end
+		Tint(K.Colors.info)
+		bar:HookScript("OnEnter", function()
+			Tint(K.Colors.text)
+		end)
+		bar:HookScript("OnLeave", function()
+			Tint(K.Colors.info)
+		end)
 	end
 	return bar
 end

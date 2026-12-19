@@ -540,8 +540,9 @@ end
 local function GroupClass(name)
 	local short = ShortName(name)
 	local function Check(unit)
-		local unitName = UnitName(unit)
-		if not IsSecret(unitName) and unitName and unitName == short then
+		local unitName, surname = UnitName(unit)
+		-- Chat on Forever gives "First Surname".
+		if not IsSecret(unitName) and unitName and (unitName == short or (not IsSecret(surname) and surname and unitName .. " " .. surname == short)) then
 			local _, class = UnitClass(unit)
 			if not IsSecret(class) and class then
 				return class
@@ -738,7 +739,7 @@ local function SizeRow(row)
 	local width, height = C.Loot.RollWidth, C.Loot.RollHeight
 	row:SetSize(width, height)
 	row.icon:SetSize(height, height)
-	row.spark:SetSize(16, height)
+	K.SetSpark(row.spark, height, true)
 	for _, button in next, row.buttons do
 		button:SetSize(height - 4, height - 4)
 	end
@@ -783,8 +784,6 @@ local function CreateRow()
 	-- The UI's own spark rides the edge of the fill, as on the cast bars. It sits
 	-- on top of the fill but under the item name, so it never cuts through text.
 	local spark = timer:CreateTexture(nil, "ARTWORK", nil, 7)
-	spark:SetTexture(C.Media.Textures.Spark)
-	spark:SetBlendMode("ADD")
 	spark:SetPoint("CENTER", timer:GetStatusBarTexture(), "RIGHT", 0, 0)
 	row.spark = spark
 

@@ -1076,8 +1076,10 @@ do
 
 				-- we need to keep updating the attributes in order to keep correct info,
 				-- as this can change during nameplate re-use
-				nameplate.unitFrame:SetAttribute('unit', unit)
+				-- KkthnxUI: the units go first. The attribute handler runs a full element
+				-- update when it finds a new unit, and the one below already does that.
 				Private.UpdateUnits(nameplate.unitFrame, unit)
+				nameplate.unitFrame:SetAttribute('unit', unit)
 
 				nameplate:ClearAllHitTestPoints() -- to prevent lingering hit test points
 				nameplate:SetAllHitTestPoints(nameplate.unitFrame)

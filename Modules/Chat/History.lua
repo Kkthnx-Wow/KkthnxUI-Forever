@@ -14,7 +14,7 @@
 		client has forced addon chat restrictions.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("Chat")
 
@@ -152,7 +152,7 @@ local function Restore(saved)
 							dividers[frame] = true
 							frame:AddMessage(" ")
 							local muted = K.Colors.muted
-							frame:AddMessage(K.BrandText() .. ":" .. " previous chat", muted[1], muted[2], muted[3])
+							frame:AddMessage(K.BrandText() .. ": " .. L["previous chat"], muted[1], muted[2], muted[3])
 						end
 						frame:AddMessage(StaleLineIDs(line.text), line.r, line.g, line.b)
 					end

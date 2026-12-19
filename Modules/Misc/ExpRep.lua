@@ -60,7 +60,6 @@ local IsSecret = K.IsSecret
 local C_Reputation_GetWatchedFactionData = C_Reputation and C_Reputation.GetWatchedFactionData
 local C_GossipInfo_GetFriendshipReputation = C_GossipInfo and C_GossipInfo.GetFriendshipReputation
 
-local SPARK = C.Media.Textures.Spark
 local REPORT_COOLDOWN = 10
 local INFO_COLOR = K.ColorHex("info")
 -- Blizzard's experience blue and rested purple, and its honor orange softened
@@ -560,9 +559,6 @@ local function ShowHonor()
 end
 
 -- ---------------------------------------------------------------------------
--- Tooltip
--- ---------------------------------------------------------------------------
--- ---------------------------------------------------------------------------
 -- Leveling stats for this session
 -- ---------------------------------------------------------------------------
 
@@ -913,7 +909,11 @@ function ApplyAppearance()
 	end
 	local cfg = C.ExpRep
 	bar:SetSize(cfg.Width, cfg.Height)
-	bar.spark:SetHeight(cfg.Height + 6)
+	-- The bar hangs from its mover, so that has to grow with it to stay centred.
+	if bar.KKUI_Mover then
+		bar.KKUI_Mover:SetSize(cfg.Width, cfg.Height)
+	end
+	K.SetSpark(bar.spark, cfg.Height, true)
 	-- A glyph draws at about 0.7 of its size, so a size up to the bar height still
 	-- sits inside the bar. The old 0.7 cap held every size at 9 on the 14px bar.
 	local size = K.FitFontSize(cfg.FontSize, cfg.Height, 1)
@@ -1018,10 +1018,7 @@ local function BuildBar()
 	K.CreateBorder(fill)
 
 	local spark = fill:CreateTexture(nil, "OVERLAY")
-	spark:SetTexture(SPARK)
-	spark:SetBlendMode("ADD")
 	spark:SetAlpha(0.6)
-	spark:SetWidth(16)
 	spark:SetPoint("CENTER", fill:GetStatusBarTexture(), "RIGHT", 0, 0)
 	f.spark = spark
 

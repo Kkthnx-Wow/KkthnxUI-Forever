@@ -310,7 +310,8 @@ function Module:PLAYER_IN_COMBAT_CHANGED(_, combat)
 end
 
 -- A swapped weapon starts its swing over at its own speed, the same as the stock
--- bars, and a bar whose weapon is gone is cleared.
+-- bars, and a bar whose weapon is gone is cleared. In a fight the speed is secret, so
+-- a running swing is left to finish and the next one brings the new speed.
 function Module:WEAPON_SLOT_CHANGED()
 	for _, bar in ipairs(self.list) do
 		UpdateRangeCheck(bar)
@@ -319,7 +320,7 @@ function Module:WEAPON_SLOT_CHANGED()
 			local speed = EquippedSpeed(bar)
 			if speed then
 				StartSwing(bar, speed)
-			else
+			elseif not IsSecret(RawSpeed(bar)) then
 				if bar.endTimer then
 					bar.endTimer:Cancel()
 					bar.endTimer = nil
@@ -538,15 +539,13 @@ function Module:ApplySettings()
 		-- as the fill at any bar height and never pokes out over the border.
 		if db.Spark and not bar.spark then
 			local spark = bar.status:CreateTexture(nil, "OVERLAY")
-			spark:SetTexture(C.Media.Textures.Spark)
-			spark:SetBlendMode("ADD")
 			local fill = bar.status:GetStatusBarTexture()
 			spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
 			spark:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)
 			bar.spark = spark
 		end
 		if bar.spark then
-			bar.spark:SetWidth(16)
+			K.SetSpark(bar.spark, bdb.Height, true)
 			bar.spark:SetShown(db.Spark and bar.swinging)
 		end
 

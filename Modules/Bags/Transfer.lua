@@ -418,8 +418,9 @@ function Module:UpdateSendButton()
 	if armedUntil > 0 and f.Search:GetText() ~= armedText then
 		armedUntil = 0
 	end
+	local label, short
 	if run then
-		button.Text:SetText(L["Moving..."])
+		label = L["Moving..."]
 	elseif #list == 0 then
 		button:Hide()
 		self:UpdateSellButton(f)
@@ -429,11 +430,13 @@ function Module:UpdateSendButton()
 		for _, item in ipairs(list) do
 			value = value + (item.value or 0)
 		end
-		button.Text:SetText(format(L["Click again to sell %d (%s)"], #list, K.CoinString(value)))
+		label = format(L["Click again to sell %d (%s)"], #list, K.CoinString(value))
+		-- The tooltip explains the second click.
+		short = format(LABELS.vendor, #list) .. "?"
 	else
-		button.Text:SetText(format(LABELS[where], #list))
+		label = format(LABELS[where], #list)
 	end
-	button:SetWidth(button.Text:GetStringWidth() + 16)
+	self:FitSearchButton(f, button, label, short)
 	button:Show()
 	-- The junk seller sits in the same spot. A search means the player wants this.
 	if f.SellButton then

@@ -1094,11 +1094,11 @@ local function BuildWindow()
 	titleRule:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -28)
 	titleRule:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -28)
 
-	-- Reset the whole page. It sits on the title rule so it reads as belonging to
-	-- the page it acts on.
+	-- Reset the whole page. It sits between the panel's edge and the title rule,
+	-- 5 pixels from each.
 	local resetSection = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-	resetSection:SetSize(112, 20)
-	resetSection:SetPoint("TOPRIGHT", content, "TOPRIGHT", -10, -6)
+	resetSection:SetSize(112, 18)
+	resetSection:SetPoint("TOPRIGHT", content, "TOPRIGHT", -10, -5)
 	resetSection:SetText(L["Reset Page"])
 	K.SkinButton(resetSection)
 	local resetFont = resetSection:GetFontString()
@@ -1109,6 +1109,7 @@ local function BuildWindow()
 	local buttons = {}
 	local currentName
 	local currentCategory
+	local undo
 
 	-- One place draws a page button from its state, so hover, press and the open
 	-- page never fight over the same textures. A press also nudges the label down
@@ -1152,6 +1153,10 @@ local function BuildWindow()
 				btn.Icon:SetDesaturated(off)
 			end
 			local right = marked and NAV_TEXT_RIGHT_MARKED or NAV_TEXT_RIGHT
+			-- A word takes more room than the dot, how much depends on the language.
+			if marked and btn.Count:IsShown() then
+				right = math.min(right, -(math.ceil(btn.Count:GetStringWidth() or 0) + 12))
+			end
 			if btn.KKUI_TextRight ~= right then
 				btn.KKUI_TextRight = right
 				PlaceNavText(btn)
@@ -1211,8 +1216,10 @@ local function BuildWindow()
 		contentTitle:SetText(GUI.categoryTitles[name] or "")
 		currentCategory = GUI.categoryByName[name]
 		-- A custom page owns its own state and has no control list to walk, so
-		-- there is nothing to reset there.
-		resetSection:SetShown(currentCategory ~= nil and currentCategory.controls ~= nil)
+		-- there is nothing to reset or undo there.
+		local hasSettings = currentCategory ~= nil and currentCategory.controls ~= nil
+		resetSection:SetShown(hasSettings)
+		undo:SetShown(hasSettings)
 		GUI.UpdateNav()
 		GUI.UpdatePageButtons()
 		-- Kept across a reload, so changing a setting that needs one brings the
@@ -1248,22 +1255,22 @@ local function BuildWindow()
 		end
 	end)
 
-	local function ConfirmReset()
-		local count = GUI.ResetCategory(currentCategory)
-		if count > 0 then
-			K.Print(L["Reset %d settings on this page."], count)
-		end
-	end
-
 	resetSection:SetScript("OnClick", function()
 		if currentCategory then
-			K.Confirm(L["Put every setting on this page back to its default?"], ConfirmReset)
+			-- The page it was asked for. The list stays clickable behind the question.
+			local category = currentCategory
+			K.Confirm(L["Put every setting on this page back to its default?"], function()
+				local count = GUI.ResetCategory(category)
+				if count > 0 then
+					K.Print(L["Reset %d settings on this page."], count)
+				end
+			end)
 		end
 	end)
 
 	-- Steps back through the changes made this session, one press each.
-	local undo = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-	undo:SetSize(84, 20)
+	undo = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+	undo:SetSize(84, 18)
 	undo:SetPoint("RIGHT", resetSection, "LEFT", -6, 0)
 	undo:SetText(L["Undo"])
 	K.SkinButton(undo)
@@ -1286,7 +1293,20 @@ local function BuildWindow()
 	end
 	undo:SetScript("OnEnter", ShowUndoTip)
 	undo:SetScript("OnLeave", GameTooltip_Hide)
+	-- A press outside an open colour picker cancels it. That already put the colour
+	-- back, so the same press does not undo the change before it too. Both land on
+	-- one frame, in either order.
+	local pressedAt
+	undo:SetScript("OnMouseDown", function()
+		pressedAt = GetTime()
+	end)
 	undo:SetScript("OnClick", function(self)
+		local cancelled = pressedAt and pressedAt == GUI.cancelledAt
+		pressedAt = nil
+		if cancelled then
+			ShowUndoTip(self)
+			return
+		end
 		local control = GUI.Undo()
 		if control then
 			-- Show what went back, which can be on another page by now.
@@ -1697,6 +1717,10 @@ local function BuildWindow()
 	legendDot:ClearAllPoints()
 	legendDot:SetPoint("RIGHT", legend, "LEFT", -5, 0)
 	legend:SetText(L["Changed from the default"])
+	-- Cut short rather than run into the key in a narrow window.
+	reloadHint:SetPoint("RIGHT", legendDot, "LEFT", -8, 0)
+	reloadHint:SetJustifyH("LEFT")
+	reloadHint:SetWordWrap(false)
 
 	-- Click to list every setting that differs from its default in the page list.
 	local legendButton = CreateFrame("Button", nil, window)
@@ -1845,10 +1869,10 @@ function GUI.OpenTo(text)
 		K.Print(L["The options cannot open during combat."])
 		return true
 	end
-	text = text:lower():match("^%s*(.-)%s*$")
+	text = K.Lower(text):match("^%s*(.-)%s*$")
 	local page
 	for _, category in ipairs(GUI.schema) do
-		local title, short = category.title:lower(), category.navTitle and category.navTitle:lower()
+		local title, short = K.Lower(category.title), category.navTitle and K.Lower(category.navTitle)
 		if text == title or text == short or text == category.name:lower() then
 			page = category.name
 			break

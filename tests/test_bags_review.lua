@@ -218,6 +218,36 @@ sandbox:runTimers()
 check(sellAllCalls == 1, "the bulk grey sell runs once nothing is targeting")
 
 -- ---------------------------------------------------------------------------
+-- Locked slots and second clicks
+-- ---------------------------------------------------------------------------
+
+C.Automation.SellSafe = true
+bags[0] = {}
+put(0, 1, 7777, 4)
+put(0, 2, 7778, 2)
+bags[0][1].isLocked = true
+used = {}
+K.SellJunkItems(true)
+check(#used == 0 and K.IsSellingJunk(), "a locked item does not end the run")
+check(Bags:StackBlocked() == "selling", "stacks are not merged during a sale")
+bags[0][1].isLocked = false
+-- A second click while it runs adds nothing that is already waiting.
+K.SellJunkItems(true)
+sandbox:runTimers()
+check(#used == 2, "both sell once each, the locked one after it is free, got " .. #used)
+check(not K.IsSellingJunk(), "and the run ends")
+
+-- One that never unlocks is given up on.
+bags[0] = {}
+put(0, 1, 7777, 4)
+bags[0][1].isLocked = true
+used = {}
+K.SellJunkItems(true)
+sandbox:runTimers()
+check(#used == 0 and not K.IsSellingJunk(), "an item locked for good is left alone")
+C.Automation.SellSafe = false
+
+-- ---------------------------------------------------------------------------
 -- The Sell button counts what a click sells
 -- ---------------------------------------------------------------------------
 

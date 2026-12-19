@@ -254,7 +254,7 @@ local function AddCharacter(panel)
 	end
 	local lowest = K.LowestDurability()
 	if lowest then
-		panel:Pair(L["Durability"], K.ColorText(lowest <= 0.2 and "negative" or lowest <= 0.5 and "warning" or "text", format("%d%%", floor(lowest * 100 + 1e-9))), nil, L["The most worn item you have on."])
+		panel:Pair(L["Durability"], K.ColorText(K.DurabilityColor(lowest), format("%d%%", floor(lowest * 100 + 1e-9))), nil, L["The most worn item you have on."])
 	end
 	local free, total = K.BagSpace()
 	if total > 0 then

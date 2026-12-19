@@ -8,8 +8,8 @@
 		lit to the best item in the pile. It follows the loot-under-mouse setting,
 		moves with a mover, and closes itself the way the default window does.
 
-		Only the manual list is replaced. Group loot rolls (need, greed, pass) stay
-		on the game's own roll frames. With master loot on, the stock window is used:
+		Only the manual list is replaced. Group loot rolls (need, greed, pass) have
+		their own file, LootRoll.lua. With master loot on, the stock window is used:
 		its assign menu reads the slot from that window and nowhere else.
 -----------------------------------------------------------------------------]]
 

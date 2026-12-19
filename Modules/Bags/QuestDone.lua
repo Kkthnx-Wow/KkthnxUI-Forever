@@ -186,9 +186,13 @@ local function SweepOwned(quests, owned)
 	end
 end
 
+local function CanReadOwned()
+	return BagsOpen() and CanAskOwnedItems()
+end
+
 -- Read every quest's own items. Returns false when it could not run now.
 local function ReadOwned(quests)
-	if not (BagsOpen() and CanAskOwnedItems()) then
+	if not CanReadOwned() then
 		return false
 	end
 	local selected = QL("GetSelectedQuest")()
@@ -237,6 +241,10 @@ function QuestDone.Rebuild()
 	needs.known = not ownedStale
 end
 
+-- When the owned items could not be asked for. While that stands, one read a
+-- frame is enough, since a relayout asks for every quest item in the bags.
+local refusedAt
+
 -- lines: objective text changed; owned: the set of quests changed.
 function QuestDone.MarkStale(what)
 	if what ~= "owned" then
@@ -270,8 +278,9 @@ function Module:IsQuestItemDone(bag, slot, info, quest)
 		name = nil
 	end
 	-- Only read the log when an item could need it.
-	if bindType == BIND_QUEST and needs.loaded and (linesStale or ownedStale) then
+	if bindType == BIND_QUEST and needs.loaded and (linesStale or ownedStale) and (linesStale or refusedAt ~= GetTime() or CanReadOwned()) then
 		QuestDone.Rebuild()
+		refusedAt = ownedStale and GetTime() or nil
 	end
 	return QuestDone.Classify({ itemID = itemID, name = name, quest = quest, bindType = bindType }, needs, Completed)
 end

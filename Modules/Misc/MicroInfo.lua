@@ -274,18 +274,20 @@ end
 -- ---------------------------------------------------------------------------
 
 local Friends = {
-	width = 480,
+	width = 498,
 	maxRows = 18,
+	-- The faction crest goes between the level and the name.
+	crestX = 48,
 	columns = {
 		{ x = 16, width = 24, justify = "RIGHT" },
-		{ x = 48, width = 264 },
-		{ x = 320, width = 160 },
+		{ x = 66, width = 264 },
+		{ x = 338, width = 160 },
 	},
 }
 -- Outside WoW Forever there is no level, so the name follows the icon.
 local ELSEWHERE = {
-	{ x = 20, width = 292 },
-	{ x = 320, width = 160 },
+	{ x = 20, width = 310 },
+	{ x = 338, width = 160 },
 }
 
 local APP_CLIENTS = { App = true, BSAp = true, CLNT = true }
@@ -344,6 +346,8 @@ local function ReadBattleNet(here, elsewhere, app, seen)
 				entry.character = game.characterName
 				entry.class = K.ClassFileFromName(Read(game.classFilename) or Read(game.className))
 				entry.level = Read(game.characterLevel)
+				-- "Horde" or "Alliance" in every language.
+				entry.faction = Read(game.factionName)
 				entry.zone = Read(game.areaName)
 				entry.gameID = game.gameAccountID
 				entry.guid = Read(game.playerGuid)
@@ -442,6 +446,7 @@ local function AddFriends(panel, title, list, zone)
 			entry = entry,
 			onClick = FriendClick,
 			detail = FriendDetail(entry),
+			faction = entry.faction,
 			dim = inApp,
 			icon = { class = entry.class, client = entry.client or "App" },
 			columns = not entry.character and ELSEWHERE or nil,

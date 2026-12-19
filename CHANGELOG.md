@@ -9,7 +9,7 @@
   - Mail, movable windows, the AFK screen and the death log are under Quality of Life.
   - Blocking strangers, player notes and trade partner info are under Group and Social.
   - Buff Cleanup is on the Buffs and Debuffs page, and Status Bar Texture is on General, since it changes every bar.
-- Undo, next to Reset Page, takes back your changes one at a time. A page reset goes back in one press.
+- Undo, next to Reset Page, takes back your changes one at a time. A page reset goes back in one press. Pages without settings, such as About and Profiles, show neither button.
 - `/kk` and a few words opens the options on a page or a search, such as `/kk nameplates` or `/kk castbar height`.
 - Search results show what each setting is at now.
 - The page list says Off beside a page whose main switch is off.
@@ -20,6 +20,17 @@
 
 - Campfires join the travel pins, with art of their own. Each starting zone has one, where you can sit for Boosted Rest and pick up the camping quests at level 4. You see those of your faction and the one on Zephras Isle.
 
+### Character window
+
+- The durability tab is back, rebuilt for Forever. It hangs under the character window in the game's own tab style and shows the durability of your most worn piece. Point at it for a list of what is damaged or broken, worst first, with the repair cost. The slots of those pieces light up while you look.
+- Durability Tab under Skins turns it off.
+
+### Spellbook
+
+- Spellbook icons have the KkthnxUI border, with hover and press effects to match. A spell that is not on your action bars pulses gold, and one you can train pulses green.
+- Spells that open a flyout use the same arrow as the action bars, and the buttons in the flyout match them too.
+- Skin Spellbook Icons under Skins turns this off.
+
 ### No more reloads
 
 - 76 settings now change as you move them, with no reload. They cover nameplate sizes, colors, castbars and highlights, the minimap and its texts, buff rows and sorting, the GCD bar, the micro menu and bag bar, the loot window and roll bars, and the chat's size, font and fading.
@@ -27,9 +38,16 @@
 
 ## Changed
 
+- The Restock button has its own art and sits at the top of the merchant window. It hides on the Buyback tab.
+- New gold sparks on the cast bars, swing timers, experience bar, loot rolls, totems and power bar. There are three sizes, and each bar gets the one that fits its height.
+- The target arrows on nameplates have smoother edges and a thinner shadow, and four new styles: Spearheads, Winged, Daggers and Framed. Target Arrow Color, on the Nameplates page, makes them gold, white, your class color or the target's reaction color. It replaces Class Colored Target Arrows, and your choice is kept.
+- Scroll bars match the sliders in the options window.
+- The friends list on the social button shows the faction of each friend in WoW Forever.
+- The K on the About page wears a santa hat in December.
+- The arrows, locks, grips and other small icons have soft shading, like the panels of the options window.
 - Nameplates read quest progress once after a burst of quest updates, instead of on every one.
 - The low durability warning, the AFK screen and the character button now work out durability the same way.
-- Files nothing used are gone, so the addon takes over a megabyte less space. The old button art and its `/kk buttons` preview went with them.
+- Files nothing used are gone, so the addon is about 0.8 MB smaller. The old button art and its `/kk buttons` preview went with them.
 - Aura Watch on group frames skips buffs and debuffs it does not watch, which saves a lot of work in a raid.
 - The known item tint paints a page of auctions or merchant goods once its items have loaded, instead of once per item.
 
@@ -37,14 +55,33 @@
 
 - Nameplates no longer list Winter's Chill, Improved Scorch, Improved Shadow Bolt and Shadow Weaving as shared debuffs. On Forever they only help the player who cast them.
 - Rogue reminders know Occult Poison I and II.
-- Reminders no longer look for the Blessings of Light, Salvation and Sanctuary or Sanctity Aura, which Forever removed. Fire Nova Totem and Tranquil Air Totem are gone from the totem badges for the same reason.
+- Reminders no longer look for the Blessings of Light, Salvation and Sanctuary or Sanctity Aura, which paladins do not have in Forever. Fire Nova Totem and Tranquil Air Totem are gone from the game, so the totem badges leave them out too.
 - Heavy Thorium Veins in Mount Hyjal show the Mining skill they need.
-- The AFK screen gives Blizzard's level ranges for the new dungeons, and 36 to 44 for the Riverglades.
+- The AFK screen gives Blizzard's level ranges for six of the new dungeons, and 36 to 44 for the Riverglades.
+- The health bar of a unit tooltip no longer keeps the last unit's color when the game hides the new one's details.
+- Reset Page leaves the scale alone while Auto UI Scale picks it.
 - The GCD bar shows for spells with a cast time. It only opened when a spell went off, and by then the cooldown was over.
 - Master looters can hand out items again. Once a group uses master loot, the game's own loot window opens until you leave that group, since its assign menu does not work from ours.
 - Collect Gold leaves mail from a Game Master alone, like the game's own Open All.
 - The marker on the best selling quest reward counts the whole stack.
 - Every bar in a tooltip is skinned, not only the first.
+- The Regen Tick Spark no longer sweeps when there is no tick. Forever refills mana and energy smoothly, so the spark stays hidden there.
+- The Five Second Rule spark ignores free casts, such as the one Clearcasting gives you, and hides at full mana.
+- Druids in cat and bear form see the Five Second Rule countdown on the small mana strip.
+- Warriors and rogues no longer get the Five Second Rule countdown, which is about mana.
+- Selling junk takes an item that was locked at its turn once it is free, counts no item twice after a second click, and names epic items in its chat line. Stack merging waits until the sale is over.
+- Restock keeps going when you already own a unique item on the list, and buys an item it had to skip the next time you press it.
+- Reset Page resets the page you clicked it on, even if you switch pages before you confirm.
+- Searching the options ignores capitals in accented and Cyrillic letters too.
+- Sliders, dropdowns and text boxes in the options show their tooltip wherever you point at them, and so do greyed settings.
+- A hidden whisper from a gold seller, or one with a blocked word, no longer makes a sound or a new message mark.
+- Nameplates turn from orange to red as soon as a neutral mob fights you.
+- Quest rewards that auto quest left for you are looked at again after you change its settings.
+- The ammo count on the character window fits its slot. From three digits on, the first one was cut off.
+- Only the group leader can press Disband in the group tools. An assistant could before, and nothing happened.
+- The pull countdown says so when the game is holding back chat, instead of counting where nobody sees it.
+- The weapon enchant icons include the ranged slot.
+- Buttons in the bags, the installer and the bag manager fit their text in every language.
 
 # KkthnxUI 1.1.19
 

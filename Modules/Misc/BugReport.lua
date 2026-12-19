@@ -47,9 +47,15 @@ local function CreateField(parent, label, hint, multiline, height)
 		scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
 		scroll:SetPoint("TOPLEFT", 1, -1)
 		scroll:SetPoint("BOTTOMRIGHT", -22, 1)
-		if K.SkinScrollBar and scroll.ScrollBar then
-			K.SkinScrollBar(scroll.ScrollBar)
-		end
+		-- These boxes are short, so the bar takes the arrows' room, has a smaller
+		-- grip, and shows only once the text runs past the box.
+		local bar = scroll.ScrollBar
+		scroll.scrollBarHideable = true
+		bar:Hide()
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 3, -4)
+		bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 3, 4)
+		K.SkinScrollBar(bar, 1)
 	end
 
 	local edit = CreateFrame("EditBox", nil, multiline and scroll or box)

@@ -190,7 +190,11 @@ local function NPCTitle(unit)
 		return nil
 	end
 	local title = false
-	if text ~= "" and not (LEVEL_TEXT and text:find(LEVEL_TEXT, 1, true)) then
+	-- The line's own type first. Some languages write the level line without the
+	-- word as LEVEL spells it.
+	local lineTypes = Enum.TooltipDataLineType
+	local isLevel = lineTypes and lineTypes.UnitLevel and line.type == lineTypes.UnitLevel
+	if text ~= "" and not isLevel and not (LEVEL_TEXT and text:find(LEVEL_TEXT, 1, true)) then
 		title = text
 	end
 	if npcTitleCount >= MAX_NPC_TITLES then
@@ -631,6 +635,11 @@ local function OnFactionChanged(self, _, unit)
 			Module.ResetBadge(self)
 		end
 		self.Health:ForceUpdate()
+		-- The objective icon is a sword or a speech bubble by side.
+		if self.QuestIcon then
+			Module.ForgetQuestUnit(unit)
+			UpdateQuest(self)
+		end
 		-- A unit that turned hostile may need the range poll again.
 		if Module.WakeRangeFade then
 			Module.WakeRangeFade()
@@ -815,6 +824,15 @@ local function OnThreatChanged(self, _, unit)
 		CustomHealthColor(self.Health, unit)
 	end
 	UpdateTargetHighlight(self)
+end
+
+-- A mob that starts fighting you turns from orange to red, and this event is the
+-- only word of it while its health stays full.
+local function OnFlagsChanged(self, _, unit)
+	if unit == self.unit and self.Health then
+		CustomHealthColor(self.Health, unit)
+		Module.UpdateTargetArrows(self)
+	end
 end
 
 -- ---------------------------------------------------------------------------
@@ -1181,6 +1199,7 @@ function Module.Style(self, unit)
 	self:RegisterEvent("PLAYER_TARGET_CHANGED", OnTargetChanged, true)
 	self:RegisterEvent("UPDATE_MOUSEOVER_UNIT", OnMouseover, true)
 	self:RegisterEvent("UNIT_FACTION", OnFactionChanged)
+	self:RegisterEvent("UNIT_FLAGS", OnFlagsChanged)
 	ConfigureEvents(self, C.Nameplate)
 	if self.QuestIcon then
 		EnsureQuestWatcher()

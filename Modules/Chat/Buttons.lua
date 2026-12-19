@@ -8,7 +8,7 @@
 		common chat actions: channels, copy, jump to newest, and the config panel.
 -----------------------------------------------------------------------------]]
 
-local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
+local K, L = KkthnxUI[1], KkthnxUI[3]
 
 local Module = K:GetModule("Chat")
 

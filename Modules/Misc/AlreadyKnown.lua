@@ -234,6 +234,7 @@ local function IsAlreadyKnown(link, index)
 					return true
 				end
 			end
+			return false
 		end
 	end
 end
@@ -287,9 +288,31 @@ end
 -- ---------------------------------------------------------------------------
 -- Auction House (load-on-demand)
 -- ---------------------------------------------------------------------------
+-- The list updates on every scroll step, and an unknown item has its whole tooltip
+-- read to find that out, so the answer holds for a few seconds.
+local UNKNOWN_TIME = 5
+local unknowns, unknownsUntil = {}, 0
+
+local function IsAuctionItemKnown(link)
+	if unknowns[link] then
+		return false
+	end
+	local known = IsAlreadyKnown(link)
+	-- nil is an item still loading, or one that cannot be known.
+	if known == false then
+		unknowns[link] = true
+	end
+	return known
+end
+
 local function UpdateAuctionItems(self)
 	if not IsActive() then
 		return
+	end
+	local now = GetTime()
+	if now > unknownsUntil then
+		wipe(unknowns)
+		unknownsUntil = now + UNKNOWN_TIME
 	end
 	for i = 1, self.ScrollTarget:GetNumChildren() do
 		local child = select(i, self.ScrollTarget:GetChildren())
@@ -304,7 +327,7 @@ local function UpdateAuctionItems(self)
 					itemLink = format("|Hitem:%d", itemKey.itemID)
 				end
 
-				if itemLink and IsAlreadyKnown(itemLink) then
+				if itemLink and IsAuctionItemKnown(itemLink) then
 					child.SelectedHighlight:Show()
 					child.SelectedHighlight:SetVertexColor(TINT.r, TINT.g, TINT.b)
 					child.SelectedHighlight:SetAlpha(0.25)

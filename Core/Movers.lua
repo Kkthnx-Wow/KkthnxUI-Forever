@@ -26,6 +26,7 @@ local _G = _G
 local ipairs = ipairs
 local pairs = pairs
 local tonumber = tonumber
+local ceil = math.ceil
 local floor = math.floor
 local abs = math.abs
 local max = math.max
@@ -1000,10 +1001,6 @@ function K.CreateMover(frame, key, label, defaultPoint, width, height, attachPoi
 	return mover
 end
 
--- Let a frame be dragged directly with the left mouse button, the way a bag or
--- loot window moves. The drag moves the frame, then on release its mover is
--- slid underneath and the position saved through the normal mover storage, so it
--- survives a reload and still resets from the Move UI panel.
 -- ---------------------------------------------------------------------------
 -- Draggable windows
 -- ---------------------------------------------------------------------------
@@ -1252,7 +1249,7 @@ local function BuildPopup()
 	end
 
 	popup = CreateFrame("Frame", "KKUI_MoverPopup", UIParent)
-	popup:SetSize(232, 250)
+	popup:SetSize(232, 232)
 	popup:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 260)
 	popup:SetFrameStrata("DIALOG")
 	popup:SetMovable(true)
@@ -1469,6 +1466,9 @@ local function BuildPanel()
 	hint:SetSpacing(3)
 	hint:SetTextColor(K.Colors.secondary[1], K.Colors.secondary[2], K.Colors.secondary[3])
 	hint:SetText(L["Drag a box to move it. Hold Shift to place it freely. Hover and use the arrow keys to nudge, with Shift for ten. Click a box for exact numbers."])
+	-- Longer in other languages, so the panel grows to keep the text off the boxes
+	-- below: 28 above it, 100 from the bottom edge to the gap over the boxes.
+	panel:SetHeight(max(196, ceil(28 + (hint:GetStringHeight() or 0) + 100)))
 
 	-- Placement options. Snapping, the grid and its step. The grid also becomes a
 	-- snap target while it is shown.
@@ -1663,6 +1663,14 @@ local function ReplaceSaved()
 			RestorePosition(mover)
 		end
 	end
+	-- Drawn again for the new size, after the UI scale has been set for it.
+	if grid and grid:IsShown() then
+		BuildGrid()
+	end
+end
+
+function K.ReplaceMovers()
+	K.Coalesce("Movers.Replace", 0, ReplaceSaved)
 end
 
 -- Placing frames is blocked in combat, so move mode closes when a fight starts.
@@ -1677,10 +1685,6 @@ combat:SetScript("OnEvent", function(_, event)
 			K.ToggleMovers(false)
 		end
 	else
-		if grid and grid:IsShown() then
-			-- The screen changed size, so the grid is drawn again for it.
-			BuildGrid()
-		end
-		K.Coalesce("Movers.Replace", 0, ReplaceSaved)
+		K.ReplaceMovers()
 	end
 end)

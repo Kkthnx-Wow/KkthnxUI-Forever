@@ -330,6 +330,9 @@ local spawned = {}
 K.oUF.Spawn = function()
 	local test = NewPlate(false, true)
 	test.UpdateAllElements = function() end
+	test.Untag = function(self, text)
+		self.untagged = text
+	end
 	spawned[#spawned + 1] = test
 	return test
 end
@@ -341,6 +344,7 @@ NP:TogglePreview()
 local row = spawned[1].KKUI_Debuffs
 local first = made
 check(#spawned == 4 and first > 0, "four test plates come up")
+check(spawned[1].HealthText and spawned[1].untagged == spawned[1].HealthText, "your own health does not write over the sample text")
 
 local function Shown()
 	local n = 0

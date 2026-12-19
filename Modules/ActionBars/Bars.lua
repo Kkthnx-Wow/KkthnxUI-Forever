@@ -224,6 +224,9 @@ function Module:UpdateBar(key)
 
 	self.Kit:SetFlyoutDirection(bar, self:GetFlyoutDirection(bar, cfg))
 	self:SetupFade(bar, cfg)
+	if key == "Bar1" and self.SizeVehicleLeave then
+		self:SizeVehicleLeave()
+	end
 	-- Only the button count changes which keys this bar holds, so a font, colour
 	-- or mover change leaves the bindings as they are. ReassignBindings records
 	-- the count it bound, and one deferred by combat runs when the fight ends.
@@ -326,9 +329,6 @@ local fadeEvents
 
 local FadeTick
 
--- Work out where a bar should be resting and start the glide if it is not there.
--- Called when something that decides that changes, a hover, or combat starting or
--- ending. Between those the bar has no per frame cost at all.
 -- True while the pointer is on the bar, or on the flyout one of its buttons
 -- opened. The flyout sits outside the bar's own rectangle, so the bar alone
 -- reads as "left" the moment the pointer steps onto it.
@@ -361,6 +361,9 @@ local gridShown = false
 -- would stay hidden into the fight. The events set this flag directly instead.
 local inCombat = InCombatLockdown()
 
+-- Work out where a bar should be resting and start the glide if it is not there.
+-- Called when something that decides that changes, a hover, or combat starting or
+-- ending. Between those the bar has no per frame cost at all.
 local function Retarget(bar)
 	local state = faders[bar]
 	if not state then
@@ -446,6 +449,9 @@ local function EnsureFadeEvents()
 	if fadeEvents then
 		return
 	end
+	-- Read again here. After a reload in a fight this runs once it is over, and the
+	-- flag from load would hold the bars up until the next one.
+	inCombat = InCombatLockdown()
 	fadeEvents = CreateFrame("Frame")
 	fadeEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
 	fadeEvents:RegisterEvent("PLAYER_REGEN_ENABLED")

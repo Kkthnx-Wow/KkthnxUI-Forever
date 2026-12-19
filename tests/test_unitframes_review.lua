@@ -94,6 +94,9 @@ sandbox:load("Modules/UnitFrames/Core.lua")
 sandbox:load("Modules/UnitFrames/Tags.lua")
 sandbox:load("Modules/UnitFrames/Elements/AuraWatch.lua")
 sandbox:load("Modules/UnitFrames/Elements/Range.lua")
+env.UnitPowerType = function()
+	return 0, "MANA"
+end
 sandbox:load("Modules/UnitFrames/Elements/PowerTick.lua")
 local Module = sandbox:module("UnitFrames")
 
@@ -224,18 +227,27 @@ check(inRangeCalls == 1, "the range event still updates a group member")
 -- ---------------------------------------------------------------------------
 C.Unitframe.Player.PowerTick = false
 C.Unitframe.Player.FiveSecondRule = true
+K.Class = "WARRIOR"
+local warrior = sandbox.newFrame(sandbox, "Frame", nil, env.UIParent)
+warrior.AdditionalPower = false
+warrior.Power = sandbox.newFrame(sandbox, "StatusBar", nil, warrior)
+Module.Build.PowerTick(warrior)
+check(type(warrior.Power.PowerTick) ~= "table", "a warrior gets no five second rule")
+K.Class = "PRIEST"
 local player = sandbox.newFrame(sandbox, "Frame", nil, env.UIParent)
+player.AdditionalPower = false
 player.Power = sandbox.newFrame(sandbox, "StatusBar", nil, player)
 Module.Build.PowerTick(player)
 local tick = player.Power.PowerTick
 check(tick ~= nil, "the rule spark builds the tick driver")
 if tick then
-	check(not tick.driver:IsEventRegistered("UNIT_POWER_UPDATE"), "power updates are not heard while the tick spark is off")
+	check(not tick.driver:IsEventRegistered("UNIT_POWER_FREQUENT"), "power updates are not heard while the tick spark is off")
 	check(tick.driver:IsEventRegistered("UNIT_SPELLCAST_SUCCEEDED"), "casts are still heard for the five second rule")
 end
 
 C.Unitframe.Player.PowerTick = true
 local player2 = sandbox.newFrame(sandbox, "Frame", nil, env.UIParent)
+player2.AdditionalPower = false
 player2.Power = sandbox.newFrame(sandbox, "StatusBar", nil, player2)
 Module.Build.PowerTick(player2)
-check(player2.Power.PowerTick.driver:IsEventRegistered("UNIT_POWER_UPDATE"), "power updates are heard with the tick spark on")
+check(player2.Power.PowerTick.driver:IsEventRegistered("UNIT_POWER_FREQUENT"), "power updates are heard with the tick spark on")

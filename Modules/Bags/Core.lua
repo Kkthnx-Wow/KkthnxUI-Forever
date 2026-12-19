@@ -975,6 +975,7 @@ function Module:CreateContainer(name, title, bags, perRow)
 			end
 		end, "INV_Misc_Book_09")
 		manager:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
+		f.ToolbarEdge = manager
 
 		if C.Bags.DeleteButton then
 			local delete = IconButton("Delete", nil, "Interface\\ICONS\\INV_Misc_Head_Goblin_01", L["Delete Cheapest Junk"], function()
@@ -984,6 +985,7 @@ function Module:CreateContainer(name, title, bags, perRow)
 			end, "INV_Misc_Bomb_05")
 			delete:SetPoint("RIGHT", manager, "LEFT", -6, 0)
 			f.DeleteButton = delete
+			f.ToolbarEdge = delete
 		end
 	end
 
@@ -1029,6 +1031,13 @@ function Module:CreateContainer(name, title, bags, perRow)
 		Module:SellJunk()
 		Module:UpdateSellButton(f)
 	end)
+	-- Names the button when only the value fits on it.
+	sell:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText(L["Sell Junk"], 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	sell:SetScript("OnLeave", GameTooltip_Hide)
 	K.SkinButton(sell)
 	sell:Hide()
 	f.SellButton = sell
@@ -1301,7 +1310,10 @@ function Module:UpdateAll()
 		self.BankFrame.bags = self:GetBankBags()
 		self:LayoutContainer(self.BankFrame)
 	end
-	self:UpdateMerchantButtons()
+	-- Laying out the inventory already settled them, through its search pass.
+	if not (self.UpdateSendButton and self.BagFrame and self.BagFrame:IsShown()) then
+		self:UpdateMerchantButtons()
+	end
 	-- The sections panel shows live counts and the current tree.
 	if self.Manager and self.Manager:IsShown() then
 		self:RefreshManager()
@@ -1351,6 +1363,20 @@ end
 -- while MERCHANT_SHOW is being handled, so it cannot be asked then.
 local merchantOpen = false
 
+-- Put a label on a button right of the search box, or the short one when the
+-- long one would reach the toolbar buttons.
+function Module:FitSearchButton(f, button, label, short)
+	button.Text:SetText(label)
+	local width = button.Text:GetStringWidth() + 16
+	local left = f.Search and f.Search:GetRight()
+	local right = f.ToolbarEdge and f.ToolbarEdge:GetLeft()
+	if short and left and right and width > right - left - 12 then
+		button.Text:SetText(short)
+		width = button.Text:GetStringWidth() + 16
+	end
+	button:SetWidth(width)
+end
+
 -- Show the sell button with its value while a merchant is open and there is
 -- something to sell, otherwise keep it hidden.
 function Module:UpdateSellButton(f)
@@ -1368,8 +1394,7 @@ function Module:UpdateSellButton(f)
 		f.SellButton:Hide()
 		return
 	end
-	f.SellButton.Text:SetText(L["Sell Junk"] .. "  " .. CoinString(value))
-	f.SellButton:SetWidth(f.SellButton.Text:GetStringWidth() + 16)
+	self:FitSearchButton(f, f.SellButton, L["Sell Junk"] .. "  " .. CoinString(value), CoinString(value))
 	f.SellButton:Show()
 end
 

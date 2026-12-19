@@ -65,6 +65,8 @@ end
 local NO_LEVEL = { [0] = true, [4] = true, [19] = true }
 
 local ILVL_SIZE = 11
+-- Three digits, the most the game shows here, fit in the small ammo slot.
+local AMMO_COUNT_SIZE = 10
 
 local function Enabled()
 	return C.Skins and C.Skins.CharacterSlots
@@ -139,6 +141,15 @@ local function Style(slot)
 	level:SetWordWrap(false)
 	level:SetPoint("TOPLEFT", slot, "TOPLEFT", 3, -3)
 	slot.KKUI_ItemLevel = level
+
+	-- The stock count is wider than the slot from three digits on, so its first
+	-- digit ended up under the border and the arrow.
+	if slot.Count and strfind(slot:GetName() or "", "AmmoSlot$") then
+		slot.Count:SetDrawLayer("OVERLAY", 7)
+		K.SetFont(slot.Count, AMMO_COUNT_SIZE, K.FontOutlineStyle())
+		slot.Count:ClearAllPoints()
+		slot.Count:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 2)
+	end
 end
 
 -- ---------------------------------------------------------------------------

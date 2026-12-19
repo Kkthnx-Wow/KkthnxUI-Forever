@@ -226,8 +226,9 @@ local function newFrame(sb, frameType, name, parent)
 					return v
 				end
 			end
-			-- Any other widget method: a no-op that returns nothing.
-			if type(k) == "string" and k:match("^[A-Z]") then
+			-- Any other widget method: a no-op that returns nothing. Our own
+			-- KKUI_ fields are nil until set, as in game.
+			if type(k) == "string" and k:match("^[A-Z]") and not k:match("^KKUI_") then
 				return function() end
 			end
 		end,

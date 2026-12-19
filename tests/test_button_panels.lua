@@ -325,7 +325,7 @@ inGuild = true
 -- ---------------------------------------------------------------------------
 
 local retail = { isOnline = true, clientProgram = "WoW", wowProjectID = 1, characterName = "Retail", richPresence = "Retail: Dornogal" }
-local forever = { isOnline = true, clientProgram = "WoW", wowProjectID = 18, characterName = "Bob Both", classFilename = "MAGE", characterLevel = 10, areaName = "Durotar", playerGuid = "Player-1-B", gameAccountID = 77 }
+local forever = { isOnline = true, clientProgram = "WoW", wowProjectID = 18, characterName = "Bob Both", classFilename = "MAGE", characterLevel = 10, areaName = "Durotar", factionName = "Horde", playerGuid = "Player-1-B", gameAccountID = 77 }
 accounts = {
 	{ battleTag = "App#1", accountName = "AppFriend", gameAccountInfo = { isOnline = true, clientProgram = "App" } },
 	{ battleTag = "Two#1", accountName = "TwoGames", isFavorite = true, gameAccountInfo = retail, games = { retail, forever } },
@@ -338,6 +338,18 @@ check(Shown("4 of 6 online"), "the count covers both friend lists, each person o
 list = Entries()
 check(#list == 4, "four rows (" .. #list .. ")")
 check(list[1].cells[2]:find("TwoGames", 1, true) and list[1].cells[2]:find("Bob Both", 1, true), "a friend with two games open is listed with the character here")
+check(list[1].faction == "Horde" and list[2].faction == nil, "a friend's row knows their faction when the game gives it")
+local crests, drawn = 0, 0
+for _, f in ipairs(sandbox.frames) do
+	local line, crest = rawget(f, "line"), rawget(f, "crest")
+	if line and crest and f:IsShown() then
+		drawn = drawn + 1
+		if crest:IsShown() then
+			crests = crests + (line == list[1] and 1 or 100)
+		end
+	end
+end
+check(drawn >= 4 and crests == 1, "the crest shows on that row only (" .. crests .. " of " .. drawn .. ")")
 check(list[2].entry.name == "Cat Only" and list[2].cells[2]:find("DND", 1, true), "a character friend shows once, with the status")
 check(list[3].detail == "guildie", "a note shows when the row is pointed at")
 Click(list[1], "RightButton")

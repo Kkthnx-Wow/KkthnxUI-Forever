@@ -2,7 +2,7 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/Restock.lua
 	Purpose:
-		A Restock button under the merchant window. It tops your bags up to the
+		A Restock button at the top of the merchant window. It tops your bags up to the
 		amounts you set (ammunition, reagents, food, drink, anything a merchant
 		sells for gold) and buys nothing until it is pressed. Its tooltip lists what
 		a press would buy here and what it costs.
@@ -41,6 +41,7 @@ local tremove = table.remove
 local wipe = wipe
 local BuyMerchantItem = BuyMerchantItem
 local CreateFrame = CreateFrame
+local hooksecurefunc = hooksecurefunc
 local GameTooltip = GameTooltip
 local GetMerchantItemID = GetMerchantItemID
 local GetMerchantItemMaxStack = GetMerchantItemMaxStack
@@ -172,6 +173,22 @@ end
 local lastBuyAt = 0
 local BUY_ERROR_WINDOW = 2
 
+-- What did land is in the bags now, so the counts can be read again. Not while the
+-- last purchase may still be on its way.
+local function Settle()
+	if not settle or buyTicker then
+		return
+	end
+	local wait = BUY_ERROR_WINDOW - (GetTime() - lastBuyAt)
+	if wait > 0 then
+		C_Timer.After(wait, Settle)
+		return
+	end
+	settle = false
+	wipe(expected)
+	Module:UpdateRestockButton()
+end
+
 local function StopBuying()
 	if buyTicker then
 		buyTicker:Cancel()
@@ -193,6 +210,9 @@ local function BuyNext()
 	if GetMerchantItemID(job.index) == job.id then
 		BuyMerchantItem(job.index, job.quantity)
 		lastBuyAt = GetTime()
+	elseif expected[job.id] then
+		-- Never bought, so it must not count as on its way.
+		expected[job.id] = expected[job.id] - job.quantity
 	end
 	if #queue == 0 then
 		StopBuying()
@@ -263,16 +283,68 @@ local function ShowTooltip(self)
 	GameTooltip:Show()
 end
 
+-- One state per row, with room around the button for its shadow and glow. Built
+-- by Tools/button-art.py.
+local BUTTON_ART = K.MediaFolder .. "Textures\\ButtonBlue.tga"
+-- As wide as the item name box it sits above, so both edges line up.
+local BUTTON_WIDTH, BUTTON_HEIGHT = 108, 28
+-- Clear space kept on each side of a label too long for that width.
+local TEXT_MARGIN = 12
+local ROW_DISABLED, ROW_PUSHED, ROW_NORMAL, ROW_GLOW = 0, 1, 2, 3
+
+local function SetArt(self, state, layer, row)
+	local texture = self:CreateTexture(nil, layer)
+	self["Set" .. state .. "Texture"](self, texture)
+	-- Placed after it is handed over, so the button cannot stretch it to its own size.
+	texture:ClearAllPoints()
+	texture:SetTexture(BUTTON_ART)
+	texture:SetTexCoord(0, 1, row / 4, (row + 1) / 4)
+	texture:SetSize(self:GetWidth() * 1040 / 900, BUTTON_HEIGHT * 260 / 216)
+	texture:SetPoint("CENTER")
+	return texture
+end
+
+local function ApplyArt(self, label)
+	self:SetNormalFontObject("GameFontNormal")
+	self:SetHighlightFontObject("GameFontHighlight")
+	self:SetDisabledFontObject("GameFontDisable")
+	self:SetPushedTextOffset(2, -2)
+	self:SetText(label)
+	self:SetSize(max(BUTTON_WIDTH, ceil(self:GetTextWidth()) + TEXT_MARGIN * 2), BUTTON_HEIGHT)
+
+	SetArt(self, "Normal", "ARTWORK", ROW_NORMAL)
+	SetArt(self, "Pushed", "ARTWORK", ROW_PUSHED)
+	SetArt(self, "Disabled", "ARTWORK", ROW_DISABLED)
+	local glow = SetArt(self, "Highlight", "HIGHLIGHT", ROW_GLOW)
+	glow:SetBlendMode("ADD")
+	-- The tooltip keeps the mouse live on a disabled button, which must not glow.
+	self:SetScript("OnDisable", function()
+		glow:SetAlpha(0)
+	end)
+	self:SetScript("OnEnable", function()
+		glow:SetAlpha(1)
+	end)
+end
+
+-- In the strip under the title, on the right. Where the merchant shows its filter
+-- dropdown there, the button sits to the left of it.
+local function PlaceButton()
+	local merchant = _G.MerchantFrame
+	local filter = merchant.FilterDropdown
+	button:ClearAllPoints()
+	if filter and filter:IsShown() then
+		button:SetPoint("RIGHT", filter, "LEFT", -6, 0)
+	else
+		button:SetPoint("TOPRIGHT", merchant, "TOPRIGHT", -10, -28)
+	end
+end
+
 local function BuildButton()
 	if button or not _G.MerchantFrame then
 		return button
 	end
-	button = CreateFrame("Button", "KKUI_RestockButton", _G.MerchantFrame, "UIPanelButtonTemplate")
-	button:SetSize(110, 24)
-	-- Under the window's bottom right corner, clear of the money and repair art.
-	button:SetPoint("TOPRIGHT", _G.MerchantFrame, "BOTTOMRIGHT", 0, -6)
-	button:SetText(L["Restock"])
-	K.SkinButton(button)
+	button = CreateFrame("Button", "KKUI_RestockButton", _G.MerchantFrame)
+	ApplyArt(button, L["Restock"])
 	button:SetMotionScriptsWhileDisabled(true)
 	button:SetScript("OnClick", function()
 		Module:Restock()
@@ -283,6 +355,12 @@ local function BuildButton()
 	button:SetScript("OnEnter", ShowTooltip)
 	button:SetScript("OnLeave", GameTooltip_Hide)
 	button:Hide()
+	-- Switching tabs fires no event, so these show and hide it.
+	local function Update()
+		Module:UpdateRestockButton()
+	end
+	hooksecurefunc("MerchantFrame_UpdateMerchantInfo", Update)
+	hooksecurefunc("MerchantFrame_UpdateBuybackInfo", Update)
 	return button
 end
 
@@ -291,10 +369,12 @@ function Module:UpdateRestockButton()
 		return
 	end
 	local hasList = #ParseList(K.GetRestockText()) > 0
-	if not (merchantOpen and hasList and C.Automation.Restock) then
+	local buyback = _G.MerchantFrame.selectedTab == 2
+	if not (merchantOpen and hasList and C.Automation.Restock) or buyback then
 		button:Hide()
 		return
 	end
+	PlaceButton()
 	button:SetEnabled(not buyTicker and #Plan() > 0)
 	button:Show()
 	if GameTooltip:IsOwned(button) then
@@ -310,7 +390,6 @@ end
 local STOP_ERRORS = {
 	ERR_INV_FULL = true,
 	ERR_NOT_ENOUGH_MONEY = true,
-	ERR_ITEM_MAX_COUNT = true,
 }
 
 local function OnEvent(_, event, ...)
@@ -332,6 +411,11 @@ local function OnEvent(_, event, ...)
 	elseif event == "UI_ERROR_MESSAGE" then
 		local _, message = ...
 		if (buyTicker or GetTime() - lastBuyAt < BUY_ERROR_WINDOW) and Readable(message) then
+			-- A unique item you already own. Only that purchase failed, so the rest
+			-- of the queue goes on.
+			if _G.ERR_ITEM_MAX_COUNT and message == _G.ERR_ITEM_MAX_COUNT then
+				settle = true
+			end
 			for key in pairs(STOP_ERRORS) do
 				if _G[key] and message == _G[key] then
 					StopBuying()
@@ -341,9 +425,7 @@ local function OnEvent(_, event, ...)
 			end
 		end
 	elseif event == "BAG_UPDATE_DELAYED" and settle and not buyTicker then
-		-- What did land is in the bags now, so the counts can be read again.
-		settle = false
-		wipe(expected)
+		Settle()
 	end
 	Module:UpdateRestockButton()
 end

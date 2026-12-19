@@ -46,6 +46,28 @@ function Module.ColorHealthBar(bar, r, g, b)
 	bar:SetStatusBarColor(r, g, b)
 end
 
+-- A unit we cannot read keeps the game's green instead of the last unit's colour.
+function Module.ClearHealthBarColor()
+	local bar = _G.GameTooltipStatusBar
+	if bar then
+		barColor[bar] = nil
+		-- The game has set the new value by now, with the old colour put back after it.
+		bar:SetStatusBarColor(0, 1, 0)
+	end
+end
+
+-- The game sets the bar's value on every frame a unit tooltip is up.
+local TEXT_GAP = 0.1
+local nextText = 0
+
+local function OnValueSet(bar)
+	local now = GetTime()
+	if now >= nextText then
+		nextText = now + TEXT_GAP
+		Module.UpdateHealthText(bar)
+	end
+end
+
 function Module:StyleHealthBar()
 	local bar = _G.GameTooltipStatusBar
 	if not bar then
@@ -80,7 +102,7 @@ function Module:StyleHealthBar()
 		-- Hooked on SetValue rather than the OnValueChanged script. A script hook on
 		-- the tooltip bar runs inside the tooltip's own update, which is the same
 		-- execution that goes on to build widget sets.
-		hooksecurefunc(bar, "SetValue", Module.UpdateHealthText)
+		hooksecurefunc(bar, "SetValue", OnValueSet)
 	end
 end
 

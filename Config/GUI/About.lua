@@ -3,7 +3,7 @@
 	File: Config/GUI/About.lua
 	Purpose:
 		The About page. A header with the logo and version, where to find
-		KkthnxUI (Discord, GitHub, CurseForge), the people who helped build it and
+		KkthnxUI (Discord, GitHub, CurseForge), how to support it, the people who helped build it and
 		a letter of thanks.
 
 		The game cannot open a web page, so each link sits in a box that selects
@@ -31,6 +31,9 @@ local SECONDARY = K.Colors.secondary
 
 -- The gold and blue K mark on a clear background, 256 pixels so it stays sharp.
 local LOGO = "Interface\\AddOns\\KkthnxUI\\Media\\KkthnxUI_Forever_Logo"
+-- Both from Tools/about-art.py. The sheet has four cells, the last one empty.
+local DONATE_ICONS = "Interface\\AddOns\\KkthnxUI\\Media\\Textures\\DonateIcons"
+local SANTA_HAT = "Interface\\AddOns\\KkthnxUI\\Media\\Holiday\\SantaHat"
 local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 
 -- The card spacing every other page uses, and the 6 between bordered neighbours.
@@ -39,6 +42,10 @@ local TOP_PAD, CARD_GAP, PAD, GAP = 8, 14, 12, 6
 local BODY_TOP = 38
 
 local LOGO_SIZE = 76
+-- The santa hat: its band spans the flat top of the K's upright, and its underside
+-- overlaps that edge by two pixels, so no gap shows wherever the page stops. The header is HAT_ROOM taller
+-- with it, or the top of the page would cut it off.
+local HAT_SIZE, HAT_X, HAT_Y, HAT_ROOM = 52, -4, 22, 8
 local CHIP_SIZE = 28
 local LINK_ROW = CHIP_SIZE + 10
 local COPY_WIDTH = 64
@@ -50,6 +57,13 @@ local LINKS = {
 	{ label = "Discord", icon = "Achievement_GuildPerk_EverybodysFriend", url = "https://discord.gg/Rc9wcK9cAB", note = L["Chat, help and news"] },
 	{ label = "GitHub", icon = "INV_Scroll_03", url = "https://github.com/Kkthnx-Wow/KkthnxUI-Forever", note = L["Source, bug reports and ideas"] },
 	{ label = "CurseForge", icon = "INV_Crate_01", url = "https://www.curseforge.com/projects/1818563", note = L["Downloads and updates"] },
+}
+
+-- donate is the cell in the sheet above.
+local SUPPORT = {
+	{ label = "PayPal", donate = 1, url = "https://www.paypal.com/paypalme/kkthnxtv", note = L["A one-time donation"] },
+	{ label = "Buy Me a Coffee", donate = 2, url = "https://buymeacoffee.com/kkthnx", note = L["Fuel for the late nights"] },
+	{ label = "Ko-fi", donate = 3, url = "https://ko-fi.com/kkthnx", note = L["Leave a small tip"] },
 }
 
 -- Contributors and supporters, in the order they read. A class gives the name
@@ -128,8 +142,9 @@ local function Card(parent, title)
 	return card
 end
 
--- A game icon in the framed chip the page list uses.
-local function IconChip(parent, icon, size)
+-- A game icon in the framed chip the page list uses, or a cell of our own
+-- donation sheet.
+local function IconChip(parent, icon, size, donate)
 	local chip = CreateFrame("Frame", nil, parent)
 	chip:SetSize(size, size)
 	K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
@@ -137,7 +152,12 @@ local function IconChip(parent, icon, size)
 	local texture = chip:CreateTexture(nil, "ARTWORK")
 	texture:SetPoint("TOPLEFT", 1, -1)
 	texture:SetPoint("BOTTOMRIGHT", -1, 1)
-	K.SetGUIIcon(texture, icon)
+	if donate then
+		texture:SetTexture(DONATE_ICONS)
+		texture:SetTexCoord((donate - 1) / 4, donate / 4, 0, 1)
+	else
+		K.SetGUIIcon(texture, icon)
+	end
 	return chip
 end
 
@@ -222,6 +242,52 @@ local function LinkBox(parent, url, note, noteText)
 	return edit
 end
 
+-- A card with a line of text and a row for each link: icon, name, note, the box
+-- and its Copy button.
+local function LinkList(parent, title, hintText, links)
+	local card = Card(parent, title)
+	local hint = Text(card, 11, MUTED)
+	hint:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -BODY_TOP)
+	hint:SetText(hintText)
+
+	local list = { card = card, hint = hint, rows = {}, boxes = {} }
+	-- The note turns into this while its link is selected, so it needs room too.
+	local measure = Text(card, 11)
+	measure:SetText(L["Press Ctrl+C to copy"])
+	local textWidth = measure:GetStringWidth()
+	measure:Hide()
+	for i, link in ipairs(links) do
+		local chip = IconChip(card, link.icon, CHIP_SIZE, link.donate)
+
+		local label = Text(card, 13)
+		label:SetPoint("TOPLEFT", chip, "TOPRIGHT", 10, 1)
+		label:SetText(link.label)
+
+		local note = Text(card, 11, MUTED)
+		note:SetPoint("BOTTOMLEFT", chip, "BOTTOMRIGHT", 10, -1)
+		note:SetText(link.note)
+		textWidth = math_max(textWidth, label:GetStringWidth(), note:GetStringWidth())
+
+		local box = LinkBox(card, link.url, note, link.note)
+
+		local copy = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+		copy:SetSize(COPY_WIDTH, 22)
+		copy:SetText(L["Copy"])
+		K.SkinButton(copy)
+		copy:SetScript("OnClick", function()
+			box:SetFocus()
+			box:HighlightText()
+		end)
+
+		copy:SetPoint("RIGHT", card, "RIGHT", -PAD, 0)
+		copy:SetPoint("TOP", chip, "TOP", 0, -3)
+		box:SetPoint("RIGHT", copy, "LEFT", -GAP - 4, 0)
+		list.rows[i], list.boxes[i] = chip, box
+	end
+	list.textWidth = textWidth
+	return list
+end
+
 -- ---------------------------------------------------------------------------
 -- Page
 -- ---------------------------------------------------------------------------
@@ -233,10 +299,22 @@ function GUI.CustomPanels.About(parent)
 	local hero = CreateFrame("Frame", nil, parent)
 	K.GradientBG(hero, ACCENT[1] * 0.45, ACCENT[2] * 0.45, ACCENT[3] * 0.45, 0.55, 0.10, 0.10, 0.12, 0.55)
 
+	local room = GUI.IsHolidaySeason() and HAT_ROOM or 0
 	local logo = hero:CreateTexture(nil, "ARTWORK")
 	logo:SetSize(LOGO_SIZE, LOGO_SIZE)
-	logo:SetPoint("LEFT", hero, "LEFT", PAD + 4, 0)
+	logo:SetPoint("LEFT", hero, "LEFT", PAD + 4, -room / 2)
 	logo:SetTexture(LOGO)
+
+	-- In December, like the rest of the decorations, the K wears a santa hat.
+	if room > 0 then
+		local hat = hero:CreateTexture(nil, "ARTWORK", nil, 1)
+		hat:SetSize(HAT_SIZE, HAT_SIZE)
+		hat:SetPoint("TOPLEFT", logo, "TOPLEFT", HAT_X, HAT_Y)
+		hat:SetTexture(SANTA_HAT)
+		-- Snapped, the two round to whole pixels on their own and can part.
+		K.DisablePixelSnap(logo)
+		K.DisablePixelSnap(hat)
+	end
 
 	local title = Text(hero, 22, nil, "OUTLINE")
 	title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 16, -2)
@@ -261,53 +339,20 @@ function GUI.CustomPanels.About(parent)
 		end
 	end
 
-	-- Links.
-	local links = Card(parent, L["Links"])
-	local hint = Text(links, 11, MUTED)
-	hint:SetPoint("TOPLEFT", links, "TOPLEFT", PAD, -BODY_TOP)
-	hint:SetText(L["The game cannot open a browser. Click a link or Copy, press Ctrl+C, then paste it into your browser."])
-
-	local linkRows = {}
-	local boxes = {}
-	-- The note turns into this while its link is selected, so it needs room too.
-	local measure = Text(links, 11)
-	measure:SetText(L["Press Ctrl+C to copy"])
-	local textWidth = measure:GetStringWidth()
-	measure:Hide()
-	for _, link in ipairs(LINKS) do
-		local chip = IconChip(links, link.icon, CHIP_SIZE)
-
-		local label = Text(links, 13)
-		label:SetPoint("TOPLEFT", chip, "TOPRIGHT", 10, 1)
-		label:SetText(link.label)
-
-		local note = Text(links, 11, MUTED)
-		note:SetPoint("BOTTOMLEFT", chip, "BOTTOMRIGHT", 10, -1)
-		note:SetText(link.note)
-		textWidth = math_max(textWidth, label:GetStringWidth(), note:GetStringWidth())
-
-		local box = LinkBox(links, link.url, note, link.note)
-
-		local copy = CreateFrame("Button", nil, links, "UIPanelButtonTemplate")
-		copy:SetSize(COPY_WIDTH, 22)
-		copy:SetText(L["Copy"])
-		K.SkinButton(copy)
-		copy:SetScript("OnClick", function()
-			box:SetFocus()
-			box:HighlightText()
-		end)
-
-		copy:SetPoint("RIGHT", links, "RIGHT", -PAD, 0)
-		copy:SetPoint("TOP", chip, "TOP", 0, -3)
-		box:SetPoint("RIGHT", copy, "LEFT", -GAP - 4, 0)
-		linkRows[#linkRows + 1] = chip
-		boxes[#boxes + 1] = box
-	end
+	-- Links, and under them the ways to support the work. Both cards are the same
+	-- list, so their boxes share one column.
+	local lists = {
+		LinkList(parent, L["Links"], L["The game cannot open a browser. Click a link or Copy, press Ctrl+C, then paste it into your browser."], LINKS),
+		LinkList(parent, L["Support KkthnxUI"], L["KkthnxUI is free. If you enjoy it and want to give something back, these are the ways to do it."], SUPPORT),
+	}
+	local textWidth = math_max(lists[1].textWidth, lists[2].textWidth)
 	-- Every box starts past the longest label or note, so they line up as one
 	-- column and never cover the text beside them.
 	local boxOffset = math_floor(10 + textWidth + 14 + 0.5)
-	for i, box in ipairs(boxes) do
-		box:SetPoint("LEFT", linkRows[i], "RIGHT", boxOffset, 0)
+	for _, list in ipairs(lists) do
+		for i, box in ipairs(list.boxes) do
+			box:SetPoint("LEFT", list.rows[i], "RIGHT", boxOffset, 0)
+		end
 	end
 
 	-- Contributors: a class icon slot on every name, empty for the ones without a
@@ -395,20 +440,22 @@ function GUI.CustomPanels.About(parent)
 		-- Header.
 		hero:ClearAllPoints()
 		hero:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
-		hero:SetSize(width, LOGO_SIZE + PAD * 2)
+		hero:SetSize(width, LOGO_SIZE + PAD * 2 + room)
 		y = y + hero:GetHeight() + CARD_GAP
 
-		-- Links.
-		hint:SetWidth(inner)
-		local rowTop = BODY_TOP + math_floor(hint:GetStringHeight() + 0.5) + 10
-		for i, chip in ipairs(linkRows) do
-			chip:ClearAllPoints()
-			chip:SetPoint("TOPLEFT", links, "TOPLEFT", PAD, -(rowTop + (i - 1) * LINK_ROW))
+		-- Links and support.
+		for _, list in ipairs(lists) do
+			list.hint:SetWidth(inner)
+			local rowTop = BODY_TOP + math_floor(list.hint:GetStringHeight() + 0.5) + 10
+			for i, chip in ipairs(list.rows) do
+				chip:ClearAllPoints()
+				chip:SetPoint("TOPLEFT", list.card, "TOPLEFT", PAD, -(rowTop + (i - 1) * LINK_ROW))
+			end
+			list.card:ClearAllPoints()
+			list.card:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
+			list.card:SetSize(width, rowTop + #list.rows * LINK_ROW - 10 + PAD)
+			y = y + list.card:GetHeight() + CARD_GAP
 		end
-		links:ClearAllPoints()
-		links:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
-		links:SetSize(width, rowTop + #linkRows * LINK_ROW - 10 + PAD)
-		y = y + links:GetHeight() + CARD_GAP
 
 		-- Contributors, as many columns as fit, spread across the full width.
 		tribute:SetWidth(inner)

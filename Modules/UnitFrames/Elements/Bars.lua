@@ -392,7 +392,12 @@ end
 local function OnHealthColor(element, unit)
 	local frame = element.__owner
 	local petColored = ColorOwnPet(element, unit)
-	frame.__unitColor = petColored and frame.colors.class[K.Class] or UnitBorderColor(frame, unit)
+	-- Only the class colored border reads it, and this runs on every health event.
+	if C.Unitframe.ClassColorBorder then
+		frame.__unitColor = petColored and frame.colors.class[K.Class] or UnitBorderColor(frame, unit)
+	else
+		frame.__unitColor = nil
+	end
 	Module.RefreshHealthBorder(frame)
 
 	if not petColored then

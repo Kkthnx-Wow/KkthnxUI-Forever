@@ -164,6 +164,9 @@ function Module:OnUnitTooltip(tt)
 	-- Forget the last unit first, so a tooltip that bails below never shows the
 	-- health of the unit hovered before it.
 	Module.tooltipUnit = nil
+	if tt == _G.GameTooltip then
+		Module.ClearHealthBarColor()
+	end
 	local _, unit = tt:GetUnit()
 	-- The unit token itself can be a secret value in Midnight (world objects,
 	-- arena opponents). Unit APIs reject secret arguments while our code runs

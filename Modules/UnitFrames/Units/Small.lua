@@ -36,7 +36,7 @@ Module.Styles.Small = function(self, unit)
 	Build.Power(self, Module.PowerHeight(cfg))
 	-- The pet and target of target only need to say how hurt they are, so just
 	-- the percentage.
-	Build.HealthText(self, 12, nil, nil, unit == "targettarget" or unit == "pet")
+	Build.HealthText(self, 12, unit == "targettarget" or unit == "pet")
 	Build.Portrait(self, unit == "pet" and "left" or "right")
 	Build.Indicators(self, 12)
 	Build.Range(self)

@@ -142,6 +142,9 @@ function Module:StackBlocked()
 	if self.IsSending and self:IsSending() then
 		return "sending"
 	end
+	if K.IsSellingJunk and K.IsSellingJunk() then
+		return "selling"
+	end
 	return nil
 end
 

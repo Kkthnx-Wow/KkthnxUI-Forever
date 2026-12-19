@@ -111,6 +111,22 @@ GUI.Undo()
 check(C.QoL.AlertSize == before, "a cancelled edit leaves only the change before it, got " .. tostring(C.QoL.AlertSize))
 check(GUI.NextUndo() == nil, "and nothing of its own")
 
+-- Only a drag merges. A box ticked on and off again is two steps.
+now = now + 5
+local ticked = C.QoL.RareAlertSound
+GUI.ApplyChange(sound, not ticked)
+GUI.ApplyChange(sound, ticked)
+GUI.Undo()
+check(C.QoL.RareAlertSound == not ticked, "each tick of a box is its own step")
+GUI.Undo()
+check(C.QoL.RareAlertSound == ticked and GUI.NextUndo() == nil, "and the next press takes back the other")
+
+-- The scale Auto UI Scale worked out is not a change a page reset takes back.
+K:SetConfig({ "General", "AutoScale" }, true)
+K:SetConfig({ "General", "UIScale" }, 0.64)
+GUI.ResetCategory(byName.General)
+check(C.General.UIScale == 0.64, "a page reset leaves the automatic scale alone")
+
 -- ---------------------------------------------------------------------------
 -- The window, with the whole addon logged in
 -- ---------------------------------------------------------------------------
@@ -140,6 +156,15 @@ game:fire("PLAYER_ENTERING_WORLD", true, false)
 Drain()
 
 GUI = game.ns[1].GUI
+-- The two buttons over the page are made once, with the window.
+local pageButtons, skinButton = {}, game.ns[1].SkinButton
+game.ns[1].SkinButton = function(button, ...)
+	local text = button:GetText()
+	if text == "Undo" or text == "Reset Page" then
+		pageButtons[text] = pageButtons[text] or button
+	end
+	return skinButton(button, ...)
+end
 local function Saved()
 	return game.env.KkthnxUIDB.gui
 end
@@ -153,6 +178,10 @@ for _, page in ipairs(GUI.schema) do
 	local ok, err = pcall(GUI.SelectPage, page.name)
 	check(ok, "page " .. page.name .. " builds: " .. tostring(err))
 	Drain()
+	for text, button in pairs(pageButtons) do
+		check(button:IsShown() == (page.controls ~= nil), text .. " shows only on a page with settings, not so on " .. page.name)
+	end
 end
+check(pageButtons["Undo"] and pageButtons["Reset Page"], "both page buttons were checked")
 game.ns[1].ToggleConfigGUI()
 check(not GUI.window:IsShown(), "the toggle closes it")

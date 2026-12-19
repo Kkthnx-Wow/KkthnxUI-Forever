@@ -4,7 +4,7 @@
 	Purpose:
 		Castbars. The player, target, and focus bars are detached and get their
 		own mover, the way the original KkthnxUI placed them. Boss and group bars
-		stay attached under their unit.
+		stay attached above their unit.
 
 		Midnight notes: cast progress is driven by the client through
 		SetTimerDuration and a DurationObject, so nothing here does start/end
@@ -244,11 +244,7 @@ local function CreateBar(self, opts)
 
 	if db.ShowSpark then
 		local spark = cast:CreateTexture(nil, "OVERLAY")
-		spark:SetTexture(C.Media.Textures.Spark)
-		spark:SetBlendMode("ADD")
-		-- A touch taller than the bar. Drawn at the texture's own width so the core
-		-- stays a crisp 2px line inside its halo.
-		spark:SetSize(16, opts.height + 4)
+		K.SetSpark(spark, opts.height, true)
 		spark:SetPoint("CENTER", cast:GetStatusBarTexture(), "RIGHT", 0, 0)
 		cast.Spark = spark
 	end
@@ -381,21 +377,6 @@ function Build.DetachedCastbar(self, key, label, width, height, point, iconSide)
 	return cast
 end
 
--- An attached castbar, pushed onto the frame's downward stack.
-function Build.Castbar(self, height, iconSide)
-	local db = C.Unitframe.Castbar
-	if not db.Enable then
-		return
-	end
-
-	local cast = CreateBar(self, {
-		height = height,
-		iconSide = iconSide or "left",
-	})
-	Module.StackDown(self, cast, height)
-	return cast
-end
-
 -- Fade the name and level strips, text and gradient both, in or out.
 local function SetLabelsShown(self, shown)
 	local alpha = shown and 1 or 0
@@ -484,9 +465,7 @@ function Build.TopCastbar(self, height, side)
 
 	if db.ShowSpark then
 		local spark = cast:CreateTexture(nil, "OVERLAY")
-		spark:SetTexture(C.Media.Textures.Spark)
-		spark:SetBlendMode("ADD")
-		spark:SetSize(16, height)
+		K.SetSpark(spark, height, true)
 		spark:SetPoint("CENTER", cast:GetStatusBarTexture(), "RIGHT", 0, 0)
 		cast.Spark = spark
 	end
