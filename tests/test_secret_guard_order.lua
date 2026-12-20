@@ -32,6 +32,19 @@ local patterns = {
 	"([%w_%.]+)%s+and%s+not%s+" .. GUARD .. "%(%s*([%w_%.]+)%s*%)",
 }
 
+-- The same with other tests in between: not x or not y or IsSecret(x), and
+-- x and IsSecret(x).
+local function TestedFirst(line)
+	for at, name in line:gmatch("()%f[%w_]" .. GUARD .. "%(%s*([%a_][%w_%.]*)%s*%)") do
+		local before = line:sub(1, at - 1)
+		local plain = name:gsub("%.", "%%.")
+		local guarded = before:find(GUARD .. "%(%s*" .. plain .. "%s*%)")
+		if not guarded and (before:find("%f[%w_]not%s+" .. plain .. "%s+or%s") or before:find("%f[%w_%.]" .. plain .. "%s+and%s")) then
+			return true
+		end
+	end
+end
+
 local offenders = {}
 for _, path in ipairs(files) do
 	local text = read(path)
@@ -40,6 +53,9 @@ for _, path in ipairs(files) do
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 			n = n + 1
 			if not line:match("^%s*%-%-") then
+				if TestedFirst(line) then
+					offenders[#offenders + 1] = path .. ":" .. n .. "  " .. line:gsub("^%s+", "")
+				end
 				for _, pattern in ipairs(patterns) do
 					for a, b in line:gmatch(pattern) do
 						if a == b then

@@ -25,6 +25,11 @@ local secondaryUnits = {
 	},
 	UNIT_PET = {
 		pet = 'player',
+		-- KkthnxUI: the event names the owner, so a party pet's frame has to hear them
+		partypet1 = 'party1',
+		partypet2 = 'party2',
+		partypet3 = 'party3',
+		partypet4 = 'party4',
 	},
 }
 

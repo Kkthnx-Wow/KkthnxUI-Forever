@@ -368,6 +368,8 @@ function K.CreateButton(parent, text, width)
 	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	button:SetSize(width or 90, 22)
 	button:SetText(text)
+	-- Longer in other languages, so the label sets the least width.
+	button:SetWidth(math.max(width or 90, math.ceil(button:GetTextWidth() or 0) + 12))
 	return K.SkinButton(button)
 end
 
@@ -594,7 +596,18 @@ function K.SkinEditBox(edit)
 
 	K.CreateBackground(edit, K.Colors.panel[1], K.Colors.panel[2], K.Colors.panel[3], 0.85)
 	K.CreateBorder(edit)
-	K.AddBorderHover(edit, accent[1], accent[2], accent[3], 0.6)
+	-- Lit under the mouse, and for as long as the box has the keyboard.
+	local glow = K.AddBorderHover(edit, accent[1], accent[2], accent[3], 0.6)
+	edit:HookScript("OnEditFocusGained", function()
+		glow:Show()
+	end)
+	edit:HookScript("OnEditFocusLost", function(self)
+		-- Closing the window takes the focus away too, with the mouse still over it.
+		glow:SetShown(self:IsVisible() and self:IsMouseOver())
+	end)
+	edit:HookScript("OnLeave", function(self)
+		glow:SetShown(self:HasFocus())
+	end)
 	return edit
 end
 

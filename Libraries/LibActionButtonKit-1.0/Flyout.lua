@@ -327,6 +327,10 @@ end
 function Kit:SetFlyoutDirection(bar, direction)
 	Kit:RunOutOfCombat("kit-flyoutdir-" .. tostring(bar), function()
 		bar:SetAttribute("kit-flyoutdir", direction)
-		Kit.Events.ResolveBar(bar)
+		-- Only the arrows depend on it.
+		local buttons = Kit.barButtons[bar]
+		for i = 1, buttons and #buttons or 0 do
+			Kit.Update.FlyoutArrow(buttons[i])
+		end
 	end)
 end

@@ -527,9 +527,10 @@ local function ClampImport(profile)
 			end
 			local path = node.path
 			-- A dropdown value the list does not offer goes back to the default.
-			-- Lists built at runtime (fonts, textures) are not a plain table here
-			-- and are left alone.
-			if node.kind == "dropdown" and type(path) == "table" and type(node.options) == "table" and #node.options > 0 then
+			-- Fonts and bar textures are left alone: a name can belong to a media
+			-- addon that loads later or is not installed here, and drawing falls
+			-- back while it is missing.
+			if node.kind == "dropdown" and not node.media and type(path) == "table" and type(node.options) == "table" and #node.options > 0 then
 				local parent = profile
 				for i = 1, #path - 1 do
 					parent = type(parent) == "table" and parent[path[i]] or nil
@@ -604,6 +605,26 @@ local function ClampImport(profile)
 		end
 		Walk(schema, 0)
 	end
+
+	-- Tables with no option of their own for every entry, read without a second look:
+	-- one boolean in them stopped the unit frames or the bag sections from building.
+	local function Keep(group, key, isGood)
+		local list = type(profile[group]) == "table" and profile[group][key]
+		if type(list) == "table" then
+			for k, value in pairs(list) do
+				if not isGood(value, k) then
+					list[k] = nil
+				end
+			end
+		end
+	end
+	Keep("Unitframe", "ReactionColors", function(color, standing)
+		return K.ConfigDefaults.Unitframe.ReactionColors[standing] and type(color) == "table" and Finite(color[1]) and Finite(color[2]) and Finite(color[3])
+	end)
+	Keep("Bags", "SortOrder", Finite)
+	Keep("Bags", "CustomCategories", function(title)
+		return type(title) == "string"
+	end)
 
 	-- Same channel rule as a colour option above, so a NaN or out of range
 	-- channel never reaches the plate colour calls.

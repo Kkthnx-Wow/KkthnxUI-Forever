@@ -146,35 +146,28 @@ local function CooldownFromValues(button, slot)
 end
 
 -- 12.x: a duration object, which may hold secret values. Older clients: plain
--- start and duration.
-local function LossOfControl(button, slot)
+-- start and duration. info is the 12.x table, whose isActive is never secret, so
+-- without a stun or silence the duration is not asked for.
+local function LossOfControl(button, slot, info, start, duration)
 	local loc = button.lossOfControlCooldown
+	if info and info.isActive == false then
+		loc:Clear()
+		return
+	end
 	if api.GetActionLossOfControlCooldownDuration and loc.SetCooldownFromDurationObject then
-		local duration = api.GetActionLossOfControlCooldownDuration(slot)
-		if duration then
-			loc:SetCooldownFromDurationObject(duration)
+		local object = api.GetActionLossOfControlCooldownDuration(slot)
+		if object then
+			loc:SetCooldownFromDurationObject(object)
 		else
 			loc:Clear()
 		end
 		return
 	end
-	if not api.GetActionLossOfControlCooldownInfo then
-		return
-	end
-	local start, duration = api.GetActionLossOfControlCooldownInfo(slot)
-	if start and duration and duration > 0 then
+	if not info and start and duration and duration > 0 then
 		loc:SetCooldown(start, duration)
 	else
 		loc:Clear()
 	end
-end
-
--- While a stun or silence outlasts the action's own cooldown, the game shows only
--- the loss of control swipe in its place. shouldReplaceNormalCooldown is never
--- secret, so this test is safe in combat. Loose-value clients have no such flag.
-local function LossOfControlReplaces(slot)
-	local info = api.GetActionLossOfControlCooldownInfo and api.GetActionLossOfControlCooldownInfo(slot)
-	return type(info) == "table" and info.shouldReplaceNormalCooldown == true
 end
 
 function Update.Cooldown(button)
@@ -183,7 +176,18 @@ function Update.Cooldown(button)
 		ClearAll(button)
 		return
 	end
-	if LossOfControlReplaces(slot) then
+	local info, start, duration
+	if api.GetActionLossOfControlCooldownInfo then
+		start, duration = api.GetActionLossOfControlCooldownInfo(slot)
+		if type(start) == "table" then
+			info = start
+		end
+	end
+	-- While a stun or silence outlasts the action's own cooldown, the game shows
+	-- only the loss of control swipe in its place. shouldReplaceNormalCooldown is
+	-- never secret, so this test is safe in combat. Loose-value clients have no
+	-- such flag.
+	if info and info.shouldReplaceNormalCooldown == true then
 		button.cooldown:Clear()
 		button.chargeCooldown:Clear()
 	elseif features.durationObjects and button.cooldown.SetCooldownFromDurationObject then
@@ -191,7 +195,7 @@ function Update.Cooldown(button)
 	else
 		CooldownFromValues(button, slot)
 	end
-	LossOfControl(button, slot)
+	LossOfControl(button, slot, info, start, duration)
 end
 
 -- Countdown numbers on the main cooldown, set the way the game's
@@ -325,21 +329,33 @@ local WHITE = CreateColor(1, 1, 1)
 -- range wins over everything when rangeTint is "icon".
 function Update.Tint(button)
 	local slot, buttonData = SlotOf(button)
-	if not HasActionAt(slot) then
-		return
-	end
 	local options = buttonData.options
 	local colors = options.colors
 	local icon = button.icon
+	local hasAction = HasActionAt(slot)
 
+	-- The key is settled before anything returns, so a slot that was emptied or an
+	-- option that changed never leaves it red.
 	local hotkey = button.HotKey
-	if options.rangeTint == "hotkey" then
-		local rgb = buttonData.inRange == false and colors.range or nil
-		if rgb then
-			hotkey:SetVertexColor(rgb[1], rgb[2], rgb[3])
+	if hasAction and options.rangeTint == "hotkey" and buttonData.inRange == false then
+		local rgb = colors.range
+		hotkey:SetVertexColor(rgb[1], rgb[2], rgb[3])
+		buttonData.keyTinted = true
+	elseif options.rangeTint == "hotkey" then
+		hotkey:SetVertexColor(1, 1, 1)
+		buttonData.keyTinted = true
+	elseif buttonData.keyTinted then
+		-- The grey the game gives a key.
+		local color = ACTIONBAR_HOTKEY_FONT_COLOR
+		if color then
+			hotkey:SetVertexColor(color:GetRGB())
 		else
 			hotkey:SetVertexColor(1, 1, 1)
 		end
+		buttonData.keyTinted = nil
+	end
+	if not hasAction then
+		return
 	end
 
 	if options.rangeTint == "icon" and buttonData.inRange == false then
@@ -415,12 +431,18 @@ end
 -- State
 -- ---------------------------------------------------------------------------
 
+-- A pet ability that can autocast is never marked as in use, as on the game's own
+-- buttons. A click flips
+-- a check button by itself, so the mark is compared with what the button shows
+-- and not with the last value set here.
 function Update.Checked(button)
 	local slot = SlotOf(button)
-	if HasActionAt(slot) then
-		button:SetChecked(api.IsCurrentAction(slot) or api.IsAutoRepeatAction(slot))
-	else
-		button:SetChecked(false)
+	local checked = false
+	if HasActionAt(slot) and (api.IsCurrentAction(slot) or api.IsAutoRepeatAction(slot)) then
+		checked = not (api.IsAutoCastPetAction and api.IsAutoCastPetAction(slot))
+	end
+	if button:GetChecked() ~= checked then
+		button:SetChecked(checked)
 	end
 end
 

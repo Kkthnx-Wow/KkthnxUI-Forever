@@ -161,6 +161,23 @@ local function CopySettings(button)
 	end
 end
 
+-- A host's own secure buttons that take their clicks the same way.
+local hostButtons = {}
+
+-- Give a secure button that is not one of the library's the same clicks: a key
+-- bound with the "Keybind" mouse button follows the key down setting, a mouse
+-- click always acts on the release. header must be a protected frame. Out of
+-- combat only.
+function Kit:SetupClicks(button, header)
+	if hostButtons[button] then
+		return
+	end
+	hostButtons[button] = true
+	button:RegisterForClicks("AnyUp", "AnyDown")
+	SecureHandlerWrapScript(button, "OnClick", header, CLICK_SNIPPET)
+	CopySettings(button)
+end
+
 -- Wrap the click and drag scripts with the bar as the secure header. Called once
 -- per button, from CreateButton, which is already out of combat.
 function Secure.SetupButton(button)
@@ -198,6 +215,9 @@ settingsWatcher:SetScript("OnEvent", function(_, _, name)
 	end
 	Kit:RunOutOfCombat("kit-settings", function()
 		for button in pairs(Kit.data) do
+			CopySettings(button)
+		end
+		for button in pairs(hostButtons) do
 			CopySettings(button)
 		end
 	end)

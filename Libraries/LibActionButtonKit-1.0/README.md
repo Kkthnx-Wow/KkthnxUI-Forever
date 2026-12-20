@@ -266,6 +266,10 @@ Kit:SetFlyoutDirection(bar, direction)
 -- setting says (nil). Mouse clicks always fire on the release.
 Kit:SetKeyDown(button, value)
 
+-- The same click handling for a secure button of your own. header is a
+-- protected frame. Out of combat only.
+Kit:SetupClicks(button, header)
+
 -- Bind keys with the virtual mouse button "Keybind", so the library can tell a
 -- key press from a mouse click.
 SetOverrideBindingClick(owner, false, key, button:GetName(), "Keybind")

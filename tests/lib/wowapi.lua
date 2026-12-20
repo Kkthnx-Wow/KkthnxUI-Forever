@@ -1043,7 +1043,16 @@ function WoWAPI.widgetState(sb)
 	M.GetAtlas = function(self)
 		return rawget(self, "__atlas")
 	end
-	M.SetTexCoord = store("__texCoord")
+	local keepTexCoord = store("__texCoord")
+	-- Four numbers are left, right, top, bottom. The game always answers with the
+	-- eight of the corners.
+	M.SetTexCoord = function(self, ...)
+		if select("#", ...) == 4 then
+			local left, right, top, bottom = ...
+			return keepTexCoord(self, left, top, left, bottom, right, top, right, bottom)
+		end
+		return keepTexCoord(self, ...)
+	end
 	M.GetTexCoord = fetch("__texCoord", 0, 0, 0, 1, 1, 0, 1, 1)
 	M.SetColorTexture = function(self, ...)
 		rawset(self, "__vertexColor", { n = 4, ... })

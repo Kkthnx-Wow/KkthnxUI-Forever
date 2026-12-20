@@ -37,7 +37,7 @@
 	  Kit.Wipe()  forget every cached verdict.
 -----------------------------------------------------------------------------]]
 
-local MAJOR, MINOR = "LibUnfitKit-1.0", 1
+local MAJOR, MINOR = "LibUnfitKit-1.0", 2
 
 local Kit = LibStub:NewLibrary(MAJOR, MINOR)
 if not Kit then
@@ -294,7 +294,12 @@ function Kit.IsUnusable(item, bag, slot)
 		return true
 	end
 
-	local red = ReadTooltip(item, bag, slot)
+	-- A tooltip can be there before the item has loaded, and what it says then is
+	-- not about the item. So it is only read, and remembered, once the data is in.
+	local red
+	if not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(item) then
+		red = ReadTooltip(item, bag, slot)
+	end
 	if red == nil then
 		-- No tooltip yet. An unchecked rule is the best answer there is for
 		-- now, and is not cached so the tooltip gets its turn next time.

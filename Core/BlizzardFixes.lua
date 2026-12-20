@@ -107,12 +107,15 @@ local function FixGamepadPetFlash()
 	button:UpdateFlash()
 end
 
--- The game applies the mixin from its own PLAYER_LOGIN callback. Waiting one
--- frame past login makes sure that has run whatever order the handlers fire in.
+-- The game applies the mixin from its own PLAYER_LOGIN callback, registered before
+-- ours, so the button is ready by now. Waiting a frame was too late after a reload
+-- in combat: the pet's events came first and ran the broken version. The second
+-- look a frame later is for the case that our handler fires first after all.
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("PLAYER_LOGIN")
 loader:SetScript("OnEvent", function(self)
 	self:UnregisterEvent("PLAYER_LOGIN")
 	self:SetScript("OnEvent", nil)
+	FixGamepadPetFlash()
 	C_Timer.After(0, FixGamepadPetFlash)
 end)

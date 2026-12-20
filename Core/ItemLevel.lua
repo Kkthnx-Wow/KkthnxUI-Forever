@@ -56,7 +56,7 @@ function K.CollectGearLinks(unit, links)
 	wipe(links)
 	for _, slot in pairs(SLOTS) do
 		local link = GetInventoryItemLink(unit, slot)
-		if link and IsSecret(link) then
+		if IsSecret(link) then
 			return false, true
 		elseif link then
 			links[slot] = link
@@ -139,7 +139,8 @@ end
 function K.LoadMissingGear(unit, done)
 	local OnLoad, Add, Count, Finish = Waiter(done)
 	for _, slot in pairs(SLOTS) do
-		local id = not GetInventoryItemLink(unit, slot) and GetInventoryItemID and GetInventoryItemID(unit, slot)
+		local link = GetInventoryItemLink(unit, slot)
+		local id = not IsSecret(link) and not link and GetInventoryItemID and GetInventoryItemID(unit, slot)
 		if not IsSecret(id) and id and not (C_Item.IsItemDataCachedByID and C_Item.IsItemDataCachedByID(id)) then
 			Add()
 			Item:CreateFromItemID(id):ContinueOnItemLoad(OnLoad)

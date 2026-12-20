@@ -27,12 +27,17 @@
 			cancel       - right-click cancels (player buffs), also set on the slot
 			processAura  - optional per-aura callback
 			centred      - read by the config mode stand-ins only
+			resizable    - remember the icons, so K.UpdateAuraContainer can give
+			               them a new size
 			slots        - list of { key, filter (string), max, sortMethod,
 			               sortDirection, candidateFilters, cancel, noDispel, size }
 			               noDispel skips the dispel border and badge for that
 			               group, for buffs sharing a container with debuffs.
 			               cancel and size, when given, override the container's
 			               for that group only
+
+		K.UpdateAuraContainer(container, perRow, spacing, groups) changes a built
+		container, see there.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -53,17 +58,28 @@ local math_max = math.max
 -- icon, and at a low UI scale the game draws anything under 14 at 14, so small
 -- icons get text at about half their size through text scale, which applies
 -- after that floor. Icons of 24 and up keep 12 as before.
-local function IconText(parent, iconSize, size)
-	local text = parent:CreateFontString(nil, "OVERLAY")
+local function SizeIconText(text, iconSize, size)
 	size = size or iconSize < 24 and math_max(8, math_floor(iconSize / 2)) or 12
 	K.SetFont(text, size, "OUTLINE")
 	if size < 12 then
 		K.ShrinkToAskedSize(text, size)
 	end
+end
+
+local function IconText(parent, iconSize, size)
+	local text = parent:CreateFontString(nil, "OVERLAY")
+	SizeIconText(text, iconSize, size)
 	return text
 end
 -- Config mode builds stand-in icons with the same text.
 K.AuraIconText = IconText
+
+-- The text of an icon that changed size. Back to full scale first, since a
+-- larger icon may need no shrinking.
+function K.ResizeAuraIconText(text, iconSize)
+	text:SetTextScale(1)
+	SizeIconText(text, iconSize)
+end
 
 -- The timers by the minimap sit on the icon's bottom border and grow with the
 -- icon, at about 40% of its size.
@@ -240,11 +256,10 @@ K.GetAuraDurationFormatter = GetDurationFormatter
 local debugStream
 
 local function NoteDeferred(button)
+	-- Registered in Core/Debug.lua, which loads after this file.
+	debugStream = debugStream or (K.Debug and K.Debug.Get("auras"))
 	if not debugStream then
-		if not K.Debug then
-			return
-		end
-		debugStream = K.Debug.Register("auras", "Aura button calls put off until combat ends")
+		return
 	end
 	-- Checked here so the aura update hook allocates nothing while the stream is off.
 	if debugStream.enabled then
@@ -259,16 +274,17 @@ local ApplyClicks
 -- reports the addon, and a pcall does not stop that report. Because they are
 -- reached through pcall(method, object) the report carries no function name,
 -- only UNKNOWN(). So they wait for combat to end, one pending job per button,
--- and the job reads the live state when it runs.
-local function ApplyLocked(button, cancel, size)
+-- and the job reads the live state when it runs. look holds the size the
+-- button's group has now.
+local function ApplyLocked(button, cancel, look)
 	if InCombatLockdown() then
 		NoteDeferred(button)
 		K.DeferCombat(button, function()
-			ApplyLocked(button, cancel, size)
+			ApplyLocked(button, cancel, look)
 		end)
 		return
 	end
-	pcall(button.SetSize, button, size, size)
+	pcall(button.SetSize, button, look.size, look.size)
 	ApplyClicks(button, cancel)
 end
 
@@ -311,11 +327,15 @@ end
 -- immediately runs the engine's display update, and an unstyled FontString
 -- errors inside it.
 local shadowDispelOpts
+local BADGE_SHARE = 0.45 -- the dispel badge's part of the icon
 
-local function MakeInitializer(opts)
-	local size = opts.size or 26
+-- look is { size = n } and shared by a group's buttons. The size is read when a
+-- button is made, as the engine makes more of them long after the group was set
+-- up. A resizable group also lists its icons there.
+local function MakeInitializer(opts, look)
 	local corner = opts.anchorPoint or "TOPLEFT"
 	return function(button)
+		local size = look.size
 		-- The flow layout pins each button by its anchor corner and reserves a full
 		-- cell for it, but never sizes it. A button made in combat stays sizeless
 		-- until combat ends (ApplyLocked), so art drawn on the button itself was
@@ -393,7 +413,7 @@ local function MakeInitializer(opts)
 				-- Bordered buttons. Tint our own eight border segments. Untyped
 				-- debuffs fall back to the normal border colour, not red.
 				local segments = { border.TOPLEFT, border.TOPRIGHT, border.BOTTOMLEFT, border.BOTTOMRIGHT, border.TOP, border.BOTTOM, border.LEFT, border.RIGHT }
-				local base = K.GetBorderColor()
+				local base = K.PrepareEngineTint(border)
 				local dispelOpts = {
 					style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
 					showWhenHarmful = true,
@@ -470,8 +490,9 @@ local function MakeInitializer(opts)
 		-- debuff with no school, so this needs no tainted dispel-type read.
 		if opts.dispelIcon and button.AddDispelTypeTexture and Enum and Enum.CustomAuraButtonDispelTypeTextureStyle then
 			local badgeTex = skin:CreateTexture(nil, "OVERLAY", nil, 3)
-			local badge = size * 0.45
+			local badge = size * BADGE_SHARE
 			badgeTex:SetSize(badge, badge)
+			skin.__kkuiBadge = badgeTex
 			if opts.timerOnBorder then
 				badgeTex:SetPoint("TOPLEFT", skin, "TOPLEFT", -1, 1)
 			else
@@ -489,9 +510,13 @@ local function MakeInitializer(opts)
 		if mark then
 			mark("aura button: dispel textures")
 		end
-		ApplyLocked(button, opts.cancel and true or false, size)
+		ApplyLocked(button, opts.cancel and true or false, look)
 		if mark then
 			mark("aura button: size and clicks")
+		end
+		if look.skins then
+			skin.__kkuiButton, skin.__kkuiCount, skin.__kkuiTime = button, count, duration
+			look.skins[#look.skins + 1] = skin
 		end
 
 		-- Register the regions with the engine.
@@ -587,14 +612,16 @@ function K.CreateAuraContainer(parent, opts)
 		pcall(container.SetFlowLayoutMaximumLineSize, container, opts.perRow * step)
 	end
 
-	local init = MakeInitializer(opts)
 	-- A group can differ from its container. The dispel border segments are shown
 	-- only on harmful auras, so a buff group in a debuff container is built
 	-- without them or it would lose its border. A buff group can cancel on
 	-- right-click while the debuffs beside it stay click-through, and each group
 	-- can keep its own icon size. Each different mix gets its own button setup,
-	-- built once.
+	-- built once. In a resizable container every group gets its own, since two
+	-- groups of one size may not stay that way.
 	local variants = {}
+	local looks = opts.resizable and {} or nil
+	container.__kkuiLooks = looks
 	local size = opts.size or 26
 	local spacing = opts.spacing or 6
 	-- Groups (not slots). A slot shows a single preferred aura, a group shows many
@@ -606,12 +633,12 @@ function K.CreateAuraContainer(parent, opts)
 			cancel = slot.cancel and true or false
 		end
 		local slotSize = slot.size or size
-		local slotInit = init
-		if plain or cancel ~= (opts.cancel and true or false) or slotSize ~= size then
-			local key = (plain and "p" or "") .. (cancel and "c" or "") .. slotSize
-			slotInit = variants[key]
-			if not slotInit then
-				local variant = {}
+		local key = looks and slot.key or (plain and "p" or "") .. (cancel and "c" or "") .. slotSize
+		local slotInit = variants[key]
+		if not slotInit then
+			local variant = opts
+			if plain or cancel ~= (opts.cancel and true or false) then
+				variant = {}
 				for k, v in pairs(opts) do
 					variant[k] = v
 				end
@@ -619,10 +646,14 @@ function K.CreateAuraContainer(parent, opts)
 					variant.dispelBorder, variant.dispelIcon = nil, nil
 				end
 				variant.cancel = cancel
-				variant.size = slotSize
-				slotInit = MakeInitializer(variant)
-				variants[key] = slotInit
 			end
+			local look = { size = slotSize }
+			if looks then
+				look.skins = {}
+				looks[slot.key] = look
+			end
+			slotInit = MakeInitializer(variant, look)
+			variants[key] = slotInit
 		end
 		Guarded(container.AddAuraGroup, container, slot.key, slot.filter, {
 			maxFrameCount = slot.max or 40,
@@ -653,4 +684,72 @@ function K.CreateAuraContainer(parent, opts)
 	Guarded(container.UpdateAllAuras, container)
 
 	return container
+end
+
+local function ResizeSkin(skin, size)
+	skin:SetSize(size, size)
+	K.ResizeAuraIconText(skin.__kkuiCount, size)
+	K.ResizeAuraIconText(skin.__kkuiTime, size)
+	local badge = skin.__kkuiBadge
+	if badge then
+		badge:SetSize(size * BADGE_SHARE, size * BADGE_SHARE)
+	end
+	local button = skin.__kkuiButton
+	button:SetSize(size, size)
+end
+
+-- Give a built, resizable container new numbers. groups maps a group's key to
+-- { size, max, filter }, and what is left out stays as it is. Groups the
+-- container does not have are passed over, so one table can serve several.
+-- Call it out of combat. While auras are secret the client refuses addon code on
+-- the buttons, so the icons keep their size then and this returns false, for the
+-- caller to try again later. Everything else is applied either way.
+function K.UpdateAuraContainer(container, perRow, spacing, groups)
+	local opts, looks = container.__kkuiOpts, container.__kkuiLooks
+	if not looks then
+		return true
+	end
+	perRow, spacing = perRow or opts.perRow, spacing or opts.spacing or 6
+	local done = true
+	local newSpacing = spacing ~= opts.spacing
+	opts.perRow, opts.spacing = perRow, spacing
+
+	for index, slot in ipairs(opts.slots) do
+		local group, look = groups[slot.key], looks[slot.key]
+		if group and look then
+			local size = group.size or look.size
+			local resize = size ~= look.size
+			if resize and K.AurasSecret() then
+				resize, done = false, false
+			end
+			if resize then
+				look.size = size
+				for _, skin in ipairs(look.skins) do
+					Guarded(ResizeSkin, skin, size)
+				end
+			end
+			if resize or newSpacing then
+				Guarded(container.SetAuraGroupLayout, container, slot.key, {
+					elementWidth = look.size,
+					elementHeight = look.size,
+					elementSpacing = spacing,
+					lineSpacing = opts.lineSpacing or spacing,
+				})
+			end
+			slot.size = look.size
+			if index == 1 then
+				opts.size = look.size
+			end
+			if group.max and group.max ~= slot.max then
+				slot.max = group.max
+				Guarded(container.SetAuraGroupMaxFrameCount, container, slot.key, group.max)
+			end
+			if group.filter and group.filter ~= slot.filter then
+				slot.filter = group.filter
+				Guarded(container.SetAuraGroupFilterString, container, slot.key, group.filter)
+			end
+		end
+	end
+	Guarded(container.SetFlowLayoutMaximumLineSize, container, perRow * ((opts.size or 26) + spacing))
+	return done
 end

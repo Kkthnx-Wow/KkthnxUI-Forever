@@ -9,7 +9,7 @@
 	Design and the source each rule rests on: README.md next to this file.
 -----------------------------------------------------------------------------]]
 
-local MAJOR, MINOR = "LibActionButtonKit-1.0", 3
+local MAJOR, MINOR = "LibActionButtonKit-1.0", 4
 
 local Kit = LibStub:NewLibrary(MAJOR, MINOR)
 if not Kit then
@@ -63,6 +63,7 @@ Kit.api = {
 	IsUsableAction = Pick("IsUsableAction"),
 	IsCurrentAction = Pick("IsCurrentAction"),
 	IsAutoRepeatAction = Pick("IsAutoRepeatAction"),
+	IsAutoCastPetAction = Pick("IsAutoCastPetAction"),
 	IsAttackAction = Pick("IsAttackAction"),
 	IsEquippedAction = Pick("IsEquippedAction"),
 	IsConsumableAction = Pick("IsConsumableAction"),
@@ -70,8 +71,6 @@ Kit.api = {
 	IsItemAction = Pick("IsItemAction"),
 	IsActionInRange = Pick("IsActionInRange"),
 	EnableActionRangeCheck = C_ActionBar and C_ActionBar.EnableActionRangeCheck,
-	PickupAction = Pick("PickupAction"),
-	PlaceAction = Pick("PlaceAction"),
 	-- The spell an item action casts, so cast events can find item buttons.
 	GetSpell = C_ActionBar and C_ActionBar.GetSpell,
 	-- Level link: an action the party level sync has locked.

@@ -10,6 +10,9 @@ check(K.Lower("Castbar HEIGHT") == "castbar height", "plain letters")
 check(K.Lower("ÄÖÜ ÉÈÇ") == "äöü éèç", "accented capitals")
 check(K.Lower("ПОЛОСА ЁЖ") == "полоса ёж", "Cyrillic capitals")
 check(K.Lower("straße × größe") == "straße × größe", "signs and small letters stay")
+check(K.Upper("Gameplay") == "GAMEPLAY" and K.Upper("Jouabilité äöü") == "JOUABILITÉ ÄÖÜ", "upper case, accents included")
+check(K.Upper("Бой полоса ёж") == "БОЙ ПОЛОСА ЁЖ", "Cyrillic upper case")
+check(K.Upper("größe ÷ 战斗 전투") == "GRÖßE ÷ 战斗 전투", "other signs stay")
 check(K.Lower("설정 选项") == "설정 选项", "scripts without capitals stay")
 
 -- ---------------------------------------------------------------------------

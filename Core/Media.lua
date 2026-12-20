@@ -385,11 +385,32 @@ for _, entry in pairs(SHARED_TYPES) do
 	SHARED_BY_TYPE[entry[1]] = entry[2]
 end
 
-if K.LibSharedMedia and K.LibSharedMedia.RegisterCallback then
-	K.LibSharedMedia.RegisterCallback(K, "LibSharedMedia_Registered", function(_, mediatype, key)
-		local tbl = SHARED_BY_TYPE[mediatype]
-		if tbl and key and tbl[key] == nil then
-			tbl[key] = K.LibSharedMedia:Fetch(mediatype, key, true)
+local function WatchSharedMedia()
+	if K.LibSharedMedia and K.LibSharedMedia.RegisterCallback then
+		K.LibSharedMedia.RegisterCallback(K, "LibSharedMedia_Registered", function(_, mediatype, key)
+			local tbl = SHARED_BY_TYPE[mediatype]
+			if tbl and key and tbl[key] == nil then
+				tbl[key] = K.LibSharedMedia:Fetch(mediatype, key, true)
+			end
+		end)
+	end
+end
+
+WatchSharedMedia()
+
+-- The addon that brings the real library can load after us. Move over to it as
+-- soon as it is there, or neither side would ever see the other's media.
+if LibStub and not LibStub("LibSharedMedia-3.0", true) then
+	local finder = CreateFrame("Frame")
+	finder:RegisterEvent("ADDON_LOADED")
+	finder:SetScript("OnEvent", function(self)
+		local real = LibStub("LibSharedMedia-3.0", true)
+		if not real then
+			return
 		end
+		self:UnregisterAllEvents()
+		K.LibSharedMedia = real
+		K.SyncSharedMedia()
+		WatchSharedMedia()
 	end)
 end

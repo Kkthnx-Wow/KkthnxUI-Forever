@@ -268,8 +268,9 @@ end
 handlers.LOSS_OF_CONTROL_ADDED = handlers.ACTIONBAR_UPDATE_COOLDOWN
 handlers.LOSS_OF_CONTROL_UPDATE = handlers.ACTIONBAR_UPDATE_COOLDOWN
 
+-- The count only, as on the game's own buttons. The recharge swipe follows
+-- ACTIONBAR_UPDATE_COOLDOWN.
 function handlers.SPELL_UPDATE_CHARGES()
-	ForAll(Update.Cooldown)
 	ForAll(Update.Count)
 end
 

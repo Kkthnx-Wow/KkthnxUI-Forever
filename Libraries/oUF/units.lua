@@ -113,7 +113,16 @@ local function updateArenaPreparation(self, event)
 			return
 		end
 
-		if(((self.Health and self.Health.colorClass) or (self.Power and self.Power.colorClass)) and not C_CVar.GetCVarBool('pvpFramesDisplayClassColor')) then
+		-- KkthnxUI: this also runs on every loading screen. The setting is the player's, so
+		-- it is only touched for a frame that has an opponent, and put back when the
+		-- preparation ends without any.
+		local numOpponents = GetNumArenaOpponentSpecs()
+		if(numOpponents == 0 and restoreArenaCVar) then
+			C_CVar.SetCVar('pvpFramesDisplayClassColor', 0)
+			restoreArenaCVar = false
+		end
+
+		if(self.__unitIndex <= numOpponents and ((self.Health and self.Health.colorClass) or (self.Power and self.Power.colorClass)) and not C_CVar.GetCVarBool('pvpFramesDisplayClassColor')) then
 			-- this CVar is required for class coloring to work with UnitFrameUtil
 			restoreArenaCVar = true
 			C_CVar.SetCVar('pvpFramesDisplayClassColor', 1)
@@ -123,7 +132,6 @@ local function updateArenaPreparation(self, event)
 			self:PreUpdate(event)
 		end
 
-		local numOpponents = GetNumArenaOpponentSpecs()
 		if(not self:IsEnabled() and numOpponents < self.__unitIndex) then
 			-- hide the object if the opponent leaves
 			self:Hide()

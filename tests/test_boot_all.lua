@@ -103,6 +103,7 @@ end
 -- documented to create.
 
 local allowedNames = {
+	GetMinimapShape = true, -- asked by addons that put buttons on the map
 	KkthnxUI = "addon namespace (Core/Engine.lua)",
 	KkthnxUIDB = "SavedVariables (KkthnxUI.toc)",
 	LibStub = "Libraries/LibStub: the shared library registry, global by design",
@@ -226,6 +227,13 @@ local function boot(sb, label, class, savedDB)
 	local core = K and K.GetModule and K:GetModule("Core", true)
 	check(core and core.__enabled == true, label .. ": Core module was enabled at PLAYER_LOGIN")
 	check(type(env.SlashCmdList.KKTHNXUI) == "function", label .. ": /kk is registered")
+
+	-- A style picked now waits for the reload, so two styles never mix.
+	local general = sb.ns[2].General
+	local drawn, picked = K.GetBorderStyle(), general.BorderStyle
+	general.BorderStyle = drawn == "AzeriteUI" and "KkthnxUI" or "AzeriteUI"
+	check(K.GetBorderStyle() == drawn, label .. ": the border style is fixed once the addon is up")
+	general.BorderStyle = picked
 
 	local unexpected = newGlobals(sb, before)
 	check(#unexpected == 0, label .. ": unexpected globals created during boot and login: " .. table.concat(unexpected, ", "))

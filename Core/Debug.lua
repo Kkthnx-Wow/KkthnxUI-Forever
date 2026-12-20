@@ -360,6 +360,9 @@ function Debug.Get(name)
 	return streams[name]
 end
 
+-- Core/AuraContainer.lua writes this one but loads before this file.
+Debug.Register("auras", "Aura button calls put off until combat ends")
+
 local function SortedNames()
 	local names = {}
 	for name in pairs(streams) do
@@ -457,7 +460,11 @@ function Debug.Toggle(name)
 	stream.enabled = not stream.enabled
 	Remember(name, stream.enabled)
 	if stream.enabled then
+		-- Before Setup, which can log warnings of its own.
 		wipe(stream.lines)
+		if stream.Setup then
+			stream:Setup()
+		end
 		K.Print(L["Debug stream '%s' is on and stays on through a reload. Reproduce it, then /kkdebug dump %s."], name, name)
 	else
 		K.Print(L["Debug stream '%s' is off. %d lines held, /kkdebug dump %s to read them."], name, #stream.lines, name)
@@ -465,8 +472,9 @@ function Debug.Toggle(name)
 end
 
 -- Saved variables do not exist yet while these files are executing, so the
--- remembered flags are applied once the game hands them over. Hooks are already
--- installed by then and gate themselves on the flag, so nothing is missed.
+-- remembered flags are applied once the game hands them over. Hooks gate
+-- themselves on the flag. A stream that hooks a lot has a Setup of its own, run
+-- at login when it was left on, or the moment it is switched on.
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, _, addon)

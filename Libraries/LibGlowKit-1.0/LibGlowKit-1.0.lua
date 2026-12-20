@@ -47,7 +47,7 @@
 	that were up at once.
 -----------------------------------------------------------------------------]]
 
-local MAJOR, MINOR = "LibGlowKit-1.0", 1
+local MAJOR, MINOR = "LibGlowKit-1.0", 2
 
 local Kit = LibStub:NewLibrary(MAJOR, MINOR)
 if not Kit then
@@ -207,14 +207,20 @@ local function Place(glow, frame, opts)
 	glow:SetFrameLevel(frame:GetFrameLevel() + (opts.level or 3))
 	glow:ClearAllPoints()
 	if glow.style == "Proc" then
-		local scale = opts.scale or 1.4
-		local w, h = frame:GetSize()
-		glow:SetSize(w * scale, h * scale)
-		glow:SetPoint("CENTER", frame, "CENTER", 0, 0)
-	else
-		glow:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
-		glow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
+		-- Pinned to the frame so a new size reaches it. SizeProc makes the art larger.
+		offset = 0
 	end
+	glow:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
+	glow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
+end
+
+-- The spell alert's art for a frame of width w, height h. The client draws the
+-- loop on a frame 1.4 times a 37px button, about 52px, and the burst at 150px.
+-- Kept in that proportion so other button sizes match.
+local function SizeProc(glow, w, h)
+	local scale = glow.opts.scale or 1.4
+	glow.loop:SetSize(w * scale, h * scale)
+	glow.burst:SetSize(w * scale * 150 / 52, h * scale * 150 / 52)
 end
 
 -- Sparkle rings, slowest and largest first. Size is in pixels at scale 1 and
@@ -254,6 +260,12 @@ local function OnSizeChanged(glow)
 	end
 end
 
+local function OnProcSizeChanged(glow, w, h)
+	if glow.opts then
+		SizeProc(glow, w, h)
+	end
+end
+
 local function NewPixel()
 	local glow = CreateFrame("Frame")
 	glow.runners = { NewRunner(glow) }
@@ -279,9 +291,10 @@ local function NewProc()
 	burst:SetAlpha(0)
 	local loop = glow:CreateTexture(nil, "ARTWORK")
 	loop:SetAtlas(PROC_LOOP)
-	loop:SetAllPoints()
+	loop:SetPoint("CENTER")
 	loop:SetAlpha(0)
 	glow.burst, glow.loop = burst, loop
+	glow:SetScript("OnSizeChanged", OnProcSizeChanged)
 
 	-- The same timing as the client's own spell alert: a 0.7s burst on 30
 	-- frames, then a 1s loop on 30 frames.
@@ -346,10 +359,6 @@ local function Paint(glow)
 			texture:SetVertexColor(1, 1, 1, 1)
 		end
 	end
-	-- The client draws the burst at 150px on a frame 1.4 times a 37px button,
-	-- about 52px. Kept in that proportion so other button sizes match.
-	local w, h = glow:GetSize()
-	glow.burst:SetSize(w * 150 / 52, h * 150 / 52)
 end
 
 local function Start(glow)
@@ -403,6 +412,9 @@ function Kit.Show(frame, style, opts)
 	end
 	glow.opts = opts
 	Place(glow, frame, opts)
+	if style == "Proc" then
+		SizeProc(glow, frame:GetSize())
+	end
 	glow:Show()
 	Paint(glow)
 	if fresh then

@@ -396,6 +396,15 @@ local function RestorePosition(mover)
 	NotifyMoved(mover)
 end
 
+-- A new default for a mover whose place follows a setting. One the player has
+-- moved stays where it is.
+function K.SetMoverDefault(mover, point)
+	mover.moverDefault = point
+	if not SavedFor(mover) and not mover.__dragging then
+		RestorePosition(mover)
+	end
+end
+
 -- Re-pin a mover by a different point without letting it move on screen, the new
 -- offsets are measured from where it already sits.
 local function SetAnchorPoint(mover, point)
@@ -1025,6 +1034,8 @@ local function PlaceWindow(frame)
 	end
 end
 
+K.PlaceWindow = PlaceWindow
+
 local function SaveWindow(frame)
 	local point = frame.windowDefault[1]
 	local x, y = OffsetFor(frame, point)
@@ -1257,7 +1268,7 @@ local function BuildPopup()
 	popup:EnableMouse(true)
 	popup:RegisterForDrag("LeftButton")
 	popup:SetScript("OnDragStart", popup.StartMoving)
-	popup:SetScript("OnDragStop", popup.StopMovingOrSizing)
+	popup:SetScript("OnDragStop", K.StopDrag)
 	K.CreateGradientBackground(popup)
 	K.CreateBorder(popup)
 
@@ -1441,7 +1452,7 @@ local function BuildPanel()
 	panel:EnableMouse(true)
 	panel:RegisterForDrag("LeftButton")
 	panel:SetScript("OnDragStart", panel.StartMoving)
-	panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+	panel:SetScript("OnDragStop", K.StopDrag)
 	K.CreateGradientBackground(panel)
 	K.CreateBorder(panel)
 	-- Escape closes move mode like any other window.
@@ -1519,7 +1530,7 @@ local function BuildPanel()
 	reset:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 10)
 	reset:SetScript("OnClick", function()
 		if K.Confirm then
-			K.Confirm(L["Put every frame back in its default place?"], K.ResetMovers)
+			K.Confirm(L["Put every frame back in its default place? This affects every character that uses this profile."], K.ResetMovers)
 		else
 			K.ResetMovers()
 		end
@@ -1621,6 +1632,11 @@ end
 
 function K.MoversEnabled()
 	return editing
+end
+
+-- Whether this profile has any saved position to reset.
+function K.HasSavedPositions()
+	return next(Store()) ~= nil
 end
 
 -- Returns true once the positions were reset, so a caller can tell a combat

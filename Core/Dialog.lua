@@ -20,6 +20,8 @@ local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local C_Timer_After = C_Timer.After
 local tinsert = table.insert
+local ceil = math.ceil
+local max = math.max
 local type = type
 
 local BASE_HEIGHT = 116
@@ -49,11 +51,13 @@ local function TakeEscape(frame, close)
 	-- one frame after hiding, once the Escape that closed it is spent.
 	-- A keyboard frame swallows every key until propagation is turned on, and that
 	-- call is refused in combat. So a dialog shown in combat takes no keyboard at
-	-- all, and Escape closes it through the UISpecialFrames fallback. Before this a
+	-- all until the fight ends, and Escape closes it through the UISpecialFrames
+	-- fallback when it is in that list. Before this a
 	-- dialog whose first showing was in combat ate the player's keys until closed.
 	local function Restore()
 		if InCombatLockdown() then
 			frame:EnableKeyboard(false)
+			K.DeferCombat(frame, Restore)
 		else
 			frame:EnableKeyboard(true)
 			frame:SetPropagateKeyboardInput(true)
@@ -64,6 +68,7 @@ local function TakeEscape(frame, close)
 		C_Timer_After(0, Restore)
 	end)
 end
+K.TakeEscape = TakeEscape
 
 local function Close()
 	dialog:Hide()
@@ -106,6 +111,8 @@ local function Build()
 	K.SetFont(frame.Text, 13, "")
 	frame.Text:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -20)
 	frame.Text:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -18, -20)
+	-- Measured before the first layout, so it needs a width of its own.
+	frame.Text:SetWidth(324)
 	frame.Text:SetJustifyH("CENTER")
 	frame.Text:SetSpacing(3)
 	frame.Text:SetTextColor(K.Colors.offWhite[1], K.Colors.offWhite[2], K.Colors.offWhite[3])
@@ -162,7 +169,8 @@ local function Open(text, default, onAccept, maxLetters)
 		input:SetFocus()
 		input:HighlightText()
 	else
-		dialog:SetHeight(BASE_HEIGHT)
+		-- Two lines fit the base height, a longer question makes room for itself.
+		dialog:SetHeight(max(BASE_HEIGHT, ceil(dialog.Text:GetStringHeight() or 0) + 76))
 		input:ClearFocus()
 		input:Hide()
 	end
@@ -202,7 +210,7 @@ local function BuildCopy()
 	frame:SetClampedToScreen(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:SetScript("OnDragStop", K.StopDrag)
 	frame:Hide()
 	K.CreateGradientBackground(frame, 0.96)
 	K.CreateBorder(frame)

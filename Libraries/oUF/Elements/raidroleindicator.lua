@@ -142,6 +142,8 @@ local function Enable(self)
 			end
 
 			self:RegisterEvent('PLAYER_ROLES_ASSIGNED', Path, true)
+			-- KkthnxUI: Blizzard's own raid frames refresh this icon on the roster event too.
+			self:RegisterEvent('GROUP_ROSTER_UPDATE', Path, true)
 		else
 			STATE[element] = {}
 
@@ -158,8 +160,9 @@ local function Disable(self)
 	if(element) then
 		element:Hide()
 
-		if(GameVersion.PTR) then
+		if(GameVersion.PTR or GameVersion.Forever) then
 			self:UnregisterEvent('PLAYER_ROLES_ASSIGNED', Path)
+			self:UnregisterEvent('GROUP_ROSTER_UPDATE', Path)
 		else
 			self:UnregisterEvent('GROUP_ROSTER_UPDATE', Path)
 			self:UnregisterEvent('PLAYER_REGEN_ENABLED', Path)

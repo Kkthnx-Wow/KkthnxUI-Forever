@@ -469,6 +469,32 @@ function Pixel.Scale(value)
 end
 K.Scale = Pixel.Scale
 
+-- Put one of our own windows on whole physical pixels, size and place. A drag
+-- leaves it between them, and then every line and border in it is uneven. Not for
+-- protected frames, which may not move in combat.
+function K.SnapFrame(frame)
+	local scale = frame:GetEffectiveScale()
+	if not scale or scale <= 0 then
+		return
+	end
+	local px = Pixel.perfect / scale
+	local function Round(value)
+		return floor(value / px + 0.5) * px
+	end
+	local width, height = frame:GetSize()
+	frame:SetSize(Round(width), Round(height))
+	local left, bottom = frame:GetLeft(), frame:GetBottom()
+	if left and bottom then
+		frame:AdjustPointsOffset(Round(left) - left, Round(bottom) - bottom)
+	end
+end
+
+-- OnDragStop for such a window.
+function K.StopDrag(frame)
+	frame:StopMovingOrSizing()
+	K.SnapFrame(frame)
+end
+
 -- Apply the configured (or auto) UIParent scale. SetScale is protected, so in
 -- combat the whole step waits, and mult keeps matching the scale UIParent
 -- still has meanwhile.
@@ -530,6 +556,25 @@ function K.Lower(text)
 			return "\208" .. string.char(byte + 32)
 		end
 		return "\209" .. string.char(byte - 32)
+	end)
+	return text
+end
+
+-- And the other way round.
+function K.Upper(text)
+	text = text:upper()
+	if not text:find("[\195\208\209]") then
+		return text
+	end
+	text = text:gsub("\195([\160-\182\184-\190])", function(c)
+		return "\195" .. string.char(c:byte() - 32)
+	end)
+	text = text:gsub("\208([\176-\191])", function(c)
+		return "\208" .. string.char(c:byte() - 32)
+	end)
+	text = text:gsub("\209([\128-\143\145])", function(c)
+		local byte = c:byte()
+		return "\208" .. string.char(byte == 145 and 129 or byte + 32)
 	end)
 	return text
 end
@@ -849,7 +894,7 @@ function K.PlayerMapXY()
 		return nil
 	end
 	local x, y = pos:GetXY()
-	if not x or not y or IsSecret(x) or IsSecret(y) or (x == 0 and y == 0) then
+	if IsSecret(x) or IsSecret(y) or not x or not y or (x == 0 and y == 0) then
 		return nil
 	end
 	return mapID, x, y, pos

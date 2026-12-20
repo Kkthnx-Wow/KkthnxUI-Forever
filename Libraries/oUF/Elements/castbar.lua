@@ -194,6 +194,11 @@ local function CastStart(self, event, unit)
 
 	-- reset first to avoid any attributes that might be stuck
 	resetState(element)
+	-- KkthnxUI: the reset keeps everything during the hold after an interrupt, and an
+	-- interrupted channel would make the next cast count as a channel too.
+	STATE[element].casting = nil
+	STATE[element].channeling = nil
+	STATE[element].empowering = nil
 
 	local direction, duration = Enum.StatusBarTimerDirection.ElapsedTime
 	local name, displayName, texture, startTime, endTime, isTradeSkill, _, notInterruptible, spellID, castID = UnitCastingInfo(unit)

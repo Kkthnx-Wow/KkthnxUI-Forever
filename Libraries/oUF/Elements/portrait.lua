@@ -44,8 +44,8 @@ local STATE = {}
 local function Update(self, event)
 	-- Use the frame's own unit rather than unitIsUnit against the event unit. On
 	-- Midnight UnitIsUnit can return a secret boolean for a restricted unit, and the
-	-- boolean test on it errors. The event always fires for this frame's unit, so
-	-- the token itself is all we need.
+	-- boolean test on it errors. The event fires for this frame's unit, or on eventless
+	-- frames for any unit, where an extra update does no harm. The token is all we need.
 	local unit = self.__unit
 	if(not unit) then return end
 
@@ -146,7 +146,8 @@ local function Enable(self, unit)
 		-- The quest log uses PARTY_MEMBER_{ENABLE,DISABLE} to handle updating of
 		-- party members overlapping quests. This will probably be enough to handle
 		-- model updating.
-		if(unit == 'party' or unit == 'target') then
+		-- KkthnxUI: our party header sets showRaid, so its frames come in as 'raid'.
+		if(unit == 'party' or unit == 'raid' or unit == 'target') then
 			self:RegisterEvent('PARTY_MEMBER_ENABLE', Path)
 			self:RegisterEvent('PARTY_MEMBER_DISABLE', Path)
 		end

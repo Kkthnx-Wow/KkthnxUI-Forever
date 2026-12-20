@@ -438,9 +438,16 @@ function Sandbox.new(loadList)
 		end,
 		NewTimer = function(_, fn)
 			sb.timers = sb.timers or {}
-			sb.timers[#sb.timers + 1] = fn
-			return { Cancel = function() end, IsCancelled = function()
-				return false
+			local cancelled = false
+			sb.timers[#sb.timers + 1] = function()
+				if not cancelled then
+					fn()
+				end
+			end
+			return { Cancel = function()
+				cancelled = true
+			end, IsCancelled = function()
+				return cancelled
 			end }
 		end,
 		NewTicker = function()
