@@ -30,6 +30,9 @@
 	<Script file="Units\Arena.lua" />
 	<Script file="Units\Group.lua" />
 
+	<!-- Brings built frames in line with a changed option. -->
+	<Script file="Live.lua" />
+
 	<!-- Preview / test mode: forces the real frames on with the player's data. -->
 	<Script file="Test.lua" />
 </Ui>

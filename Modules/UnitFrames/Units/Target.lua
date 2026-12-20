@@ -49,24 +49,24 @@ local function BuildMirrored(self, cfg, nameSize, style)
 end
 
 Module.Styles.Target = function(self)
-	local cfg = C.Unitframe.Target
-	local castbar = C.Unitframe.Castbar
+	local cfg = Module.Config("Target")
+	self.__kkuiKey = "Target"
 
 	BuildMirrored(self, cfg, 12, "target")
 
 	-- Top of the centre column between the player and target frames, the player
 	-- bar under it.
 	local _, top = Module.CastColumn()
-	Build.DetachedCastbar(self, "TargetCastbar", "Target Castbar", castbar.TargetWidth, castbar.TargetHeight, { "BOTTOM", UIParent, "BOTTOM", 0, top }, "right")
+	Build.DetachedCastbar(self, "TargetCastbar", "Target Castbar", "Target", { "BOTTOM", UIParent, "BOTTOM", 0, top }, "right")
 end
 
 Module.Styles.Focus = function(self)
-	local cfg = C.Unitframe.Focus
-	local castbar = C.Unitframe.Castbar
+	local cfg = Module.Config("Focus")
+	self.__kkuiKey = "Focus"
 
 	BuildMirrored(self, cfg, 11, "focus")
 
 	-- Under the focus frame so it reads as focus and follows it when moved. The
 	-- icon goes on the left, the focus target frame hangs below on the right.
-	Build.DetachedCastbar(self, "FocusCastbar", "Focus Castbar", castbar.FocusWidth, castbar.FocusHeight, { "TOPRIGHT", self.Power or self.Health or self, "BOTTOMRIGHT", 0, -Module.GAP }, "left")
+	Build.DetachedCastbar(self, "FocusCastbar", "Focus Castbar", "Focus", { "TOPRIGHT", self, "BOTTOMRIGHT", 0, -Module.GAP }, "left")
 end

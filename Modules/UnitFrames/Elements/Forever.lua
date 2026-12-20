@@ -182,6 +182,11 @@ local function UpdateTotems(self)
 	FadeRow(element.holder, any and 1 or 0)
 end
 
+-- The bar sits a pixel inside its segment on each side.
+local function SizeTotemSpark(spark)
+	K.SetSpark(spark, math.max(1, C.Unitframe.ClassPower.Height - 2), true)
+end
+
 -- One segment: a bar in its element's colour that drains as the totem runs out,
 -- with the totem's icon faint across it and a spark on the draining edge.
 local function CreateSegment(holder, slot)
@@ -208,8 +213,7 @@ local function CreateSegment(holder, slot)
 	segment.Icon = icon
 
 	local spark = bar:CreateTexture(nil, "OVERLAY")
-	-- The bar sits a pixel inside the segment on each side.
-	K.SetSpark(spark, math.max(1, C.Unitframe.ClassPower.Height - 2), true)
+	SizeTotemSpark(spark)
 	K.TintSpark(spark, math.min(1, r + 0.3), math.min(1, g + 0.3), math.min(1, b + 0.3))
 	local fill = bar:GetStatusBarTexture()
 	spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
@@ -245,6 +249,19 @@ local function LayoutRow(holder)
 		segment:SetWidth(size)
 		segment:SetPoint("TOPLEFT", holder, "TOPLEFT", (i - 1) * (size + spacing), 0)
 		segment:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", (i - 1) * (size + spacing), 0)
+	end
+end
+
+-- A new height and spacing for a built row.
+function Module.ConfigureTotems(self)
+	local holder = self.Totems and self.Totems.holder
+	if not holder then
+		return
+	end
+	holder:SetHeight(C.Unitframe.ClassPower.Height)
+	LayoutRow(holder)
+	for _, segment in ipairs(holder.segments) do
+		SizeTotemSpark(segment.Spark)
 	end
 end
 

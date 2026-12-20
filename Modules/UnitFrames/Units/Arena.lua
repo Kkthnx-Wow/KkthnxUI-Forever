@@ -12,13 +12,14 @@
 		Spawning these makes oUF retire the game's own enemy frames.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K = KkthnxUI[1]
 
 local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
 
 Module.Styles.Arena = function(self)
-	local cfg = C.Unitframe.Arena
+	local cfg = Module.Config("Arena")
+	self.__kkuiKey = "Arena"
 
 	Module.EnableInteraction(self, "arena")
 
@@ -40,9 +41,8 @@ Module.Styles.Arena = function(self)
 
 	if cfg.Debuffs then
 		-- An enemy, so the target frame's debuff filter, not the group one.
-		local onlyMine = C.Unitframe.Auras.OnlyPlayerDebuffs
 		Build.GroupDebuffs(self, 4, cfg.Height - 2, nil, {
-			{ key = "adebuffs", filter = onlyMine and "HARMFUL|PLAYER" or "HARMFUL", max = 4 },
+			{ key = "adebuffs", filter = Module.EnemyDebuffFilter(), max = 4 },
 		})
 	end
 

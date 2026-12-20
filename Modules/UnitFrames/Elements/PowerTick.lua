@@ -84,12 +84,9 @@ local SPEND_WINDOW = 0.25
 -- Only these two have a tick worth showing.
 local TICKING = { MANA = true, ENERGY = true }
 
-local stream
+local stream = K.Debug and K.Debug.Register("powertick", "What the player power sparks made of regen and casts")
 
 local function Log(fmt, ...)
-	if not stream then
-		stream = K.Debug and K.Debug.Register("powertick", "What the player power sparks made of regen and casts")
-	end
 	if stream and stream.enabled then
 		stream:Log(fmt, ...)
 	end

@@ -243,22 +243,6 @@ local function UpdatePowerText(element, unit, cur)
 	end
 end
 
--- Health value, centred on the health bar. percentOnly shows the percentage
--- alone, full health included, whatever the health format is set to.
-function Build.HealthText(self, size, percentOnly)
-	if C.Unitframe.HealthFormat == "None" then
-		return
-	end
-	local text = NewText(self.Health, size or 12, self.__kkuiExactText)
-	text:SetPoint("CENTER", self.Health, "CENTER", 0, BAR_TEXT_NUDGE)
-	text:SetJustifyH("CENTER")
-
-	self.Health.__kkuiText = text
-	self.Health.__kkuiPercentOnly = percentOnly or nil
-	self.Health.PostUpdate = UpdateHealthText
-	return text
-end
-
 -- Raid frame health value. Three looks, none of which compare or do arithmetic on
 -- a hidden number, the missing health is handed to AbbreviateNumbers as it is,
 -- and a curve turns the health fraction into an alpha so the deficit fades out at
@@ -312,59 +296,122 @@ local function UpdateModeHealthText(element, unit, cur)
 	end
 end
 
--- Health value for a raid frame, sharing the bar with the name. Off unless the
--- Raid health text option is set.
-function Build.RaidHealthText(self, size, yOffset)
-	local mode = C.Unitframe.Raid.HealthText
-	if not mode or mode == "None" then
+-- What a frame's health value shows. The second value is true when the group has
+-- a mode of its own and does not follow the shared Health Format. "Default" on
+-- the party keeps following it.
+local function HealthTextMode(group)
+	local mode = group and C.Unitframe[group].HealthText
+	if group == "Raid" then
+		return mode or "None", true
+	end
+	if mode and mode ~= "Default" then
+		return mode, true
+	end
+	return C.Unitframe.HealthFormat, false
+end
+
+-- Set the health value up for the settings as they are now. The text is made the
+-- first time one is wanted, and only hidden when it is switched off.
+function Module.ConfigureHealthText(self)
+	local health = self.Health
+	local want = health.__kkuiTextWant
+	if not want then
 		return
 	end
-	local text = NewText(self.Health, size or 9)
-	text:SetPoint("LEFT", self.Health, "LEFT", 3, yOffset or 0)
-	text:SetPoint("RIGHT", self.Health, "RIGHT", -3, yOffset or 0)
-	text:SetJustifyH("CENTER")
-	self.Health.__kkuiText = text
-	self.Health.__kkuiMode = mode
-	self.Health.PostUpdate = UpdateModeHealthText
+	local mode, own = HealthTextMode(want.group)
+	local text = health.__kkuiText
+	if mode == "None" then
+		health.PostUpdate, health.__kkuiMode, health.__kkuiPercentOnly = nil, nil, nil
+		if text then
+			text:SetAlpha(1)
+			text:Hide()
+		end
+		return
+	end
+
+	if not text then
+		-- Above the model on a frame with an overlay portrait.
+		text = NewText(self.__kkuiTextLayer or health, want.size, self.__kkuiExactText)
+		text:SetJustifyH("CENTER")
+		if want.yOffset then
+			text:SetPoint("LEFT", health, "LEFT", 3, want.yOffset)
+			text:SetPoint("RIGHT", health, "RIGHT", -3, want.yOffset)
+		else
+			text:SetPoint("CENTER", health, "CENTER", 0, BAR_TEXT_NUDGE)
+		end
+		health.__kkuiText = text
+	end
+	-- Missing Health hides itself at full health through the alpha, and that stays
+	-- until the next health update. Only a text that leaves such a mode is reset.
+	if health.__kkuiMode and not own then
+		text:SetAlpha(1)
+	end
+	text:Show()
+	health.__kkuiPercentOnly = want.percentOnly
+	health.__kkuiMode = own and mode or nil
+	health.PostUpdate = own and UpdateModeHealthText or UpdateHealthText
 	return text
 end
 
--- Party health value. "Default" keeps following the shared Health Format, any
--- other mode uses the same compact looks as the raid.
+-- Health value, centred on the health bar. percentOnly shows the percentage
+-- alone, full health included, whatever the health format is set to.
+function Build.HealthText(self, size, percentOnly)
+	self.Health.__kkuiTextWant = { size = size or 12, percentOnly = percentOnly or nil }
+	return Module.ConfigureHealthText(self)
+end
+
+-- Health value for a raid frame, sharing the bar with the name.
+function Build.RaidHealthText(self, size, yOffset)
+	self.Health.__kkuiTextWant = { group = "Raid", size = size or 9, yOffset = yOffset or 0 }
+	return Module.ConfigureHealthText(self)
+end
+
+-- Party health value.
 function Build.PartyHealthText(self, size)
-	local mode = C.Unitframe.Party.HealthText
-	if not mode or mode == "Default" then
-		return Build.HealthText(self, size)
-	end
-	if mode == "None" then
+	self.Health.__kkuiTextWant = { group = "Party", size = size or 11 }
+	return Module.ConfigureHealthText(self)
+end
+
+-- The same for the power value, which also has to fit the bar's height.
+function Module.ConfigurePowerText(self)
+	local power = self.Power
+	local size = power and power.__kkuiTextSize
+	if not size then
 		return
 	end
-	local text = NewText(self.Health, size or 11)
-	text:SetPoint("CENTER", self.Health, "CENTER", 0, BAR_TEXT_NUDGE)
-	text:SetJustifyH("CENTER")
-	self.Health.__kkuiText = text
-	self.Health.__kkuiMode = mode
-	self.Health.PostUpdate = UpdateModeHealthText
+	local text = power.__kkuiText
+	if C.Unitframe.PowerFormat == "None" then
+		power.PostUpdate = nil
+		if text then
+			text:Hide()
+		end
+		return
+	end
+
+	if not text then
+		text = NewText(power, size)
+		text:SetPoint("CENTER", power, "CENTER", 0, BAR_TEXT_NUDGE)
+		text:SetJustifyH("CENTER")
+		power.__kkuiText = text
+	else
+		text:SetTextScale(1)
+	end
+	-- A thin power bar is shorter than the font floor, so the value spilled over
+	-- its border. There it draws at its real size, like the small frames' text.
+	local _, drawn = text:GetFont()
+	if drawn and drawn > power:GetHeight() then
+		K.ShrinkToAskedSize(text, size)
+	end
+	text:Show()
+	power.PostUpdate = UpdatePowerText
 	return text
 end
 
 -- Power value, centred on the power bar.
 function Build.PowerText(self, size)
-	if not self.Power or C.Unitframe.PowerFormat == "None" then
+	if not self.Power then
 		return
 	end
-	size = size or 11
-	-- A thin power bar is shorter than the font floor, so the value spilled over
-	-- its border. There it draws at its real size, like the small frames' text.
-	local text = NewText(self.Power, size, self.__kkuiExactText)
-	local _, drawn = text:GetFont()
-	if drawn and drawn > self.Power:GetHeight() then
-		K.ShrinkToAskedSize(text, size)
-	end
-	text:SetPoint("CENTER", self.Power, "CENTER", 0, BAR_TEXT_NUDGE)
-	text:SetJustifyH("CENTER")
-
-	self.Power.__kkuiText = text
-	self.Power.PostUpdate = UpdatePowerText
-	return text
+	self.Power.__kkuiTextSize = size or 11
+	return Module.ConfigurePowerText(self)
 end

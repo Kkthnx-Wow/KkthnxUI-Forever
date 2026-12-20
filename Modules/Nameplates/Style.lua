@@ -368,6 +368,7 @@ local function UpdateNameOnly(self)
 	if self.__nameApplied == friendly and self.__badgeApplied == badge and self.Health:IsShown() == bars then
 		return
 	end
+	local hadBars = not self.__nameApplied and not self.__badgeApplied
 	self.__nameApplied = friendly
 	self.__badgeApplied = badge
 
@@ -379,8 +380,14 @@ local function UpdateNameOnly(self)
 	-- must not force it on, the oUF castbar element hides itself when idle and shows
 	-- on cast start, so forcing SetShown(true) here left an empty bar sitting on
 	-- every enemy plate that was not casting.
-	if self.Castbar and not bars then
-		self.Castbar:Hide()
+	if self.Castbar then
+		if not bars then
+			self.Castbar:Hide()
+		elseif not hadBars and self.Castbar.ForceUpdate and self:IsElementEnabled("Castbar") then
+			-- A name on its own has no cast bar, so a cast that is already running
+			-- gets one now that the plate has a bar.
+			self.Castbar:ForceUpdate()
+		end
 	end
 	if self.HealthText then
 		self.HealthText:SetShown(bars)
@@ -634,6 +641,7 @@ local function OnFactionChanged(self, _, unit)
 		if Module.ResetBadge then
 			Module.ResetBadge(self)
 		end
+		self.__reaction = K.UnitReactionIndex(unit)
 		self.Health:ForceUpdate()
 		-- The objective icon is a sword or a speech bubble by side.
 		if self.QuestIcon then
@@ -769,7 +777,7 @@ local function CustomHealthColor(health, unit)
 	-- Midnight, so guard it the same way the threat fill below does.
 	-- Read once and shared with the threat fill below.
 	local threat = C.Nameplate.ThreatHealthColor and UnitThreatSituation("player", unit)
-	if threat and IsSecret(threat) then
+	if IsSecret(threat) then
 		threat = nil
 	end
 	-- Only a threat state that has a colour wins. Status 0 on a non-tank has none,
@@ -827,12 +835,20 @@ local function OnThreatChanged(self, _, unit)
 end
 
 -- A mob that starts fighting you turns from orange to red, and this event is the
--- only word of it while its health stays full.
-local function OnFlagsChanged(self, _, unit)
-	if unit == self.unit and self.Health then
-		CustomHealthColor(self.Health, unit)
-		Module.UpdateTargetArrows(self)
+-- only word of it while its health stays full. A change of side gets the same
+-- pass as UNIT_FACTION, and its name is coloured again.
+local function OnFlagsChanged(self, event, unit)
+	if unit ~= self.unit or not self.Health then
+		return
 	end
+	local reaction = K.UnitReactionIndex(unit)
+	if reaction ~= self.__reaction or IsNameOnlyUnit(unit) ~= self.__nameApplied then
+		OnFactionChanged(self, event, unit)
+		self:UpdateTags()
+		return
+	end
+	CustomHealthColor(self.Health, unit)
+	Module.UpdateTargetArrows(self)
 end
 
 -- ---------------------------------------------------------------------------
@@ -1146,6 +1162,11 @@ end
 
 -- Preview plates reuse the same builders through this style, nothing else.
 function Module.Style(self, unit)
+	-- The test plates show the player, and oUF's cast bar takes Blizzard's own cast
+	-- bars off the screen for a player frame, unless it is marked as a child.
+	if not self.isNamePlate then
+		self.isChild = true
+	end
 	-- Do not size `self`: oUF anchors it to the whole nameplate. The health bar
 	-- carries the visible size, and everything else hangs off it.
 	-- The profiler (Profile.lua) times each builder while it runs.

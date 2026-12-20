@@ -27,6 +27,7 @@ local UnitClass = UnitClass
 local UnitGUID = UnitGUID
 local UnitIsConnected = UnitIsConnected
 local UnitIsPlayer = UnitIsPlayer
+local UnitIsUnit = UnitIsUnit
 local UnitIsVisible = UnitIsVisible
 local C_Timer = C_Timer
 local GetTime = GetTime
@@ -122,6 +123,10 @@ end
 --     a blank model still recovers.
 -- A model event never means a different unit, so it is throttled even when the
 -- GUID is secret and cannot be compared.
+-- Target of target and focus target have no events of their own and hear the
+-- model events of every unit. Those of somebody else are dropped. Where the game
+-- will not say whose an event is, it counts only within MODEL_READY seconds of a
+-- load, when it may be the sign that our model is ready.
 local MODEL_EVENTS = { UNIT_MODEL_CHANGED = true, UNIT_PORTRAIT_UPDATE = true, PORTRAITS_UPDATED = true }
 local MODEL_READY = 2
 local MODEL_SETTLE = 0.5
@@ -129,6 +134,9 @@ local MODEL_MAX_WAIT = 3
 
 local function LoadModel(element, unit, isAvailable, fresh)
 	element.__kkuiReadyBy = fresh and GetTime() + MODEL_READY or nil
+	if fresh then
+		element.__kkuiLoadedAt = GetTime()
+	end
 	element.__kkuiBurstStart = nil
 	element.__kkuiGuid = UnitGUID(unit)
 	element.__kkuiAvailable = isAvailable
@@ -175,13 +183,40 @@ local function SettleModel(self)
 	LoadModel(element, unit, UnitIsConnected(unit) and UnitIsVisible(unit), false)
 end
 
+-- Whether two unit tokens are the same unit, nil when that cannot be known. The
+-- game returns nothing for pairs it does not compare (a nameplate and a focus
+-- target) and a secret in dungeons and raids.
+local function IsSameUnit(unit, other)
+	if unit == other then
+		return true
+	end
+	local same = UnitIsUnit(unit, other)
+	if not IsSecret(same) and same ~= nil then
+		return same
+	end
+	local guid, otherGuid = UnitGUID(unit), UnitGUID(other)
+	if IsSecret(guid) or IsSecret(otherGuid) or not guid or not otherGuid then
+		return nil
+	end
+	return guid == otherGuid
+end
+
 -- Replaces oUF's update for model portraits, same results apart from the wait.
-local function UpdateModel(self, event)
+local function UpdateModel(self, event, eventUnit)
 	local unit = self.__unit
 	if not unit then
 		return
 	end
 	local element = self.Portrait
+	if MODEL_EVENTS[event] and eventUnit and self:IsEventless() then
+		local same = IsSameUnit(unit, eventUnit)
+		if same == false then
+			return
+		end
+		if same == nil and GetTime() - (element.__kkuiLoadedAt or 0) > MODEL_READY then
+			return
+		end
+	end
 	local isAvailable = UnitIsConnected(unit) and UnitIsVisible(unit)
 	local sameAvailable = element.__kkuiAvailable == isAvailable
 
@@ -218,6 +253,18 @@ local function UpdateModel(self, event)
 	LoadModel(element, unit, isAvailable, true)
 end
 
+-- A model ignores the alpha of the frame it sits in, so it fades itself.
+local function SetOverlayAlpha(self)
+	local portrait = self.Portrait
+	local alpha = C.Unitframe.PortraitOverlayAlpha or 0.35
+	if portrait.SetModelAlpha then
+		portrait:SetModelAlpha(alpha)
+	end
+	portrait:SetAlpha(alpha)
+	-- The range fade scales the model from this, see Range.lua.
+	self.__kkuiOverlayAlpha = alpha
+end
+
 -- The faded model on the health bar. A model is a frame, so it draws over the
 -- bar's own text, which FinishOverlayPortrait moves back on top once the frame is built.
 local function BuildOverlay(self)
@@ -230,16 +277,9 @@ local function BuildOverlay(self)
 	local portrait = CreateFrame("PlayerModel", nil, clip)
 	portrait:SetAllPoints(clip)
 	portrait.Override = UpdateModel
-	-- A model ignores the alpha of the frame it sits in, so it fades itself.
-	local alpha = C.Unitframe.PortraitOverlayAlpha or 0.35
-	if portrait.SetModelAlpha then
-		portrait:SetModelAlpha(alpha)
-	end
-	portrait:SetAlpha(alpha)
-	-- The range fade scales the model from this, see Range.lua.
-	self.__kkuiOverlayAlpha = alpha
 	self.KKUI_PortraitOverlay = clip
 	self.Portrait = portrait
+	SetOverlayAlpha(self)
 	return portrait
 end
 
@@ -263,6 +303,8 @@ function Module.FinishOverlayPortrait(self)
 			region:SetParent(lift)
 		end
 	end
+	-- Where a value made later goes, see Module.ConfigureHealthText.
+	self.__kkuiTextLayer = lift
 	-- A frame with no name strip, such as the player with its name off, still
 	-- needs its level somewhere. It takes the strip the name would have used.
 	if self.__kkuiLevelInName and not self.Name then
@@ -336,6 +378,7 @@ function Build.Portrait(self, side, width, style)
 		local sheet = CLASS_ART_FILES[style]
 		if style == "Class" or sheet then
 			portrait.PreUpdate = ShowClassForPlayers
+			portrait.__kkuiPlayersOnly = C.Unitframe.ClassIconPlayersOnly ~= false
 		end
 		portrait.__kkuiClassSheet = sheet
 		portrait.PostUpdate = sheet and PaintClassIcon or CropPortrait
@@ -345,6 +388,28 @@ function Build.Portrait(self, side, width, style)
 	self.Portrait = portrait
 	self.PortraitHolder = holder
 	return holder
+end
+
+-- Live change of the two portrait options that need no new portrait. Run before
+-- Module.ConfigureRange, which fades the model again for a unit out of range.
+function Module.ConfigurePortrait(self)
+	local portrait = self.Portrait
+	if not portrait then
+		return
+	end
+	if self.KKUI_PortraitOverlay then
+		if self.__kkuiOverlayAlpha ~= (C.Unitframe.PortraitOverlayAlpha or 0.35) then
+			SetOverlayAlpha(self)
+		end
+	elseif portrait.PreUpdate == ShowClassForPlayers then
+		local playersOnly = C.Unitframe.ClassIconPlayersOnly ~= false
+		if portrait.__kkuiPlayersOnly ~= playersOnly then
+			portrait.__kkuiPlayersOnly = playersOnly
+			if self.unit and self:IsVisible() then
+				portrait:ForceUpdate()
+			end
+		end
+	end
 end
 
 -- Level text on the portrait, so the name above the health bar stays clean.

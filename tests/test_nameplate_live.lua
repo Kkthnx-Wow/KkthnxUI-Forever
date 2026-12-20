@@ -38,8 +38,9 @@ end
 env.UnitCanAttack = function()
 	return true
 end
+local reaction = 2
 env.UnitReaction = function()
-	return 2
+	return reaction
 end
 env.UnitIsPlayer = function()
 	return false
@@ -68,7 +69,10 @@ local db = C.Nameplate
 K.Class = "MAGE"
 
 -- Just enough oUF: a driver that keeps its size, and the tag tables.
-local driver = { sets = 0, SetAddedCallback = function() end, SetRemovedCallback = function() end }
+local driver = { sets = 0, SetRemovedCallback = function() end }
+function driver:SetAddedCallback(fn)
+	self.added = fn
+end
 function driver:SetSize(w, h)
 	self.sets, self.plateWidth, self.plateHeight = self.sets + 1, w, h
 end
@@ -122,8 +126,18 @@ end
 
 NP:ApplySettings()
 check(not K.IsCoalescePending("Nameplates.Settings"), "with nameplates off there is nothing to apply")
+local blizzardDriver = { UpdateNamePlateSize = function() end }
+function blizzardDriver:UpdateNamePlateOptions()
+	self:UpdateNamePlateSize()
+end
+env.NamePlateDriverFrame = blizzardDriver
 NP:OnEnable()
 check(driver.plateWidth == db.Width, "the click area is sized at login")
+driver.sets = 0
+blizzardDriver:UpdateNamePlateOptions()
+check(driver.sets == 1, "our size goes back once after Blizzard's options pass")
+blizzardDriver:UpdateNamePlateSize()
+check(driver.sets == 2, "and after a pass that only writes the size")
 
 -- A plate the way the driver hands it to the style, or a test plate.
 local function NewPlate(hidden, preview)
@@ -150,7 +164,14 @@ local function NewPlate(hidden, preview)
 	plate.DisableElement = function(self, name)
 		self.elements[name] = nil
 	end
+	plate.handlers = {}
+	local register = plate.RegisterEvent
+	plate.RegisterEvent = function(self, event, fn)
+		self.handlers[event] = fn
+		return register(self, event, fn)
+	end
 	NP.Style(plate)
+	plate.RegisterEvent = nil
 	plate.Health.__owner = plate
 	plate.Health.ForceUpdate = function(health)
 		plate.forced = plate.forced + 1
@@ -368,3 +389,121 @@ check(row.__kkuiFakes[1]:GetPoint(1) == "BOTTOM" and select(4, row.__kkuiFakes[1
 db.MaxAuras = 10
 Apply()
 check(made > first and Shown() == #row.__kkuiFakes, "a longer row gets the icons it lacks")
+
+-- The cast bar element takes Blizzard's own cast bars off screen for a "player"
+-- frame, unless the frame counts as a child.
+check(spawned[1].isChild == true, "the test plates leave Blizzard's cast bars alone")
+check(not plate.isChild, "a real plate is not marked")
+
+-- ---------------------------------------------------------------------------
+-- A unit that changes sides
+-- ---------------------------------------------------------------------------
+
+db.FriendlyNameOnly, db.TotemBadges, db.MinionBadges = true, false, false
+K.UnitReactionIndex = function()
+	return reaction
+end
+reaction = 4
+local mob = NewPlate()
+local casts = 0
+mob.elements.Castbar = true
+mob.Castbar.ForceUpdate = function()
+	casts = casts + 1
+end
+mob.Health:ForceUpdate()
+mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
+mob.forced, mob.tagged, casts = 0, 0, 0
+mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
+check(mob.forced == 0 and mob.tagged == 0, "a flag change on the same side costs no full pass")
+reaction = 2
+mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
+check(mob.tagged == 1, "a mob that turns hostile gets its name coloured again")
+check(casts == 0, "a bar that was there all along is not started over")
+
+reaction = 5
+mob.handlers.UNIT_FACTION(mob, "UNIT_FACTION", "nameplate1")
+check(mob.__nameOnly and casts == 0, "a friendly unit is a name only")
+reaction = 2
+mob.handlers.UNIT_FACTION(mob, "UNIT_FACTION", "nameplate1")
+check(not mob.__nameOnly and casts == 1, "a cast already running gets its bar when the unit turns hostile")
+reaction = 5
+mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
+reaction = 2
+mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
+check(casts == 2, "the same when only the flags event says so")
+
+-- Health can be the first to notice, and the switch can be turned off mid cast.
+reaction = 5
+mob.Health:ForceUpdate()
+reaction = 2
+mob.Health:ForceUpdate()
+check(casts == 3, "and when a health event comes before either")
+
+-- The plate goes on to another unit.
+reaction = 4
+driver.added(mob, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+mob.tagged = 0
+mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
+check(mob.tagged == 0, "a reused plate starts with its new unit's side")
+reaction = 2
+mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
+check(mob.tagged == 1, "and colours the name again when that one turns hostile")
+reaction = 4
+mob.handlers.UNIT_FACTION(mob, "UNIT_FACTION", "nameplate1")
+reaction, mob.tagged = 2, 0
+mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
+check(mob.tagged == 1, "also after a faction event in between")
+
+-- ---------------------------------------------------------------------------
+-- The click area of a plate on screen
+-- ---------------------------------------------------------------------------
+
+local base = sandbox.newFrame(sandbox, "Frame")
+local area, unitToken, allowed, writes = "ours", "nameplate1", true, 0
+base.CanChangeHitTestPoints = function()
+	return allowed
+end
+base.ClearAllHitTestPoints = function()
+	area = nil
+end
+base.SetAllHitTestPoints = function(_, frame)
+	area, writes = frame, writes + 1
+end
+local blizzard = { SoftTargetFrame = false }
+function blizzard:GetNamePlateFrame()
+	return base
+end
+function blizzard:UpdateHitTestArea()
+	area = "blizzard"
+end
+base.UnitFrame, base.unitFrame = blizzard, mob
+mob.__parent = base
+mob.GetParent = function()
+	return base
+end
+mob.GetAttribute = function(_, name)
+	return name == "unit" and unitToken or nil
+end
+driver.added(mob, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+driver.added(mob, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+blizzard:UpdateHitTestArea()
+check(writes == 1, "a plate used again is hooked only once")
+check(area == mob, "Blizzard's own layout pass leaves our click area in place")
+unitToken = nil
+blizzard:UpdateHitTestArea()
+check(area == "blizzard", "a plate that is not showing a unit of ours is left alone")
+unitToken, blizzard.widgetsOnlyMode = "nameplate1", true
+blizzard:UpdateHitTestArea()
+check(area == "blizzard", "so is a widget plate")
+blizzard.widgetsOnlyMode, allowed = false, false
+blizzard:UpdateHitTestArea()
+check(area == "blizzard", "nothing is written while the game forbids it")
+
+-- ---------------------------------------------------------------------------
+-- Custom colours
+-- ---------------------------------------------------------------------------
+
+sandbox:runTimers()
+env.KkthnxUI[1].GUI = env.KkthnxUI[1].GUI or {}
+local source = getfenv(0).io.open("Config/GUI/NameplateColors.lua"):read("*a")
+check(source:match("local function ApplyColors%(%).-\nend"):find("ApplySettings", 1, true) ~= nil, "a new custom colour is put on the plates at once")

@@ -112,7 +112,7 @@ local function ShowEntry(element, entry, data)
 
 		local duration = data.duration
 		local expiration = data.expirationTime
-		if duration and expiration and not IsSecret(duration) and not IsSecret(expiration) and duration > 0 then
+		if not IsSecret(duration) and not IsSecret(expiration) and duration and expiration and duration > 0 then
 			button.Cooldown:SetCooldown(expiration - duration, duration)
 			button.Cooldown:Show()
 		else

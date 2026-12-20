@@ -63,7 +63,7 @@ local function DefaultSpots()
 	local swing = C.Unitframe.Swing
 	local y = K:GetModule("UnitFrames").CastColumn()
 	for _, info in ipairs(BARS) do
-		y = y - GAP - swing[info.key].Height
+		y = y - GAP - swing[info.key].Height * swing[info.key].Scale
 		info.y = y
 	end
 end
@@ -180,6 +180,8 @@ local function Idle(bar)
 	bar.swinging = false
 	bar.status:SetMinMaxValues(0, 1)
 	bar.status:SetValue(Module.direction == Enum.StatusBarTimerDirection.RemainingTime and 1 or 0)
+	-- The countdown writes over any text until it is switched off.
+	bar.binding:SetEnabled(false)
 	bar.time:SetText("")
 	if bar.spark then
 		bar.spark:Hide()
@@ -192,6 +194,7 @@ end
 local function Arm(bar, remaining)
 	bar.status:SetTimerDuration(bar.duration, Enum.StatusBarInterpolation.Immediate, Module.direction)
 	bar.binding:SetDuration(bar.duration)
+	bar.binding:SetEnabled(true)
 	if bar.endTimer then
 		bar.endTimer:Cancel()
 	end
@@ -494,6 +497,21 @@ local function Build(info, swingType)
 	return bar
 end
 
+-- Work the default spots out again, after a change to a height or to the castbar
+-- above. Bars the player has moved stay put.
+function Module:PlaceBars()
+	if not self.list then
+		return
+	end
+	DefaultSpots()
+	for i, info in ipairs(BARS) do
+		local mover = self.list[i].holder.KKUI_Mover
+		if mover and mover.moverDefault[5] ~= info.y then
+			K.SetMoverDefault(mover, { "BOTTOM", UIParent, "BOTTOM", 0, info.y })
+		end
+	end
+end
+
 -- Everything that can change without a reload. Called on enable and from the
 -- options panel.
 function Module:ApplySettings()
@@ -556,6 +574,7 @@ function Module:ApplySettings()
 		ReadRange(bar)
 		Refresh(bar)
 	end
+	self:PlaceBars()
 end
 
 function Module:OnEnable()

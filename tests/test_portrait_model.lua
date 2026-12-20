@@ -8,7 +8,8 @@
 --     0.5 s, or after 3 s at most, so a unit that never goes quiet still shows
 --     a real change and a blank model still recovers;
 --   * on oUF's timer (eventless units such as target of target) only a change
---     of unit or of visibility reloads, as in oUF.
+--     of unit or of visibility reloads, as in oUF;
+--   * those units hear everybody's model events, and only their own count.
 
 local env = sandbox.env
 
@@ -50,8 +51,16 @@ local function advance(seconds, each)
 end
 
 local unit = { guid = "Player-1", connected = true, visible = true }
-env.UnitGUID = function()
+local guids
+env.UnitGUID = function(u)
+	if guids then
+		return guids[u]
+	end
 	return unit.guid
+end
+local answer
+env.UnitIsUnit = function()
+	return answer
 end
 env.UnitIsConnected = function()
 	return unit.connected
@@ -192,6 +201,82 @@ update("PLAYER_TARGET_CHANGED")
 before = loads
 advance(1)
 check(loads == before, "a burst overtaken by a new load does not reload again")
+
+-- Target of target has no events of its own, so it hears the model events of
+-- every unit. The game compares some pairs of units, answers with a secret for
+-- others and with nothing for the rest.
+local polled = env.CreateFrame("Button", nil, env.UIParent)
+polled.__unit = "targettarget"
+polled.IsEventless = function()
+	return true
+end
+Module.Build.Portrait(polled, "left", nil, "3D")
+for _, name in ipairs({ "ClearModel", "SetCamDistanceScale", "SetPortraitZoom", "SetPosition" }) do
+	rawset(polled.Portrait, name, function() end)
+end
+loads = 0
+rawset(polled.Portrait, "SetUnit", function()
+	loads = loads + 1
+end)
+rawset(polled.Portrait, "IsVisible", function()
+	return true
+end)
+guids = { targettarget = "Creature-1", nameplate7 = "Creature-7", nameplate1 = "Creature-1" }
+local function event(u)
+	polled.Portrait.Override(polled, "UNIT_MODEL_CHANGED", u)
+end
+local function quiet()
+	advance(10)
+	loads = 0
+end
+
+polled.Portrait.Override(polled, "OnUpdate")
+check(loads == 1, "target of target loads at once")
+quiet()
+
+-- The game says it is someone else.
+answer = false
+advance(9, function()
+	event("nameplate7")
+end)
+check(loads == 0, "another unit's model events do not reload target of target (got " .. loads .. ")")
+
+-- The game says nothing, the GUIDs do.
+answer = nil
+advance(9, function()
+	event("nameplate7")
+end)
+check(loads == 0, "nor when only the GUIDs tell them apart (got " .. loads .. ")")
+event("nameplate1")
+advance(1)
+check(loads == 1, "its own model event under another name still reloads")
+quiet()
+answer = true
+event("nameplate7")
+advance(1)
+check(loads == 1, "so does one the game says is the same unit")
+quiet()
+
+-- Nobody can tell: in a dungeon the answer and the GUIDs are secret.
+answer = SECRET
+guids.targettarget, guids.nameplate7 = SECRET, SECRET
+advance(9, function()
+	event("nameplate7")
+end)
+check(loads == 0, "events nobody can place do not reload a model that had its time (got " .. loads .. ")")
+-- Right after a load they may be the sign that the model is ready.
+polled.Portrait.Override(polled, "ForceUpdate", "targettarget")
+loads = 0
+event("nameplate7")
+check(loads == 1, "right after a load such an event reloads, the model may have been blank")
+advance(30, function()
+	event("nameplate7")
+end)
+check(loads <= 2, "and then it is left alone (got " .. loads .. ")")
+-- The target turning to somebody else (see test_polled_refresh.lua).
+quiet()
+polled.Portrait.Override(polled, "UNIT_TARGET")
+check(loads == 1, "a new target's target loads at once, secret or not")
 
 -- 2D portraits keep oUF's own update.
 local flat = env.CreateFrame("Button", nil, env.UIParent)

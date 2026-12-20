@@ -7,13 +7,14 @@
 		an attached castbar so you can tell which of five casters is the problem.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K = KkthnxUI[1]
 
 local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
 
 Module.Styles.Boss = function(self)
-	local cfg = C.Unitframe.Boss
+	local cfg = Module.Config("Boss")
+	self.__kkuiKey = "Boss"
 
 	Module.EnableInteraction(self, "boss")
 
@@ -40,9 +41,8 @@ Module.Styles.Boss = function(self)
 	if cfg.Debuffs then
 		-- A boss is an enemy, so the group row's dispellable and raid-flagged
 		-- filters would leave it empty. It follows the target frame's filter.
-		local onlyMine = C.Unitframe.Auras.OnlyPlayerDebuffs
 		Build.GroupDebuffs(self, 4, cfg.Height - 2, nil, {
-			{ key = "bdebuffs", filter = onlyMine and "HARMFUL|PLAYER" or "HARMFUL", max = 4 },
+			{ key = "bdebuffs", filter = Module.EnemyDebuffFilter(), max = 4 },
 		})
 	end
 

@@ -94,6 +94,16 @@ local function CreateSegmented(self, total)
 	return holder, bars
 end
 
+-- A new height and spacing for a built row.
+function Module.ConfigureClassPower(self)
+	local bars = self.ClassPower
+	if bars then
+		local holder = bars[1]:GetParent()
+		holder:SetHeight(C.Unitframe.ClassPower.Height)
+		OnHolderResize(holder)
+	end
+end
+
 function Build.ClassPower(self)
 	if not CLASS_POWER[K.Class] then
 		return

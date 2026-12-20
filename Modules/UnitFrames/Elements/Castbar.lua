@@ -183,15 +183,18 @@ end
 -- Parented to the bar rather than the holder so oUF hiding the bar takes the
 -- icon with it. Sticking out past the bar's edge is fine, children are not
 -- clipped to their parent.
-local function AddIcon(cast, size, side)
+local function AddIcon(cast, side, gradient)
 	local holder = CreateFrame("Frame", nil, cast)
-	holder:SetSize(size, size)
 	if side == "right" then
 		holder:SetPoint("LEFT", cast, "RIGHT", Module.GAP, 0)
 	else
 		holder:SetPoint("RIGHT", cast, "LEFT", -Module.GAP, 0)
 	end
-	K.CreateBackground(holder, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
+	if gradient then
+		K.CreateGradientBackground(holder, 0.9)
+	else
+		K.CreateBackground(holder, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
+	end
 	K.CreateBorder(holder)
 
 	local icon = holder:CreateTexture(nil, "ARTWORK")
@@ -200,30 +203,168 @@ local function AddIcon(cast, size, side)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
 	cast.Icon = icon
+	cast.IconHolder = holder
 	return holder
 end
 
--- opts:
---   width, height   bar size
+-- Set every part of a bar up for the settings as they are now, at login and after
+-- a change. A part an option turns on is made the first time it is wanted. A part
+-- switched off is hidden and taken off the bar, so oUF leaves it alone. The timer
+-- is the exception, oUF ties it to the cast only as the bar is enabled, so it is
+-- always there and only hidden.
+local function ConfigureBar(cast)
+	local db, opts = C.Unitframe.Castbar, cast.__opts
+	local height = opts.height
+	-- The fixed height bars on the group and boss frames keep one font size.
+	local fontSize = opts.fontSize or (height >= 24 and 12 or 11)
+
+	cast:SetHeight(height)
+	cast.timeToHold = db.TimeToHold
+
+	local shield = cast.Shield
+	if shield then
+		local lock = height * 1.1
+		shield:SetSize(lock * (63 / 76), lock) -- keep the atlas aspect ratio
+	end
+
+	local spark = cast.__spark
+	if db.ShowSpark then
+		if not spark then
+			spark = cast:CreateTexture(nil, "OVERLAY")
+			spark:SetPoint("CENTER", cast:GetStatusBarTexture(), "RIGHT", 0, 0)
+			cast.__spark = spark
+		end
+		K.SetSpark(spark, height, true)
+		if not cast.Spark then
+			-- A failed cast held in red has no spark.
+			spark:SetShown(not cast.__failed)
+		end
+	elseif spark then
+		spark:Hide()
+	end
+	cast.Spark = db.ShowSpark and spark or nil
+
+	local name, time = cast.Text, cast.Time
+	K.SetFont(name, fontSize, K.FontOutlineStyle())
+	K.SetFont(time, fontSize, K.FontOutlineStyle())
+	time:SetShown(db.ShowTimer and true or false)
+
+	-- The right edge the spell name stops at, the timer when there is one.
+	local nameEnd, nameGap = cast, -4
+	if db.ShowTimer then
+		nameEnd, nameGap = time, opts.timerGap or -6
+	end
+
+	local push = cast.__push
+	if opts.pushback and db.ShowPushback then
+		if not push then
+			-- Red seconds just left of the timer. Not named Delay, which oUF would
+			-- write from its own delay sum on every frame.
+			push = Module.NewText(cast, fontSize - 1)
+			local red = K.Colors.negative
+			push:SetTextColor(red[1], red[2], red[3])
+			push:SetJustifyH("RIGHT")
+			cast.__push = push
+		end
+		K.SetFont(push, fontSize - 1, K.FontOutlineStyle())
+		push:ClearAllPoints()
+		if nameEnd == cast then
+			push:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
+		else
+			push:SetPoint("RIGHT", nameEnd, "LEFT", -2, 0)
+		end
+		push:Show()
+		cast.Pushback = push
+		-- Empty most of the time, so the name keeps the same gap it had.
+		nameEnd, nameGap = push, (nameEnd == cast) and 0 or (nameGap + 2)
+	elseif push then
+		push:Hide()
+		push:SetText("")
+		cast.Pushback, cast.__pushEnd = nil, nil
+	end
+
+	-- Keep the spell name from running under the timer.
+	name:ClearAllPoints()
+	name:SetPoint("LEFT", cast, "LEFT", 4, 0)
+	if nameEnd == cast then
+		name:SetPoint("RIGHT", cast, "RIGHT", nameGap, 0)
+	else
+		name:SetPoint("RIGHT", nameEnd, "LEFT", nameGap, 0)
+	end
+
+	local showIcon = opts.iconAlways or db.ShowIcon
+	local newIcon = showIcon and not cast.IconHolder
+	if newIcon then
+		AddIcon(cast, opts.iconSide, opts.iconAlways)
+	end
+	if cast.IconHolder then
+		cast.IconHolder:SetSize(height, height)
+		cast.IconHolder:SetShown(showIcon and true or false)
+	end
+
+	local safe = cast.__safe
+	if opts.latency and db.ShowLatency then
+		if not safe then
+			-- Drawn with the bar's own texture so it reads as part of the bar, not a
+			-- flat block, and kept under the overlay layer so the timer stays readable.
+			safe = cast:CreateTexture(nil, "ARTWORK", nil, 2)
+			K.SetTextureAsset(safe, Module.Texture())
+			local red = K.Colors.negative
+			safe:SetVertexColor(red[1], red[2], red[3], 0.75)
+			cast.__safe = safe
+		end
+		if not cast.SafeZone then
+			-- Nothing to mark until a cast has placed it.
+			safe:Hide()
+			cast.SafeZone = safe
+		end
+	elseif safe then
+		safe:Hide()
+		cast.SafeZone = nil
+	end
+
+	if opts.ticks and db.ShowTicks then
+		if not cast.__ticks then
+			cast.__ticks = cast.__tickLines
+			if not cast.__ticks then
+				Module.ChannelTicks.Attach(cast)
+				cast.__tickLines = cast.__ticks
+			end
+		end
+	elseif cast.__ticks then
+		Module.ChannelTicks.Hide(cast)
+		cast.__ticks = nil
+	end
+
+	local follows = cast.__ticks or cast.Pushback
+	cast.PostCastUpdate = follows and OnCastUpdate or nil
+	cast.PostCastStop = follows and OnCastStop or nil
+	return newIcon
+end
+
+-- The bar itself with the parts every bar has. opts stays on the bar for
+-- ConfigureBar:
+--   height          bar height
 --   iconSide        "left" (default) or "right"
+--   iconAlways      the icon does not follow Show Cast Icon
+--   fontSize        fixed text size, otherwise it follows the height
+--   timerGap        gap between the spell name and the timer
 --   latency         show the latency safe zone (player only)
 --   ticks           show channel tick marks (player only)
 --   pushback        show how much a hit pushed the cast back (player only)
---   parent          frame the bar lives on, defaults to the unit frame
-local function CreateBar(self, opts)
-	local db = C.Unitframe.Castbar
-	local parent = opts.parent or self
-
+--   shield          the padlock on a cast that cannot be interrupted
+local function CreateBar(self, parent, opts)
 	local cast = CreateFrame("StatusBar", nil, parent)
+	cast.__opts = opts
 	cast:SetStatusBarTexture(Module.Texture())
 	cast:SetStatusBarColor(CAST_COLOR[1], CAST_COLOR[2], CAST_COLOR[3])
-	cast:SetHeight(opts.height)
 	-- Same blue gradient backdrop as the health and power bars so the empty part of
 	-- the castbar matches the rest of the frame instead of reading flat black.
 	K.CreateGradientBackground(cast, 0.9)
 	K.CreateBorder(cast)
 
-	cast.timeToHold = db.TimeToHold
+	-- The hold keeps a stopped cast up in red for a moment. Without one oUF hid the
+	-- bar the frame after a kick, so the fail colour was never seen.
 	cast.PostCastStart = OnCastStart
 	-- Same colouring when a cast flips interruptible mid-cast (a kick immunity
 	-- dropping, say).
@@ -234,84 +375,76 @@ local function CreateBar(self, opts)
 	-- A padlock over the bar while the cast cannot be interrupted (with the grey
 	-- bar colour from OnCastStart). oUF drives its alpha from notInterruptible, so
 	-- it only shows on non-interruptible casts. Replaces the stock shield art.
-	local shield = cast:CreateTexture(nil, "OVERLAY")
-	shield:SetAtlas("UI-CharacterCreate-PadLock", false)
-	local lock = opts.height * 1.1
-	shield:SetSize(lock * (63 / 76), lock) -- keep the atlas aspect ratio
-	shield:SetPoint("CENTER", cast, "CENTER", 0, 0)
-	shield:SetAlpha(0)
-	cast.Shield = shield
-
-	if db.ShowSpark then
-		local spark = cast:CreateTexture(nil, "OVERLAY")
-		K.SetSpark(spark, opts.height, true)
-		spark:SetPoint("CENTER", cast:GetStatusBarTexture(), "RIGHT", 0, 0)
-		cast.Spark = spark
+	if opts.shield then
+		local shield = cast:CreateTexture(nil, "OVERLAY")
+		shield:SetAtlas("UI-CharacterCreate-PadLock", false)
+		shield:SetPoint("CENTER", cast, "CENTER", 0, 0)
+		shield:SetAlpha(0)
+		cast.Shield = shield
 	end
 
-	local name = Module.NewText(cast, opts.height >= 24 and 12 or 11)
-	name:SetPoint("LEFT", cast, "LEFT", 4, 0)
+	local name = Module.NewText(cast, opts.fontSize or 11)
 	name:SetJustifyH("LEFT")
 	cast.Text = name
 
-	-- The right edge the spell name stops at, the timer when there is one.
-	local nameEnd, nameGap = cast, -4
-	if db.ShowTimer then
-		local time = Module.NewText(cast, opts.height >= 24 and 12 or 11)
-		time:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
-		time:SetJustifyH("RIGHT")
-		cast.Time = time
-		nameEnd, nameGap = time, -6
-	end
+	local time = Module.NewText(cast, opts.fontSize or 11)
+	time:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
+	time:SetJustifyH("RIGHT")
+	cast.Time = time
 
-	if opts.pushback and db.ShowPushback then
-		-- Red seconds just left of the timer. Not named Delay, which oUF would
-		-- write from its own delay sum on every frame.
-		local push = Module.NewText(cast, opts.height >= 24 and 11 or 10)
-		local red = K.Colors.negative
-		push:SetTextColor(red[1], red[2], red[3])
-		push:SetJustifyH("RIGHT")
-		if nameEnd == cast then
-			push:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
-		else
-			push:SetPoint("RIGHT", nameEnd, "LEFT", -2, 0)
-		end
-		cast.Pushback = push
-		-- Empty most of the time, so the name keeps the same gap it had.
-		nameEnd, nameGap = push, (nameEnd == cast) and 0 or (nameGap + 2)
-	end
-
-	-- Keep the spell name from running under the timer.
-	if nameEnd == cast then
-		name:SetPoint("RIGHT", cast, "RIGHT", nameGap, 0)
-	else
-		name:SetPoint("RIGHT", nameEnd, "LEFT", nameGap, 0)
-	end
-
-	if db.ShowIcon then
-		AddIcon(cast, opts.height, opts.iconSide)
-	end
-
-	if opts.latency and db.ShowLatency then
-		-- Drawn with the bar's own texture so it reads as part of the bar, not a
-		-- flat block, and kept under the overlay layer so the timer stays readable.
-		local safe = cast:CreateTexture(nil, "ARTWORK", nil, 2)
-		K.SetTextureAsset(safe, Module.Texture())
-		local red = K.Colors.negative
-		safe:SetVertexColor(red[1], red[2], red[3], 0.75)
-		cast.SafeZone = safe
-	end
-
-	if opts.ticks and db.ShowTicks then
-		Module.ChannelTicks.Attach(cast)
-	end
-	if cast.__ticks or cast.Pushback then
-		cast.PostCastUpdate = OnCastUpdate
-		cast.PostCastStop = OnCastStop
-	end
-
+	ConfigureBar(cast)
 	self.Castbar = cast
 	return cast
+end
+
+-- The width and height a detached bar is set to. size names its pair of settings.
+local function DetachedSize(size)
+	local db = C.Unitframe.Castbar
+	return db[size .. "Width"], db[size .. "Height"]
+end
+
+-- The bar, its holder and its mover at the size they are set to.
+local function SizeDetached(cast)
+	local width, height = DetachedSize(cast.__size)
+	local total = C.Unitframe.Castbar.ShowIcon and (width + height + Module.GAP) or width
+	cast.Holder:SetSize(total, height)
+	-- oUF sizes the latency zone as a cast starts, so a running one is scaled along.
+	local safe, before = cast.SafeZone, cast:GetWidth()
+	if safe and before and before > 0 and before ~= width then
+		safe:SetWidth(safe:GetWidth() * width / before)
+	end
+	cast:SetWidth(width)
+	local mover = cast.Holder.KKUI_Mover
+	if mover then
+		mover:SetSize(total, height)
+	end
+	return total, height
+end
+
+-- Live change of a frame's castbar, whichever kind it has.
+function Module.ConfigureCastbar(self)
+	local cast = self.Castbar
+	if not cast or not cast.__opts then
+		return
+	end
+	if cast.__size then
+		local _, height = DetachedSize(cast.__size)
+		cast.__opts.height = height
+		SizeDetached(cast)
+	end
+	-- An icon made in the middle of a cast has no art yet, so the cast is read
+	-- again. A held or sample bar has no cast to read and would be taken down.
+	local newIcon = ConfigureBar(cast)
+	if not cast:IsVisible() or cast.__failed or cast.__kkuiFake then
+		return
+	end
+	if newIcon then
+		cast:ForceUpdate()
+	end
+	-- The tick lines stand where the old width had them.
+	if cast.__ticks then
+		Module.ChannelTicks.Update(cast, self.unit, false)
+	end
 end
 
 -- The player and target bars sit centred between the player and target frames.
@@ -323,7 +456,7 @@ local FRAME_BOTTOM = 320
 local PLAYER_DROP = 18
 function Module.CastColumn()
 	local db = C.Unitframe.Castbar
-	local power = Module.PowerHeight(C.Unitframe.Target)
+	local power = Module.PowerHeight(Module.Config("Target"))
 	local top = FRAME_BOTTOM + (power > 0 and (power + Module.GAP) or 0)
 	-- Player bar bottom, target bar bottom.
 	return top - PLAYER_DROP - db.PlayerHeight, top
@@ -332,33 +465,30 @@ end
 -- A free floating castbar. The bar and its icon live inside a holder parented to
 -- UIParent, which is what the mover grabs. Detaching from the unit frame also
 -- means the bar keeps its own alpha and visibility.
-
-function Build.DetachedCastbar(self, key, label, width, height, point, iconSide)
-	local db = C.Unitframe.Castbar
-	if not db.Enable then
+-- size is "Player", "Target" or "Focus", the settings it takes its size from.
+function Build.DetachedCastbar(self, key, label, size, point, iconSide)
+	if not C.Unitframe.Castbar.Enable then
 		return
 	end
 
 	local holder = CreateFrame("Frame", nil, UIParent)
-	local totalWidth = db.ShowIcon and (width + height + Module.GAP) or width
-	holder:SetSize(totalWidth, height)
-
-	local cast = CreateBar(self, {
+	local own = self.unit == "player"
+	local _, height = DetachedSize(size)
+	local cast = CreateBar(self, holder, {
 		height = height,
-		iconSide = iconSide or "left",
-		latency = self.unit == "player",
-		ticks = self.unit == "player",
-		pushback = self.unit == "player",
-		parent = holder,
+		iconSide = iconSide,
+		latency = own,
+		ticks = own,
+		pushback = own,
+		shield = true,
 	})
-	cast:SetWidth(width)
-	if (iconSide or "left") == "left" and db.ShowIcon then
-		cast:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
-	else
-		cast:SetPoint("LEFT", holder, "LEFT", 0, 0)
-	end
-
+	-- The icon's room in the holder is on the other side.
+	local side = iconSide == "right" and "LEFT" or "RIGHT"
+	cast:SetPoint(side, holder, side, 0, 0)
 	cast.Holder = holder
+	cast.__size = size
+	local totalWidth
+	totalWidth, height = SizeDetached(cast)
 
 	-- Drop a target mid cast and no stop event ever arrives, because the unit is
 	-- simply gone rather than finishing or being interrupted. oUF cannot help there
@@ -398,21 +528,21 @@ end
 -- side is the portrait side ("right" puts the icon slot on the right, matching a
 -- right-hand portrait), defaulting to a left-hand slot.
 function Build.TopCastbar(self, height, side)
-	local db = C.Unitframe.Castbar
-	if not db.Enable then
-		return
-	end
-	local health = self.Health
-	if not health then
+	if not C.Unitframe.Castbar.Enable or not self.Health then
 		return
 	end
 	height = height or 16
 	local rightSide = side == "right"
 
-	local cast = CreateFrame("StatusBar", nil, self)
-	cast:SetStatusBarTexture(Module.Texture())
-	cast:SetStatusBarColor(CAST_COLOR[1], CAST_COLOR[2], CAST_COLOR[3])
-	cast:SetHeight(height)
+	-- The icon is part of the bar's shape here, so it stays whatever Show Cast Icon
+	-- says.
+	local cast = CreateBar(self, self, {
+		height = height,
+		iconSide = side,
+		iconAlways = true,
+		fontSize = 11,
+		timerGap = -4,
+	})
 	-- The bar leaves a square-plus-gap for the icon on the portrait side and spans to
 	-- the other edge of the frame, a small gap above the top.
 	local outer = self.PortraitHolder or self
@@ -427,8 +557,6 @@ function Build.TopCastbar(self, height, side)
 		cast:SetPoint("BOTTOMLEFT", outer, "TOPLEFT", height + Module.GAP, y)
 		cast:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", 0, y)
 	end
-	K.CreateGradientBackground(cast, 0.9)
-	K.CreateBorder(cast)
 	-- The name and level strips sit under the bar, so they fade out while it
 	-- shows, or their ends and the name peek out around it.
 	cast:HookScript("OnShow", function()
@@ -437,54 +565,5 @@ function Build.TopCastbar(self, height, side)
 	cast:HookScript("OnHide", function()
 		SetLabelsShown(self, true)
 	end)
-
-	-- Same hold and red interrupt as the other bars. Without a hold oUF hid the
-	-- bar the frame after a kick, so the fail colour was never seen.
-	cast.timeToHold = db.TimeToHold
-	cast.PostCastStart = OnCastStart
-	cast.PostCastInterruptible = OnCastInterruptible
-	cast.PostCastFail = OnCastFail
-	cast.PostCastInterrupted = OnCastFail
-
-	-- Square spell icon in its own slot beside the bar. Parented to the bar so it
-	-- hides with it when no cast is running.
-	local holder = CreateFrame("Frame", nil, cast)
-	holder:SetSize(height, height)
-	if rightSide then
-		holder:SetPoint("LEFT", cast, "RIGHT", Module.GAP, 0)
-	else
-		holder:SetPoint("RIGHT", cast, "LEFT", -Module.GAP, 0)
-	end
-	K.CreateGradientBackground(holder, 0.9)
-	K.CreateBorder(holder)
-	local icon = holder:CreateTexture(nil, "ARTWORK")
-	icon:SetPoint("TOPLEFT", holder, "TOPLEFT", 1, -1)
-	icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -1, 1)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	cast.Icon = icon
-
-	if db.ShowSpark then
-		local spark = cast:CreateTexture(nil, "OVERLAY")
-		K.SetSpark(spark, height, true)
-		spark:SetPoint("CENTER", cast:GetStatusBarTexture(), "RIGHT", 0, 0)
-		cast.Spark = spark
-	end
-
-	local name = Module.NewText(cast, 11)
-	name:SetPoint("LEFT", cast, "LEFT", 4, 0)
-	name:SetJustifyH("LEFT")
-	cast.Text = name
-
-	if db.ShowTimer then
-		local time = Module.NewText(cast, 11)
-		time:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
-		time:SetJustifyH("RIGHT")
-		cast.Time = time
-		name:SetPoint("RIGHT", time, "LEFT", -4, 0)
-	else
-		name:SetPoint("RIGHT", cast, "RIGHT", -4, 0)
-	end
-
-	self.Castbar = cast
 	return cast
 end

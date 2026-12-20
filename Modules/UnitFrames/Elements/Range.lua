@@ -260,6 +260,19 @@ local function ResumePolling()
 	end
 end
 
+-- A new out of range opacity, put on right away.
+function Module.ConfigureRange(self)
+	local element = self.Range
+	if not element then
+		return
+	end
+	element.outsideAlpha = C.Unitframe.RangeAlpha or 0.4
+	element.__state = nil
+	if self:IsVisible() then
+		Override(self)
+	end
+end
+
 local probeWatcher
 
 -- Fade a frame while its unit is out of range, so an unreachable target or group

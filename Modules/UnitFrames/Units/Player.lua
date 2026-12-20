@@ -9,14 +9,14 @@
 		No name text here on purpose. You know who you are.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K = KkthnxUI[1]
 
 local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
 
 Module.Styles.Player = function(self)
-	local cfg = C.Unitframe.Player
-	local castbar = C.Unitframe.Castbar
+	local cfg = Module.Config("Player")
+	self.__kkuiKey = "Player"
 
 	Module.EnableInteraction(self, "player")
 
@@ -58,5 +58,5 @@ Module.Styles.Player = function(self)
 	-- In the centre column between the player and target frames, under the
 	-- target bar. Lower it sat on the pet and stance row.
 	local bottom = Module.CastColumn()
-	Build.DetachedCastbar(self, "PlayerCastbar", "Player Castbar", castbar.PlayerWidth, castbar.PlayerHeight, { "BOTTOM", UIParent, "BOTTOM", 0, bottom }, "left")
+	Build.DetachedCastbar(self, "PlayerCastbar", "Player Castbar", "Player", { "BOTTOM", UIParent, "BOTTOM", 0, bottom }, "left")
 end

@@ -29,6 +29,7 @@ local min = math.min
 local ceil = math.ceil
 local floor = math.floor
 local tostring = tostring
+local type = type
 local wipe = wipe
 local IsSecret = K.IsSecret
 
@@ -57,6 +58,61 @@ Module.all = {}
 
 function Module.Texture()
 	return K.GetTexture(C.Unitframe.Texture)
+end
+
+-- The unit settings that take a new value without a reload. The rest decide what
+-- a frame is made of, so a change to them waits.
+local LIVE_KEYS = { "Width", "Height", "PowerHeight", "PowerGap", "Spacing", "DebuffSize", "DebuffCount", "HealthText", "BigRaidHeight" }
+
+-- One unit's settings as the frames on screen can show them: what they were
+-- built with, and the live keys as they are set now. Without this a resize would
+-- already make room for, say, a power bar that only comes with the next reload.
+-- The frames are built from this too. Before that it is the plain settings.
+function Module.Config(key)
+	local live = C.Unitframe[key]
+	local built = Module.built
+	if not (built and built[key]) then
+		return live
+	end
+	local cfg = built[key]
+	for _, name in ipairs(LIVE_KEYS) do
+		cfg[name] = live[name]
+	end
+	-- Height zero means no power bar at all, so going to or from it waits too.
+	local atLogin = built.powerAtLogin[key] or 0
+	if (atLogin <= 0) ~= ((live.PowerHeight or 0) <= 0) then
+		cfg.PowerHeight = atLogin
+	end
+	return cfg
+end
+
+-- Keep what the frames are about to be built with.
+function Module:RememberBuilt()
+	local built = { powerAtLogin = {} }
+	for key, value in pairs(C.Unitframe) do
+		if type(value) == "table" then
+			built[key] = K.DeepCopy(value)
+			built.powerAtLogin[key] = value.PowerHeight
+		end
+	end
+	self.built = built
+end
+
+-- Whether one of the live keys still has to wait for a reload at this value.
+function Module:NeedsReload(key, name)
+	local built = self.built
+	if not built then
+		return false
+	end
+	if name == "PowerHeight" then
+		return Module.Config(key).PowerHeight ~= C.Unitframe[key].PowerHeight
+	end
+	-- The big raid set is only built when it is the shorter one.
+	local cfg = Module.Config("Raid")
+	if key ~= "Raid" or not self.RaidHeaders or not (cfg.BigRaid and cfg.BigRaidHeight) then
+		return false
+	end
+	return (cfg.BigRaidHeight < cfg.Height) ~= (self.BigRaidHeaders ~= nil)
 end
 
 -- Outer height of a unit. Health, the gap, and the power bar when it has one.
@@ -219,7 +275,7 @@ end
 -- ---------------------------------------------------------------------------
 
 function Module:SpawnUnit(def)
-	local cfg = C.Unitframe[def.key]
+	local cfg = Module.Config(def.key)
 	if not cfg or not cfg.Enable then
 		return
 	end
@@ -230,11 +286,14 @@ function Module:SpawnUnit(def)
 	frame:SetSize(cfg.Width, Module.TotalHeight(cfg))
 	-- oUF only polls these units twice a second, so a new target or focus would
 	-- show the old one's target for up to half a second. oUF ignores event
-	-- registrations on its polled frames, so a plain frame listens instead.
+	-- registrations on its polled frames, so a plain frame listens instead. It also
+	-- hears that unit turn to somebody else: in dungeons the GUID is secret and the
+	-- poll cannot tell a new unit from the old one.
 	local refreshEvent = (def.unit == "targettarget" and "PLAYER_TARGET_CHANGED") or (def.unit == "focustarget" and "PLAYER_FOCUS_CHANGED")
 	if refreshEvent then
 		local refresh = CreateFrame("Frame")
 		refresh:RegisterEvent(refreshEvent)
+		refresh:RegisterUnitEvent("UNIT_TARGET", def.unit == "targettarget" and "target" or "focus")
 		refresh:SetScript("OnEvent", function(_, event)
 			frame:UpdateAllElements(event)
 		end)
@@ -276,33 +335,47 @@ function Module.TopReach(cfg, castbarHeight, nameSize)
 	return reach
 end
 
+-- Size and place a column of boss or arena frames in its holder. Run before any
+-- frame exists for the holder's size, after the spawn, and on a change.
+local function PlaceStack(stack)
+	local cfg, holder, reach = Module.Config(stack.key), stack.holder, stack.reach
+	local height = Module.TotalHeight(cfg)
+	local step = cfg.Spacing + reach
+	local total = reach + height * stack.count + step * (stack.count - 1)
+	holder:SetSize(cfg.Width, total)
+	if holder.KKUI_Mover then
+		holder.KKUI_Mover:SetSize(cfg.Width, total)
+	end
+	for i, frame in ipairs(stack) do
+		frame:SetSize(cfg.Width, height)
+		frame:ClearAllPoints()
+		if i == 1 then
+			frame:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -reach)
+		else
+			frame:SetPoint("TOPRIGHT", stack[i - 1], "BOTTOMRIGHT", 0, -step)
+		end
+	end
+end
+Module.PlaceStack = PlaceStack
+
 function Module:SpawnBoss()
-	local cfg = C.Unitframe.Boss
+	local cfg = Module.Config("Boss")
 	if not cfg or not cfg.Enable then
 		return
 	end
 
 	oUF:SetActiveStyle("KkthnxUI_Boss")
 
-	local height = Module.TotalHeight(cfg)
-	local reach = Module.TopReach(cfg, 18)
-	local step = cfg.Spacing + reach
 	-- The mover takes in the strips and castbar above the first frame too.
 	local holder = CreateFrame("Frame", "KKUI_BossHolder", UIParent)
-	holder:SetSize(cfg.Width, reach + height * MAX_BOSS_FRAMES + step * (MAX_BOSS_FRAMES - 1))
+	self.Boss = { key = "Boss", holder = holder, reach = Module.TopReach(cfg, 18), count = MAX_BOSS_FRAMES }
+	PlaceStack(self.Boss)
 	K.CreateMover(holder, "BossFrames", L["Boss Frames"], { "BOTTOMRIGHT", UIParent, "RIGHT", -560, 140 }, holder:GetWidth(), holder:GetHeight())
 
-	self.Boss = {}
 	for i = 1, MAX_BOSS_FRAMES do
-		local frame = oUF:Spawn("boss" .. i, "KKUI_Boss" .. i)
-		frame:SetSize(cfg.Width, height)
-		if i == 1 then
-			frame:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -reach)
-		else
-			frame:SetPoint("TOPRIGHT", self.Boss[i - 1], "BOTTOMRIGHT", 0, -step)
-		end
-		self.Boss[i] = frame
+		self.Boss[i] = oUF:Spawn("boss" .. i, "KKUI_Boss" .. i)
 	end
+	PlaceStack(self.Boss)
 end
 
 -- Enemy frames for arena1 to arena5, battleground flag carriers and arena
@@ -310,31 +383,22 @@ end
 local MAX_ARENA_FRAMES = 5
 
 function Module:SpawnArena()
-	local cfg = C.Unitframe.Arena
+	local cfg = Module.Config("Arena")
 	if not cfg or not cfg.Enable then
 		return
 	end
 
 	oUF:SetActiveStyle("KkthnxUI_Arena")
 
-	local height = Module.TotalHeight(cfg)
-	local reach = Module.TopReach(cfg, 18)
-	local step = cfg.Spacing + reach
 	local holder = CreateFrame("Frame", "KKUI_ArenaHolder", UIParent)
-	holder:SetSize(cfg.Width, reach + height * MAX_ARENA_FRAMES + step * (MAX_ARENA_FRAMES - 1))
+	self.Arena = { key = "Arena", holder = holder, reach = Module.TopReach(cfg, 18), count = MAX_ARENA_FRAMES }
+	PlaceStack(self.Arena)
 	K.CreateMover(holder, "ArenaFrames", L["Arena Frames"], { "TOPRIGHT", UIParent, "RIGHT", -320, 260 }, holder:GetWidth(), holder:GetHeight())
 
-	self.Arena = {}
 	for i = 1, MAX_ARENA_FRAMES do
-		local frame = oUF:Spawn("arena" .. i, "KKUI_Arena" .. i)
-		frame:SetSize(cfg.Width, height)
-		if i == 1 then
-			frame:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -reach)
-		else
-			frame:SetPoint("TOPRIGHT", self.Arena[i - 1], "BOTTOMRIGHT", 0, -step)
-		end
-		self.Arena[i] = frame
+		self.Arena[i] = oUF:Spawn("arena" .. i, "KKUI_Arena" .. i)
 	end
+	PlaceStack(self.Arena)
 end
 
 -- Group headers. The child size has to be baked into the secure init snippet
@@ -344,6 +408,26 @@ local function InitialConfig(width, height)
 		self:SetWidth(%d)
 		self:SetHeight(%d)
 	]]):format(width, height)
+end
+
+-- A new size and new gaps for a spawned header and the buttons it has. The
+-- header lays out again on every attribute while it is on screen, so it is told
+-- to ignore all but the last, the way the game's own header code does it.
+function Module.ResizeHeader(header, width, height, xOffset, yOffset, columnSpacing)
+	local ignore = header:GetAttribute("_ignore")
+	header:SetAttribute("_ignore", "attributeChanges")
+	header:SetAttribute("oUF-initialConfigFunction", InitialConfig(width, height) .. (header.__initExtra or ""))
+	header:SetAttribute("xOffset", xOffset)
+	header:SetAttribute("columnSpacing", columnSpacing)
+	local i = 1
+	local child = header:GetAttribute("child1")
+	while child do
+		child:SetSize(width, height)
+		i = i + 1
+		child = header:GetAttribute("child" .. i)
+	end
+	header:SetAttribute("_ignore", ignore)
+	header:SetAttribute("yOffset", yOffset)
 end
 
 -- A header makes its buttons only when it first needs them, and a button made in
@@ -371,8 +455,46 @@ function Module.PrecreateButtons(header, count)
 	end
 end
 
+-- A party frame's width and height, the gap to the next one and the height of
+-- its health bar. reach is what hangs above a frame of the standard look.
+local function PartySizes(useRaid, reach)
+	if useRaid then
+		local raid = Module.Config("Raid")
+		local power, gap = Module.RaidPowerLayout(raid)
+		return raid.Width, raid.Height + gap + power, raid.Spacing or Module.GAP, raid.Height
+	end
+	local cfg = Module.Config("Party")
+	return cfg.Width, Module.TotalHeight(cfg), (cfg.Spacing or Module.GAP) + reach, cfg.Height
+end
+
+-- The same for the target bars beside the party, and how far they stand off it.
+local function PartyTargetSizes(useRaid, partyWidth, partyHeight, barHeight, partySpacing)
+	local cfg = Module.Config("Party")
+	local height = min(barHeight, partyHeight)
+	-- Past the party's debuff row when it has one (three icons as tall as the
+	-- health bar, a gap before and between them), so the two never overlap.
+	local offset = Module.GAP
+	if cfg.Debuffs and not useRaid then
+		offset = offset + Module.GAP + 3 * cfg.Height + 2 * Module.GAP
+	end
+	-- The gap below one bar brings the next to the next party row.
+	return max(60, floor(partyWidth * 0.6)), height, partyHeight + partySpacing - height, offset
+end
+
+-- The room the mover keeps for the portraits left of the party, see SpawnParty.
+local function PartyPortraitRoom(header)
+	return header.__hasPortrait and (Module.GAP + Module.TotalHeight(Module.Config("Party"))) or 0
+end
+
+local function PlacePartyHeader(header, room)
+	if room > 0 then
+		header:ClearAllPoints()
+		header:SetPoint("TOPLEFT", header.KKUI_Mover, "TOPLEFT", room, 0)
+	end
+end
+
 function Module:SpawnParty()
-	local cfg = C.Unitframe.Party
+	local cfg = Module.Config("Party")
 	if not cfg or not cfg.Enable then
 		return
 	end
@@ -383,16 +505,6 @@ function Module:SpawnParty()
 	local useRaid = cfg.RaidStyle
 	oUF:SetActiveStyle(useRaid and "KkthnxUI_Raid" or "KkthnxUI_Party")
 
-	local width, height
-	if useRaid then
-		local rc = C.Unitframe.Raid
-		local rpower, rgap = Module.RaidPowerLayout(rc)
-		width = rc.Width
-		height = rc.Height + rgap + rpower
-	else
-		width = cfg.Width
-		height = Module.TotalHeight(cfg)
-	end
 	-- SpawnHeader is (name, template, ...attributes). The full column recipe
 	-- (maxColumns / unitsPerColumn / groupBy / sortMethod) is what a secure group
 	-- header needs to actually lay out and show its children.
@@ -406,12 +518,8 @@ function Module:SpawnParty()
 	-- so the bar above one frame never reaches the frame above it.
 	-- The spacing setting is the visible gap between frames. The standard party adds
 	-- what hangs above each frame, its name and level strips and the castbar.
-	local partySpacing
-	if useRaid then
-		partySpacing = C.Unitframe.Raid.Spacing or Module.GAP
-	else
-		partySpacing = (cfg.Spacing or Module.GAP) + Module.TopReach(cfg, 20)
-	end
+	local reach = Module.TopReach(cfg, 20)
+	local width, height, partySpacing, barHeight = PartySizes(useRaid, reach)
 	-- Every party member is subgroup 1, so GROUP keeps plain index order. Role
 	-- sorting reads UnitGroupRolesAssigned through the header, and the header
 	-- re-sorts itself on GROUP_ROSTER_UPDATE when roles change. NONE is listed
@@ -436,6 +544,7 @@ function Module:SpawnParty()
 		"oUF-initialConfigFunction", InitialConfig(width, height))
 
 	header:SetSize(width, height * 5 + partySpacing * 4)
+	header.__raidLook, header.__reach = useRaid, reach
 
 	-- The portrait hangs off the left of each frame, so the visible block reaches
 	-- further left than the header does. Make the mover cover that extra width and
@@ -445,12 +554,10 @@ function Module:SpawnParty()
 	-- The shared Show Portrait gates every portrait, so with it off the party draws
 	-- none and the mover must not keep room for one.
 	local hasPortrait = C.Unitframe.Portrait and cfg.Portrait and not Module.PortraitOverlay(Module.UnitPortraitStyle(cfg))
-	local portraitExtent = (not useRaid) and hasPortrait and (Module.GAP + Module.TotalHeight(cfg)) or 0
+	header.__hasPortrait = not useRaid and hasPortrait
+	local portraitExtent = PartyPortraitRoom(header)
 	K.CreateMover(header, "PartyFrames", L["Party"], { "TOPLEFT", UIParent, "TOPLEFT", 4, -300 }, width + portraitExtent, header:GetHeight())
-	if portraitExtent > 0 then
-		header:ClearAllPoints()
-		header:SetPoint("TOPLEFT", header.KKUI_Mover, "TOPLEFT", portraitExtent, 0)
-	end
+	PlacePartyHeader(header, portraitExtent)
 
 	-- Show in a party but stand down inside a raid, where the raid header takes
 	-- over. Optionally stay up while solo for positioning. The rules ask for the
@@ -473,7 +580,6 @@ function Module:SpawnParty()
 	end
 	if cfg.ShowTargets then
 		-- Only the health bar, the top of each party row, gets a target beside it.
-		local barHeight = useRaid and C.Unitframe.Raid.Height or cfg.Height
 		self:SpawnPartyTargets(cfg, width, height, barHeight, partySpacing, partyGroupBy, partyGroupingOrder, visibility, header.KKUI_Mover or header, useRaid)
 	end
 end
@@ -486,13 +592,13 @@ end
 function Module:SpawnPartyTargets(cfg, partyWidth, partyHeight, barHeight, partySpacing, groupBy, groupingOrder, visibility, partyBlock, useRaid)
 	oUF:SetActiveStyle("KkthnxUI_PartyTarget")
 
-	local width = max(60, floor(partyWidth * 0.6))
-	local height = min(barHeight, partyHeight)
-	-- The gap below one bar that brings the next to the next party row.
-	local gap = partyHeight + partySpacing - height
+	local width, height, gap, offset = PartyTargetSizes(useRaid, partyWidth, partyHeight, barHeight, partySpacing)
 	-- unitsuffix makes each child show its member's target (party1 -> party1target,
 	-- player -> playertarget, the same unit as target), the way the game's secure
 	-- buttons resolve units.
+	local suffix = [[
+		self:SetAttribute("unitsuffix", "target")
+	]]
 	local header = oUF:SpawnHeader("KKUI_PartyTargets", nil,
 		"showPlayer", cfg.ShowPlayer ~= false,
 		"showSolo", cfg.ShowSolo,
@@ -508,17 +614,10 @@ function Module:SpawnPartyTargets(cfg, partyWidth, partyHeight, barHeight, party
 		"unitsPerColumn", 5,
 		"columnSpacing", gap,
 		"columnAnchorPoint", "LEFT",
-		"oUF-initialConfigFunction", InitialConfig(width, height) .. [[
-		self:SetAttribute("unitsuffix", "target")
-	]])
+		"oUF-initialConfigFunction", InitialConfig(width, height) .. suffix)
+	header.__initExtra = suffix
 
 	header:SetSize(width, height * 5 + gap * 4)
-	-- Past the party's debuff row when it has one (three icons as tall as the
-	-- health bar, a gap before and between them), so the two never overlap.
-	local offset = Module.GAP
-	if cfg.Debuffs and not useRaid then
-		offset = offset + Module.GAP + 3 * cfg.Height + 2 * Module.GAP
-	end
 	K.CreateMover(header, "PartyTargetFrames", L["Party Targets"], { "TOPLEFT", partyBlock, "TOPRIGHT", offset, 0 }, width, header:GetHeight())
 	header.__visibility = visibility
 	RegisterStateDriver(header, "visibility", visibility)
@@ -561,6 +660,40 @@ function Module:SpawnPartyPets(cfg, partyWidth, visibility, partyBlock)
 	header.__testStart = -4
 	self.PartyPets = header
 	Module.PrecreateButtons(header, 5)
+end
+
+-- Bring the party, its pets and its targets to the sizes the settings hold now.
+function Module:ResizeParty()
+	local header = self.Party
+	if not header then
+		return
+	end
+	local width, height, spacing, barHeight = PartySizes(header.__raidLook, header.__reach)
+	local room = PartyPortraitRoom(header)
+	local total = height * 5 + spacing * 4
+	header.KKUI_Mover:SetSize(width + room, total)
+	PlacePartyHeader(header, room)
+	header:SetSize(width, total)
+	Module.ResizeHeader(header, width, height, 0, -spacing, spacing)
+
+	local pets = self.PartyPets
+	if pets then
+		local petWidth = max(60, floor(width * 0.6))
+		pets.KKUI_Mover:SetWidth(petWidth)
+		pets:SetSize(petWidth, PET_HEIGHT * 5 + Module.GAP * 4)
+		Module.ResizeHeader(pets, petWidth, PET_HEIGHT, 0, -Module.GAP, Module.GAP)
+	end
+
+	local targets = self.PartyTargets
+	if targets then
+		local barWidth, bar, gap, offset = PartyTargetSizes(header.__raidLook, width, height, barHeight, spacing)
+		local mover = targets.KKUI_Mover
+		total = bar * 5 + gap * 4
+		mover:SetSize(barWidth, total)
+		targets:SetSize(barWidth, total)
+		Module.ResizeHeader(targets, barWidth, bar, 0, -gap, gap)
+		K.SetMoverDefault(mover, { "TOPLEFT", header.KKUI_Mover, "TOPRIGHT", offset, 0 })
+	end
 end
 
 -- Growth. Which corner the grid builds from and which way a group runs. The Down
@@ -667,8 +800,78 @@ local function RaidLayout(cfg)
 	}
 end
 
+-- Size a raid layout's box and put its groups and their numbers in place, for
+-- the first time or on a change. Returns the size of the box, which the mover
+-- takes over.
+local function PlaceRaidLayout(frame, layout, headers, width, height)
+	local orient, spacing, cols = layout.orient, layout.spacing, layout.cols
+	if layout.raidWide then
+		local perLine = ceil(40 / cols)
+		local totalWidth, totalHeight
+		if orient.rows then
+			totalWidth, totalHeight = perLine * width + (perLine - 1) * spacing, cols * height + (cols - 1) * spacing
+		else
+			totalWidth, totalHeight = cols * width + (cols - 1) * spacing, perLine * height + (perLine - 1) * spacing
+		end
+		frame:SetSize(totalWidth, totalHeight)
+		return totalWidth, totalHeight
+	end
+
+	local labelRoom = layout.labels and LABEL_ROOM or 0
+	local blockWidth, blockHeight, totalWidth, totalHeight = Module.RaidGroupGrid(cols, width, height, spacing, labelRoom, orient.rows)
+	local corner = Module.RaidAnchorCorner(orient)
+	local xSign = orient.ltr and 1 or -1
+	local ySign = orient.down and -1 or 1
+	frame:SetSize(totalWidth, totalHeight)
+	for g, header in ipairs(headers) do
+		local x, y = Module.RaidGroupSlot(g, cols, blockWidth, blockHeight, spacing, labelRoom, orient.rows)
+		header:SetSize(blockWidth, blockHeight)
+		header:ClearAllPoints()
+		header:SetPoint(corner, frame, corner, xSign * x, ySign * y)
+
+		local label = frame.__labels and frame.__labels[g]
+		if label then
+			label:ClearAllPoints()
+			if orient.rows then
+				-- Level with the row, in the room before its first frame.
+				label:SetPoint(orient.ltr and "RIGHT" or "LEFT", frame, corner, xSign * (x - 3), ySign * (y + blockHeight * 0.5))
+			else
+				-- Centred over (or under) the column, in the room before its first frame.
+				label:SetPoint(orient.down and "BOTTOM" or "TOP", frame, corner, xSign * (x + blockWidth * 0.5), ySign * (y - 3))
+			end
+		end
+	end
+	return totalWidth, totalHeight
+end
+
+-- Bring the raid frames, the big set included, to the sizes the settings hold now.
+function Module:ResizeRaid()
+	local frame = self.raidFrame
+	if not frame then
+		return
+	end
+	local cfg = Module.Config("Raid")
+	local power, gap = Module.RaidPowerLayout(cfg)
+	local layout = RaidLayout(cfg)
+
+	local function Resize(box, headers, healthHeight)
+		local height = healthHeight + gap + power
+		local totalWidth, totalHeight = PlaceRaidLayout(box, layout, headers, cfg.Width, height)
+		for _, header in ipairs(headers) do
+			Module.ResizeHeader(header, cfg.Width, height, layout.xOffset, layout.yOffset, layout.spacing)
+		end
+		return totalWidth, totalHeight
+	end
+
+	frame.KKUI_Mover:SetSize(Resize(frame, self.RaidHeaders, cfg.Height))
+	if self.BigRaidHeaders then
+		-- Never taller than the normal set, whose box the mover is sized for.
+		Resize(self.bigRaidFrame, self.BigRaidHeaders, min(cfg.BigRaidHeight, cfg.Height))
+	end
+end
+
 function Module:SpawnRaid()
-	local cfg = C.Unitframe.Raid
+	local cfg = Module.Config("Raid")
 	if not cfg or not cfg.Enable then
 		return
 	end
@@ -693,7 +896,7 @@ function Module:SpawnRaid()
 	-- grows from, or an upward or right-to-left raid drifts as people join.
 	local corner = Module.RaidAnchorCorner(layout.orient)
 	K.CreateMover(frame, "RaidFrames", L["Raid"], { "TOPLEFT", UIParent, "TOPLEFT", 4, -180 }, frame:GetWidth(), frame:GetHeight(), corner)
-	self.RaidHeaders = headers
+	self.RaidHeaders, self.raidFrame = headers, frame
 	self:FinishRaidLayout(frame, layout, headers, split and SMALL_RAID_VISIBILITY or RAID_VISIBILITY, split and "small" or nil)
 
 	if split then
@@ -701,7 +904,7 @@ function Module:SpawnRaid()
 		-- One mover places both, from the corner they grow out of.
 		bigFrame:ClearAllPoints()
 		bigFrame:SetPoint(corner, frame.KKUI_Mover, corner, 0, 0)
-		self.BigRaidHeaders = bigHeaders
+		self.BigRaidHeaders, self.bigRaidFrame = bigHeaders, bigFrame
 		self:FinishRaidLayout(bigFrame, layout, bigHeaders, BIG_RAID_VISIBILITY, "big")
 	end
 end
@@ -738,11 +941,7 @@ function Module:BuildRaidLayout(layout, height, suffix)
 		"columnAnchorPoint", orient.column,
 		"oUF-initialConfigFunction", InitialConfig(width, height))
 
-	if orient.rows then
-		header:SetSize(perLine * width + (perLine - 1) * spacing, lines * height + (lines - 1) * spacing)
-	else
-		header:SetSize(lines * width + (lines - 1) * spacing, perLine * height + (perLine - 1) * spacing)
-	end
+	PlaceRaidLayout(header, layout, nil, width, height)
 	-- Config mode shows the full configured grid as phantom frames.
 	header.__testStart = -(min(40, lines * perLine) + 1)
 	header.__precreate = min(40, lines * perLine)
@@ -755,17 +954,11 @@ end
 -- them were wrong. A header per group keeps every group in its own block, in a
 -- fixed spot, with open slots left open.
 function Module:BuildRaidGroups(layout, width, height, suffix)
-	local orient, spacing, cols = layout.orient, layout.spacing, layout.cols
-	local labelRoom = layout.labels and LABEL_ROOM or 0
-	local blockWidth, blockHeight, holderWidth, holderHeight = Module.RaidGroupGrid(cols, width, height, spacing, labelRoom, orient.rows)
-	local corner = Module.RaidAnchorCorner(orient)
-	local xSign = orient.ltr and 1 or -1
-	local ySign = orient.down and -1 or 1
+	local orient, spacing = layout.orient, layout.spacing
 
 	-- A plain frame the mover places. The headers hang inside it in a fixed grid,
 	-- the group numbers' room included, so dragging it places the whole block.
 	local holder = CreateFrame("Frame", "KKUI_Raid" .. suffix .. "Holder", UIParent)
-	holder:SetSize(holderWidth, holderHeight)
 
 	local headers = {}
 	for g = 1, 8 do
@@ -785,20 +978,16 @@ function Module:BuildRaidGroups(layout, width, height, suffix)
 			"columnSpacing", spacing,
 			"columnAnchorPoint", orient.column,
 			"oUF-initialConfigFunction", InitialConfig(width, height))
-		header:SetSize(blockWidth, blockHeight)
-
-		local x, y = Module.RaidGroupSlot(g, cols, blockWidth, blockHeight, spacing, labelRoom, orient.rows)
-		header:ClearAllPoints()
-		header:SetPoint(corner, holder, corner, xSign * x, ySign * y)
 		-- Config mode shows the group's full five as phantom frames.
 		header.__testStart = -4
 		header.__precreate = 5
 		headers[g] = header
 	end
 
-	holder.__blockWidth = blockWidth
-	holder.__blockHeight = blockHeight
-	holder.__labelRoom = labelRoom
+	if layout.labels then
+		self:BuildRaidGroupLabels(holder)
+	end
+	PlaceRaidLayout(holder, layout, headers, width, height)
 	return holder, headers
 end
 
@@ -811,38 +1000,11 @@ function Module:FinishRaidLayout(frame, layout, headers, visibility, size)
 		RegisterStateDriver(header, "visibility", visibility)
 		Module.PrecreateButtons(header, header.__precreate)
 	end
-	if layout.labels and not layout.raidWide then
-		self:BuildRaidGroupLabels(frame, layout, size)
+	local labels = frame.__labels
+	if not labels then
+		return
 	end
-end
-
--- The group number beside the start of each group, on the side its frames grow
--- from. Shown only for groups that have members, refreshed on roster changes.
-function Module:BuildRaidGroupLabels(holder, layout, size)
-	local orient, cols, spacing = layout.orient, layout.cols, layout.spacing
-	local blockWidth, blockHeight, labelRoom = holder.__blockWidth, holder.__blockHeight, holder.__labelRoom
-	local corner = Module.RaidAnchorCorner(orient)
-	local xSign = orient.ltr and 1 or -1
-	local ySign = orient.down and -1 or 1
-
-	local labels = { size = size }
-	for g = 1, 8 do
-		local fs = holder:CreateFontString(nil, "OVERLAY")
-		K.SetFont(fs, 12, K.FontOutlineStyle())
-		fs:SetTextColor(K.Colors.info[1], K.Colors.info[2], K.Colors.info[3])
-		fs:SetText(g)
-		local x, y = Module.RaidGroupSlot(g, cols, blockWidth, blockHeight, spacing, labelRoom, orient.rows)
-		if orient.rows then
-			-- Level with the row, in the room before its first frame.
-			fs:SetPoint(orient.ltr and "RIGHT" or "LEFT", holder, corner, xSign * (x - 3), ySign * (y + blockHeight * 0.5))
-		else
-			-- Centred over (or under) the column, in the room before its first frame.
-			fs:SetPoint(orient.down and "BOTTOM" or "TOP", holder, corner, xSign * (x + blockWidth * 0.5), ySign * (y - 3))
-		end
-		fs:Hide()
-		labels[g] = fs
-	end
-
+	labels.size = size
 	if not self.raidGroupLabels then
 		self.raidGroupLabels = {}
 		self:RegisterEvent("GROUP_ROSTER_UPDATE", "UpdateRaidGroupLabels")
@@ -850,6 +1012,22 @@ function Module:BuildRaidGroupLabels(holder, layout, size)
 	end
 	self.raidGroupLabels[#self.raidGroupLabels + 1] = labels
 	self:UpdateRaidGroupLabels()
+end
+
+-- The group number beside the start of each group, on the side its frames grow
+-- from. Shown only for groups that have members, refreshed on roster changes.
+-- PlaceRaidLayout puts them in place.
+function Module:BuildRaidGroupLabels(holder)
+	local labels = {}
+	for g = 1, 8 do
+		local fs = holder:CreateFontString(nil, "OVERLAY")
+		K.SetFont(fs, 12, K.FontOutlineStyle())
+		fs:SetTextColor(K.Colors.info[1], K.Colors.info[2], K.Colors.info[3])
+		fs:SetText(g)
+		fs:Hide()
+		labels[g] = fs
+	end
+	holder.__labels = labels
 end
 
 local occupied = {}
@@ -948,6 +1126,8 @@ function Module:OnEnable()
 	if K.ApplyUnitColors then
 		K.ApplyUnitColors()
 	end
+
+	self:RememberBuilt()
 
 	for name, style in pairs(Module.Styles) do
 		oUF:RegisterStyle("KkthnxUI_" .. name, function(frame, ...)

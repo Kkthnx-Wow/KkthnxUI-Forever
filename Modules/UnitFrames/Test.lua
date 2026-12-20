@@ -19,6 +19,8 @@ local ipairs = ipairs
 local math_floor = math.floor
 local math_min = math.min
 local math_random = math.random
+local UnitPower = UnitPower
+local type = type
 local CreateColor = CreateColor
 local CreateFrame = CreateFrame
 local hooksecurefunc = hooksecurefunc
@@ -78,6 +80,7 @@ local function NewFakeAura(host, size, harmful, i, shadow)
 		K.CreateBorder(button)
 		local border = button.KKUI_Border
 		if harmful and border then
+			K.PrepareEngineTint(border)
 			for _, part in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
 				if border[part] then
 					border[part]:SetVertexColor(c[1], c[2], c[3], 1)
@@ -97,6 +100,7 @@ local function NewFakeAura(host, size, harmful, i, shadow)
 	local time = K.AuraIconText(button, size)
 	time:SetPoint("CENTER", 0, 0)
 	time:SetText(i % 2 == 0 and (i * 7) or "")
+	button.size, button.Count, button.Time = size, count, time
 	return button
 end
 
@@ -118,38 +122,50 @@ local function PreviewContainer(container)
 		return
 	end
 
+	-- The ones already made are used again, so a size or count can be dragged with
+	-- the preview up.
 	local fakes = container.__kkuiFakes
 	if not fakes then
 		fakes = {}
 		container.__kkuiFakes = fakes
-		local first = opts.slots and opts.slots[1]
-		local harmful = first and type(first.filter) == "string" and first.filter:find("HARMFUL", 1, true) ~= nil
-		local stepX = (size + spacing) * (opts.growthH == "Left" and -1 or 1)
-		local stepY = (size + spacing) * (opts.growthV == "Up" and 1 or -1)
-		local anchor = opts.anchorPoint or "TOPLEFT"
-		-- A centred row is anchored by its middle. Like the live container, a short
-		-- wrapped line starts at the left edge of the full line above it.
-		local lineLength = math_min(count, perRow)
-		for i = 1, count do
-			local fake = NewFakeAura(container, size, harmful, i, opts.shadow)
-			local column, line = (i - 1) % perRow, math_floor((i - 1) / perRow)
-			if opts.centred then
-				fake:SetPoint("BOTTOM", container, "BOTTOM", (column - (lineLength - 1) / 2) * (size + spacing), line * stepY)
-			else
-				fake:SetPoint(anchor, container, anchor, column * stepX, line * stepY)
-			end
-			fakes[i] = fake
-		end
 	end
-	-- Above the real icons, which are hidden so the two never double up.
-	container:SetAlpha(0)
+	local first = opts.slots and opts.slots[1]
+	local harmful = first and type(first.filter) == "string" and first.filter:find("HARMFUL", 1, true) ~= nil
+	local stepX = (size + spacing) * (opts.growthH == "Left" and -1 or 1)
+	local stepY = (size + spacing) * (opts.growthV == "Up" and 1 or -1)
+	local anchor = opts.anchorPoint or "TOPLEFT"
+	-- A centred row is anchored by its middle. Like the live container, a short
+	-- wrapped line starts at the left edge of the full line above it.
+	local lineLength = math_min(count, perRow)
 	local parent = container:GetParent()
 	local level = (parent and parent:GetFrameLevel() or 1) + 12
-	for _, fake in ipairs(fakes) do
+	for i = 1, count do
+		local fake = fakes[i]
+		if not fake then
+			fake = NewFakeAura(container, size, harmful, i, opts.shadow)
+			fakes[i] = fake
+		elseif fake.size ~= size then
+			fake.size = size
+			fake:SetSize(size, size)
+			K.ResizeAuraIconText(fake.Count, size)
+			K.ResizeAuraIconText(fake.Time, size)
+		end
+		local column, line = (i - 1) % perRow, math_floor((i - 1) / perRow)
+		fake:ClearAllPoints()
+		if opts.centred then
+			fake:SetPoint("BOTTOM", container, "BOTTOM", (column - (lineLength - 1) / 2) * (size + spacing), line * stepY)
+		else
+			fake:SetPoint(anchor, container, anchor, column * stepX, line * stepY)
+		end
 		fake:SetFrameLevel(level)
 		fake:SetIgnoreParentAlpha(true)
 		fake:Show()
 	end
+	for i = count + 1, #fakes do
+		fakes[i]:Hide()
+	end
+	-- The real icons sit below and are hidden, so the two never double up.
+	container:SetAlpha(0)
 	container.__kkuiFakesShown = true
 end
 
@@ -237,6 +253,17 @@ local function SampleHealthText(mode, pct)
 	return pct >= 100 and AbbreviateNumbers(cur) or (AbbreviateNumbers(cur) .. " - " .. pct .. "%")
 end
 
+-- The health value for a frame's sample health, kept on the frame so a new text
+-- format can be shown without rolling a new member.
+local function PreviewHealthText(frame)
+	local health, sample = frame.Health, frame.__kkuiSample
+	local text = health and health.__kkuiText
+	if text and sample then
+		text:SetAlpha(1)
+		text:SetText(type(sample) == "string" and sample or SampleHealthText(health.__kkuiMode, sample))
+	end
+end
+
 -- A sample health bar in the colour the chosen Health Color mode would give a
 -- unit of this colour at this health. Default leaves the live colour alone.
 local function PaintSampleHealth(health, color, pct)
@@ -279,6 +306,37 @@ local function Pick(list)
 	return list[math_random(#list)]
 end
 
+-- The made up name at the length set now, coloured by class only when the bar is
+-- not already carrying it.
+local function PreviewName(frame)
+	local name, color = frame.__kkuiSampleName, frame.__kkuiSampleColor
+	if not (name and frame.Name) then
+		return
+	end
+	local text
+	if frame.style == "KkthnxUI_Boss" then
+		text = K.FormatName(name)
+		-- With the portrait over the bar the level leads the name, as on a real boss.
+		if frame.__kkuiLevelInName then
+			text = "|cffff2020??|r " .. text
+		end
+	else
+		text = frame.style == "KkthnxUI_Raid" and K.FormatRaidName(name) or K.FormatPartyName(name)
+	end
+	if color and C.Unitframe.NameColor and C.Unitframe.HealthColor ~= "Class" then
+		text = color:GenerateHexColorMarkup() .. text .. "|r"
+	end
+	frame.Name:SetText(text)
+end
+
+-- A name option redraws every name from its unit, which is the player on all of
+-- the preview's frames. This puts the made up ones back.
+function Module.RefreshPreviewNames()
+	for _, frame in ipairs(Module.all) do
+		PreviewName(frame)
+	end
+end
+
 local function PreviewMember(frame)
 	local health = frame.Health
 	if not health or (frame.style ~= "KkthnxUI_Party" and frame.style ~= "KkthnxUI_Raid") then
@@ -300,19 +358,11 @@ local function PreviewMember(frame)
 	health:SetMinMaxValues(0, 100)
 	health:SetValue(pct)
 	PaintSampleHealth(health, color, pct)
-	if health.__kkuiText then
-		health.__kkuiText:SetAlpha(1)
-		health.__kkuiText:SetText(dead and DEAD or offline and PLAYER_OFFLINE or SampleHealthText(health.__kkuiMode, pct))
-	end
+	frame.__kkuiSample = dead and DEAD or offline and PLAYER_OFFLINE or pct
+	PreviewHealthText(frame)
 
-	-- Name, coloured by class only when the bar is not already carrying it.
-	if frame.Name then
-		local text = frame.style == "KkthnxUI_Raid" and K.FormatRaidName(name) or K.FormatPartyName(name)
-		if color and C.Unitframe.NameColor and C.Unitframe.HealthColor ~= "Class" then
-			text = color:GenerateHexColorMarkup() .. text .. "|r"
-		end
-		frame.Name:SetText(text)
-	end
+	frame.__kkuiSampleName, frame.__kkuiSampleColor = name, color
+	PreviewName(frame)
 
 	-- A power bar in the colour and fill that class would show.
 	local power = frame.Power
@@ -430,18 +480,10 @@ local function PreviewBoss(frame)
 		frame.__unitColor = hostile
 		Module.RefreshHealthBorder(frame)
 	end
-	if health.__kkuiText then
-		health.__kkuiText:SetAlpha(1)
-		health.__kkuiText:SetText(SampleHealthText(health.__kkuiMode, pct))
-	end
-	if frame.Name then
-		local name = K.FormatName(Pick(FAKE_BOSSES))
-		-- With the portrait over the bar the level leads the name, as on a real boss.
-		if frame.__kkuiLevelInName then
-			name = "|cffff2020??|r " .. name
-		end
-		frame.Name:SetText(name)
-	end
+	frame.__kkuiSample = pct
+	PreviewHealthText(frame)
+	frame.__kkuiSampleName = Pick(FAKE_BOSSES)
+	PreviewName(frame)
 	if frame.LevelText then
 		frame.LevelText:SetText("|cffff2020??|r")
 	end
@@ -485,6 +527,29 @@ local function ClearPreview(frame)
 	end
 	ClearCast(frame.Castbar)
 	PreviewWatch(frame, false)
+	frame.__kkuiSample, frame.__kkuiSampleName, frame.__kkuiSampleColor = nil, nil, nil
+end
+
+-- A setting changed while the preview is up. The stand-ins follow it, and the
+-- made up members stay who they are.
+function Module.RefreshPreview(frame)
+	for _, key in ipairs({ "KKUI_Debuffs", "KKUI_Buffs" }) do
+		local container = frame[key]
+		if container and container.__kkuiFakesShown then
+			PreviewContainer(container)
+		end
+	end
+	local cast = frame.Castbar
+	if cast and cast.__kkuiFake then
+		PreviewCast(cast, cast.Text and cast.Text:GetText())
+	end
+	PreviewHealthText(frame)
+	-- The power text reads the player on every sample. Only the text is redrawn, the
+	-- bar under it keeps its made up fill.
+	local power = frame.Power
+	if power and power.__kkuiText and power.PostUpdate and frame.unit then
+		power:PostUpdate(frame.unit, UnitPower(frame.unit))
+	end
 end
 
 -- The nameplate preview draws its stand-ins the same way.

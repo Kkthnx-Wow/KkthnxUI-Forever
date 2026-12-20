@@ -18,6 +18,7 @@ local UnitName = UnitName
 local UnitCanAttack = UnitCanAttack
 local C_TooltipInfo = C_TooltipInfo
 local UnitGUID = UnitGUID
+local UnitIsPlayer = UnitIsPlayer
 local C_Texture = C_Texture
 local strlower = string.lower
 local next = next
@@ -73,6 +74,12 @@ local function ReadQuestTooltip(unit)
 	end
 
 	if not (C_TooltipInfo and C_TooltipInfo.GetUnit and Enum and Enum.TooltipDataLineType) then
+		return nil
+	end
+
+	-- Objectives are on creatures. Building a tooltip is the slow part, and a city
+	-- full of players would pay for one each, again after every quest update.
+	if UnitIsPlayer(unit) then
 		return nil
 	end
 

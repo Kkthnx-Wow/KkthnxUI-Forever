@@ -11,7 +11,7 @@
 		power bar is a hairline along the bottom, so there is no room for numbers.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K = KkthnxUI[1]
 
 local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
@@ -88,8 +88,43 @@ local function HealerRoleRefresh(self)
 	end
 end
 
+-- A new power bar height and gap on a built raid frame. The health bar keeps to
+-- whatever its power mode showed last.
+function Module.SizeRaidBars(self, cfg)
+	local powerHeight, gap = Module.RaidPowerLayout(cfg)
+	self.__raidGap = gap
+	local power = self.Power
+	if power then
+		power:SetHeight(powerHeight)
+	end
+	RaidHealthFill(self, power and power.__shown ~= false)
+end
+
+-- With a health value on the bar the name moves up a little to share it.
+local function RaidNameOffset(cfg)
+	return cfg.HealthText and cfg.HealthText ~= "None" and 5 or 0
+end
+
+function Module.PlaceRaidName(self, cfg)
+	local y = RaidNameOffset(cfg)
+	self.Name:SetPoint("LEFT", self.Health, "LEFT", 3, y)
+	self.Name:SetPoint("RIGHT", self.Health, "RIGHT", -3, y)
+end
+
+-- The debuff icons fit the health bar alone, the power bar and its gap sit below
+-- it. Read from the frame, which the header has sized by now, because the big
+-- raid set is shorter than the Height setting says. The second value is the width
+-- the row has, 2 in from each edge.
+function Module.RaidDebuffSize(self, cfg)
+	local powerHeight, gap = Module.RaidPowerLayout(cfg)
+	local frameHeight = self:GetHeight() or 0
+	local healthHeight = frameHeight > 0 and (frameHeight - gap - powerHeight) or cfg.Height
+	return math_max(8, math_min(cfg.DebuffSize or 16, healthHeight - 4)), cfg.Width - 4
+end
+
 Module.Styles.Party = function(self)
-	local cfg = C.Unitframe.Party
+	local cfg = Module.Config("Party")
+	self.__kkuiKey = "Party"
 
 	Module.EnableInteraction(self, "party")
 
@@ -130,7 +165,8 @@ Module.Styles.Party = function(self)
 end
 
 Module.Styles.Raid = function(self)
-	local cfg = C.Unitframe.Raid
+	local cfg = Module.Config("Raid")
+	self.__kkuiKey = "Raid"
 
 	Module.EnableInteraction(self, "raid")
 
@@ -162,23 +198,8 @@ Module.Styles.Raid = function(self)
 	-- The name moves to the left edge, so the first debuffs land past its end
 	-- and do not cover it. Reserving room for them cut every name short even
 	-- with no debuff up, since the client draws this font larger than asked.
-	local debuffSize, namePad
-	if cfg.Debuffs then
-		-- The health bar alone, the power bar and its gap sit below it. Read from
-		-- the frame, which the header has sized by now, because the big raid set
-		-- is shorter than the Height setting says.
-		local frameHeight = self:GetHeight() or 0
-		local healthHeight = frameHeight > 0 and (frameHeight - gap - powerHeight) or cfg.Height
-		debuffSize = math_max(8, math_min(cfg.DebuffSize or 16, healthHeight - 4))
-		namePad = 3
-	end
-
-	-- With a health value on the bar the name moves up a little to share it.
-	local hasText = cfg.HealthText and cfg.HealthText ~= "None"
-	Build.NameCenter(self, 10, hasText and 5 or 0, "[kkui:namecolor][kkui:nameshort]", namePad)
-	if hasText then
-		Build.RaidHealthText(self, 9, -6)
-	end
+	Build.NameCenter(self, 10, RaidNameOffset(cfg), "[kkui:namecolor][kkui:nameshort]", cfg.Debuffs and 3 or nil)
+	Build.RaidHealthText(self, 9, -6)
 	Build.Indicators(self, 12)
 	Build.GroupIndicators(self, cfg)
 
@@ -187,8 +208,7 @@ Module.Styles.Raid = function(self)
 	end
 	Build.AuraWatch(self, 7)
 	if cfg.Debuffs then
-		-- The row sits 2 in from the right edge, keep the same at the left.
-		Build.RaidDebuffs(self, cfg.DebuffCount or 3, debuffSize, cfg.Width - 4)
+		Build.RaidDebuffs(self, cfg.DebuffCount or 3, Module.RaidDebuffSize(self, cfg))
 	end
 end
 

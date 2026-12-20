@@ -22,6 +22,7 @@ local UnitClass = UnitClass
 local UnitIsPlayer = UnitIsPlayer
 local UnitInPartyIsAI = UnitInPartyIsAI
 local UnitReaction = UnitReaction
+local ipairs = ipairs
 local UnitCanAttack = UnitCanAttack
 local UnitIsTapDenied = UnitIsTapDenied
 local UnitPlayerControlled = UnitPlayerControlled
@@ -37,6 +38,8 @@ local function Smoothing()
 	end
 	return Enum.StatusBarInterpolation.Immediate
 end
+
+local SMOOTH_BARS = { "Health", "Power", "AdditionalPower" }
 
 -- A bordered status bar box. Our gradient backdrop, border, and addon texture.
 -- The empty part of the bar shows the gradient, matching the rest of the UI.
@@ -417,6 +420,28 @@ local function ThreatChanged(frame, _, unit)
 	end
 end
 
+-- The bar settings that follow a change without a reload: the fill animation and
+-- the threat colour's event. oUF only recolours on health, faction and connection
+-- events, so a mob at full health that changes aggro would keep its old colour.
+function Module.ConfigureBars(self)
+	local smoothing = Smoothing()
+	for _, key in ipairs(SMOOTH_BARS) do
+		local bar = self[key]
+		if bar then
+			bar.smoothing = smoothing
+		end
+	end
+	local watch = C.Unitframe.ThreatHealthColor and true or false
+	if watch ~= (self.__threatWatched or false) then
+		self.__threatWatched = watch
+		if watch then
+			self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", ThreatChanged)
+		else
+			self:UnregisterEvent("UNIT_THREAT_LIST_UPDATE", ThreatChanged)
+		end
+	end
+end
+
 function Build.Health(self, height)
 	local health = CreateBox(self, height)
 	health:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
@@ -454,11 +479,7 @@ function Build.Health(self, height)
 
 	self.Health = health
 
-	-- oUF only recolours on health, faction and connection events, so a mob at
-	-- full health that changes aggro would keep its old threat colour.
-	if C.Unitframe.ThreatHealthColor then
-		self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", ThreatChanged)
-	end
+	Module.ConfigureBars(self)
 
 	-- Mouseover and target-select highlights framing the health border.
 	if Build.Highlight then

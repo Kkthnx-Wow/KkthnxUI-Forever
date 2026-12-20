@@ -13,7 +13,7 @@
 		bars start at the parent portrait's inner edge.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K = KkthnxUI[1]
 
 local Module = K:GetModule("UnitFrames")
 local Build = Module.Build
@@ -25,7 +25,8 @@ local BY_UNIT = {
 }
 
 Module.Styles.Small = function(self, unit)
-	local cfg = C.Unitframe[BY_UNIT[unit] or "Pet"]
+	self.__kkuiKey = BY_UNIT[unit] or "Pet"
+	local cfg = Module.Config(self.__kkuiKey)
 	-- Text at its real size, see NewText. Without it these drew as big as the
 	-- target frame's.
 	self.__kkuiExactText = true

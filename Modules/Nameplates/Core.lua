@@ -55,6 +55,34 @@ local function PlateIs(self, token)
 end
 Module.PlateIs = PlateIs
 
+-- Blizzard lays its own plate out again after some setting changes, and that moves
+-- the click area from our frame back to its own health bar and name. This puts
+-- ours back on a plate that shows one of our units. A widget or object plate has
+-- no unit attribute on our frame and keeps Blizzard's area. In combat the game
+-- allows it in the same moment as its own change, which is when this runs.
+local hitAreaHooked = setmetatable({}, { __mode = "k" })
+
+local function KeepHitArea(blizzard)
+	local nameplate = blizzard:GetNamePlateFrame()
+	local frame = nameplate and nameplate.unitFrame
+	if not frame or blizzard.widgetsOnlyMode or not frame:GetAttribute("unit") then
+		return
+	end
+	if nameplate:CanChangeHitTestPoints() then
+		nameplate:ClearAllHitTestPoints()
+		nameplate:SetAllHitTestPoints(frame)
+	end
+end
+
+local function HookHitArea(frame)
+	local nameplate = frame:GetParent()
+	local blizzard = nameplate and nameplate.UnitFrame
+	if blizzard and blizzard.UpdateHitTestArea and not hitAreaHooked[blizzard] then
+		hitAreaHooked[blizzard] = true
+		hooksecurefunc(blizzard, "UpdateHitTestArea", KeepHitArea)
+	end
+end
+
 -- The friendly player plate switch (Blizzard's box and Shift-V). Newer clients
 -- call it nameplateShowFriendlyPlayers, older ones nameplateShowFriends, and a
 -- name the client does not know reads back as nil. Resolved on first use.
@@ -284,8 +312,12 @@ function Module:OnEnable()
 	self.driver = driver
 	-- Extras.lua tracks the plates on screen for the range fade and drops a
 	-- reused plate's minion badge look.
-	driver:SetAddedCallback(function(frame)
+	driver:SetAddedCallback(function(frame, _, unit)
+		-- The side of this unit, so a later change is not measured against the last
+		-- unit this plate showed.
+		frame.__reaction = K.UnitReactionIndex(unit)
 		PlaceSoftTargetIcon(frame)
+		HookHitArea(frame)
 		if Module.OnPlateAdded then
 			Module.OnPlateAdded(frame)
 		end
@@ -311,12 +343,12 @@ function Module:OnEnable()
 
 	ApplyPlateSize()
 
-	-- Blizzard's own nameplate options pass sets its size straight back on a display
-	-- size change, a UI scale change and a relevant console variable change
-	-- (NamePlateDriverMixin:UpdateNamePlateOptions), which throws the click area
-	-- and the stacking bounds off until a reload. Put ours back after each pass.
-	if _G.NamePlateDriverFrame and _G.NamePlateDriverFrame.UpdateNamePlateOptions then
-		hooksecurefunc(_G.NamePlateDriverFrame, "UpdateNamePlateOptions", ApplyPlateSize)
+	-- Blizzard sets its own plate size straight back on a display size change, a UI
+	-- scale change and a relevant console variable change
+	-- (NamePlateDriverMixin:UpdateNamePlateSize), which throws the click area and
+	-- the stacking bounds off until a reload. Put ours back after each one.
+	if _G.NamePlateDriverFrame and _G.NamePlateDriverFrame.UpdateNamePlateSize then
+		hooksecurefunc(_G.NamePlateDriverFrame, "UpdateNamePlateSize", ApplyPlateSize)
 	end
 
 	self.enemyCombatOnly = C.Nameplate.EnemyCombatOnly
