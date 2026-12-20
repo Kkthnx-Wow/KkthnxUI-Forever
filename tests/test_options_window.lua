@@ -185,3 +185,56 @@ end
 check(pageButtons["Undo"] and pageButtons["Reset Page"], "both page buttons were checked")
 game.ns[1].ToggleConfigGUI()
 check(not GUI.window:IsShown(), "the toggle closes it")
+
+-- ---------------------------------------------------------------------------
+-- The tooltip of a control in a side panel
+-- ---------------------------------------------------------------------------
+-- A side panel is a child of the window but stands beside it. Its tooltips were
+-- placed beside the window, which put them over the panel's own controls.
+
+do
+	local env = game.env
+	local function At(frame, left, right)
+		rawset(frame, "GetLeft", function()
+			return left
+		end)
+		rawset(frame, "GetRight", function()
+			return right
+		end)
+		rawset(frame, "GetEffectiveScale", function()
+			return 1
+		end)
+	end
+	local tip = env.GameTooltip
+	rawset(tip, "GetWidth", function()
+		return 230
+	end)
+	rawset(tip, "GetEffectiveScale", function()
+		return 1
+	end)
+
+	local function Hover(parent, left)
+		local row = env.CreateFrame("Frame", nil, parent)
+		At(row, left, left + 250)
+		GUI.AttachTooltip(row, { label = "Width", tooltip = "A setting." })
+		row:GetScript("OnEnter")(row)
+		local point, relative, relativePoint, x = tip:GetPoint(tip:GetNumPoints())
+		check(relative == row, "the tooltip hangs on the row")
+		-- The side of the tooltip that faces the controls, on the screen.
+		return point, (relativePoint == "TOPRIGHT" and left + 250 or left) + x
+	end
+
+	At(GUI.window, 100, 900)
+	local panel = GUI.CreateExtraGUI("TooltipTest", "Test", function() end)
+	At(panel, 908, 1228)
+
+	At(env.UIParent, 0, 1920)
+	local point, edge = Hover(panel, 930)
+	check(point == "TOPLEFT" and edge == 1234, "with room it stands right of the side panel, got " .. tostring(point) .. " " .. tostring(edge))
+	point, edge = Hover(GUI.window, 130)
+	check(point == "TOPLEFT" and edge == 906, "a control on the page itself still has it right of the window")
+
+	At(env.UIParent, 0, 1400)
+	point, edge = Hover(panel, 930)
+	check(point == "TOPRIGHT" and edge == 902, "without room it stands left of the side panel, got " .. tostring(point) .. " " .. tostring(edge))
+end

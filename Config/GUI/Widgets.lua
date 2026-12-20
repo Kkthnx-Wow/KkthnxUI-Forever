@@ -93,12 +93,15 @@ local function PlaceMarks(control)
 	end
 end
 
-function GUI.FlagReload(control)
+-- reload is true, or a test for a setting that applies live except at some
+-- values. It returns whether the value set now has to wait.
+local function FlagOne(control)
 	if not control.reload then
 		return
 	end
 	local loaded = GUI.loadedValues[control]
-	if loaded and GUI.SameValue and GUI.SameValue(GUI.GetValue(control.path), loaded.value) then
+	local settled = loaded and GUI.SameValue and GUI.SameValue(GUI.GetValue(control.path), loaded.value)
+	if settled or (type(control.reload) == "function" and not control.reload()) then
 		if GUI.pendingReload[control] then
 			GUI.pendingReload[control] = nil
 			GUI.pendingCount = GUI.pendingCount - 1
@@ -130,6 +133,17 @@ function GUI.FlagReload(control)
 	PlaceMarks(control)
 	if GUI.MarkReload then
 		GUI.MarkReload()
+	end
+end
+
+-- Two settings can decide together whether one has to wait, so the marks of the
+-- others with a test are looked at again after each change.
+function GUI.FlagReload(control)
+	FlagOne(control)
+	for other in pairs(GUI.pendingReload) do
+		if other ~= control and type(other.reload) == "function" then
+			FlagOne(other)
+		end
 	end
 end
 
@@ -270,10 +284,11 @@ local function OffInChain(path)
 end
 GUI.OffInChain = OffInChain
 
--- The options window (or whichever window) a control sits in.
+-- The options window (or whichever window) a control sits in. A side panel is a
+-- child of the options window but stands beside it, so it counts as its own.
 local function TopWindow(frame)
 	local window = frame
-	while window:GetParent() and window:GetParent() ~= UIParent do
+	while not window.KKUI_SidePanel and window:GetParent() and window:GetParent() ~= UIParent do
 		window = window:GetParent()
 	end
 	return window
@@ -281,7 +296,8 @@ end
 
 -- Put the tooltip beside the window, level with the control, so it never
 -- covers the controls around the one being read. Right of the window, or
--- left of it when the screen has no room on the right. Called after Show,
+-- left of it when the screen has no room on the right, which for a side panel
+-- is over the page it was opened from. Called after Show,
 -- once the tooltip knows its width.
 local function PlaceTooltip(owner)
 	local window = TopWindow(owner)
@@ -332,7 +348,7 @@ function GUI.AttachTooltip(frame, control, refresh, parts)
 		if control.reload then
 			if GUI.pendingReload[control] then
 				GameTooltip:AddLine(L["Changed. Reload to apply."], K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
-			else
+			elseif control.reload == true then
 				GameTooltip:AddLine(L["Takes effect after a reload."], K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 			end
 		end
@@ -468,6 +484,18 @@ function GUI.CancelEdit(control, since)
 		step = undoSteps[#undoSteps]
 	end
 	lastControl = nil
+end
+
+-- Redraw every control that was built from its setting. Some settings can also be
+-- changed outside this window, such as Map Reveal on the map itself.
+function GUI.RefreshControls()
+	for control, refresh in pairs(GUI.refreshers) do
+		if control.path then
+			refresh(GUI.GetValue(control.path))
+		end
+	end
+	GUI.RefreshDependencies()
+	GUI.RefreshModified()
 end
 
 -- The label of the setting the next undo puts back, and how many settings that
@@ -875,13 +903,13 @@ function GUI.CreateSlider(parent, control)
 	end)
 
 	local low = holder:CreateFontString(nil, "OVERLAY")
-	K.SetFont(low, 10)
+	K.SetFont(low, 11)
 	low:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	low:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -2)
 	low:SetText(control.min)
 
 	local high = holder:CreateFontString(nil, "OVERLAY")
-	K.SetFont(high, 10)
+	K.SetFont(high, 11)
 	high:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	high:SetPoint("TOPRIGHT", slider, "BOTTOMRIGHT", 0, -2)
 	high:SetText(control.max)
@@ -1067,6 +1095,9 @@ function GUI.WheelOrScroll(frame, delta, adjust)
 end
 
 function GUI.CreateDropdown(parent, control)
+	if control.media then
+		GUI.RefillMedia(control)
+	end
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(260, 46)
 
@@ -1160,6 +1191,10 @@ function GUI.CreateDropdown(parent, control)
 				end
 				return opt.text
 			end
+		end
+		-- A name that is not installed here: show the bar drawn in its place.
+		if buttonPreview and control.media then
+			K.SetTextureAsset(buttonPreview, K.GetTexture(value))
 		end
 		return tostring(value)
 	end
@@ -1525,7 +1560,7 @@ function GUI.CreateEditBox(parent, control)
 		edit:SetCursorPosition(0)
 	end
 	edit:SetScript("OnEnterPressed", Commit)
-	edit:SetScript("OnEditFocusLost", Commit)
+	edit:HookScript("OnEditFocusLost", Commit)
 	edit:SetScript("OnEscapePressed", function()
 		ShowText(GUI.GetValue(control.path))
 		edit:ClearFocus()

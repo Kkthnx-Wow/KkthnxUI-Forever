@@ -361,6 +361,11 @@ local function BuildPage(parent, control, onChanged)
 		target = MakeButton(parent, L["Add Target"], 92)
 		target:SetPoint("LEFT", add, "RIGHT", GAP, 0)
 	end
+	-- Labels that widened the buttons take the room from the box.
+	local grown = add:GetWidth() - (entry == "npc" and 62 or 70) + (target and target:GetWidth() - 92 or 0)
+	if grown > 0 then
+		edit:SetWidth(math.max(60, edit:GetWidth() - grown))
+	end
 
 	-- What the typed entry is, or why it cannot be added.
 	local previewIcon = parent:CreateTexture(nil, "ARTWORK")

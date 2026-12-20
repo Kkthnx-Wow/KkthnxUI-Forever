@@ -31,6 +31,8 @@ function GUI.CreateExtraGUI(name, title, build)
 
 	local frame = CreateFrame("Frame", "KKUI_Extra_" .. name, GUI.window)
 	frame:SetWidth(320)
+	-- Tooltips go beside this panel, see PlaceTooltip in Widgets.lua.
+	frame.KKUI_SidePanel = true
 	-- Match the main window's height so the flyout lines up top and bottom.
 	frame:SetPoint("TOPLEFT", GUI.window, "TOPRIGHT", 8, 0)
 	frame:SetPoint("BOTTOMLEFT", GUI.window, "BOTTOMRIGHT", 8, 0)

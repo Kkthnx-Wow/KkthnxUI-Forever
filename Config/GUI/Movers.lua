@@ -26,7 +26,7 @@ function GUI.CustomPanels.Movers(parent)
 	resetAll:SetPoint("LEFT", toggle, "RIGHT", 6, 0)
 	resetAll:SetScript("OnClick", function()
 		-- Clears every saved position and the undo list, so it asks first.
-		K.Confirm(L["Put every frame back in its default place?"], K.ResetMovers)
+		K.Confirm(L["Put every frame back in its default place? This affects every character that uses this profile."], K.ResetMovers)
 	end)
 
 	local listHeader = parent:CreateFontString(nil, "OVERLAY")

@@ -18,10 +18,14 @@ local tsort = table.sort
 
 local MakeButton = K.CreateButton
 
--- Rebuild the lookup and repaint any plate on its next health tick.
+-- Rebuild the lookup and repaint the plates on screen.
 local function ApplyColors()
 	if K.BuildNameplateColors then
 		K.BuildNameplateColors()
+	end
+	local plates = K:GetModule("Nameplates", true)
+	if plates and plates.ApplySettings then
+		plates:ApplySettings()
 	end
 end
 

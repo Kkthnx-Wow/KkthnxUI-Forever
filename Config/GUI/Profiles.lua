@@ -82,7 +82,6 @@ function GUI.CustomPanels.Profiles(parent)
 		local label = row:CreateFontString(nil, "OVERLAY")
 		K.SetFont(label, 12)
 		label:SetPoint("LEFT", 8, 0)
-		label:SetWidth(120)
 		label:SetJustifyH("LEFT")
 		label:SetWordWrap(false)
 		row.Label = label
@@ -137,6 +136,8 @@ function GUI.CustomPanels.Profiles(parent)
 			AskReload(true)
 		end)
 		row.Use = use
+		-- Up to the buttons, which are wider in some languages.
+		label:SetPoint("RIGHT", use, "LEFT", -6, 0)
 
 		rows[index] = row
 		return row

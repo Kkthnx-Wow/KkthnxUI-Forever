@@ -41,9 +41,12 @@ local NAV_TEXT_RIGHT_MARKED = -20
 -- Search and Changed rows shown at most. Rows are pooled, so this only bounds
 -- how many are made.
 local MAX_RESULTS = 60
--- The footer row: the reload button's bottom offset and height. The hint and the
--- legend centre on its middle.
-local FOOTER_Y, FOOTER_H = 12, 26
+-- The panels keep EDGE to the window's sides and end FOOTER_ROOM above its bottom.
+-- The footer row stands in the middle of that room, flush with the panels' outer
+-- edges. The hint and the legend centre on the reload button's middle.
+local EDGE, FOOTER_ROOM = 12, 44
+local FOOTER_H = 26
+local FOOTER_Y = (FOOTER_ROOM - FOOTER_H) / 2
 local NEW_COLOR = K.Colors.highlight
 
 -- Category name to a game icon. These come from the client's own icon library so
@@ -825,6 +828,7 @@ local function RestoreWindow()
 	window:SetSize(width, height)
 	window:ClearAllPoints()
 	window:SetPoint("CENTER", UIParent, "CENTER", saved and saved.x or 0, saved and saved.y or 0)
+	K.SnapFrame(window)
 end
 
 -- ---------------------------------------------------------------------------
@@ -1015,7 +1019,7 @@ local function BuildWindow()
 	window:RegisterForDrag("LeftButton")
 	window:SetScript("OnDragStart", window.StartMoving)
 	window:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
+		K.StopDrag(self)
 		SaveWindow()
 	end)
 	RestoreWindow()
@@ -1031,16 +1035,16 @@ local function BuildWindow()
 	K.SkinCloseButton(close)
 	K.RegisterGamepadFrame(window, close)
 
-	local info = BuildInfoButton(window)
+	local infoButton = BuildInfoButton(window)
 	if GUI.AddHolidayDecor then
-		GUI.AddHolidayDecor(window, { banner.group, info, close })
+		GUI.AddHolidayDecor(window, { banner.group, infoButton, close })
 	end
 
 	-- Left page column, scrollable so it never runs into the footer no matter how
 	-- many pages exist.
 	local nav = CreateFrame("Frame", nil, window)
 	nav:SetPoint("TOPLEFT", 12, -46)
-	nav:SetPoint("BOTTOMLEFT", 12, 44)
+	nav:SetPoint("BOTTOMLEFT", EDGE, FOOTER_ROOM)
 	nav:SetWidth(NAV_WIDTH)
 	K.CreateBackground(nav, PANEL[1], PANEL[2], PANEL[3], 0.85)
 	K.CreateBorder(nav)
@@ -1056,7 +1060,7 @@ local function BuildWindow()
 
 	local searchHint = search:CreateFontString(nil, "OVERLAY")
 	K.SetFont(searchHint, 11)
-	searchHint:SetTextColor(K.Colors.disabled[1], K.Colors.disabled[2], K.Colors.disabled[3])
+	searchHint:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	searchHint:SetPoint("LEFT", search, "LEFT", 4, 0)
 	searchHint:SetText(L["Search settings..."])
 
@@ -1076,11 +1080,11 @@ local function BuildWindow()
 	-- Right content area.
 	local content = CreateFrame("Frame", nil, window)
 	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", 10, 0)
-	content:SetPoint("BOTTOMRIGHT", -12, 44)
+	content:SetPoint("BOTTOMRIGHT", -EDGE, FOOTER_ROOM)
 	K.CreateBackground(content, PANEL[1], PANEL[2], PANEL[3], 0.85)
 	K.CreateBorder(content)
 	if GUI.AddHolidaySnow then
-		GUI.AddHolidaySnow(window, { nav, content }, { banner.group, info, close })
+		GUI.AddHolidaySnow(window, { nav, content }, { banner.group, infoButton, close })
 	end
 
 	-- Section title so it is always clear which page is open.
@@ -1230,6 +1234,7 @@ local function BuildWindow()
 		end
 	end
 
+	window:HookScript("OnShow", GUI.RefreshControls)
 	window:HookScript("OnHide", function()
 		-- A window closed under the cursor may never send OnLeave or OnMouseUp, so
 		-- a button would reopen still lit or pressed.
@@ -1291,8 +1296,8 @@ local function BuildWindow()
 		GameTooltip:AddLine(text, K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3], true)
 		GameTooltip:Show()
 	end
-	undo:SetScript("OnEnter", ShowUndoTip)
-	undo:SetScript("OnLeave", GameTooltip_Hide)
+	undo:HookScript("OnEnter", ShowUndoTip)
+	undo:HookScript("OnLeave", GameTooltip_Hide)
 	-- A press outside an open colour picker cancels it. That already put the colour
 	-- back, so the same press does not undo the change before it too. Both land on
 	-- one frame, in either order.
@@ -1426,9 +1431,9 @@ local function BuildWindow()
 			return
 		end
 		local heading = navChild:CreateFontString(nil, "OVERLAY")
-		K.SetFont(heading, 10, "OUTLINE")
+		K.SetFont(heading, 11, "OUTLINE")
 		heading:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
-		heading:SetText(title:upper())
+		heading:SetText(K.Upper(title))
 		layout[#layout + 1] = { heading = heading }
 		for _, item in ipairs(group) do
 			layout[#layout + 1] = item
@@ -1501,13 +1506,13 @@ local function BuildWindow()
 		-- What the setting is at now, so a search answers "is it on" without
 		-- opening the page.
 		row.value = row:CreateFontString(nil, "OVERLAY")
-		K.SetFont(row.value, 10)
+		K.SetFont(row.value, 11)
 		row.value:SetPoint("TOPRIGHT", -6, -6)
 		row.value:SetJustifyH("RIGHT")
 		row.value:SetWordWrap(false)
 		row.name:SetPoint("RIGHT", row.value, "LEFT", -4, 0)
 		row.where = row:CreateFontString(nil, "OVERLAY")
-		K.SetFont(row.where, 10)
+		K.SetFont(row.where, 11)
 		row.where:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 		row.where:SetPoint("BOTTOMLEFT", 8, 5)
 		row.where:SetPoint("RIGHT", row, "RIGHT", -6, 0)
@@ -1669,8 +1674,9 @@ local function BuildWindow()
 	-- Footer. Reload button and hint.
 	local reload = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
 	reload:SetSize(140, FOOTER_H)
-	reload:SetPoint("BOTTOMRIGHT", -30, FOOTER_Y)
+	reload:SetPoint("BOTTOMRIGHT", -EDGE, FOOTER_Y)
 	reload:SetText(L["Reload UI"])
+	reload:SetWidth(max(140, math.ceil(reload:GetTextWidth() or 0) + 16))
 	K.SkinButton(reload, true)
 	reload:SetScript("OnClick", function()
 		-- Come back to this page after the reload, see ReopenAfterReload.
@@ -1700,7 +1706,7 @@ local function BuildWindow()
 	-- Centred on the reload button's middle, the same line the legend on the
 	-- right uses. Pinned by its bottom edge it rode high, because the inline
 	-- reload icon makes the line taller than the text.
-	reloadHint:SetPoint("LEFT", window, "BOTTOMLEFT", 16, FOOTER_Y + FOOTER_H / 2)
+	reloadHint:SetPoint("LEFT", window, "BOTTOMLEFT", EDGE, FOOTER_ROOM / 2)
 	reloadHint:SetText(format(L["Changes marked %s take effect after /reload."], GUI.ReloadIconMarkup()))
 	reloadHint.KKUI_RestColor = { reloadHint:GetTextColor() }
 
@@ -1710,7 +1716,7 @@ local function BuildWindow()
 	-- The key sits left of the reload button so it never crowds the hint on the left.
 	legendDot:SetPoint("RIGHT", reload, "LEFT", -150, 0)
 	local legend = window:CreateFontString(nil, "OVERLAY")
-	K.SetFont(legend, 10)
+	K.SetFont(legend, 11)
 	legend:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	legend:SetPoint("RIGHT", reload, "LEFT", -14, 0)
 	legend:SetJustifyH("RIGHT")
@@ -1767,7 +1773,11 @@ local function BuildWindow()
 	-- pointer and the text white while held.
 	local grip = CreateFrame("Button", nil, window)
 	grip:SetSize(16, 16)
-	grip:SetPoint("BOTTOMRIGHT", -3, 3)
+	-- The art has about 5 clear pixels around it, so this tucks the mark 3 off both
+	-- edges, in the margin beside the reload button. The clickable part ends where
+	-- the button starts.
+	grip:SetPoint("BOTTOMRIGHT", 2, -2)
+	grip:SetHitRectInsets(2, 0, 0, 0)
 	local gripArt = grip:CreateTexture(nil, "OVERLAY")
 	gripArt:SetAllPoints()
 	K.Icon(gripArt, "chevron-right")
@@ -1796,7 +1806,7 @@ local function BuildWindow()
 	end)
 	grip:SetScript("OnMouseUp", function(self)
 		TintGrip(self:IsMouseOver() and ACCENT or K.Colors.muted)
-		window:StopMovingOrSizing()
+		K.StopDrag(window)
 		SaveWindow()
 		Reflow()
 	end)

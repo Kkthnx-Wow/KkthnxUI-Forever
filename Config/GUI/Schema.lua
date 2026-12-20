@@ -70,6 +70,7 @@ local function NamesUsed()
 end
 
 local ApplyNameplates = Applies("Nameplates", "ApplySettings")
+local ApplyUnitFrames = Applies("UnitFrames", "ApplySettings")
 local ApplyMinimap = Applies("Minimap", "ApplySettings")
 local ApplyAuras = Applies("Auras", "ApplySettings")
 local ApplyGCDBar = Applies("GCDBar", "ApplySettings")
@@ -114,6 +115,10 @@ local function RefreshTags(method)
 		local oUF = K.oUF
 		if oUF and oUF.Tags then
 			oUF.Tags:RefreshMethods(method)
+		end
+		local module = K:GetModule("UnitFrames", true)
+		if module and module.RefreshPreviewNames then
+			module.RefreshPreviewNames()
 		end
 	end
 end
@@ -219,12 +224,18 @@ local BORDER_STYLES = {
 	{ text = L["Blank"], value = "KkthnxUI_Blank" },
 	{ text = L["Rounded"], value = "KkthnxUI_Rounded" },
 	{ text = L["Beveled"], value = "AzeriteUI" },
+	{ text = L["Filigree"], value = "KkthnxUI_Filigree" },
+	{ text = L["Steel"], value = "KkthnxUI_Steel" },
 	{ text = "ShestakUI", value = "ShestakUI" },
+	{ text = "Blizzard", value = "Blizzard" },
 }
 
--- Build dropdown option lists from a media table's keys.
-local function MediaOptions(tbl)
-	local list = {}
+-- Build dropdown option lists from a media table's keys. A control with such a
+-- list names its table in C.Media as `media`: addons that load after this one
+-- add to it, so the list is filled again when its page is built, and an import
+-- keeps a name that is not in it.
+local function MediaOptions(tbl, list)
+	list = wipe(list or {})
 	for name in pairs(tbl) do
 		list[#list + 1] = { text = name, value = name }
 	end
@@ -236,12 +247,18 @@ end
 
 -- The same list for bar textures, with each texture carried along so the
 -- dropdown can draw it.
-local function BarOptions(tbl)
-	local list = MediaOptions(tbl)
+local function BarOptions(tbl, list)
+	list = MediaOptions(tbl, list)
 	for _, opt in ipairs(list) do
 		opt.bar = tbl[opt.value]
 	end
 	return list
+end
+
+-- The same table is filled again, since the search and the tooltips hold it too.
+function GUI.RefillMedia(control)
+	local fill = control.barPreview and BarOptions or MediaOptions
+	fill(C.Media[control.media], control.options)
 end
 
 -- The full control list for a single bar, applied live. Used inside that bar's
@@ -271,7 +288,7 @@ end
 local function AuxBarControls(key, enableTooltip)
 	local apply = ApplyBar(key)
 	local dep = { "ActionBar", key, "Enable" }
-	return {
+	local controls = {
 		{ kind = "check", label = L["Enable Bar"], path = { "ActionBar", key, "Enable" }, reload = true, tooltip = enableTooltip },
 		{ kind = "slider", label = L["Buttons per Row"], path = { "ActionBar", key, "PerRow" }, min = 1, max = 10, step = 1, apply = apply, dependsOn = dep },
 		{ kind = "slider", label = L["Button Size"], path = { "ActionBar", key, "Size" }, min = 20, max = 50, step = 1, apply = apply, dependsOn = dep },
@@ -280,8 +297,12 @@ local function AuxBarControls(key, enableTooltip)
 		{ kind = "check", label = L["Mouseover Only"], path = { "ActionBar", key, "Mouseover" }, apply = apply, dependsOn = dep },
 		{ kind = "check", label = L["Show in Combat"], path = { "ActionBar", key, "MouseoverCombat" }, since = "1.1.9", apply = apply, dependsOn = { "ActionBar", key, "Mouseover" }, tooltip = L["Bring the mouseover bar up while you are in combat. Turn it off to keep the bar hidden in a fight until you point at it. Fade Out of Combat still brings the bar up."] },
 		{ kind = "check", label = L["Fade Out of Combat"], path = { "ActionBar", key, "FadeCombat" }, apply = apply, dependsOn = dep, tooltip = L["Fade the bar while out of combat and show it the moment a fight starts."] },
-		{ kind = "check", label = L["Show Hotkey"], path = { "ActionBar", key, "HotKey" }, apply = apply, dependsOn = dep },
 	}
+	-- The game has no bindings for its possess buttons, so there is no key to show.
+	if key ~= "PossessBar" then
+		controls[#controls + 1] = { kind = "check", label = L["Show Hotkey"], path = { "ActionBar", key, "HotKey" }, apply = apply, dependsOn = dep }
+	end
+	return controls
 end
 
 -- Concatenate several control lists into one.
@@ -534,10 +555,18 @@ end
 local function UnitControls(key, opts)
 	opts = opts or {}
 	local dep = { "Unitframe", key, "Enable" }
+	-- These apply live, except where the new value asks for a part that was not
+	-- built at login: a power bar going to or from height zero, the big raid set.
+	local function Waits(name)
+		return function()
+			local module = K:GetModule("UnitFrames", true)
+			return module and module:NeedsReload(key, name) or false
+		end
+	end
 	local controls = {
 		{ kind = "check", label = L["Enable Frame"], path = { "Unitframe", key, "Enable" }, reload = true },
-		{ kind = "slider", label = L["Width"], path = { "Unitframe", key, "Width" }, min = 60, max = 340, step = 2, reload = true, dependsOn = dep },
-		{ kind = "slider", label = L["Health Height"], path = { "Unitframe", key, "Height" }, min = 12, max = 80, step = 1, reload = true, dependsOn = dep },
+		{ kind = "slider", label = L["Width"], path = { "Unitframe", key, "Width" }, min = 60, max = 340, step = 2, apply = ApplyUnitFrames, dependsOn = dep },
+		{ kind = "slider", label = L["Health Height"], path = { "Unitframe", key, "Height" }, min = 12, max = 80, step = 1, apply = ApplyUnitFrames, reload = key == "Raid" and Waits("Height") or nil, dependsOn = dep },
 	}
 
 	local function Add(control)
@@ -546,10 +575,10 @@ local function UnitControls(key, opts)
 
 	if opts.power then
 		Add({ kind = "check", label = L["Show Power Bar"], path = { "Unitframe", key, "ShowPower" }, reload = true, dependsOn = dep, tooltip = L["Hide the power bar for this frame and let the health bar fill the space."] })
-		Add({ kind = "slider", label = L["Power Height"], path = { "Unitframe", key, "PowerHeight" }, min = 0, max = 30, step = 1, reload = true, dependsOn = dep })
+		Add({ kind = "slider", label = L["Power Height"], path = { "Unitframe", key, "PowerHeight" }, min = 0, max = 30, step = 1, apply = ApplyUnitFrames, reload = Waits("PowerHeight"), dependsOn = dep })
 	end
 	if opts.powerHeight then
-		Add({ kind = "slider", label = L["Power Height"], path = { "Unitframe", key, "PowerHeight" }, min = 0, max = 30, step = 1, reload = true, dependsOn = dep })
+		Add({ kind = "slider", label = L["Power Height"], path = { "Unitframe", key, "PowerHeight" }, min = 0, max = 30, step = 1, apply = ApplyUnitFrames, reload = Waits("PowerHeight"), dependsOn = dep })
 	end
 	if opts.powerMode then
 		Add({ kind = "dropdown", label = L["Power Bar"], path = { "Unitframe", key, "PowerMode" }, options = {
@@ -558,7 +587,7 @@ local function UnitControls(key, opts)
 			{ text = L["Healers Only"], value = "Healer" },
 			{ text = L["None"], value = "None" },
 		}, reload = true, dependsOn = dep, tooltip = L["Which members show a power bar. Mana Only shows it for anyone using mana. Healers Only shows it for members with the healer role. Everyone else gets the full height for health."] })
-		Add({ kind = "slider", label = L["Power Spacing"], path = { "Unitframe", key, "PowerGap" }, min = 0, max = 12, step = 1, reload = true, dependsOn = dep, tooltip = L["Gap between the health and power bars."] })
+		Add({ kind = "slider", label = L["Power Spacing"], path = { "Unitframe", key, "PowerGap" }, min = 0, max = 12, step = 1, apply = ApplyUnitFrames, dependsOn = dep, tooltip = L["Gap between the health and power bars."] })
 	end
 	if opts.buffs then
 		Add({ kind = "check", label = L["Show Buffs"], path = { "Unitframe", key, "Buffs" }, reload = true, dependsOn = dep })
@@ -573,8 +602,8 @@ local function UnitControls(key, opts)
 			{ text = L["Missing Health"], value = "Deficit" },
 			{ text = L["Percent"], value = "Percent" },
 			{ text = L["Current"], value = "Current" },
-		}, reload = true, dependsOn = dep, tooltip = L["A health value under the name. Missing Health shows what is lost and disappears at full health."] })
-		Add({ kind = "slider", label = L["Name Length"], path = { "Unitframe", key, "NameLength" }, min = 3, max = 12, step = 1, reload = true, dependsOn = dep, tooltip = L["How many letters of a name show."] })
+		}, apply = ApplyUnitFrames, dependsOn = dep, tooltip = L["A health value under the name. Missing Health shows what is lost and disappears at full health."] })
+		Add({ kind = "slider", label = L["Name Length"], path = { "Unitframe", key, "NameLength" }, min = 3, max = 12, step = 1, apply = RefreshTags("kkui:nameshort"), dependsOn = dep, tooltip = L["How many letters of a name show."] })
 	end
 	if opts.partyText then
 		Add({ kind = "dropdown", label = L["Health Text"], path = { "Unitframe", key, "HealthText" }, options = {
@@ -583,12 +612,12 @@ local function UnitControls(key, opts)
 			{ text = L["Missing Health"], value = "Deficit" },
 			{ text = L["Percent"], value = "Percent" },
 			{ text = L["Current"], value = "Current" },
-		}, reload = true, dependsOn = dep, since = "1.0.0-beta7", tooltip = L["The health value on each party frame. Follow General uses the Health Text from the general unit frame settings."] })
-		Add({ kind = "slider", label = L["Name Length"], path = { "Unitframe", key, "NameLength" }, min = 0, max = 30, step = 1, reload = true, dependsOn = dep, since = "1.0.0-beta7", tooltip = L["Zero follows the shared Name Length."] })
+		}, apply = ApplyUnitFrames, dependsOn = dep, since = "1.0.0-beta7", tooltip = L["The health value on each party frame. Follow General uses the Health Text from the general unit frame settings."] })
+		Add({ kind = "slider", label = L["Name Length"], path = { "Unitframe", key, "NameLength" }, min = 0, max = 30, step = 1, apply = RefreshTags("kkui:nameparty"), dependsOn = dep, since = "1.0.0-beta7", tooltip = L["Zero follows the shared Name Length."] })
 	end
 	if opts.debuffSize then
-		Add({ kind = "slider", label = L["Debuff Size"], path = { "Unitframe", key, "DebuffSize" }, min = 10, max = 26, step = 1, reload = true, dependsOn = dep })
-		Add({ kind = "slider", label = L["Debuff Count"], path = { "Unitframe", key, "DebuffCount" }, min = 1, max = 6, step = 1, reload = true, dependsOn = dep, since = "1.1.12", tooltip = L["How many debuffs each frame shows in its one row. A count wider than the frame shows as many as fit across it."] })
+		Add({ kind = "slider", label = L["Debuff Size"], path = { "Unitframe", key, "DebuffSize" }, min = 10, max = 26, step = 1, apply = ApplyUnitFrames, dependsOn = dep })
+		Add({ kind = "slider", label = L["Debuff Count"], path = { "Unitframe", key, "DebuffCount" }, min = 1, max = 6, step = 1, apply = ApplyUnitFrames, dependsOn = dep, since = "1.1.12", tooltip = L["How many debuffs each frame shows in its one row. A count wider than the frame shows as many as fit across it."] })
 	end
 	if opts.portrait then
 		-- The general Show Portrait gates every portrait, so this one only matters
@@ -683,15 +712,15 @@ local function UnitControls(key, opts)
 			{ text = L["Left, then Up"], value = "LEFT_UP" },
 		}, reload = true, dependsOn = dep, tooltip = L["Down and Up keep each group a column of five. Right and Left make each group a row of five. The second word is where the next column or row goes."] })
 		Add({ kind = "check", label = L["Shorter Frames in Big Raids"], path = { "Unitframe", key, "BigRaid" }, reload = true, dependsOn = dep, since = "1.1.16", tooltip = L["From 21 players up, the raid frames switch to their own health height so a 40 person raid takes less room. Width and everything else stay the same. /kk test bigraid shows them."] })
-		Add({ kind = "slider", label = L["Big Raid Health Height"], path = { "Unitframe", key, "BigRaidHeight" }, min = 12, max = 80, step = 1, reload = true, dependsOn = { "Unitframe", key, "BigRaid" }, since = "1.1.16", tooltip = L["The health bar height used from 21 players up. It only applies when it is below Health Height."] })
+		Add({ kind = "slider", label = L["Big Raid Health Height"], path = { "Unitframe", key, "BigRaidHeight" }, min = 12, max = 80, step = 1, apply = ApplyUnitFrames, reload = Waits("BigRaidHeight"), dependsOn = { "Unitframe", key, "BigRaid" }, since = "1.1.16", tooltip = L["The health bar height used from 21 players up. It only applies when it is below Health Height."] })
 	end
 	if opts.spacing then
-		Add({ kind = "slider", label = L["Frame Spacing"], path = { "Unitframe", key, "Spacing" }, min = 0, max = 40, step = 1, reload = true, dependsOn = dep, tooltip = L["The gap between frames, above the name and castbar of the frame below."] })
+		Add({ kind = "slider", label = L["Frame Spacing"], path = { "Unitframe", key, "Spacing" }, min = 0, max = 40, step = 1, apply = ApplyUnitFrames, dependsOn = dep, tooltip = L["The gap between frames, above the name and castbar of the frame below."] })
 	end
 	-- Party in the raid look takes these two from the raid settings instead.
 	local raidLook = opts.raidStyle and { "Unitframe", key, "RaidStyle" } or nil
 	if opts.groupSpacing then
-		Add({ kind = "slider", label = L["Frame Spacing"], path = { "Unitframe", key, "Spacing" }, min = 0, max = 40, step = 1, reload = true, dependsOn = dep, disabledWhen = raidLook, since = "1.0.0-beta7", tooltip = L["The gap between frames. Party in the standard look keeps it above the name and castbar of the frame below."] })
+		Add({ kind = "slider", label = L["Frame Spacing"], path = { "Unitframe", key, "Spacing" }, min = 0, max = 40, step = 1, apply = ApplyUnitFrames, dependsOn = dep, disabledWhen = raidLook, since = "1.0.0-beta7", tooltip = L["The gap between frames. Party in the standard look keeps it above the name and castbar of the frame below."] })
 	end
 	if opts.roleIcon then
 		Add({ kind = "check", label = L["Show Role Icons"], path = { "Unitframe", key, "RoleIcon" }, reload = true, dependsOn = dep, disabledWhen = raidLook, since = "1.0.0-beta7", tooltip = L["The tank and healer icon in the corner of each frame."] })
@@ -719,11 +748,11 @@ GUI.schema = {
 			{ kind = "header", label = L["Interface"] },
 			{ kind = "check", label = L["Auto UI Scale"], path = { "General", "AutoScale" }, reload = true, tooltip = L["Pick the UI scale from your screen height so text and borders stay sharp: one screen pixel per point, or two on 4K and taller screens. Turn off to set the scale yourself."] },
 			{ kind = "slider", label = L["UI Scale"], path = { "General", "UIScale" }, min = 0.4, max = 1.15, step = 0.01, reload = true, disabledWhen = { "General", "AutoScale" }, tooltip = L["The UI scale used when Auto UI Scale is off. Turn off Auto UI Scale to use it. Values other than the auto one can make thin lines and edges look slightly soft."] },
-			{ kind = "dropdown", label = L["Font"], path = { "General", "Font" }, options = MediaOptions(C.Media.Fonts), reload = true },
+			{ kind = "dropdown", label = L["Font"], path = { "General", "Font" }, media = "Fonts", options = MediaOptions(C.Media.Fonts), reload = true },
 			{ kind = "check", label = L["Use Font in Blizzard Windows"], path = { "General", "BlizzardFonts" }, since = "1.1.13", reload = true, tooltip = L["Blizzard's own windows, like the quest log, mail and tooltips, use the font above too. Only the typeface changes: sizes and outlines stay as Blizzard made them, and number and chat text keep their fonts. Does nothing while the font above is the game's own."] },
 			{ kind = "check", label = L["Font Outline"], path = { "General", "FontOutline" }, reload = true, tooltip = L["Draw a thin outline around the addon text so it stays readable on bright backgrounds."] },
 			-- Stored under Unitframe from when only the unit frames used it.
-			{ kind = "dropdown", label = L["Status Bar Texture"], path = { "Unitframe", "Texture" }, options = BarOptions(C.Media.Statusbars), barPreview = true, since = "1.0.0-beta6", reload = true, tooltip = L["The texture on every bar the UI draws."] },
+			{ kind = "dropdown", label = L["Status Bar Texture"], path = { "Unitframe", "Texture" }, media = "Statusbars", options = BarOptions(C.Media.Statusbars), barPreview = true, since = "1.0.0-beta6", reload = true, tooltip = L["The texture on every bar the UI draws."] },
 			-- Stored under Chat because it began as a chat option, and moving the path
 			-- would drop the choice players already made. The money frame hook is only
 			-- installed at login, so a change needs a reload.
@@ -764,21 +793,27 @@ GUI.schema = {
 			end },
 			{ kind = "button", label = L["Reset Positions"], onClick = function()
 				-- Clears every saved position and the undo list, so it asks first.
-				K.Confirm(L["Put every frame back in its default place?"], K.ResetMovers)
+				K.Confirm(L["Put every frame back in its default place? This affects every character that uses this profile."], K.ResetMovers)
 			end },
 			{ kind = "header", label = L["Border"] },
 			{ kind = "dropdown", label = L["Border Style"], path = { "General", "BorderStyle" }, options = BORDER_STYLES, reload = true, tooltip = L["The border texture used around frames and panels."] },
-			-- Both border colour options recolour live, but a debuff button with no dispel
+			-- The border colour options recolour live, but a debuff button with no dispel
 			-- school keeps the colour it was built with (Core/AuraContainer.lua), so they
 			-- also ask for a reload.
 			{ kind = "check", label = L["Use Forever Gold"], path = { "General", "ForeverGold" }, since = "1.0.0-beta6", reload = true, tooltip = L["Use the gold trim Forever puts on its own windows for every border. Your own border color comes back when this is off."], apply = function()
 				K.RefreshBorderColors()
 			end },
+			{ kind = "check", label = L["Class Colored Border"], path = { "General", "ClassBorder" }, disabledWhen = { "General", "ForeverGold" }, since = "1.1.21", reload = true, tooltip = L["Every border takes the class color of the character you are playing."], apply = function()
+				K.RefreshBorderColors()
+			end },
+			{ kind = "color", label = L["Border Color"], path = { "General", "BorderColor" }, disabledWhen = { "General", "ForeverGold" }, enabledWhen = function()
+				return not C.General.ClassBorder
+			end, whenReason = L["Used when class color is off."], reload = true, tooltip = L["The color of every border."], apply = function()
+				-- The color wheel calls this on every move, and there are many borders.
+				K.Coalesce("Config.BorderColor", 0.05, K.RefreshBorderColors)
+			end },
 			{ kind = "color", label = L["Backdrop Color"], path = { "General", "BackdropColor" }, since = "1.1.13", tooltip = L["The color of the gradient behind windows, bars and panels. It keeps its fade from top to bottom and each window keeps its own opacity."], apply = function()
 				K.RefreshBackdropColor()
-			end },
-			{ kind = "color", label = L["Border Color"], path = { "General", "BorderColor" }, disabledWhen = { "General", "ForeverGold" }, reload = true, tooltip = L["The color of every border."], apply = function()
-				K.RefreshBorderColors()
 			end },
 		},
 	},
@@ -827,7 +862,7 @@ GUI.schema = {
 			}, tooltip = L["The glow shown when an ability procs. Match Border uses Pixel with the Pixel and Blank borders and Blizzard Default with the others."] },
 			{ kind = "check", label = L["Cast Visuals"], path = { "ActionBar", "CastVisuals" }, since = "1.1.4", reload = true, tooltip = L["The button you cast from fills while the spell casts, flashes when it lands or is interrupted, and pulses while a spell waits for you to pick its target."] },
 			{ kind = "header", label = L["Button Text"] },
-			{ kind = "dropdown", label = L["Font"], path = { "ActionBar", "Font" }, options = MediaOptions(C.Media.Fonts), apply = ApplyAllBars },
+			{ kind = "dropdown", label = L["Font"], path = { "ActionBar", "Font" }, media = "Fonts", options = MediaOptions(C.Media.Fonts), apply = ApplyAllBars },
 			{ kind = "slider", label = L["Font Size"], path = { "ActionBar", "FontSize" }, min = 8, max = 24, step = 1, apply = ApplyAllBars },
 			{ kind = "dropdown", label = L["Font Outline"], path = { "ActionBar", "FontFlag" }, options = {
 				{ text = L["None"], value = "NONE" },
@@ -849,7 +884,7 @@ GUI.schema = {
 			ExtraButton(L["Aspect Bar"], "ActionBar_AspectBar", AuxBarControls("AspectBar", L["Each aspect has its own key binding, set with /kk bind or the game's key bindings."]), L["Your hunter aspects on a bar of their own, with the one on you marked. Only the aspects you know are shown."], "1.1.6"),
 			ExtraButton(L["Totem Bar"], "ActionBar_TotemBar", AuxBarControls("TotemBar", L["Turn it off to use the game's own totem bar instead."]), L["Shamans only. The game's totem bar in the KkthnxUI style, with a slot for each element and the call and recall buttons once you know them. Point at a slot and click the arrow above it to pick its totem. Right click a slot to dismiss its totem."], "1.1.11"),
 			ExtraButton(L["Possess Bar"], "ActionBar_PossessBar", AuxBarControls("PossessBar"), L["The small bar that appears while you are controlling another unit, such as a mind control or a vehicle eject."]),
-			{ kind = "check", label = L["Extra Buttons"], path = { "ActionBar", "ExtraBar", "Enable" }, reload = true, tooltip = L["Restyle the vehicle exit button, and the extra action and zone ability buttons where the game has them. Move them from Move UI."] },
+			{ kind = "check", label = L["Extra Buttons"], path = { "ActionBar", "ExtraBar", "Enable" }, reload = true, tooltip = L["Restyle the extra action and zone ability buttons where the game has them. Move them from Move UI."] },
 			{ kind = "check", label = L["Quest Item Button"], path = { "ActionBar", "QuestButton", "Enable" }, since = "1.1.2", reload = true, tooltip = L["A button that holds the usable item of the nearest quest in your zone. Set its key under Key Bindings, AddOns, KkthnxUI. Move it in Move UI, and type /kk questtest to preview it."] },
 		}),
 	},
@@ -863,7 +898,7 @@ GUI.schema = {
 		controls = {
 			{ kind = "header", label = L["Global"], tab = L["General"] },
 			{ kind = "check", label = L["Enable Unit Frames"], path = { "Unitframe", "Enable" }, tooltip = L["Replace the game's player, target, party and raid frames with ours. Turn off to keep Blizzard's."], reload = true },
-			{ kind = "check", label = L["Smooth Bar Animation"], path = { "Unitframe", "Smooth" }, dependsOn = { "Unitframe", "Enable" }, reload = true },
+			{ kind = "check", label = L["Smooth Bar Animation"], path = { "Unitframe", "Smooth" }, dependsOn = { "Unitframe", "Enable" }, apply = ApplyUnitFrames },
 
 			{ kind = "header", label = L["Colors and Threat"] },
 			{ kind = "dropdown", label = L["Health Color"], path = { "Unitframe", "HealthColor" }, dependsOn = { "Unitframe", "Enable" }, since = "1.1.8", options = {
@@ -873,13 +908,13 @@ GUI.schema = {
 				{ text = L["Dark"], value = "Dark" },
 			}, reload = true, tooltip = L["Default is a plain green bar. Class colors players by class and NPCs by reaction. Gradient runs from green at full health to red when low. Dark draws a charcoal bar over light gray and moves the class or reaction color to the power bar."] },
 			{ kind = "check", label = L["Class Colored Border"], path = { "Unitframe", "ClassColorBorder" }, dependsOn = { "Unitframe", "Enable" }, apply = RefreshHealthBorders, tooltip = L["Threat still takes the border over while you have aggro."] },
-			{ kind = "check", label = L["Threat Health Color"], path = { "Unitframe", "ThreatHealthColor" }, dependsOn = { "Unitframe", "Enable" }, reload = true, tooltip = L["Color enemy health bars on unit frames by your threat, aware of your role, instead of by reaction."] },
+			{ kind = "check", label = L["Threat Health Color"], path = { "Unitframe", "ThreatHealthColor" }, dependsOn = { "Unitframe", "Enable" }, apply = ApplyUnitFrames, tooltip = L["Color enemy health bars on unit frames by your threat, aware of your role, instead of by reaction."] },
 			{ kind = "check", label = L["Colored Bar Backdrop"], path = { "Unitframe", "BarBackdrop" }, reload = true, tooltip = L["Tints the empty part of a bar with a dark version of its color, so a nearly dead unit still reads at a glance."] },
 
 			{ kind = "header", label = L["Display"] },
 			{ kind = "check", label = L["Heal Prediction"], path = { "Unitframe", "HealthPrediction" }, dependsOn = { "Unitframe", "Enable" }, reload = true, tooltip = L["Shows incoming heals and absorb shields on the health bar."] },
 			{ kind = "check", label = L["Range Fade"], path = { "Unitframe", "RangeFade" }, dependsOn = { "Unitframe", "Enable" }, reload = true, tooltip = L["Dim units that are out of range."] },
-			{ kind = "slider", label = L["Range Fade Opacity"], path = { "Unitframe", "RangeAlpha" }, tooltip = L["How faint a frame gets when its player is out of your range. Lower is fainter."], min = 0.1, max = 0.9, step = 0.05, reload = true, dependsOn = { "Unitframe", "RangeFade" } },
+			{ kind = "slider", label = L["Range Fade Opacity"], path = { "Unitframe", "RangeAlpha" }, tooltip = L["How faint a frame gets when its player is out of your range. Lower is fainter."], min = 0.1, max = 0.9, step = 0.05, apply = ApplyUnitFrames, dependsOn = { "Unitframe", "RangeFade" } },
 			{ kind = "check", label = L["Group Dispel Debuffs Only"], path = { "Unitframe", "GroupDispelOnly" }, dependsOn = { "Unitframe", "Enable" }, reload = true, tooltip = L["On party and raid frames show only debuffs you can dispel, plus boss mechanics."] },
 			{ kind = "check", label = L["Aura Watch"], path = { "Unitframe", "AuraWatch" }, dependsOn = { "Unitframe", "Enable" }, reload = true, tooltip = L["Corner dots on party and raid frames that light up for your class heals over time."] },
 
@@ -887,8 +922,8 @@ GUI.schema = {
 			{ kind = "check", label = L["Questie Target Icon"], path = { "Unitframe", "QuestieTargetIcon" }, dependsOn = { "Unitframe", "Enable" }, since = "1.0.0", reload = true, tooltip = L["With Questie loaded, show its objective icon beside the target frame when your target is part of one of your quests."] },
 
 			{ kind = "header", label = L["Text"] },
-			{ kind = "dropdown", label = L["Health Text"], path = { "Unitframe", "HealthFormat" }, dependsOn = { "Unitframe", "Enable" }, options = TEXT_FORMATS, reload = true, tooltip = L["How the health value shows on unit frames. Party and raid frames have their own setting."] },
-			{ kind = "dropdown", label = L["Power Text"], path = { "Unitframe", "PowerFormat" }, dependsOn = { "Unitframe", "Enable" }, options = TEXT_FORMATS, reload = true, tooltip = L["How the power value shows on unit frames."] },
+			{ kind = "dropdown", label = L["Health Text"], path = { "Unitframe", "HealthFormat" }, dependsOn = { "Unitframe", "Enable" }, options = TEXT_FORMATS, apply = ApplyUnitFrames, tooltip = L["How the health value shows on unit frames. Party and raid frames have their own setting."] },
+			{ kind = "dropdown", label = L["Power Text"], path = { "Unitframe", "PowerFormat" }, dependsOn = { "Unitframe", "Enable" }, options = TEXT_FORMATS, apply = ApplyUnitFrames, tooltip = L["How the power value shows on unit frames."] },
 			{ kind = "check", label = L["Colored Names"], path = { "Unitframe", "NameColor" }, dependsOn = { "Unitframe", "Enable" }, apply = RefreshTags("kkui:namecolor"), tooltip = L["Class color for players, reaction color for everything else."] },
 			{ kind = "slider", label = L["Name Length"], path = { "Unitframe", "NameLength" }, enabledWhen = NamesUsed, whenReason = L["Turn on unit frames or nameplates first."], min = 0, max = 30, step = 1, apply = function()
 				RefreshTags("kkui:name")()
@@ -913,10 +948,10 @@ GUI.schema = {
 				{ text = L["Beside the Frame"], value = "Beside" },
 				{ text = L["Over the Health Bar"], value = "Overlay" },
 			}, reload = true, dependsOn = { "Unitframe", "Portrait" }, tooltip = L["Over the Health Bar fades the 3D model into the bar instead of a box beside it, so frames take less room. The level then shows before the name. A 2D portrait or class icon always keeps its box."] },
-			{ kind = "slider", label = L["Overlay Opacity"], path = { "Unitframe", "PortraitOverlayAlpha" }, min = 0.1, max = 1, step = 0.05, since = "1.1.7", reload = true, dependsOn = { "Unitframe", "Portrait" }, enabledWhen = function()
+			{ kind = "slider", label = L["Overlay Opacity"], path = { "Unitframe", "PortraitOverlayAlpha" }, min = 0.1, max = 1, step = 0.05, since = "1.1.7", apply = ApplyUnitFrames, dependsOn = { "Unitframe", "Portrait" }, enabledWhen = function()
 				return C.Unitframe.PortraitPosition == "Overlay"
 			end, whenReason = L["Set Portrait Position to Over the Health Bar."], tooltip = L["How strongly the portrait shows on the health bar. Only used when the portrait is over the health bar."] },
-			{ kind = "check", label = L["Class Icons for Players Only"], path = { "Unitframe", "ClassIconPlayersOnly" }, since = "1.1.18", reload = true, dependsOn = { "Unitframe", "Portrait" }, tooltip = L["With a class icon portrait style, players show their class and NPCs and mobs show their 2D portrait. Turn it off to show a class icon on every unit that has a class."] },
+			{ kind = "check", label = L["Class Icons for Players Only"], path = { "Unitframe", "ClassIconPlayersOnly" }, since = "1.1.18", apply = ApplyUnitFrames, dependsOn = { "Unitframe", "Portrait" }, tooltip = L["With a class icon portrait style, players show their class and NPCs and mobs show their 2D portrait. Turn it off to show a class icon on every unit that has a class."] },
 
 			-- Grouped so the list reads in the order you actually think about it:
 			-- the frames you always have up, then the ones tied to a target, then
@@ -955,36 +990,36 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Elements"], tab = L["Elements"] },
 			ExtraButton(L["Auras"], "UF_Auras", {
-				{ kind = "slider", label = L["Buff Size"], path = { "Unitframe", "Auras", "BuffSize" }, min = 16, max = 40, step = 1, reload = true },
-				{ kind = "slider", label = L["Debuff Size"], path = { "Unitframe", "Auras", "DebuffSize" }, min = 16, max = 40, step = 1, reload = true },
-				{ kind = "slider", label = L["Auras per Row"], path = { "Unitframe", "Auras", "PerRow" }, min = 3, max = 12, step = 1, reload = true },
-				{ kind = "slider", label = L["Aura Spacing"], path = { "Unitframe", "Auras", "Spacing" }, min = 0, max = 12, step = 1, reload = true },
-				{ kind = "slider", label = L["Max Buffs"], path = { "Unitframe", "Auras", "NumBuffs" }, min = 1, max = 40, step = 1, reload = true },
-				{ kind = "slider", label = L["Max Debuffs"], path = { "Unitframe", "Auras", "NumDebuffs" }, min = 1, max = 40, step = 1, reload = true },
-				{ kind = "check", label = L["Only My Debuffs"], path = { "Unitframe", "Auras", "OnlyPlayerDebuffs" }, tooltip = L["Hide the debuffs other players cast on the unit."], reload = true },
+				{ kind = "slider", label = L["Buff Size"], path = { "Unitframe", "Auras", "BuffSize" }, min = 16, max = 40, step = 1, apply = ApplyUnitFrames },
+				{ kind = "slider", label = L["Debuff Size"], path = { "Unitframe", "Auras", "DebuffSize" }, min = 16, max = 40, step = 1, apply = ApplyUnitFrames },
+				{ kind = "slider", label = L["Auras per Row"], path = { "Unitframe", "Auras", "PerRow" }, min = 3, max = 12, step = 1, apply = ApplyUnitFrames },
+				{ kind = "slider", label = L["Aura Spacing"], path = { "Unitframe", "Auras", "Spacing" }, min = 0, max = 12, step = 1, apply = ApplyUnitFrames },
+				{ kind = "slider", label = L["Max Buffs"], path = { "Unitframe", "Auras", "NumBuffs" }, min = 1, max = 40, step = 1, apply = ApplyUnitFrames },
+				{ kind = "slider", label = L["Max Debuffs"], path = { "Unitframe", "Auras", "NumDebuffs" }, min = 1, max = 40, step = 1, apply = ApplyUnitFrames },
+				{ kind = "check", label = L["Only My Debuffs"], path = { "Unitframe", "Auras", "OnlyPlayerDebuffs" }, tooltip = L["Hide the debuffs other players cast on the unit."], apply = ApplyUnitFrames },
 			}),
 			ExtraButton(L["Class Resource"], "UF_ClassPower", {
-				{ kind = "slider", label = L["Height"], path = { "Unitframe", "ClassPower", "Height" }, min = 6, max = 30, step = 1, reload = true },
-				{ kind = "slider", label = L["Segment Spacing"], path = { "Unitframe", "ClassPower", "Spacing" }, min = 0, max = 12, step = 1, reload = true },
+				{ kind = "slider", label = L["Height"], path = { "Unitframe", "ClassPower", "Height" }, min = 6, max = 30, step = 1, apply = ApplyUnitFrames },
+				{ kind = "slider", label = L["Segment Spacing"], path = { "Unitframe", "ClassPower", "Spacing" }, min = 0, max = 12, step = 1, apply = ApplyUnitFrames },
 			}),
 			ExtraButton(L["Castbar"], "UF_Castbar", {
 				{ kind = "check", label = L["Enable Castbar"], path = { "Unitframe", "Castbar", "Enable" }, reload = true },
-				{ kind = "check", label = L["Show Cast Icon"], path = { "Unitframe", "Castbar", "ShowIcon" }, reload = true, dependsOn = CASTBAR_DEP },
-				{ kind = "check", label = L["Show Cast Timer"], path = { "Unitframe", "Castbar", "ShowTimer" }, reload = true, dependsOn = CASTBAR_DEP },
-				{ kind = "check", label = L["Show Spark"], path = { "Unitframe", "Castbar", "ShowSpark" }, reload = true, dependsOn = CASTBAR_DEP },
-				{ kind = "check", label = L["Show Latency"], path = { "Unitframe", "Castbar", "ShowLatency" }, reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Marks the window at the end of a cast where your spell is already on its way."] },
-				{ kind = "check", label = L["Show Channel Ticks"], path = { "Unitframe", "Castbar", "ShowTicks" }, since = "1.1.3", reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Lines on your castbar while you channel, one where each tick of damage or healing lands."] },
-				{ kind = "check", label = L["Show Pushback"], path = { "Unitframe", "Castbar", "ShowPushback" }, since = "1.1.3", reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Red seconds beside the timer when a hit slows your cast or cuts your channel short."] },
-				{ kind = "slider", label = L["Hold on Finish"], path = { "Unitframe", "Castbar", "TimeToHold" }, min = 0, max = 2, step = 0.1, reload = true, dependsOn = CASTBAR_DEP, tooltip = L["Seconds an interrupted or failed cast stays on screen."] },
+				{ kind = "check", label = L["Show Cast Icon"], path = { "Unitframe", "Castbar", "ShowIcon" }, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
+				{ kind = "check", label = L["Show Cast Timer"], path = { "Unitframe", "Castbar", "ShowTimer" }, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
+				{ kind = "check", label = L["Show Spark"], path = { "Unitframe", "Castbar", "ShowSpark" }, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
+				{ kind = "check", label = L["Show Latency"], path = { "Unitframe", "Castbar", "ShowLatency" }, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP, tooltip = L["Marks the window at the end of a cast where your spell is already on its way."] },
+				{ kind = "check", label = L["Show Channel Ticks"], path = { "Unitframe", "Castbar", "ShowTicks" }, since = "1.1.3", apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP, tooltip = L["Lines on your castbar while you channel, one where each tick of damage or healing lands."] },
+				{ kind = "check", label = L["Show Pushback"], path = { "Unitframe", "Castbar", "ShowPushback" }, since = "1.1.3", apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP, tooltip = L["Red seconds beside the timer when a hit slows your cast or cuts your channel short."] },
+				{ kind = "slider", label = L["Hold on Finish"], path = { "Unitframe", "Castbar", "TimeToHold" }, min = 0, max = 2, step = 0.1, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP, tooltip = L["Seconds an interrupted or failed cast stays on screen."] },
 				{ kind = "header", label = L["Player"] },
-				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "PlayerWidth" }, min = 120, max = 500, step = 2, reload = true, dependsOn = CASTBAR_DEP },
-				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "PlayerHeight" }, min = 12, max = 50, step = 1, reload = true, dependsOn = CASTBAR_DEP },
+				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "PlayerWidth" }, min = 120, max = 500, step = 2, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
+				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "PlayerHeight" }, min = 12, max = 50, step = 1, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
 				{ kind = "header", label = L["Target"] },
-				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "TargetWidth" }, min = 120, max = 500, step = 2, reload = true, dependsOn = CASTBAR_DEP },
-				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "TargetHeight" }, min = 12, max = 50, step = 1, reload = true, dependsOn = CASTBAR_DEP },
+				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "TargetWidth" }, min = 120, max = 500, step = 2, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
+				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "TargetHeight" }, min = 12, max = 50, step = 1, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
 				{ kind = "header", label = L["Focus Frame"] },
-				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "FocusWidth" }, min = 120, max = 500, step = 2, reload = true, dependsOn = CASTBAR_DEP },
-				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "FocusHeight" }, min = 12, max = 50, step = 1, reload = true, dependsOn = CASTBAR_DEP },
+				{ kind = "slider", label = L["Width"], path = { "Unitframe", "Castbar", "FocusWidth" }, min = 120, max = 500, step = 2, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
+				{ kind = "slider", label = L["Height"], path = { "Unitframe", "Castbar", "FocusHeight" }, min = 12, max = 50, step = 1, apply = ApplyUnitFrames, dependsOn = CASTBAR_DEP },
 			}),
 			ExtraButton(L["Swing Timer"], "UF_Swing", SwingControls(), L["Main hand, off hand and ranged swing bars, each on its own mover."]),
 			ExtraButton(L["Range Display"], "UF_Range", RangeControls(), L["How far your target is, tinted by what of yours reaches it."]),
@@ -1087,6 +1122,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Boats and Zeppelins"], path = { "WorldMap", "TravelTransport" }, since = "1.1.4", dependsOn = { "WorldMap", "TravelPins" }, apply = ApplyTravelPins },
 			{ kind = "check", label = L["Spirit Healers"], path = { "WorldMap", "TravelSpirit" }, since = "1.1.13", dependsOn = { "WorldMap", "TravelPins" }, tooltip = L["Where players have seen each spirit healer, from thott.bot's community data."], apply = ApplyTravelPins },
 			{ kind = "check", label = L["Innkeepers"], path = { "WorldMap", "TravelInn" }, since = "1.1.13", dependsOn = { "WorldMap", "TravelPins" }, tooltip = L["Innkeepers of your faction, where players have seen them, from thott.bot's community data."], apply = ApplyTravelPins },
+			{ kind = "check", label = L["Trainers"], path = { "WorldMap", "TravelTrainer" }, since = "1.1.21", dependsOn = { "WorldMap", "TravelPins" }, tooltip = L["Trainers of your faction for your class and the professions you know, with the ranks they teach. Trainers standing together share one pin. Positions are from thott.bot's community data."], apply = ApplyTravelPins },
 			{ kind = "check", label = L["Campfires"], path = { "WorldMap", "TravelCamp" }, since = "1.1.20", dependsOn = { "WorldMap", "TravelPins" }, tooltip = L["The campfire in each starting zone of your faction, where the camping quests begin. Positions are from thott.bot's community data."], apply = ApplyTravelPins },
 			{ kind = "check", label = L["Cozy Sleeping Bag"], path = { "WorldMap", "TravelTrail" }, since = "1.1.15", dependsOn = { "WorldMap", "TravelPins" }, tooltip = L["The next hiding place on the quest chain that rewards the Cozy Sleeping Bag, with what to do there. It moves on as you take and hand in each quest, and goes away once you have the bag."], apply = ApplyTravelPins },
 			{ kind = "check", label = L["Rares Seen"], path = { "WorldMap", "TravelRares" }, since = "1.1.4", dependsOn = { "WorldMap", "TravelPins" }, tooltip = L["Pin every rare the rare alert has spotted where you last saw it, with when and how often. Needs Rare Alert under Quality of Life."], apply = ApplyTravelPins },
@@ -1182,7 +1218,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Window Backdrop"], path = { "Chat", "GradientBackdrop" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["A backdrop behind the chat messages, drawn in the chosen Chat Style."] },
 			{ kind = "slider", label = L["Backdrop Opacity"], path = { "Chat", "BackdropAlpha" }, apply = ApplyChat, min = 0.1, max = 1, step = 0.05, since = "1.1.4", dependsOn = { "Chat", "GradientBackdrop" }, tooltip = L["How dark the chat window backdrop is. Higher is darker."] },
 			{ kind = "header", label = L["Text"] },
-			{ kind = "dropdown", label = L["Font"], path = { "Chat", "Font" }, apply = ApplyChat, options = MediaOptions(C.Media.Fonts), dependsOn = { "Chat", "Enable" }, tooltip = L["Font used for chat text, separate from the interface font."] },
+			{ kind = "dropdown", label = L["Font"], path = { "Chat", "Font" }, apply = ApplyChat, media = "Fonts", options = MediaOptions(C.Media.Fonts), dependsOn = { "Chat", "Enable" }, tooltip = L["Font used for chat text, separate from the interface font."] },
 			{ kind = "slider", label = L["Font Size"], path = { "Chat", "FontSize" }, apply = ApplyChat, min = 10, max = 20, step = 1, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Font Outline"], path = { "Chat", "FontOutline" }, apply = ApplyChat, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Timestamps"], path = { "Chat", "Timestamps" }, apply = ApplyTimestamps, tooltip = L["Put the time in front of every chat line."], dependsOn = { "Chat", "Enable" } },
@@ -1759,7 +1795,7 @@ GUI.schema = {
 			{ kind = "header", label = L["Automation"] },
 			{ kind = "check", label = L["Enable Automation"], path = { "Automation", "Enable" }, reload = true, tooltip = L["Turn off to stop everything on this page at once. Auto Quest on the Questing page has its own switch."] },
 			{ kind = "check", label = L["Skip Cinematics"], path = { "Automation", "SkipCinematics" }, dependsOn = { "Automation", "Enable" }, tooltip = L["Skip cinematics and movies. Leave off on a first playthrough."] },
-			{ kind = "check", label = L["Release in Battlegrounds"], path = { "Automation", "BattlegroundRelease" }, since = "1.0.0-beta6", reload = true, dependsOn = { "Automation", "Enable" }, tooltip = L["Release your spirit as soon as you die in a battleground. Never in arenas, and never when you have a soulstone or similar way back. Hold Shift as you die to stay where you fell."] },
+			{ kind = "check", label = L["Release in Battlegrounds"], path = { "Automation", "BattlegroundRelease" }, since = "1.0.0-beta6", dependsOn = { "Automation", "Enable" }, tooltip = L["Release your spirit as soon as you die in a battleground. Never in arenas, and never when you have a soulstone or similar way back. Hold Shift as you die to stay where you fell."] },
 
 			{ kind = "header", label = L["Vendors"] },
 			{ kind = "check", label = L["Auto Repair"], path = { "Automation", "AutoRepair" }, dependsOn = { "Automation", "Enable" }, tooltip = L["Repair all gear when a repair-capable merchant opens."] },
@@ -1864,6 +1900,7 @@ GUI.schema = {
 					m:UpdateInteractIcons()
 				end
 			end, tooltip = L["Show the game's own interact icon over the herb, ore node, chest or NPC you are facing. Sets the game's Interact Key Icons option to Show All and puts your old choice back when turned off. Needs Enable Interact Key on in the game's Controls settings, which this leaves to you."] },
+			{ kind = "check", label = L["Open Flight Map"], path = { "QoL", "FlightMap" }, since = "1.1.21", apply = ToggleQoL("FlightMap"), tooltip = L["Talking to a flight master opens the flight map right away. Hold Shift to keep the conversation open. Flight masters with a quest for you are left alone."] },
 			{ kind = "check", label = L["Flight Times"], path = { "QoL", "FlightTimes" }, since = "1.1.2", apply = ToggleQoL("FlightTimes"), tooltip = L["Time every flight you take and remember it on this account. The flight map then shows how long each flight takes, and a bar counts down while you fly. A route you have not flown yet is timed the first time you take it. Move the bar from Move UI, and type /kk flighttest to preview it."] },
 
 			{ kind = "header", label = L["On-Screen Stats"] },

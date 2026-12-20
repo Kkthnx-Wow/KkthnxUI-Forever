@@ -91,13 +91,15 @@ function GUI.CustomPanels.WhatsNew(parent)
 		row.label:SetPoint("TOPLEFT", 50, -9)
 		row.label:SetPoint("RIGHT", row.new, "LEFT", -8, 0)
 		row.label:SetJustifyH("LEFT")
+		row.label:SetWordWrap(false)
 
 		row.where = row:CreateFontString(nil, "OVERLAY")
-		K.SetFont(row.where, 10)
+		K.SetFont(row.where, 11)
 		row.where:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 		row.where:SetPoint("BOTTOMLEFT", 50, 8)
 		row.where:SetPoint("RIGHT", row.new, "LEFT", -8, 0)
 		row.where:SetJustifyH("LEFT")
+		row.where:SetWordWrap(false)
 
 		rows[i] = row
 		return row
