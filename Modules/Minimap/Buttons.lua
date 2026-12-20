@@ -305,60 +305,48 @@ function Module:CollectButtons()
 	-- stays out of the way of the other minimap buttons.
 	tab = CreateFrame("Button", "KKUI_MinimapButtonTab", Minimap)
 	tab:SetSize(16, 16)
-	-- Line the bracket up with our border's own corner piece rather than the map's
-	-- corner, because the border is drawn at an offset from the map edge and
-	-- anchoring to the map leaves the bracket adrift of the line it belongs on.
-	--
-	-- Corner to corner, not centre to centre, the art draws its elbow at the
-	-- texture's own corner, so centring it throws the elbow off by half the size.
-	local mapBorder = K.GetBorder(Minimap)
-	local borderCorner = mapBorder and mapBorder[corner]
-	if borderCorner then
-		tab:SetPoint(corner, borderCorner, corner, 0, 0)
-	else
-		tab:SetPoint(corner, Minimap, corner, 0, 0)
-	end
+	-- The button starts at the outer corner of the border's cell, so most of it
+	-- lies off the map and clicks on the map stay the map's.
+	local outX, outY = strfind(corner, "LEFT") and -1 or 1, strfind(corner, "TOP") and 1 or -1
+	local cell, offset = K.GetBorderMetrics()
+	cell, offset = K.Scale(cell), K.Scale(offset)
+	tab:SetPoint(corner, Minimap, corner, (cell + offset) * outX, (cell + offset) * outY)
 	tab:SetFrameLevel(Minimap:GetFrameLevel() + 6)
 
+	-- The piece belongs to the border style and is cut from the border's own art,
+	-- so it is placed the way the border places that: two cells wide, its outer
+	-- corner on the outer corner of the border's cell. Pixel snapping is left on as
+	-- on the border, or the two lines could land a pixel apart.
 	local icon = tab:CreateTexture(nil, "ARTWORK")
-	icon:SetAllPoints()
+	icon:SetSize(cell * 2, cell * 2)
+	icon:SetPoint(corner, Minimap, corner, (cell + offset) * outX, (cell + offset) * outY)
+	icon:SetTexture(K.GetBorderMedia("Corner"))
+	local right, bottom = strfind(corner, "RIGHT") and 0.5 or 0, strfind(corner, "BOTTOM") and 0.5 or 0
+	icon:SetTexCoord(right, right + 0.5, bottom, bottom + 0.5)
 
-	-- Blizzard builds all four corners of a nine slice from one top-left asset and
-	-- mirrors it, so the piece is flipped into whichever corner the collector sits
-	-- in. The coordinates have to be set BEFORE the atlas, which is the order
-	-- NineSlice itself uses, or the atlas overwrites them.
-	local CORNER_ATLAS = "editmode-actionbar-highlight-NineSlice-Corner"
-	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(CORNER_ATLAS) then
-		local flipH = strfind(corner, "RIGHT") ~= nil
-		local flipV = strfind(corner, "BOTTOM") ~= nil
-		icon:SetTexCoord(flipH and 1 or 0, flipH and 0 or 1, flipV and 1 or 0, flipV and 0 or 1)
-		icon:SetAtlas(CORNER_ATLAS)
-		-- SetAtlas pulls any nine slice margins the atlas carries in the DB, which
-		-- would stretch the middle of a piece meant to be drawn whole and leave the
-		-- bracket looking wrong at this size. We want the art as authored.
-		if icon.ClearTextureSlice then
-			icon:ClearTextureSlice()
-		end
-	else
-		-- Older clients without the edit mode art keep the plain dot.
-		icon:SetAtlas("LevelUp-Dot-Gold")
+	-- Full colour while the panel is open, a little darker at rest. Not see-through,
+	-- or the border's line would show in it.
+	local function Light(on)
+		local r, g, b = K.GetCornerColor()
+		local shade = on and 1 or 0.8
+		icon:SetVertexColor(r * shade, g * shade, b * shade)
 	end
-	icon:SetAlpha(0.7)
+	Light(false)
 
 	-- The grid flies out horizontally away from the minimap, left from a left
 	-- corner, right from a right one, aligned to the dot's top or bottom edge.
 	local flyLeft = strfind(corner, "LEFT")
 	panel:ClearAllPoints()
-	panel:SetPoint(anchorV .. (flyLeft and "RIGHT" or "LEFT"), tab, anchorV .. (flyLeft and "LEFT" or "RIGHT"), flyLeft and -4 or 4, 0)
+	panel:SetPoint(anchorV .. (flyLeft and "RIGHT" or "LEFT"), icon, anchorV .. (flyLeft and "LEFT" or "RIGHT"), flyLeft and -4 or 4, 0)
 
 	local function ClosePanel()
 		panel:Hide()
-		icon:SetAlpha(0.7)
+		Light(false)
 	end
 	local function OpenPanel()
 		panel.__idle = 0
 		panel:Show()
-		icon:SetAlpha(1)
+		Light(true)
 	end
 
 	-- Click to toggle. The panel also closes itself once the cursor has been away

@@ -37,6 +37,9 @@ end
 --                        soft halo, drawn ADD over the border on hover
 --   ButtonHighlight.tga  single squares laid over a square button's icon as
 --   ButtonPushed.tga     its own highlight and pushed textures
+--   Corner.tga           the minimap button collector's corner piece, cut from
+--                        Border.tga (Tools/minimap-corners.py) so it lies on
+--                        the line, in the style's corner colour
 --
 -- gold is Forever's own window trim (about RGB 130, 96, 52 in game) divided
 -- by how bright that style's band reads on average, so the tinted band lands
@@ -47,33 +50,50 @@ end
 -- square, reaching from offset units inside the frame edge outwards. They are
 -- chosen so the inner edge of every band (half its peak strength) lands just
 -- inside the frame edge, about 0.4 units in, so a border never covers more of
--- an icon in one style than another. KkthnxUI's 6 px band at 12 does that with
--- offset 4. The beveled AzeriteUI band is twice as wide (12 px, inner edge at
--- px 24.5), so it draws at 10 with offset 3, 3.6 units thick. Rounded's cells
+-- an icon in one style than another. KkthnxUI's cells hold
+-- 16 px of art at two texels each, so at 16 a unit is one art pixel, and offset 4
+-- puts its 1 px line just outside the frame edge (Tools/border-grid.py).
+-- The beveled AzeriteUI band is made the same way and two units wide, so
+-- it draws with offset 3. Rounded's cells
 -- hold 16 px of art at two texels each, the ring packed against the cell's
 -- inner side so its corners reach no further in than the ring does. Its inner
 -- edge is at px 13.8: at 16 that is one unit per art pixel, and offset 5 puts
 -- the edge 2.8 in on purpose, so the ring sits mostly on the frame and packed
 -- buttons and bars keep room between them. ShestakUI's cells are made the same
 -- way, its three 1 px lines reaching from 1 inside the frame edge to 2 outside
--- (Tools/shestakui-border.py).
+-- (Tools/shestakui-border.py). Blizzard's has the line where
+-- KkthnxUI has it, between soft shadows (Tools/blizzard-border.py).
 --
 -- rest is the colour a style has while Border Color is left at its default
--- white. ShestakUI's line is muted, but its art is white, so that quality and
--- class colours are not dimmed with it.
+-- white. ShestakUI's line and the Steel band are muted, but their art is light,
+-- so that quality and class colours are not dimmed with them.
+--
+-- colored marks art with colours of its own (Tools/filigree-border.py). They show
+-- while the border is white. A tint over them comes out muddy, so any other
+-- colour is laid on the art in grey.
 local STYLES = {
-	KkthnxUI = { size = 12, offset = -4, gold = { 0.96, 0.709, 0.384, 1 } }, -- band 0.53
-	KkthnxUI_Pixel = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 } }, -- band 0.87
-	AzeriteUI = { size = 10, offset = -3, gold = { 1, 0.738, 0.4, 1 } }, -- band 0.45
-	KkthnxUI_Blank = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 } },
-	KkthnxUI_Rounded = { size = 16, offset = -5, gold = { 1, 0.738, 0.4, 1 } }, -- band 0.31
-	ShestakUI = { size = 16, offset = -5, gold = { 0.51, 0.376, 0.204, 1 }, rest = { 0.37, 0.3, 0.3, 1 } }, -- band 1
+	KkthnxUI = { size = 16, offset = -4, gold = { 0.96, 0.709, 0.384, 1 }, corner = { 0.45, 0.7, 1 } }, -- band 0.53
+	KkthnxUI_Pixel = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 }, corner = { 0.4, 0.95, 0.62 } }, -- band 0.87
+	AzeriteUI = { size = 16, offset = -3, gold = { 1, 0.738, 0.4, 1 }, corner = { 0.25, 0.85, 1 } }, -- band 0.45
+	KkthnxUI_Blank = { size = 16, offset = -4, gold = { 0.586, 0.433, 0.234, 1 }, corner = { 1, 0.78, 0.35 } },
+	KkthnxUI_Rounded = { size = 16, offset = -5, gold = { 1, 0.738, 0.4, 1 }, corner = { 0.74, 0.58, 1 } }, -- band 0.31
+	ShestakUI = { size = 16, offset = -5, gold = { 0.51, 0.376, 0.204, 1 }, rest = { 0.37, 0.3, 0.3, 1 }, corner = { 1, 0.6, 0.22 } }, -- band 1
+	Blizzard = { size = 16, offset = -4, gold = { 0.714, 0.527, 0.286, 1 }, corner = { 0.8, 0.9, 1 } }, -- band 0.71
+	KkthnxUI_Filigree = { size = 16, offset = -5, gold = { 0.784, 0.579, 0.314, 1 }, corner = { 1, 0.72, 0.6 }, colored = true }, -- band 0.65
+	KkthnxUI_Steel = { size = 16, offset = -4, gold = { 0.65, 0.48, 0.26, 1 }, rest = { 0.675, 0.66, 0.62, 1 }, corner = { 1, 0.5, 0.45 } }, -- band 0.78
 }
 
 -- The style is read when it is used, not when this file loads, because the
 -- profile is only read in on ADDON_LOADED. A style a profile names that we no
--- longer ship falls back to the default instead of drawing nothing.
+-- longer ship falls back to the default instead of drawing nothing. From login
+-- on it stays what it was (K.LockBorderStyle), because borders keep being made
+-- and a new style asks for a reload.
+local sessionStyle
+
 local function GetStyle()
+	if sessionStyle then
+		return sessionStyle
+	end
 	local style = C.General and C.General.BorderStyle
 	if not STYLES[style] then
 		style = "KkthnxUI"
@@ -81,8 +101,15 @@ local function GetStyle()
 	return style
 end
 
--- Path to one file of the active style's set. A style change asks for a
--- reload, so frames never mix two sets.
+-- The style that is drawn, which can differ from the option until the reload.
+K.GetBorderStyle = GetStyle
+
+-- Called by the engine once the saved settings are in.
+function K.LockBorderStyle()
+	sessionStyle = GetStyle()
+end
+
+-- Path to one file of the active style's set.
 function K.GetBorderMedia(name)
 	return K.MediaFolder .. "Border\\" .. GetStyle() .. "\\" .. name .. ".tga"
 end
@@ -96,9 +123,23 @@ function K.GetBorderMetrics()
 	local style = STYLES[GetStyle()]
 	return style.size, style.offset
 end
+
+-- The colour of the style's corner piece, for a texture showing Corner.tga.
+function K.GetCornerColor()
+	return unpack(STYLES[GetStyle()].corner)
+end
+
 K.BorderRegistry = {}
 
 local FALLBACK = { 1, 1, 1, 1 }
+
+-- The playing character's class colour as a border colour, in one table.
+local classColor = { 1, 1, 1, 1 }
+local function ClassBorderColor()
+	local c = K.ClassColor
+	classColor[1], classColor[2], classColor[3] = c.r, c.g, c.b
+	return classColor
+end
 
 -- The colour every border rests at. Read on each call, never cached, because
 -- the options window replaces these tables when a setting changes.
@@ -107,6 +148,9 @@ function K.GetBorderColor()
 	local style = STYLES[GetStyle()]
 	if general and general.ForeverGold then
 		return style.gold
+	end
+	if general and general.ClassBorder and K.ClassColor then
+		return ClassBorderColor()
 	end
 	local color = (general and general.BorderColor) or FALLBACK
 	if style.rest and color[1] == 1 and color[2] == 1 and color[3] == 1 then
@@ -300,6 +344,7 @@ local function AurasSecret()
 	local secret = C_Secrets.ShouldAurasBeSecret()
 	return IsSecret(secret) or secret ~= false
 end
+K.AurasSecret = AurasSecret
 
 -- Whether tainted code may not colour this border now. Two cases:
 -- a frame the client made forbidden (widget tooltips in battlegrounds), and
@@ -323,9 +368,36 @@ local function IsLocked(border)
 	return constrained and AurasSecret() or false
 end
 
+-- For a border whose colour the game sets on the textures itself, past
+-- SetVertexColor below: aura buttons, by dispel school. Art with colours of its own
+-- goes grey for good there. Returns the colour for an aura without a school.
+function K.PrepareEngineTint(border)
+	local style, base = STYLES[GetStyle()], K.GetBorderColor()
+	if style.colored then
+		border.__engineTint = true
+		if base[1] == 1 and base[2] == 1 and base[3] == 1 then
+			base = style.gold
+		end
+		-- Called while the button is being made, when the client still allows colours
+		-- even if auras are secret. The mark would stop this one as well.
+		local aura = border.__aura
+		border.__aura = nil
+		border:SetVertexColor(base[1], base[2], base[3], 1)
+		border.__aura = aura
+	end
+	return base
+end
+
 function Border:SetVertexColor(r, g, b, a)
 	if IsLocked(self) then
 		return
+	end
+	if STYLES[GetStyle()].colored then
+		local tinted = self.__engineTint or IsSecret(r) or IsSecret(g) or IsSecret(b) or r ~= 1 or g ~= 1 or b ~= 1
+		if self.__tinted ~= tinted then
+			self.__tinted = tinted
+			self:SetDesaturated(tinted)
+		end
 	end
 	self.TOPLEFT:SetVertexColor(r, g, b, a)
 	self.TOPRIGHT:SetVertexColor(r, g, b, a)
@@ -358,6 +430,7 @@ AddProxy("SetAlpha")
 AddProxy("SetIgnoreParentAlpha")
 AddProxy("SetDrawLayer")
 AddProxy("SetBlendMode")
+AddProxy("SetDesaturated")
 
 function Border:IsObjectType(t)
 	return t == "Border"
@@ -380,7 +453,9 @@ function K.CreateBorder(frame, drawLayer, subLevel, keepOffFrame, isAura)
 	local function CreateEdge(c1, c2, c3, c4)
 		local tex = frame:CreateTexture(nil, layer, nil, sub)
 		tex:SetTexCoord(c1, c2, c3, c4)
-		K.DisablePixelSnap(tex)
+		-- The game's own snapping stays on. A frame can sit between two pixels
+		-- (centred with an odd size, or dragged), and the line would be smeared
+		-- over both. The pieces are whole pixels wide, so they move together.
 		return tex
 	end
 
@@ -456,9 +531,8 @@ end
 -- itself, so this is safe on secure action buttons in combat. They sit on
 -- the icon (inset by the same amount) and the rail draws over their edge, so
 -- each glow comes out from under the border. Checked is a gold tint and a
--- gold lit border, see LightWhenChecked. At a border size of 12 every
--- style's band ends within about a pixel of the frame edge, so one inset fits
--- them all.
+-- gold lit border, see LightWhenChecked. Every style's band ends within about a
+-- pixel of the frame edge, so one inset fits them all.
 local function StateTexture(texture, file, blend, inset, r, g, b, a)
 	texture:SetTexture(file)
 	texture:SetTexCoord(0, 1, 0, 1)
@@ -710,7 +784,7 @@ end
 function K.RefreshBorderColors()
 	local color = K.GetBorderColor()
 	for _, border in ipairs(K.BorderRegistry) do
-		if not border.__customColor then
+		if not border.__customColor and not border.__engineTint then
 			border:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
 		end
 	end

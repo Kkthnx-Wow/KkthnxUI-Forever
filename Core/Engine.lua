@@ -724,6 +724,9 @@ local function InitializeModules()
 	if K.SetupConfig then
 		K:SetupConfig()
 	end
+	if K.LockBorderStyle then
+		K.LockBorderStyle()
+	end
 	for _, module in ipairs(moduleOrder) do
 		if module.OnInitialize then
 			safeCall(module.OnInitialize, module)

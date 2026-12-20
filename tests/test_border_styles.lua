@@ -30,7 +30,56 @@ for value in list:gmatch('value = "([%w_]+)"') do
 		end
 	end
 end
-check(count == 6, "all six styles were looked at")
+check(count == 9, "all nine styles were looked at")
+
+-- The minimap button collector's corner piece: its art, its colour, and the place
+-- of the border's own corner cell, so it lies on the line in every corner.
+local env = sandbox.env
+env.Minimap = sandbox.newFrame(sandbox, "Frame")
+env.Minimap.GetChildren = function() end
+K:NewModule("Minimap")
+sandbox:load("Modules/Minimap/Buttons.lua")
+local Map = sandbox:module("Minimap")
+Map.RegisterEvent = function() end
+local made
+local CreateFrame = env.CreateFrame
+env.CreateFrame = function(kind, name, ...)
+	local frame = CreateFrame(kind, name, ...)
+	if name == "KKUI_MinimapButtonTab" then
+		local CreateTexture = frame.CreateTexture
+		frame.CreateTexture = function(...)
+			made = CreateTexture(...)
+			made.SetVertexColor = function(_, r, g, b)
+				made.color = { r, g, b }
+			end
+			made.SetTexture = function(_, path)
+				made.path = path
+			end
+			return made
+		end
+	end
+	return frame
+end
+sandbox:load("Modules/Minimap/Buttons.lua")
+local colors = {}
+for value in list:gmatch('value = "([%w_]+)"') do
+	C.General.BorderStyle = value
+	local data = Read(K.GetBorderMedia("Corner"))
+	check(data and data:byte(13) == 128 and data:byte(15) == 128, value .. " has its corner piece")
+	local r, g, b = K.GetCornerColor()
+	check(not colors[r .. g .. b], value .. " has a corner colour of its own")
+	colors[r .. g .. b] = true
+	for corner, way in pairs({ TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 } }) do
+		C.Minimap.ButtonCorner = corner
+		Map:CollectButtons()
+		local size, offset = K.GetBorderMetrics()
+		local point, anchor, _, x, y = made:GetPoint(1)
+		check(point == corner and anchor == env.Minimap, value .. " " .. corner .. " sits on the map's corner")
+		local out = K.Scale(size) + K.Scale(offset)
+		check(x == way[1] * out and y == way[2] * out and made:GetWidth() == 2 * K.Scale(size), value .. " " .. corner .. " lies on the border's cell")
+		check(made.path == K.GetBorderMedia("Corner") and made.color[1] == r * 0.8, value .. " " .. corner .. " shows the style's own piece and colour")
+	end
+end
 
 local general = C.General
 general.ForeverGold = false
