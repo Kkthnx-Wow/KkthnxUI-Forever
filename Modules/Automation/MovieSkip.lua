@@ -11,11 +11,13 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local Module = K:GetModule("Automation")
 
 local CinematicFrame_CancelCinematic = CinematicFrame_CancelCinematic
+local CanCancelScene = CanCancelScene
 local MovieFrame = MovieFrame
 
--- In-game cinematics (the scripted camera scenes).
-function Module:CINEMATIC_START()
-	if C.Automation.SkipCinematics and CinematicFrame_CancelCinematic then
+-- In-game cinematics (the scripted camera scenes). One that cannot be cancelled
+-- is a vehicle ride, and the game's cancel function gets out of the vehicle then.
+function Module:CINEMATIC_START(_, canBeCancelled)
+	if C.Automation.SkipCinematics and CinematicFrame_CancelCinematic and (canBeCancelled or CanCancelScene()) then
 		CinematicFrame_CancelCinematic()
 	end
 end

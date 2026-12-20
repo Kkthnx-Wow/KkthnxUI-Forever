@@ -55,6 +55,38 @@ local GEAR_ORDER = {
 -- renders them in place of the Equipment section.
 Module.GearSlotOrder = GEAR_ORDER
 
+-- What the game calls each gear slot, for clients in another language.
+local GEAR_LABEL = {
+	["Head"] = "INVTYPE_HEAD",
+	["Neck"] = "INVTYPE_NECK",
+	["Shoulder"] = "INVTYPE_SHOULDER",
+	["Back"] = "INVTYPE_CLOAK",
+	["Chest"] = "INVTYPE_CHEST",
+	["Wrist"] = "INVTYPE_WRIST",
+	["Hands"] = "INVTYPE_HAND",
+	["Waist"] = "INVTYPE_WAIST",
+	["Legs"] = "INVTYPE_LEGS",
+	["Feet"] = "INVTYPE_FEET",
+	["Ring"] = "INVTYPE_FINGER",
+	["Trinket"] = "INVTYPE_TRINKET",
+	["Off Hand"] = "INVTYPE_WEAPONOFFHAND",
+	["Ranged"] = "INVTYPE_RANGED",
+	["Shirt"] = "INVTYPE_BODY",
+	["Tabard"] = "INVTYPE_TABARD",
+}
+
+-- The header of a gear shelf. The slot names above stay the keys.
+function Module:GearSlotName(slotName)
+	local locale = GetLocale()
+	if locale == "enUS" or locale == "enGB" then
+		return slotName
+	end
+	if slotName == "Weapon" then
+		return C_Item.GetItemClassInfo(ItemClass.Weapon) or slotName
+	end
+	return GEAR_LABEL[slotName] and _G[GEAR_LABEL[slotName]] or slotName
+end
+
 -- A section the player turned off in the bag sections panel stops catching items,
 -- and they fall through to the next section that fits. Miscellaneous is the
 -- catch-all and cannot be turned off.
@@ -151,6 +183,7 @@ function Module:GetCategory(bag, slot, info)
 	local cfg = C.Bags
 
 	local itemID = info.itemID
+	local starred = false
 	if not IsSecret(itemID) and itemID then
 		-- An explicit per-item assignment wins over the automatic sorting.
 		local assigned = cfg.ItemAssignments and cfg.ItemAssignments[itemID]
@@ -158,11 +191,13 @@ function Module:GetCategory(bag, slot, info)
 			return assigned
 		end
 		-- Player-pinned favourites sit above everything else.
-		if cfg.Favorites[itemID] and self:IsSectionOn("Favourites") then
+		starred = cfg.Favorites[itemID] and true or false
+		if starred and self:IsSectionOn("Favourites") then
 			return "Favourites"
 		end
-		-- Items the player flagged as junk sort with the rest of the trash.
-		if cfg.JunkList and cfg.JunkList[itemID] and self:IsSectionOn("Junk") then
+		-- Items the player flagged as junk sort with the rest of the trash, unless
+		-- they are starred too: those are never sold, so they are not junk.
+		if not starred and cfg.JunkList and cfg.JunkList[itemID] and self:IsSectionOn("Junk") then
 			return "Junk"
 		end
 	end
@@ -181,7 +216,7 @@ function Module:GetCategory(bag, slot, info)
 	-- Grey items are junk. An uncollected transmog appearance is not junk, it falls
 	-- through to its normal shelf. A player-flagged item went to Junk above.
 	local quality = info.quality
-	if not IsSecret(quality) and quality == POOR and self:IsSectionOn("Junk") and not K.IsUncollectedAppearance(info.hyperlink) then
+	if not starred and not IsSecret(quality) and quality == POOR and self:IsSectionOn("Junk") and not K.IsUncollectedAppearance(info.hyperlink) then
 		return "Junk"
 	end
 

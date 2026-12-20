@@ -566,6 +566,16 @@ Bags.BagFrame = {
 		return true
 	end,
 }
+-- A term that makes no sense must not widen what is sold.
+for _, broken in ipairs({ "cloth & ilvl<4o", "cloth & q<uncomon", "cloth & !", "cloth & ilvl<", "zzz | cloth & ilvl<4o" }) do
+	searchText = broken
+	check(select(2, Bags.Search.Parse(broken)) == true, broken .. " is known to be unfinished")
+	check(#Bags:GetSendMatches("vendor") == 0, broken .. " sells nothing")
+end
+check(select(2, Bags.Search.Parse("cloth & !ilv<40")) == true, "a misspelled field is not read as a word to leave out")
+check(select(2, Bags.Search.Parse("cloth & ilvl<40")) == false, "a whole search is not")
+check(select(2, Bags.Search.Parse("cloth &")) == false, "nor is one with nothing after the &")
+searchText = "cloth"
 local matches = Bags:GetSendMatches("vendor")
 check(#matches == 2 and matches[1].link == "item:2589" and matches[2].link == "item:2592", "selling cloth finds the Linen and the Wool, in bag order")
 searchText = "quest"
@@ -582,6 +592,23 @@ check(#used == 0, "the first sell click only arms")
 Bags:SendMatches()
 check(#used == 1 and used[1] == "0:1", "the confirm click sells the first item inside the click")
 sandbox:runTimers()
+-- Starred, or put in an equipment set, after the confirm click.
+local rest = #used
+check(rest == 2, "the run goes on to the second item")
+for _, save in ipairs({ "star", "set" }) do
+	used = {}
+	Bags:SendMatches()
+	Bags:SendMatches()
+	check(#used == 1, "a new run sells its first item")
+	if save == "star" then
+		C.Bags.Favorites[2592] = true
+	else
+		sets["1:3"] = "Cloth"
+	end
+	sandbox:runTimers()
+	check(#used == 1, "a " .. save .. " during the run saves the next item")
+	C.Bags.Favorites[2592], sets["1:3"] = nil, nil
+end
 Bags.Windows.merchant = false
 Bags.Windows.bank = true
 used = {}
@@ -685,6 +712,9 @@ function sendButton:Hide()
 	self.shown = false
 end
 function sendButton:SetWidth() end
+function sendButton:ClearAllPoints() end
+function sendButton:SetPoint() end
+function Bags:FitClamp() end
 Bags.BagFrame.SendButton = sendButton
 Bags.Windows.merchant = true
 searchText = "cloth"

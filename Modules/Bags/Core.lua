@@ -24,6 +24,7 @@ local _G = _G
 local ceil = math.ceil
 local floor = math.floor
 local max = math.max
+local min = math.min
 local ipairs = ipairs
 local select = select
 local tinsert = table.insert
@@ -50,9 +51,39 @@ Module.BagIDs = { 0, 1, 2, 3, 4, 5 }
 -- money and free-slot readouts, and the item grid sits between them.
 local MARGIN = 12
 local TOP_BAND = 40
-local BOTTOM_BAND = 44 -- money / free slots on one line, currencies above them
+-- Money and free slots share one line, the tracked currencies take a second one
+-- above it when there are any.
+local INFO_BAND = 24
+local CURRENCY_BAND = 44
 local HEADER_H = 16
 local GROUP_GAP = 6
+-- Below the last row, the same as between the search box and the first one.
+local GRID_FOOT = 10
+-- Between two columns of sections, and the screen height a window leaves free for
+-- its spot above the bottom bars and the strip below it.
+local COLUMN_GAP = 16
+local SCREEN_ROOM = 148
+-- The narrowest item grid: the search box, 6, and the window's toolbar buttons.
+local MIN_ROW = { KKUI_BagFrame = 340, KKUI_KeyringFrame = 190 }
+local MIN_ROW_DEFAULT = 252
+-- The bands of AzeriteUI and Steel reach 3 out of each button, so at the default
+-- spacing of 6 two borders touch. Every other style leaves a gap there.
+local BORDER_ROOM = { AzeriteUI = 2, KkthnxUI_Steel = 2 }
+-- The strip or bank bar below a window, and a button standing above it.
+local STRIP_HEIGHT = 40
+local ABOVE_WINDOW = 26
+-- What a sell or send button needs beside the search box. Decided by the window
+-- and not by the label, so the button does not change places as junk is sold.
+local BUTTON_ROOM = 100
+
+local function BorderRoom()
+	return BORDER_ROOM[K.GetBorderStyle()] or 0
+end
+
+-- Between two windows, or a window and its strip.
+function Module.WindowGap()
+	return 6 + BorderRoom()
+end
 
 -- The dedicated reagent pouch, so its free slots can sit under its own shelf.
 local REAGENT_BAG = Enum.BagIndex and Enum.BagIndex.ReagentBag or 5
@@ -149,6 +180,10 @@ local function AcquireHeader(container)
 		header.Text = header:CreateFontString(nil, "OVERLAY")
 		K.SetFont(header.Text, 13, K.FontOutlineStyle())
 		header.Text:SetPoint("LEFT", header.Toggle, "RIGHT", 4, 0)
+		-- A long name ends at its own column.
+		header.Text:SetPoint("RIGHT", header, "RIGHT", 0, 0)
+		header.Text:SetJustifyH("LEFT")
+		header.Text:SetWordWrap(false)
 		header.Text:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
 		header:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		header:SetScript("OnClick", function(self, button)
@@ -156,7 +191,7 @@ local function AcquireHeader(container)
 				if Module.ShowGroupMenu then
 					Module:ShowGroupMenu(self)
 				end
-			else
+			elseif not container.searching then
 				Module:ToggleCategory(self.catKey)
 			end
 		end)
@@ -193,13 +228,16 @@ end
 -- Categorised layout
 -- ---------------------------------------------------------------------------
 
--- Vendor value of a list of bag entries (bag, slot, quality, itemID, stack).
+-- Vendor value of a list of bag entries (bag, slot, quality, itemID, stack),
+-- counting only what the Sell button would sell from it.
 -- An item not cached yet is asked for again once its data arrives.
 local function JunkShelfValue(list)
 	local total = 0
+	local isForSale = K.IsJunkForSale
 	for _, entry in ipairs(list) do
 		local itemID = entry[4]
-		if itemID and itemID > 0 then
+		local info = itemID and itemID > 0 and isForSale and C_Container.GetContainerItemInfo(entry[1], entry[2])
+		if info and isForSale(entry[1], entry[2], info, true) then
 			local price = select(11, C_Item.GetItemInfo(itemID))
 			if price == nil then
 				Module.pendingItems[itemID] = true
@@ -276,10 +314,12 @@ function Module:LayoutContainer(f)
 	end
 	local cfg = C.Bags
 	local size = cfg.ButtonSize
-	local space = cfg.Spacing
+	local space = cfg.Spacing + BorderRoom()
 	local perRow = f.perRow or cfg.BagsPerRow
 	local step = size + space
 	local rowWidth = perRow * step - space
+	-- A running search holds folded sections open, so every item it finds shows.
+	f.searching = self:IsSearching(f)
 
 	self:ReleaseSlots(f)
 	ReleaseHeaders(f)
@@ -371,20 +411,38 @@ function Module:LayoutContainer(f)
 	end
 
 	local topBand = TOP_BAND + (f.extraTop or 0)
-	local y = -topBand
+	local top = -topBand
+	local y = top
+	-- Sections run on in another column beside the first when the next one would
+	-- take the window past the screen. left is the running column's edge, lowest the
+	-- bottom edge of the lowest thing placed.
+	local left, columns, lowest = MARGIN, 1, top
+	local screenWidth, screenHeight = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+	local deepest = screenHeight > 0 and -(screenHeight - SCREEN_ROOM - CURRENCY_BAND - GRID_FOOT)
+	-- The inventory window stands clear of the bars on the screen's right side.
+	local taken = f == self.BagFrame and self.SideBarsWidth and self.SideBarsWidth() or 0
+	local maxColumns = max(1, floor((screenWidth - taken - MARGIN * 2 + COLUMN_GAP) / (rowWidth + COLUMN_GAP)))
+	local function makeRoom(height)
+		if deepest and y < top and y - height < deepest and columns < maxColumns then
+			columns = columns + 1
+			left = left + rowWidth + COLUMN_GAP
+			y = top
+		end
+		lowest = min(lowest, y - height)
+	end
 
 	-- Show Every Empty Slot draws each empty slot as its own button where the
 	-- single counting button would otherwise stand. Items and empties together never
 	-- outnumber the window's slots, so the pool holds enough buttons for either way.
 	local showAllEmpty = cfg.ShowAllEmpty
-	local function placeEmpty(entry, index, top)
+	local function placeEmpty(entry, index, from)
 		local button = self:AcquireSlot(f)
 		if not button then
 			return false
 		end
 		local holder = button:GetParent()
 		holder:ClearAllPoints()
-		holder:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN + (index % perRow) * step, top - floor(index / perRow) * step)
+		holder:SetPoint("TOPLEFT", f, "TOPLEFT", left + (index % perRow) * step, from - floor(index / perRow) * step)
 		self:UpdateSlot(button, entry[1], entry[2])
 		return true
 	end
@@ -404,13 +462,16 @@ function Module:LayoutContainer(f)
 		if #list == 0 and freeCount == 0 then
 			return
 		end
-		local collapsed = key and cfg.Collapsed[key]
+		local collapsed = key and cfg.Collapsed[key] and not f.searching
+		local total = #list + ((showAllEmpty and freeCount) or (freeCount > 0 and 1 or 0))
+		local rows = ceil(total / perRow)
+		makeRoom((label and HEADER_H or 0) + (collapsed and 0 or (label and 4 or 0) + rows * step - space))
 		if label then
 			local header = AcquireHeader(f)
 			header.catKey = key
 			header.groupName = groupName
 			header:ClearAllPoints()
-			header:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, y)
+			header:SetPoint("TOPLEFT", f, "TOPLEFT", left, y)
 			header:SetWidth(rowWidth)
 			header.Toggle:SetText(collapsed and "+" or "-")
 			header.Text:SetText(label .. "  (" .. #list .. ")" .. (value > 0 and ("  -  " .. CoinString(value)) or ""))
@@ -434,7 +495,7 @@ function Module:LayoutContainer(f)
 			if button then
 				local holder = button:GetParent()
 				holder:ClearAllPoints()
-				holder:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN + col * step, y - row * step)
+				holder:SetPoint("TOPLEFT", f, "TOPLEFT", left + col * step, y - row * step)
 				self:UpdateSlot(button, entry[1], entry[2])
 				-- Merged stacks show the combined total, not the one slot's count.
 				if entry.mergeCount then
@@ -447,28 +508,24 @@ function Module:LayoutContainer(f)
 				end
 			end
 		end
-		local total = #list
 		if freeCount > 0 and showAllEmpty then
 			for i, entry in ipairs(free) do
 				placeEmpty(entry, #list + i - 1, y)
 			end
-			total = total + freeCount
 		elseif freeCount > 0 then
-			total = total + 1
 			local col = #list % perRow
 			local row = floor(#list / perRow)
 			local button = self:AcquireSlot(f)
 			if button then
 				local holder = button:GetParent()
 				holder:ClearAllPoints()
-				holder:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN + col * step, y - row * step)
+				holder:SetPoint("TOPLEFT", f, "TOPLEFT", left + col * step, y - row * step)
 				self:UpdateSlot(button, free[1][1], free[1][2])
 				SetFreeCount(button, freeCount, free.total)
 				-- Set only for a special bag pool, for the tooltip in Slots.lua.
 				button.__kkuiFreeBag = free.bag
 			end
 		end
-		local rows = ceil(total / perRow)
 		y = y - rows * step - GROUP_GAP
 	end
 
@@ -527,7 +584,8 @@ function Module:LayoutContainer(f)
 				placeGroup(combined, node.name, node.key, nil, node.name)
 			else
 				for _, key in ipairs(sectionKeys(node.key)) do
-					local label = key:match("^Equipment:(.+)") or node.name
+					local gearSlot = key:match("^Equipment:(.+)")
+					local label = gearSlot and self:GearSlotName(gearSlot) or node.name
 					local free
 					if key == "ReagentBag" then
 						free = reagentEmpties
@@ -550,6 +608,14 @@ function Module:LayoutContainer(f)
 	-- lays them all out instead, in the same order and spot.
 	-- The general free button leads the row, then one per special bag kind that has
 	-- room (a quiver, a soul bag), each bound to its own first empty slot.
+	local trailing = showAllEmpty and max(#empties, 1) or 1
+	for _, kind in ipairs(specialOrder) do
+		local pool = special[kind]
+		if #pool > 0 and not pool.placed then
+			trailing = trailing + (showAllEmpty and #pool or 1)
+		end
+	end
+	makeRoom(ceil(trailing / perRow) * step - space)
 	local col = 0
 	if #empties > 0 and showAllEmpty then
 		for _, entry in ipairs(empties) do
@@ -563,7 +629,7 @@ function Module:LayoutContainer(f)
 		if button then
 			local holder = button:GetParent()
 			holder:ClearAllPoints()
-			holder:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, y)
+			holder:SetPoint("TOPLEFT", f, "TOPLEFT", left, y)
 			self:UpdateSlot(button, first[1], first[2])
 			SetFreeCount(button, #empties, totalSlots)
 			col = 1
@@ -572,7 +638,7 @@ function Module:LayoutContainer(f)
 		local full = FullSlotButton(f)
 		full:SetSize(size, size)
 		full:ClearAllPoints()
-		full:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, y)
+		full:SetPoint("TOPLEFT", f, "TOPLEFT", left, y)
 		full:Show()
 		col = 1
 	end
@@ -589,7 +655,7 @@ function Module:LayoutContainer(f)
 			if button then
 				local holder = button:GetParent()
 				holder:ClearAllPoints()
-				holder:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN + (col % perRow) * step, y - floor(col / perRow) * step)
+				holder:SetPoint("TOPLEFT", f, "TOPLEFT", left + (col % perRow) * step, y - floor(col / perRow) * step)
 				self:UpdateSlot(button, pool[1][1], pool[1][2])
 				SetFreeCount(button, #pool, pool.total)
 				button.__kkuiFreeBag = pool.bag
@@ -597,24 +663,75 @@ function Module:LayoutContainer(f)
 			end
 		end
 	end
-	if col > 0 then
-		y = y - ceil(col / perRow) * step - GROUP_GAP
-	end
 
-	-- Size the window to the content, with a sane minimum width.
-	local contentH = -y - topBand + GROUP_GAP
-	-- The inventory window carries the search box and up to seven toolbar buttons
-	-- across its top band, which need about 340 units between them.
-	local minRow = f:GetName() == "KKUI_BagFrame" and 340 or 190
-	f:SetWidth(max(rowWidth, minRow) + MARGIN * 2)
-	f:SetHeight(topBand + contentH + BOTTOM_BAND)
-
+	-- Size the window to the content, with a sane minimum width. The readouts add
+	-- the band they need below it.
+	local gridWidth = columns * (rowWidth + COLUMN_GAP) - COLUMN_GAP
+	f:SetWidth(max(gridWidth, MIN_ROW[f:GetName()] or MIN_ROW_DEFAULT) + MARGIN * 2)
+	f.gridHeight = GRID_FOOT - lowest
 	self:UpdateInfoText(f)
+	self:FitClamp(f)
+	if f == self.BagFrame or f == self.ReagentFrame then
+		self:PlaceReagentWindow()
+	end
 	-- Pooled buttons keep the alpha the last search gave them, so a relayout while
 	-- the box holds text would dim whatever item now sits on each button. Re-run it.
 	if f.Search then
 		self:ApplySearch(f, f.Search:GetText())
 	end
+end
+
+-- Keep what hangs off a window on the screen with it: the strip or bank bar below,
+-- and a sell or send button that stands above it.
+function Module:FitClamp(f)
+	if InCombatLockdown() then
+		K.DeferCombat("BagsClamp" .. (f:GetName() or ""), function()
+			Module:FitClamp(f)
+		end)
+		return
+	end
+	local strip = f.BagStrip or f.BankBar
+	local above = (f.SellButton and f.SellButton:IsShown() and f.SellButton.above) or (f.SendButton and f.SendButton:IsShown() and f.SendButton.above)
+	f:SetClampRectInsets(0, 0, above and ABOVE_WINDOW or 0, strip and strip:IsShown() and -(STRIP_HEIGHT + Module.WindowGap()) or 0)
+end
+
+-- The reagent window opens on top of the inventory window, or beside it when the
+-- two would not fit under each other. A spot the player dragged it to is kept.
+function Module:PlaceReagentWindow()
+	local reagent, bagFrame = self.ReagentFrame, self.BagFrame
+	if not reagent or not reagent:IsShown() or InCombatLockdown() then
+		return
+	end
+	local top = bagFrame:GetTop()
+	if not top then
+		return
+	end
+	local gap = Module.WindowGap()
+	local beside = top + gap + reagent:GetHeight() > UIParent:GetHeight()
+	if reagent.beside ~= beside then
+		reagent.beside = beside
+		if beside then
+			reagent.windowDefault = { "BOTTOMRIGHT", bagFrame, "BOTTOMLEFT", -gap, 0 }
+		else
+			reagent.windowDefault = { "BOTTOMRIGHT", bagFrame, "TOPRIGHT", 0, gap }
+		end
+		K.PlaceWindow(reagent)
+	end
+end
+
+-- The window a button above f would cover: the reagent window when it stands there.
+local function AboveAnchor(f)
+	local reagent = Module.ReagentFrame
+	if f ~= Module.BagFrame or not reagent or not reagent:IsShown() then
+		return f
+	end
+	local top, left, right = f:GetTop(), f:GetLeft(), f:GetRight()
+	local bottom, reagentTop, reagentLeft, reagentRight = reagent:GetBottom(), reagent:GetTop(), reagent:GetLeft(), reagent:GetRight()
+	if not (top and left and right and bottom and reagentTop and reagentLeft and reagentRight) then
+		return f
+	end
+	local covers = bottom < top + ABOVE_WINDOW and reagentTop > top and reagentLeft < right and reagentRight > left
+	return covers and reagent or f
 end
 
 -- The used buttons of one open window, for the light refreshes below that only
@@ -660,10 +777,63 @@ end
 -- Toolbar / info readouts
 -- ---------------------------------------------------------------------------
 
+-- The money line of a window: a number and a coin for each kind, laid out from the
+-- right edge. Coins written into the text are not all counted in its width, which
+-- pushed the last one out past the rule above it.
+local COIN_SIZE, COIN_GAP, KIND_GAP = 10, 3, 7
+local COIN_KINDS = { "Copper", "Silver", "Gold" }
+
+local function CreateMoneyRow(f)
+	local row = CreateFrame("Frame", nil, f)
+	row:SetSize(COIN_SIZE, 12)
+	for _, kind in ipairs(COIN_KINDS) do
+		local coin = row:CreateTexture(nil, "OVERLAY")
+		coin:SetSize(COIN_SIZE, COIN_SIZE)
+		if C.Chat.CoinIcons then
+			coin:SetTexture(K.CoinTextures[kind])
+			-- Without the clear edge of the picture, so the coin itself ends the line.
+			coin:SetTexCoord(0.0625, 0.875, 0.0625, 0.875)
+		else
+			coin:SetAtlas("coin-" .. kind:lower())
+		end
+		local number = row:CreateFontString(nil, "OVERLAY")
+		K.SetFont(number, 12, K.FontOutlineStyle())
+		number:SetPoint("RIGHT", coin, "LEFT", -COIN_GAP, 0)
+		row[kind], coin.Number = coin, number
+	end
+	return row
+end
+
+-- The same coins K.CoinString names: none that is zero, and a copper for no money.
+local function SetMoneyRow(row, copper)
+	local gold = floor(copper / 10000)
+	local amounts = { Copper = copper % 100, Silver = floor(copper / 100) % 100, Gold = gold }
+	local width, last = 0, nil
+	for _, kind in ipairs(COIN_KINDS) do
+		local coin, amount = row[kind], amounts[kind]
+		local shown = amount > 0 or (kind == "Copper" and copper == 0)
+		coin:SetShown(shown)
+		coin.Number:SetShown(shown)
+		if shown then
+			coin.Number:SetText(kind == "Gold" and BreakUpLargeNumbers(amount) or amount)
+			coin:ClearAllPoints()
+			if last then
+				coin:SetPoint("RIGHT", last.Number, "LEFT", -KIND_GAP, 0)
+				width = width + KIND_GAP
+			else
+				coin:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+			end
+			width = width + COIN_SIZE + COIN_GAP + coin.Number:GetStringWidth()
+			last = coin
+		end
+	end
+	row:SetWidth(width)
+end
+
 -- Refresh the money and free-slot readouts on a container.
 function Module:UpdateInfoText(f)
 	if f.Money then
-		f.Money:SetText(CoinString(GetMoney()))
+		SetMoneyRow(f.Money, GetMoney())
 	end
 	-- General slots only, by the same rule as the free slot button and the game's own
 	-- backpack count, special bags and the reagent pouch take only their own kind.
@@ -741,6 +911,16 @@ function Module:UpdateCurrencies(f)
 		element:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", x, 24)
 		x = x + element:GetWidth() + 12
 	end
+
+	-- Without a currency the window ends right below the money line.
+	local band = shown > 0 and CURRENCY_BAND or INFO_BAND
+	if f.Divider then
+		f.Divider:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", MARGIN, band)
+		f.Divider:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -MARGIN, band)
+	end
+	if f.gridHeight then
+		f:SetHeight(f.gridHeight + band)
+	end
 end
 
 -- Build the lower-case haystack a search matches against, name, item type and
@@ -782,6 +962,15 @@ Module.SearchText = SearchText
 
 -- Quest items no quest still needs sit half faded while nothing is searched.
 local DONE_ALPHA = 0.5
+
+-- Whether the search box holds something to look for.
+function Module:IsSearching(f)
+	local text = f.Search and f.Search:GetText() or ""
+	if self.Search then
+		return self.Search.Parse(text) ~= nil
+	end
+	return text ~= ""
+end
 
 -- Dim buttons that do not match the search. An empty search clears it. Without
 -- Search.lua the box falls back to a plain substring of the same haystack.
@@ -830,13 +1019,34 @@ function Module:ApplySearch(f, text)
 	end
 end
 
--- Forget every window's cached search facts, for a change no relayout follows.
+-- The open windows, and those of them that exist. By name, since a list of the
+-- frames themselves would end at the first one this setup does without.
+local WINDOWS = { "BagFrame", "ReagentFrame", "KeyringFrame", "BankFrame" }
+
+local function ShownWindows()
+	local list = {}
+	for _, name in ipairs(WINDOWS) do
+		local f = Module[name]
+		if f and f:IsShown() then
+			list[#list + 1] = f
+		end
+	end
+	return list
+end
+
+-- Forget every window's cached search facts, for a change no relayout follows,
+-- and draw the search and the quest fade again where one shows.
 function Module:DropSearchFacts()
-	for _, f in ipairs({ self.BagFrame, self.ReagentFrame, self.KeyringFrame, self.BankFrame }) do
-		if f and f.factsCache then
-			wipe(f.factsCache)
-			if f:IsShown() and f.Search and f.Search:GetText() ~= "" then
-				self:ApplySearch(f, f.Search:GetText())
+	local fades = self.ShouldFadeQuestDone and self:ShouldFadeQuestDone()
+	for _, name in ipairs(WINDOWS) do
+		local f = self[name]
+		if f then
+			if f.factsCache then
+				wipe(f.factsCache)
+			end
+			local text = f.Search and f.Search:GetText() or ""
+			if f:IsShown() and (fades or text ~= "") then
+				self:ApplySearch(f, text)
 			end
 		end
 	end
@@ -847,7 +1057,8 @@ end
 -- ---------------------------------------------------------------------------
 
 -- Build one bordered window. Backdrop, title, close, search, sort, and the
--- money / free-slot bar. The grid is filled by LayoutContainer.
+-- money / free-slot bar. The grid is filled by LayoutContainer. Only a window with
+-- a width of its own passes perRow, the others follow the setting.
 function Module:CreateContainer(name, title, bags, perRow)
 	local f = CreateFrame("Frame", name, UIParent)
 	f:SetFrameStrata("HIGH")
@@ -916,12 +1127,12 @@ function Module:CreateContainer(name, title, bags, perRow)
 		end
 		button.icon = icon
 		button:SetScript("OnClick", onClick)
-		button:SetScript("OnEnter", function(self)
+		button:HookScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(tip, 1, 1, 1)
 			GameTooltip:Show()
 		end)
-		button:SetScript("OnLeave", GameTooltip_Hide or function() GameTooltip:Hide() end)
+		button:HookScript("OnLeave", GameTooltip_Hide or function() GameTooltip:Hide() end)
 		return button
 	end
 
@@ -1001,6 +1212,13 @@ function Module:CreateContainer(name, title, bags, perRow)
 	-- Typing fast gives one search pass per frame, not one per letter.
 	local searchKey = "Bags.Search." .. name
 	local function RunSearch()
+		-- Starting or ending a search opens or folds sections, the letters between
+		-- only dim buttons.
+		if f:IsShown() and Module:IsSearching(f) ~= f.searching and next(C.Bags.Collapsed) then
+			Module:LayoutContainer(f)
+			return
+		end
+		f.searching = Module:IsSearching(f)
 		Module:ApplySearch(f, search:GetText())
 	end
 	search:SetScript("OnTextChanged", function(self)
@@ -1014,7 +1232,7 @@ function Module:CreateContainer(name, title, bags, perRow)
 	local placeholder = search:CreateFontString(nil, "ARTWORK")
 	K.SetFont(placeholder, 12, "")
 	placeholder:SetPoint("LEFT", search, "LEFT", 4, 0)
-	placeholder:SetTextColor(K.Colors.disabled[1], K.Colors.disabled[2], K.Colors.disabled[3])
+	placeholder:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	placeholder:SetText(L["Search"])
 	search.Placeholder = placeholder
 	f.Search = search
@@ -1049,17 +1267,16 @@ function Module:CreateContainer(name, title, bags, perRow)
 	freeSlots:SetTextColor(K.Colors.silver[1], K.Colors.silver[2], K.Colors.silver[3])
 	f.FreeSlots = freeSlots
 
-	local money = f:CreateFontString(nil, "OVERLAY")
-	K.SetFont(money, 12, K.FontOutlineStyle())
-	money:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 6)
+	local money = CreateMoneyRow(f)
+	money:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -MARGIN, 6)
 	f.Money = money
 
 	-- Thin rule between the item grid and the info bar.
 	local divider = f:CreateTexture(nil, "ARTWORK")
 	divider:SetColorTexture(K.Colors.borderSubtle[1], K.Colors.borderSubtle[2], K.Colors.borderSubtle[3], 0.8)
 	divider:SetHeight(1)
-	divider:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", MARGIN, BOTTOM_BAND)
-	divider:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -MARGIN, BOTTOM_BAND)
+	-- Placed by UpdateCurrencies, above the lines that are shown.
+	f.Divider = divider
 
 	f:Hide()
 	return f
@@ -1210,17 +1427,19 @@ local function RedrawCounts(f, list)
 	end
 end
 
-local function ShownWindows()
-	local list = {}
-	for _, f in ipairs({ Module.BagFrame, Module.ReagentFrame, Module.KeyringFrame, Module.BankFrame }) do
-		if f and f:IsShown() then
-			list[#list + 1] = f
-		end
-	end
-	return list
+local function PrewarmLater()
+	Module:PrewarmAll()
 end
 
 function Module:BagsSettled()
+	-- Before anything else and with the bags closed too: a bigger bag needs its
+	-- buttons now, since none can be built once a fight starts. In a fight they
+	-- wait for its end.
+	if InCombatLockdown() then
+		K.DeferCombat("BagsPrewarm", PrewarmLater)
+	else
+		self:PrewarmAll()
+	end
 	-- A full relayout already queued covers this change too.
 	if K.IsCoalescePending("Bags.Refresh") or not next(changedBags) then
 		wipe(changedBags)
@@ -1252,13 +1471,24 @@ end
 -- An item the client has not loaded draws without its stack size, type or bind
 -- tag. Once that item's data arrives, one more pass draws it right. Only
 -- for the items a pass was waiting on, so other addons' lookups, and an item
--- that never answers, cost nothing here.
+-- that never answers, cost nothing here. Answers trickle in over several frames,
+-- so they are gathered a moment into one pass.
+local ITEM_INFO_DELAY = 0.15
 Module.pendingItems = {}
 
-function Module:ItemInfoArrived(_, itemID)
+local function RedrawArrived()
+	Module:MarkDirty()
+end
+
+function Module:ItemInfoArrived(_, itemID, success)
 	if itemID and self.pendingItems[itemID] then
+		if success == false then
+			-- A redraw would only ask again, fail again and never end.
+			self.pendingItems[itemID] = nil
+			return
+		end
 		wipe(self.pendingItems)
-		self:MarkDirty()
+		K.Coalesce("Bags.ItemInfo", ITEM_INFO_DELAY, RedrawArrived)
 	end
 end
 
@@ -1364,15 +1594,26 @@ end
 local merchantOpen = false
 
 -- Put a label on a button right of the search box, or the short one when the
--- long one would reach the toolbar buttons.
+-- long one would reach the toolbar buttons. When that does not fit either, the
+-- button stands on top of the window instead, with its long label.
 function Module:FitSearchButton(f, button, label, short)
 	button.Text:SetText(label)
 	local width = button.Text:GetStringWidth() + 16
 	local left = f.Search and f.Search:GetRight()
 	local right = f.ToolbarEdge and f.ToolbarEdge:GetLeft()
-	if short and left and right and width > right - left - 12 then
+	local room = left and right and right - left - 12
+	if short and room and width > room then
 		button.Text:SetText(short)
 		width = button.Text:GetStringWidth() + 16
+	end
+	button.above = room and (room < BUTTON_ROOM or width > room) or false
+	button:ClearAllPoints()
+	if button.above then
+		button.Text:SetText(label)
+		width = button.Text:GetStringWidth() + 16
+		button:SetPoint("BOTTOMLEFT", AboveAnchor(f), "TOPLEFT", 0, 6)
+	else
+		button:SetPoint("LEFT", f.Search, "RIGHT", 6, 0)
 	end
 	button:SetWidth(width)
 end
@@ -1392,10 +1633,13 @@ function Module:UpdateSellButton(f)
 	-- The send button takes this spot while a search picks out items to sell.
 	if value <= 0 or (f.SendButton and f.SendButton:IsShown()) then
 		f.SellButton:Hide()
+		-- Without a button above it, the window may go up to the screen edge again.
+		self:FitClamp(f)
 		return
 	end
 	self:FitSearchButton(f, f.SellButton, L["Sell Junk"] .. "  " .. CoinString(value), CoinString(value))
 	f.SellButton:Show()
+	self:FitClamp(f)
 end
 
 -- ---------------------------------------------------------------------------
@@ -1727,6 +1971,9 @@ local EDGE_GAP = 4 -- matches the side bars' own inset from the screen edge
 local BAR_GAP = 6
 local BAG_CLEARANCE = 6
 
+-- Over the bag bar and micro menu in the corner, with the bag strip between.
+local WINDOW_BOTTOM = 120
+
 local function SideBarsWidth()
 	local bars = C.ActionBar
 	local width, count = EDGE_GAP, 0
@@ -1742,6 +1989,7 @@ local function SideBarsWidth()
 	end
 	return width + BAG_CLEARANCE
 end
+Module.SideBarsWidth = SideBarsWidth
 
 function Module:OnEnable()
 	if not C.Bags.Enable then
@@ -1755,15 +2003,18 @@ function Module:OnEnable()
 	local detach = C.Bags.DetachReagentBag
 	local mainBags = detach and { 0, 1, 2, 3, 4 } or self.BagIDs
 
-	self.BagFrame = self:CreateContainer("KKUI_BagFrame", L["Inventory"], mainBags, C.Bags.BagsPerRow)
+	self.BagFrame = self:CreateContainer("KKUI_BagFrame", L["Inventory"], mainBags)
 	-- No mover. Dragged by itself, and right-clicking its close button puts it back.
-	K.MakeWindowDraggable(self.BagFrame, "BagsWindow", { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -SideBarsWidth(), 100 }, "Bags")
+	K.MakeWindowDraggable(self.BagFrame, "BagsWindow", { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -SideBarsWidth(), WINDOW_BOTTOM }, "Bags")
 
 	if detach then
-		local reagent = self:CreateContainer("KKUI_ReagentFrame", L["Reagent Bag"], { REAGENT_BAG }, C.Bags.BagsPerRow)
+		-- PlaceReagentWindow moves it beside the inventory window when that is tall.
+		local reagent = self:CreateContainer("KKUI_ReagentFrame", L["Reagent Bag"], { REAGENT_BAG })
 		reagent.noCategories = true
+		-- It has no bag strip to fold out.
+		reagent.BagToggle:Hide()
 		self.ReagentFrame = reagent
-		K.MakeWindowDraggable(reagent, "ReagentWindow", { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -SideBarsWidth(), 100 + self.BagFrame:GetHeight() + 10 }, "ReagentBags")
+		K.MakeWindowDraggable(reagent, "ReagentWindow", { "BOTTOMRIGHT", self.BagFrame, "TOPRIGHT", 0, Module.WindowGap() }, "ReagentBags")
 	end
 
 	-- The keyring gets its own small window where the game has one, flat since it
@@ -1786,7 +2037,7 @@ function Module:OnEnable()
 		end
 		self.KeyringFrame = keyring
 		-- Opens just left of the inventory window with the two tops level.
-		K.MakeWindowDraggable(keyring, "KeyringWindow", { "TOPRIGHT", self.BagFrame, "TOPLEFT", -10, 0 }, "Keyring")
+		K.MakeWindowDraggable(keyring, "KeyringWindow", { "TOPRIGHT", self.BagFrame, "TOPLEFT", -Module.WindowGap(), 0 }, "Keyring")
 	end
 
 	-- The bag slot strip lives on the bag window and starts at its saved state.
@@ -1827,17 +2078,34 @@ function Module:OnEnable()
 	self:RegisterEvent("GET_ITEM_INFO_RECEIVED", "ItemInfoArrived")
 	self:RegisterEvent("BAG_UPDATE_COOLDOWN", "UpdateCooldowns")
 	self:RegisterEvent("ITEM_LOCK_CHANGED", "UpdateLocked")
-	-- A saved set changes what "set" finds without moving anything in the bags.
-	self:RegisterEvent("EQUIPMENT_SETS_CHANGED", "DropSearchFacts")
+	-- A saved set changes what "set" finds and which items carry its marker,
+	-- without moving anything in the bags.
+	self:RegisterEvent("EQUIPMENT_SETS_CHANGED", function()
+		self:DropSearchFacts()
+		if C.Bags.ShowEquipmentSet then
+			self:MarkDirty()
+		end
+	end)
+	-- A turn-in can pay several currencies at once.
+	local function RedrawCurrencies()
+		for _, f in ipairs(ShownWindows()) do
+			self:UpdateCurrencies(f)
+		end
+	end
+	self:RegisterEvent("CURRENCY_DISPLAY_UPDATE", function()
+		K.Coalesce("Bags.Currencies", 0, RedrawCurrencies)
+	end)
+	-- A bag taken out of, or put back into, Sell Junk.
+	self:RegisterEvent("BAG_SLOT_FLAGS_UPDATED", function()
+		self:UpdateMerchantButtons()
+	end)
 	self:RegisterEvent("PLAYER_MONEY", function()
 		if self.CaptureGold then
 			self:CaptureGold()
 		end
 		-- Money changes nothing in the grid, so only the readouts are redrawn.
-		for _, f in ipairs({ self.BagFrame, self.ReagentFrame, self.KeyringFrame, self.BankFrame }) do
-			if f and f:IsShown() then
-				self:UpdateInfoText(f)
-			end
+		for _, f in ipairs(ShownWindows()) do
+			self:UpdateInfoText(f)
 		end
 	end)
 	-- Selling lives in Automation (SellJunk.lua) so it works with the bags
@@ -1850,6 +2118,11 @@ function Module:OnEnable()
 		merchantOpen = false
 		self:UpdateSellButton(self.BagFrame)
 	end)
-	-- Build the pools up front while safely out of combat.
-	self:PrewarmAll()
+	-- Build the pools up front while safely out of combat, or as soon as the fight
+	-- ends after a reload in one.
+	if InCombatLockdown() then
+		self:RefreshAfterCombat()
+	else
+		self:PrewarmAll()
+	end
 end

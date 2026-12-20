@@ -204,23 +204,31 @@ local function ParseTerm(text)
 		return { kind = "cmp", field = field, op = OPS[op], value = n, negate = negate }
 	end
 
-	return { kind = "text", word = text, keyword = KEYWORD_ALIASES[text] or text, negate = negate }
+	-- A comparison that could not be read ("ilv<40") is looked up as a word, and is
+	-- reported too: with a "!" in front it would match every item.
+	return { kind = "text", word = text, keyword = KEYWORD_ALIASES[text] or text, negate = negate }, match(text, "[<>=~]") ~= nil
 end
 
 -- The whole search box into a query, or nil when there is nothing to filter by.
 -- query = { { term, term }, { term } }: any group whose terms all match.
+-- The second value is true when a term makes no sense yet ("ilvl<4o"). The rest then matches more than was asked for, which is fine for
+-- dimming items and not for moving them.
 function Search.Parse(text)
 	if type(text) ~= "string" then
 		return nil
 	end
 	text = lower(text)
-	local query = {}
+	local query, incomplete = {}, false
 	for _, alt in ipairs(Split(text, "[|;]")) do
 		local group = {}
 		for _, piece in ipairs(Split(alt, "&")) do
-			local term = ParseTerm(Trim(piece))
+			piece = Trim(piece)
+			local term, unread = ParseTerm(piece)
 			if term then
 				group[#group + 1] = term
+				incomplete = incomplete or unread or false
+			elseif piece ~= "" then
+				incomplete = true
 			end
 		end
 		if #group > 0 then
@@ -230,7 +238,7 @@ function Search.Parse(text)
 	if #query == 0 then
 		return nil
 	end
-	return query
+	return query, incomplete
 end
 
 -- ---------------------------------------------------------------------------
@@ -421,11 +429,12 @@ local VOLATILE = { "junk", "new", "favourite" }
 
 local function VolatileFlags(facts, kept, bag, slot, info, itemID)
 	local flags = facts.flags
-	local junk = kept.greyJunk or (not info.hasNoValue and itemID and C.Bags.JunkList and C.Bags.JunkList[itemID])
+	local favourite = itemID and C.Bags.Favorites and C.Bags.Favorites[itemID]
+	-- A starred item is never sold, so it is not junk.
+	local junk = not favourite and (kept.greyJunk or (not info.hasNoValue and itemID and C.Bags.JunkList and C.Bags.JunkList[itemID]))
 	flags.junk = (kept.junk or junk) and true or nil
 	local new = C_NewItems and C_NewItems.IsNewItem and C_NewItems.IsNewItem(bag, slot)
 	flags.new = (kept.new or new) and true or nil
-	local favourite = itemID and C.Bags.Favorites and C.Bags.Favorites[itemID]
 	flags.favourite = (kept.favourite or favourite) and true or nil
 end
 

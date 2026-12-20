@@ -113,6 +113,9 @@ env.C_NewItems = {
 }
 local sellAllCalls = 0
 env.C_MerchantFrame = {
+	IsSellAllJunkEnabled = function()
+		return true
+	end,
 	SellAllJunkItems = function()
 		sellAllCalls = sellAllCalls + 1
 	end,

@@ -124,8 +124,8 @@ local function ShowGoldTooltip(anchor, point)
 	GameTooltip:Show()
 end
 
--- Put an invisible mouse catcher over a money font string so it can carry the
--- tooltip, since a font string takes no mouse of its own.
+-- Put an invisible mouse catcher over a window's money line so it can carry the
+-- tooltip.
 function Module:AttachGoldTooltip(f)
 	if not f or not f.Money or f.MoneyHover then
 		return

@@ -21,6 +21,7 @@ local Module = K:GetModule("Bags")
 local _G = _G
 local select = select
 local ipairs = ipairs
+local pairs = pairs
 local IsAltKeyDown = IsAltKeyDown
 local InCombatLockdown = InCombatLockdown
 local CreateFrame = CreateFrame
@@ -60,6 +61,29 @@ local function SetBorder(button, r, g, b, custom)
 	end
 	border.__customColor = custom or nil
 	border:SetVertexColor(r, g, b, 1)
+end
+
+-- The markers are drawn for a button of 34, the default, and follow the size.
+local MARKER_BASE = 34
+
+local function KeepSize(button, region)
+	if region and region.GetSize then
+		local width, height = region:GetSize()
+		if width and height and width > 0 and height > 0 then
+			button.__markers[region] = { width, height }
+		end
+	end
+end
+
+local function SizeMarkers(button, size)
+	if button.__markerSize == size then
+		return
+	end
+	button.__markerSize = size
+	local scale = size / MARKER_BASE
+	for region, base in pairs(button.__markers) do
+		region:SetSize(base[1] * scale, base[2] * scale)
+	end
 end
 
 -- One-time skin. Strip Blizzard's slot art and give the button our look. The
@@ -157,13 +181,14 @@ local function Skin(button)
 	questBang:Hide()
 	button.KKUI_QuestBang = questBang
 
-	-- Pawn upgrade arrow, left edge, shown when Pawn flags the item as an upgrade.
+	-- Pawn upgrade arrow, right edge, shown when Pawn flags the item as an upgrade.
 	-- Uses Blizzard's own upgrade-arrow atlas so it needs nothing from Pawn but the
-	-- verdict. Left-centre keeps it clear of the four corner overlays.
+	-- verdict. Gear has no stack count, so between the star and the bottom edge it
+	-- covers neither the item level nor the bind text on the left.
 	local pawn = button:CreateTexture(nil, "OVERLAY", nil, 2)
 	pawn:SetAtlas("bags-greenarrow")
-	pawn:SetSize(20, 20)
-	pawn:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", -2, -2)
+	pawn:SetSize(16, 16)
+	pawn:SetPoint("RIGHT", button, "RIGHT", 2, 0)
 	pawn:Hide()
 	button.KKUI_Pawn = pawn
 
@@ -184,6 +209,14 @@ local function Skin(button)
 	setMark:SetColorTexture(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3], 1)
 	setMark:Hide()
 	button.KKUI_Set = setMark
+
+	button.__markers = {}
+	for _, region in ipairs({ questBang, pawn, star, setMark }) do
+		KeepSize(button, region)
+	end
+	KeepSize(button, button.JunkIcon)
+	KeepSize(button, button.NewItemTexture)
+	KeepSize(button, button.flash)
 
 	-- Alt-click pins or unpins the item. This hooks alongside the template's own
 	-- click handler rather than replacing it, so use, pickup, and split keep
@@ -303,6 +336,9 @@ function Module:ToggleFavorite(button)
 	end
 	K:SetConfig({ "Bags", "Favorites", itemID }, not C.Bags.Favorites[itemID] or nil)
 	self:UpdateAll()
+	if K.UpdateSellAllButton then
+		K.UpdateSellAllButton()
+	end
 end
 
 -- Build one pooled item button. Buttons keep a stable name so their template
@@ -373,9 +409,14 @@ function Module:ReleaseSlots(container)
 end
 
 -- Grey vendor trash, or an item the player flagged as junk. Grey gear with a look
--- the character has not collected is not junk.
+-- the character has not collected is not junk, and neither is a starred item,
+-- since neither is sold.
 local function IsJunk(info)
-	local flagged = not IsSecret(info.itemID) and info.itemID and C.Bags.JunkList and C.Bags.JunkList[info.itemID]
+	local itemID = not IsSecret(info.itemID) and info.itemID or nil
+	if itemID and C.Bags.Favorites and C.Bags.Favorites[itemID] then
+		return false
+	end
+	local flagged = itemID and C.Bags.JunkList and C.Bags.JunkList[itemID]
 	local quality = info.quality
 	local grey = not IsSecret(quality) and quality == POOR and not K.IsUncollectedAppearance(info.hyperlink)
 	return (grey or flagged) and not info.hasNoValue and true or false
@@ -400,7 +441,7 @@ end
 -- slots carry no cooldown or lock, and are left as they are.
 function Module:UpdateSlotCooldown(button)
 	local bag, slot = button:GetParent():GetID(), button:GetID()
-	if C_Container.GetContainerItemInfo(bag, slot) then
+	if C_Container.HasContainerItem(bag, slot) then
 		SetCooldown(button, bag, slot)
 	end
 end
@@ -430,6 +471,7 @@ function Module:UpdateSlot(button, bag, slot)
 	local info = C_Container.GetContainerItemInfo(bag, slot)
 	local size = C.Bags.ButtonSize
 	holder:SetSize(size, size)
+	SizeMarkers(button, size)
 
 	if not info then
 		-- Empty slot. Clear everything, keep it as a drop target.
@@ -520,8 +562,7 @@ function Module:UpdateSlot(button, bag, slot)
 		if button.KKUI_Set then
 			button.KKUI_Set:Hide()
 		end
-		local c = K.GetBorderColor()
-		SetBorder(button, c[1], c[2], c[3], false)
+		K.ResetBorderColor(button.KKUI_Border)
 		if button.Cooldown then
 			CooldownFrame_Set(button.Cooldown, 0, 0, 0)
 		end
@@ -630,7 +671,12 @@ function Module:UpdateSlot(button, bag, slot)
 				if C_Item.DoesItemExist(loc) then
 					local level = C_Item.GetCurrentItemLevel(loc)
 					if level and level > 1 then
-						local r, g, b = K.ItemQualityColor(quality)
+						-- White below uncommon, as on the character window. The border
+						-- colour it would get can be too dark to read on an icon.
+						local r, g, b, isQuality = K.ItemQualityColor(quality)
+						if not isQuality then
+							r, g, b = 1, 1, 1
+						end
 						text = level
 						button.KKUI_ItemLevel:SetTextColor(r, g, b)
 					end

@@ -37,6 +37,13 @@ Module.Transfer = Transfer
 
 -- A short beat between items, the same pace the junk seller keeps.
 Transfer.STEP = 0.2
+-- Whether a bag item is starred or in an equipment set, which the merchant never gets.
+local function IsKept(bag, slot, info)
+	local inSet = C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) and true or false
+	local itemID = info.itemID
+	return inSet, not IsSecret(itemID) and itemID and C.Bags.Favorites and C.Bags.Favorites[itemID] and true or false
+end
+
 -- How long a sell click stays armed for its confirm click.
 Transfer.ARM_TIME = 5
 
@@ -225,8 +232,8 @@ function Module:GetSendMatches(where)
 	if not (f and f.Search and Search) then
 		return {}
 	end
-	local query = Search.Parse(f.Search:GetText())
-	if not query then
+	local query, incomplete = Search.Parse(f.Search:GetText())
+	if not query or incomplete then
 		return {}
 	end
 	-- The search pass just answered most slots, merged stacks aside.
@@ -249,9 +256,7 @@ function Module:GetSendMatches(where)
 					local price, inSet, favourite = 0, false, false
 					if where == "vendor" then
 						price = (select(11, C_Item.GetItemInfo(link)) or 0) * (info.stackCount or 1)
-						inSet = C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) and true or false
-						local itemID = info.itemID
-						favourite = not IsSecret(itemID) and itemID and C.Bags.Favorites and C.Bags.Favorites[itemID] and true or false
+						inSet, favourite = IsKept(bag, slot, info)
 					end
 					local item = {
 						isBound = not IsSecret(info.isBound) and info.isBound,
@@ -329,7 +334,14 @@ local function Step()
 	end
 	local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
 	if info and not info.isLocked and info.hyperlink == item.link then
-		UseItem(where, item.bag, item.slot)
+		-- The player may have starred it since the click, to save it.
+		local inSet, starred
+		if where == "vendor" then
+			inSet, starred = IsKept(item.bag, item.slot, info)
+		end
+		if not inSet and not starred then
+			UseItem(where, item.bag, item.slot)
+		end
 	end
 	if Transfer.perClick or not run then
 		return Finish()
@@ -442,6 +454,7 @@ function Module:UpdateSendButton()
 	if f.SellButton then
 		f.SellButton:Hide()
 	end
+	self:FitClamp(f)
 end
 
 -- Coalesce a burst of window and bag events into one update next frame.

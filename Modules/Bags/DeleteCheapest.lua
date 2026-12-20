@@ -31,7 +31,8 @@ local format = string.format
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
 
 -- Walk the bags for the cheapest sellable item that reads as junk, either grey or
--- flagged by the player. Returns the slot and its total value.
+-- flagged by the player. A starred item is never offered, nor a grey in an
+-- equipment set. Returns the slot and its total value.
 function Module:FindCheapestJunk()
 	local best, bestPrice
 	for _, bag in ipairs(self.BagIDs) do
@@ -39,9 +40,14 @@ function Module:FindCheapestJunk()
 		for slot = 1, numSlots do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			if info and info.hyperlink and not info.hasNoValue then
-				local flagged = not IsSecret(info.itemID) and info.itemID and C.Bags.JunkList and C.Bags.JunkList[info.itemID]
+				local itemID = not IsSecret(info.itemID) and info.itemID or nil
+				local starred = itemID and C.Bags.Favorites and C.Bags.Favorites[itemID]
+				local flagged = itemID and C.Bags.JunkList and C.Bags.JunkList[itemID]
 				local grey = not IsSecret(info.quality) and info.quality == POOR and not K.IsUncollectedAppearance(info.hyperlink)
-				if grey or flagged then
+				if grey and C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) then
+					grey = false
+				end
+				if (grey or flagged) and not starred then
 					local price = select(11, C_Item.GetItemInfo(info.hyperlink)) or 0
 					local total = price * (info.stackCount or 1)
 					if total > 0 and (not bestPrice or total < bestPrice) then

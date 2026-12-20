@@ -14,6 +14,7 @@ local K = KkthnxUI[1]
 local Module = K:GetModule("Bags")
 
 local Unfit = LibStub("LibUnfitKit-1.0")
+local C_Item = C_Item
 local IsSecret = K.IsSecret
 
 local listening = false
@@ -29,7 +30,13 @@ function Module:IsUnusableGear(bag, slot, itemID)
 			self:MarkDirty()
 		end)
 	end
-	-- nil means the item's data has not loaded, so it draws plain until the
-	-- slot is drawn again.
-	return Unfit.IsUnusable(itemID, bag, slot) == true
+	local unusable = Unfit.IsUnusable(itemID, bag, slot)
+	if unusable ~= false and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(itemID) then
+		-- The item's data has not loaded, so this is no answer yet or a guess by
+		-- class. The call asks for the data, and ItemInfoArrived redraws once it is
+		-- here.
+		self.pendingItems[itemID] = true
+		C_Item.GetItemInfo(itemID)
+	end
+	return unusable == true
 end

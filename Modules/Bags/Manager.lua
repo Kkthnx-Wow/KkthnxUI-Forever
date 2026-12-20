@@ -34,6 +34,7 @@ local GetCursorInfo = GetCursorInfo
 local CursorHasItem = CursorHasItem
 local ClearCursor = ClearCursor
 
+-- Grows in CreateManager when the button row needs more in another language.
 local WIDTH = 330
 local PAD = 10
 local ROW_H = 22
@@ -268,8 +269,8 @@ local function CreateRow(panel)
 	local check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
 	K.SkinCheckBox(check)
 	check:SetScript("OnClick", CheckOnClick)
-	check:SetScript("OnEnter", CheckOnEnter)
-	check:SetScript("OnLeave", GameTooltip_Hide)
+	check:HookScript("OnEnter", CheckOnEnter)
+	check:HookScript("OnLeave", GameTooltip_Hide)
 	row.Check = check
 
 	local fold = row:CreateFontString(nil, "OVERLAY")
@@ -402,7 +403,7 @@ function Module:BuildManager()
 	f:SetMovable(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
-	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	f:SetScript("OnDragStop", K.StopDrag)
 	K.CreateGradientBackground(f, 0.95)
 	K.CreateBorder(f)
 	f:Hide()
@@ -447,6 +448,9 @@ function Module:BuildManager()
 		end)
 	end)
 	reset:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -36)
+
+	WIDTH = math.max(WIDTH, math.ceil(newGroup:GetWidth() + newCat:GetWidth() + reset:GetWidth()) + 12 + PAD * 2)
+	f:SetWidth(WIDTH)
 
 	local hint = f:CreateFontString(nil, "OVERLAY")
 	K.SetFont(hint, 11, "")

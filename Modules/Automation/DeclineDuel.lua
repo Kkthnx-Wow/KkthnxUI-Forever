@@ -5,8 +5,9 @@
 		Turn away duel requests, hide the popup, and say who was declined, once
 		per player every few minutes so repeated requests stay out of chat. The
 		event registers once and the handler checks its toggle when it fires, so
-		switching it on or off needs no reload. Forever has no pet battles, so
-		there are no pet duels to turn away.
+		switching it on or off needs no reload. Duels to the death, on hardcore
+		realms, have an event and popups of their own. Forever has no pet battles,
+		so there are no pet duels to turn away.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -28,6 +29,7 @@ function Module:DUEL_REQUESTED(_, name)
 	end
 	CancelDuel()
 	StaticPopup_Hide("DUEL_REQUESTED")
+	StaticPopup_Hide("DUEL_TO_THE_DEATH_REQUESTED")
 	name = name or UNKNOWN
 	local now = GetTime()
 	if now - (lastNamed[name] or -QUIET) >= QUIET then
@@ -38,4 +40,5 @@ end
 
 function Module:SetupDeclineDuel()
 	self:RegisterEvent("DUEL_REQUESTED", "DUEL_REQUESTED")
+	self:RegisterEvent("DUEL_TO_THE_DEATH_REQUESTED", "DUEL_REQUESTED")
 end

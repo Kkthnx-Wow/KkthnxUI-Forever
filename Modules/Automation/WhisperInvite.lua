@@ -22,7 +22,6 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local Module = K:GetModule("Automation")
 
 local _G = _G
-local lower = string.lower
 local match = string.match
 
 local GetTime = GetTime
@@ -68,7 +67,7 @@ local function OnWhisper(_, event, message, sender, ...)
 	end
 
 	local keyword = Trim(db.WhisperInviteWord or "")
-	if keyword == "" or lower(Trim(message)) ~= lower(keyword) then
+	if keyword == "" or K.Lower(Trim(message)) ~= K.Lower(keyword) then
 		return
 	end
 

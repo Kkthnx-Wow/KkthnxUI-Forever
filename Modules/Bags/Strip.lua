@@ -4,7 +4,8 @@
 	Purpose:
 		A row of the character's equipped bag slots that lives on the bag window and
 		folds out from the toolbar toggle. Each slot shows the bag icon, its free
-		count, and a quality border, and takes a bag dropped onto it to swap it in.
+		count, and a quality border, and takes a bag dropped onto it to swap it in,
+		or any other item to put it in that bag.
 		An empty bag slot shows the game's own empty slot art, and a quiver or ammo
 		pouch shows how much ammo it holds instead of how many slots are free (red
 		under one stack), a soul bag how many shards. A right click with nothing
@@ -32,6 +33,8 @@ local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local CursorHasItem = CursorHasItem
 local PickupInventoryItem = PickupInventoryItem
+local PutItemInBackpack = PutItemInBackpack
+local PutItemInBag = PutItemInBag
 local GetInventoryItemTexture = GetInventoryItemTexture
 local GetInventoryItemQuality = GetInventoryItemQuality
 local GetInventoryItemLink = GetInventoryItemLink
@@ -143,18 +146,20 @@ local function PlaceIcon(button, pressed)
 	end
 end
 
-local function SwapBag(self)
-	if InCombatLockdown() or not CursorHasItem() then
+-- The game's own bag buttons drop through the same two calls: a bag goes into the
+-- bag slot, any other item into the bag that sits there.
+local function DropOnBag(self)
+	local bag = self.bagID
+	if InCombatLockdown() or not bag or not CursorHasItem() then
 		return
 	end
-	local bag = self.bagID
-	-- The backpack itself cannot be replaced.
-	if not bag or bag == 0 then
+	if bag == 0 then
+		PutItemInBackpack()
 		return
 	end
 	local inv = C_Container.ContainerIDToInventoryID(bag)
 	if inv then
-		PickupInventoryItem(inv)
+		PutItemInBag(inv)
 	end
 end
 
@@ -271,6 +276,11 @@ local function BagOptionsMenu(self)
 					return C_Container.GetBackpackSellJunkDisabled()
 				end, function()
 					C_Container.SetBackpackSellJunkDisabled(not C_Container.GetBackpackSellJunkDisabled())
+					-- The backpack's switch has no documented event of its own.
+					Module:UpdateMerchantButtons()
+					if K.UpdateSellAllButton then
+						K.UpdateSellAllButton()
+					end
 				end)
 			elseif flags.ExcludeJunkSell then
 				root:CreateCheckbox(label, function()
@@ -284,14 +294,14 @@ local function BagOptionsMenu(self)
 end
 
 -- A right click with nothing on the cursor opens the bag options. With an item
--- on the cursor, any click swaps the bag.
+-- on the cursor, any click drops it on the bag.
 local function BagClick(self, mouse)
 	if mouse == "RightButton" and not CursorHasItem() then
 		GameTooltip:Hide()
 		BagOptionsMenu(self)
 		return
 	end
-	SwapBag(self)
+	DropOnBag(self)
 end
 
 local function OnEnter(self)
@@ -393,8 +403,8 @@ function Module:CreateBagStrip(f)
 		count:SetPoint("BOTTOMRIGHT", -2, 2)
 		button.Count = count
 
-		button:SetScript("OnEnter", OnEnter)
-		button:SetScript("OnLeave", OnLeave)
+		button:HookScript("OnEnter", OnEnter)
+		button:HookScript("OnLeave", OnLeave)
 		button:HookScript("OnMouseDown", function(self)
 			PlaceIcon(self, true)
 		end)
@@ -405,7 +415,7 @@ function Module:CreateBagStrip(f)
 			button:SetScript("OnReceiveDrag", KeyringDrop)
 			button:HookScript("OnClick", KeyringClick)
 		else
-			button:SetScript("OnReceiveDrag", SwapBag)
+			button:SetScript("OnReceiveDrag", DropOnBag)
 			button:HookScript("OnClick", BagClick)
 			-- Dragging a carried bag off the strip picks it up, the same as the
 			-- game's own bag slot, so a bag can be taken off and not only swapped.
@@ -419,7 +429,7 @@ function Module:CreateBagStrip(f)
 	end
 
 	LayoutStrip(strip)
-	strip:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -6)
+	strip:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -Module.WindowGap())
 
 	f.BagStrip = strip
 	return strip

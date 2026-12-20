@@ -27,6 +27,8 @@ local GetQuestMoneyToGet = GetQuestMoneyToGet
 local GetNumQuestRewards = GetNumQuestRewards
 local GetQuestItemLink = GetQuestItemLink
 local ItemLocation = ItemLocation
+local CanDualWield = CanDualWield
+local UnitLevel = UnitLevel
 local Enum = Enum
 local ipairs = ipairs
 
@@ -201,6 +203,9 @@ local function UpgradeGain(index)
 			return nil
 		end
 		slots = MAIN_HAND_ONLY
+	elseif equipLoc == "INVTYPE_WEAPON" and not CanDualWield() then
+		-- An empty off hand is no free slot for a class that cannot use it.
+		slots = MAIN_HAND_ONLY
 	end
 
 	-- For a ring or a one-hand weapon the weaker of the two slots is the one to beat.
@@ -226,32 +231,41 @@ local function UpgradeGain(index)
 	return best
 end
 
--- Whether any choice is gear you can wear. Then the pick is about your gear,
--- not gold, and a best seller is only marked, never taken for you.
-local function HasWearableChoice(numChoices)
+-- Whether any choice is gear you can wear, now or once you reach its level. Then
+-- the pick is about your gear, not gold, and a best seller is only marked, never
+-- taken for you. Trinkets count here too, though nothing can compare them.
+local function HasWearableChoice(numChoices, trinketsOnly)
 	for index = 1, numChoices do
 		local isUsable = select(5, GetQuestItemInfo("choice", index))
-		local link = isUsable and GetQuestItemLink("choice", index)
+		local link = GetQuestItemLink("choice", index)
 		if not IsSecret(link) and link then
 			local _, _, _, equipLoc, _, classID = C_Item.GetItemInfoInstant(link)
-			if K.GearSlotsFor[equipLoc] and (classID == Enum.ItemClass.Weapon or classID == Enum.ItemClass.Armor) then
-				return true
+			local isTrinket = equipLoc == "INVTYPE_TRINKET"
+			if (isTrinket or not trinketsOnly and K.GearSlotsFor[equipLoc]) and (classID == Enum.ItemClass.Weapon or classID == Enum.ItemClass.Armor) then
+				local minLevel = select(5, C_Item.GetItemInfo(link))
+				if isUsable or (minLevel and minLevel > UnitLevel("player")) then
+					return true
+				end
 			end
 		end
 	end
 	return false
 end
 
--- The choice that raises a slot the most, or nil when none is an upgrade.
+-- The choice that raises a slot the most, or nil when none is an upgrade. The
+-- second return is true when another choice is just as good, as with two pieces
+-- for an empty slot, so the first one listed is never taken for that alone.
 local function FindUpgradeChoice(numChoices)
-	local bestIndex, bestGain = nil, 0
+	local bestIndex, bestGain, isTied = nil, 0, false
 	for index = 1, numChoices do
 		local gain = UpgradeGain(index)
 		if gain and gain > bestGain then
-			bestIndex, bestGain = index, gain
+			bestIndex, bestGain, isTied = index, gain, false
+		elseif gain and gain == bestGain then
+			isTied = true
 		end
 	end
-	return bestIndex
+	return bestIndex, isTied
 end
 
 -- Items the reward page will hand over, every fixed reward plus the one choice.
@@ -323,11 +337,11 @@ function Module:OnQuestComplete()
 	pendingQuestID = nil
 
 	-- An upgrade for what you wear beats the best seller when that is wanted.
-	local isUpgrade = false
+	local isUpgrade, isTied = false, false
 	if C.AutoQuest.PreferUpgrades then
-		local upgrade = FindUpgradeChoice(numChoices)
+		local upgrade, tied = FindUpgradeChoice(numChoices)
 		if upgrade then
-			bestIndex, isUpgrade = upgrade, true
+			bestIndex, isUpgrade, isTied = upgrade, true, tied
 		end
 	end
 
@@ -337,9 +351,16 @@ function Module:OnQuestComplete()
 		return
 	end
 
-	-- Gear you could wear is your call unless it is a found upgrade: the robe that
-	-- sells for 2 copper more is not taken over the plate you would wear.
-	if mode == "TAKE" and turnIn and (isUpgrade or not HasWearableChoice(numChoices)) then
+	-- Gear you could wear is your call unless it is the one clear upgrade: the robe
+	-- that sells for 2 copper more is not taken over the plate you would wear.
+	local isClear
+	if isUpgrade then
+		-- A trinket is never compared, so next to one no upgrade is clear.
+		isClear = not isTied and not HasWearableChoice(numChoices, true)
+	else
+		isClear = not HasWearableChoice(numChoices)
+	end
+	if mode == "TAKE" and turnIn and isClear then
 		self:TakeReward(questID, bestIndex, numChoices)
 	else
 		ShowMarker(bestIndex, isUpgrade)

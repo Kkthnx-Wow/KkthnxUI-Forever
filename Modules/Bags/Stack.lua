@@ -104,7 +104,7 @@ function Module:ReadStackSlots(bags)
 				local itemID = info and info.itemID
 				local link = info and info.hyperlink
 				local count = info and info.stackCount
-				if itemID and link and count and not (IsSecret(itemID) or IsSecret(link) or IsSecret(count)) then
+				if not (IsSecret(itemID) or IsSecret(link) or IsSecret(count)) and itemID and link and count then
 					local size = MaxStack(itemID)
 					if size and size > 1 and count < size then
 						out[#out + 1] = { bag = bag, slot = slot, key = link, count = count, max = size, locked = info.isLocked }

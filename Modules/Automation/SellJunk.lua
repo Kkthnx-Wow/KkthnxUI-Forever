@@ -33,6 +33,7 @@ local InCombatLockdown = InCombatLockdown
 local CoinString = K.CoinString
 local format = string.format
 local CreateFrame = CreateFrame
+local hooksecurefunc = hooksecurefunc
 local ipairs = ipairs
 local select = select
 local tconcat = table.concat
@@ -155,9 +156,11 @@ local function SellNext(done)
 		Finish(done)
 		return
 	end
-	-- Re-read the slot, the bag may have changed since the queue was built.
+	-- Re-read the slot, the bag may have changed since the queue was built, and the
+	-- player may have starred the item to save it.
+	local starred = C.Bags and C.Bags.Favorites and C.Bags.Favorites[entry.itemID]
 	local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
-	local same = info and not IsSecret(info.itemID) and info.itemID and info.itemID == entry.itemID and not info.hasNoValue
+	local same = not starred and info and not IsSecret(info.itemID) and info.itemID and info.itemID == entry.itemID and not info.hasNoValue
 	if same and info.isLocked then
 		-- Being moved right now, so it gets another turn at the end.
 		entry.tries = (entry.tries or 0) + 1
@@ -238,23 +241,29 @@ local function SellExcluded(bag)
 		and api.GetBagSlotFlag(bag, flags.ExcludeJunkSell) and true or false
 end
 
+local function InEquipmentSet(bag, slot)
+	return C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) and true or false
+end
+
 -- What the seller would do with one bag slot: "grey" for a grey it sells,
--- "kept" for a grey it keeps for its uncollected look, "other" for a flagged
--- item (with includeFlagged) or outgrown gear, nil for anything it leaves. The
--- caller has already checked that the bag is not excluded.
+-- "kept" for a grey it keeps for its star, equipment set or uncollected look, "other" for a
+-- flagged item (with includeFlagged) or outgrown gear, nil for anything it
+-- leaves. A star wins over a junk flag. The caller has already checked that the
+-- bag is not excluded.
 local function Classify(bag, slot, info, includeFlagged)
 	local itemID = info and info.itemID
 	if not (info and info.hyperlink and not info.hasNoValue and not IsSecret(itemID) and itemID) then
 		return nil
 	end
 	local flagged = C.Bags and C.Bags.JunkList and C.Bags.JunkList[itemID]
+	local starred = C.Bags and C.Bags.Favorites and C.Bags.Favorites[itemID]
 	local quality = not IsSecret(info.quality) and info.quality or nil
 	if quality == POOR then
-		if not flagged and K.IsUncollectedAppearance(info.hyperlink) then
+		if starred or not flagged and (InEquipmentSet(bag, slot) or K.IsUncollectedAppearance(info.hyperlink)) then
 			return "kept", quality
 		end
 		return "grey", quality
-	elseif (flagged and includeFlagged) or IsOutgrownGear(bag, slot, info) then
+	elseif not starred and ((flagged and includeFlagged) or IsOutgrownGear(bag, slot, info)) then
 		return "other", quality
 	end
 	return nil
@@ -272,14 +281,14 @@ end
 
 -- The one junk seller, used by the auto sell, the bags' Sell button and the key
 -- binding. Grey items go through Blizzard's bulk sell, which takes every one of
--- them, including a piece whose look the character has not collected, so it is
--- only used when there is no such piece and safe selling is off. Otherwise the
--- greys are sold one by one and those are skipped. A grey the player flagged as
--- junk is sold either way, that is their call. With includeFlagged, flagged
--- items of any quality are sold too. Everything sold one by one shares a single
--- queue and timer, so two callers can never double the sell rate. done runs
--- once the selling has settled. oneByOne skips the bulk sell, for a call no
--- click or key press started.
+-- them, including a starred one, one in an equipment set or a piece whose look
+-- the character has not collected, so it is only used when there is no such piece and safe selling is
+-- off. Otherwise the greys are sold one by one and those are skipped. A grey the
+-- player flagged as junk is sold even so, that is their call. With
+-- includeFlagged, flagged items of any quality are sold too. Everything sold one
+-- by one shares a single queue and timer, so two callers can never double the
+-- sell rate. done runs once the selling has settled. oneByOne skips the bulk
+-- sell, for a call no click or key press started.
 function K.SellJunkItems(includeFlagged, done, oneByOne)
 	local safe = C.Automation.SellSafe
 	local greys, others, keptSome = {}, {}, false
@@ -381,15 +390,52 @@ local function StartVisit()
 	end
 end
 
+-- Blizzard's own Sell All Junk button takes every grey, so it stays hidden while
+-- it would sell one that is starred or in an equipment set.
+local function HasProtectedGrey()
+	local favourites = C.Bags and C.Bags.Favorites or {}
+	for bag = 0, LAST_BAG do
+		local slots = SellExcluded(bag) and 0 or C_Container.GetContainerNumSlots(bag) or 0
+		for slot = 1, slots do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			if info and not IsSecret(info.itemID) and not IsSecret(info.quality) then
+				if info.quality == POOR and not info.hasNoValue and info.itemID and (favourites[info.itemID] or InEquipmentSet(bag, slot)) then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function K.UpdateSellAllButton()
+	local button, merchant = _G.MerchantSellAllJunkButton, _G.MerchantFrame
+	-- The buyback tab hides the button by itself.
+	if button and merchant and merchantOpen and merchant.selectedTab ~= 2 then
+		button:SetShown(C_MerchantFrame.IsSellAllJunkEnabled() and not HasProtectedGrey())
+	end
+end
+
+-- Blizzard shows the button again on each update of the merchant page.
+if _G.MerchantFrame_UpdateMerchantInfo then
+	hooksecurefunc("MerchantFrame_UpdateMerchantInfo", K.UpdateSellAllButton)
+end
+
 local visitWatcher = CreateFrame("Frame")
 visitWatcher:RegisterEvent("MERCHANT_SHOW")
 visitWatcher:RegisterEvent("MERCHANT_CLOSED")
 visitWatcher:SetScript("OnEvent", function(_, event)
 	if event == "MERCHANT_SHOW" then
 		StartVisit()
-	else
+		visitWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
+		visitWatcher:RegisterEvent("BAG_SLOT_FLAGS_UPDATED")
+	elseif event == "MERCHANT_CLOSED" then
 		merchantOpen = false
+		visitWatcher:UnregisterEvent("BAG_UPDATE_DELAYED")
+		visitWatcher:UnregisterEvent("BAG_SLOT_FLAGS_UPDATED")
+		return
 	end
+	K.UpdateSellAllButton()
 end)
 
 function Module:MERCHANT_SHOW_SELLJUNK()

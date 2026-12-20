@@ -273,9 +273,10 @@ function Module:IsQuestItemDone(bag, slot, info, quest)
 		local itemName, _, _, _, _, _, _, _, _, _, _, _, _, bind = C_Item.GetItemInfo(info.hyperlink or itemID)
 		name, bindType = itemName, bind
 	end
-	name = name or (type(info.itemName) == "string" and info.itemName) or nil
-	if name and IsSecret(name) then
+	if IsSecret(name) then
 		name = nil
+	elseif not name and not IsSecret(info.itemName) and type(info.itemName) == "string" then
+		name = info.itemName
 	end
 	-- Only read the log when an item could need it.
 	if bindType == BIND_QUEST and needs.loaded and (linesStale or ownedStale) and (linesStale or refusedAt ~= GetTime() or CanReadOwned()) then
@@ -314,9 +315,14 @@ function Module:SetupQuestDone()
 	self:RegisterEvent("QUEST_TURNED_IN", function()
 		Refresh()
 	end)
-	-- Objective ticks only touch the cheap half.
+	-- Objective ticks only touch the cheap half. They move no item, so only the
+	-- fade and a running search look again, once for a burst.
+	local function LookAgain()
+		Module:DropSearchFacts()
+	end
 	self:RegisterUnitEvent("UNIT_QUEST_LOG_CHANGED", function()
-		Refresh("lines")
+		QuestDone.MarkStale("lines")
+		K.Coalesce("Bags.QuestTick", 0, LookAgain)
 	end, "player")
 	-- A sweep that had to wait (combat, the abandon prompt) tries again when the
 	-- bags are open and the reason is gone.

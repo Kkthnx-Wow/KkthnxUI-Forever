@@ -43,7 +43,6 @@ local GetGuildBankWithdrawMoney = GetGuildBankWithdrawMoney
 local GetMoney = GetMoney
 local GetRepairAllCost = GetRepairAllCost
 local IsInGuild = IsInGuild
-local RepairAllItems = RepairAllItems
 local C_Timer = C_Timer
 local CoinString = K.CoinString
 
@@ -225,7 +224,9 @@ function Attempt(cost, useGuild, guildShare)
 	Module:RegisterEvent("UI_ERROR_MESSAGE", Module.UI_ERROR_MESSAGE_REPAIR)
 	Module:RegisterEvent("MERCHANT_CLOSED", Module.MERCHANT_CLOSED_REPAIR)
 	timeoutTimer = C_Timer.NewTimer(TIMEOUT, OnTimeout)
-	RepairAllItems(useGuild)
+	-- Called through _G, not a local: the gold ledger hooks the global, and a
+	-- cached copy would pass the hook by.
+	_G.RepairAllItems(useGuild)
 end
 
 function Module:MERCHANT_SHOW_REPAIR()

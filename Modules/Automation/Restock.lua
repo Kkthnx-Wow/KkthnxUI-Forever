@@ -240,7 +240,8 @@ function Module:Restock()
 			queue[#queue + 1] = { index = buy.index, id = buy.id, quantity = quantity }
 			left = left - quantity
 		end
-		expected[buy.id] = C_Item.GetItemCount(buy.id) + buy.quantity
+		-- On top of what an earlier press still has on the way, as Plan counts it.
+		expected[buy.id] = max(C_Item.GetItemCount(buy.id), expected[buy.id] or 0) + buy.quantity
 	end
 	K.Print(L["Restocking %d items for %s."], count, CoinString(total))
 	BuyNext()
