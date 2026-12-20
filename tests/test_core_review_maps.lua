@@ -68,6 +68,26 @@ WorldMap:SetLargeWorldMap()
 check(mapScale == 1, "the maximized map frame is at scale 1")
 check(not childScaled, "the canvas scale is left to Blizzard")
 
+-- Blizzard places the windowed map itself when it shrinks.
+C.WorldMap.Enable, C.WorldMap.SmallerMap = true, true
+C.WorldMap.Coordinates = false
+map.BlackoutFrame = sandbox.newFrame(sandbox, "Frame", nil, map)
+map.BlackoutFrame.Blackout = map.BlackoutFrame:CreateTexture()
+local moved = false
+for _, method in ipairs({ "Maximize", "Minimize", "SynchronizeDisplayState", "UpdateMaximizedSize" }) do
+	map[method] = function() end
+end
+map.IsMaximized = function()
+	return false
+end
+map.SetPoint = function()
+	moved = true
+end
+WorldMap:OnEnable()
+map:Minimize()
+map:GetScript("OnShow")(map)
+check(not moved, "the smaller map never moves the windowed map")
+
 -- Cooldown numbers switch live, and wait for the end of combat.
 local cvar = "0"
 env.GetCVar = function()

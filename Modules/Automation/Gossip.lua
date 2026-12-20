@@ -61,6 +61,10 @@ function Module:HandleGossipSkip()
 	if option.selectOptionWhenOnlyOption then
 		return
 	end
+	-- While a flight master still talks, the taxi check above may not hold yet.
+	if K.IsFlightOption and K.IsFlightOption(option) then
+		return
+	end
 	local optionID = option.gossipOptionID
 	if IsSecret(optionID) or not optionID then
 		return

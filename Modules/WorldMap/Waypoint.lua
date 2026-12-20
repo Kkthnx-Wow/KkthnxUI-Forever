@@ -29,7 +29,6 @@ local tostring = tostring
 local tonumber = tonumber
 local tinsert = table.insert
 local tconcat = table.concat
-local strlower = string.lower
 local strmatch = string.match
 local gmatch = string.gmatch
 local IsAltKeyDown = IsAltKeyDown
@@ -86,7 +85,7 @@ local function BuildNameIndex()
 	end
 	for _, child in ipairs(children) do
 		if NAMED_TYPES[child.mapType] and child.name and child.name ~= "" then
-			local key = strlower(child.name)
+			local key = K.Lower(child.name)
 			local list = index[key]
 			if not list then
 				list = {}
@@ -120,7 +119,7 @@ local function FindMapByName(text)
 		return
 	end
 
-	local key = strlower(text)
+	local key = K.Lower(text)
 	if nameIndex[key] then
 		return FirstUsable(nameIndex[key])
 	end
@@ -184,7 +183,7 @@ local function HandleSlash(msg)
 		tinsert(words, word)
 	end
 
-	local first = words[1] and strlower(words[1])
+	local first = words[1] and K.Lower(words[1])
 	if first == "clear" or first == "reset" then
 		ClearWaypoint()
 		return

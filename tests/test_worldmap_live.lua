@@ -61,6 +61,26 @@ env.LEVEL = "Level"
 env.QuestDifficultyColors = { difficult = { r = 1, g = 1, b = 0 } }
 env.KkthnxUIDB = env.KkthnxUIDB or {}
 
+-- Blacksmithing and first aid, with holes where there is nothing else.
+env.GetProfessions = function()
+	return 4, nil, 9
+end
+env.GetProfessionInfo = function(index)
+	if index == 4 then
+		return "Blacksmithing", 136241, 10, 75, 1, 0, 164
+	end
+	return "First Aid", 135966, 10, 75, 1, 0, 129
+end
+-- The client's art for trainers, and nothing for first aid.
+env.C_Texture = {
+	GetAtlasInfo = function(atlas)
+		if atlas == "UI-QuestPoi-QuestNumber" or atlas == "worldquest-icon-blacksmithing" or atlas:find("^groupfinder%-icon%-class%-") then
+			return { width = 29, height = 29 }
+		end
+	end,
+}
+env.APPRENTICE, env.JOURNEYMAN, env.EXPERT, env.ARTISAN = "Apprentice", "Journeyman", "Expert", "Artisan"
+
 sandbox:load("Modules/WorldMap/Core.lua")
 sandbox:load("Modules/WorldMap/TravelData.lua")
 sandbox:load("Modules/WorldMap/ServiceData.lua")
@@ -128,6 +148,94 @@ C.WorldMap.TravelCamp = false
 M.RefreshTravelPins()
 check(not Campfire(), "its switch hides it")
 C.WorldMap.TravelCamp = true
+K.Faction = faction
+M.RefreshTravelPins()
+
+-- Trainers: your class, your professions, your faction.
+local function Trainers()
+	local byName, count = {}, 0
+	for _, anchor in ipairs(framesUnder(holder)) do
+		for _, pin in ipairs(framesUnder(anchor)) do
+			if pin.kind == "trainer" and pin:IsShown() then
+				count = count + 1
+				for _, one in ipairs(pin.info.trainers or { pin.info }) do
+					byName[one.name] = { label = one.label, ranks = one.ranks or pin.info.detail, pin = pin, shared = pin.info.trainers ~= nil }
+				end
+			end
+		end
+	end
+	return byName, count
+end
+local services = M.ServiceData[1429]
+local saved = {}
+for i = #services, 1, -1 do
+	if services[i][3] == "trainer" then
+		table.insert(saved, 1, table.remove(services, i))
+	end
+end
+check(#saved > 0, "Elwynn has trainers in the data")
+local class = K.Class
+local function Add(...)
+	services[#services + 1] = { ... }
+end
+Add(0.10, 0.10, "trainer", 1, "A", "Mine", class)
+Add(0.20, 0.10, "trainer", 2, "A", "Pets", class, "pet")
+Add(0.30, 0.10, "trainer", 3, "A", "Other Class", class == "MAGE" and "DRUID" or "MAGE")
+Add(0.40, 0.10, "trainer", 4, "H", "Other Side", class)
+Add(0.50, 0.10, "trainer", 5, "N", "Smith", 164, 1, 3)
+Add(0.60, 0.10, "trainer", 6, "A", "Aid", 129, 4, 4)
+Add(0.70, 0.10, "trainer", 7, "A", "Cook", 185, 1, 1)
+Add(0.80, 0.10, "trainer", 8, "A", "Specialist", 164)
+Add(0.90, 0.10, "trainer", 9, "A", "Smith Beside", 164, 1, 1)
+Add(0.92, 0.14, "trainer", 10, "A", "Class Beside", class)
+
+K.Faction = "Alliance"
+M.RefreshTravelPins()
+local seen, count = Trainers()
+check(seen.Mine, "your class trainer shows")
+check(seen.Pets and seen.Pets.label == "Pet Trainer", "a pet trainer says so")
+check(not seen["Other Class"], "another class's trainer stays away")
+check(not seen["Other Side"], "the other faction's trainer stays away")
+check(seen.Smith and seen.Smith.label == "Blacksmithing Trainer" and seen.Smith.ranks == "Apprentice - Expert", "a profession you know, with its ranks")
+check(seen.Aid and seen.Aid.ranks == "Artisan", "a profession after a hole, with a single rank")
+check(not seen.Cook, "a profession you do not know stays away")
+check(seen.Specialist and seen.Specialist.ranks == "Special recipes", "a specialist has no rank")
+check(seen["Smith Beside"] and seen["Smith Beside"].shared and seen["Smith Beside"].pin == seen["Class Beside"].pin, "trainers together share a pin")
+check(count == 6, "six pins in all")
+local function Hover(name)
+	local pin = seen[name] and seen[name].pin
+	return pin and pcall(pin:GetScript("OnEnter"), pin)
+end
+check(Hover("Smith") and Hover("Smith Beside"), "both tooltips open")
+local badged = seen.Smith.pin
+check(badged.badge and badged.badge:IsShown(), "a profession pin has the badge")
+check(badged.icon == "worldquest-icon-blacksmithing", "with the profession's glyph")
+check(seen.Aid.pin.icon == 135966 and not seen.Aid.pin.badge, "without a glyph it takes the profession's own icon")
+check(seen.Mine.pin.icon == "groupfinder-icon-class-" .. class:lower(), "a class pin has the class icon")
+check(not (seen.Mine.pin.badge and seen.Mine.pin.badge:IsShown()), "a class pin has none")
+C.WorldMap.TravelTrainer = false
+M.RefreshTravelPins()
+check(select(2, Trainers()) == 0, "their switch hides them")
+-- The frame that was a badge pin becomes a campfire or the like.
+local firstSpot = services[1]
+for i = 1, 12 do
+	table.insert(services, 1, { i / 20, 0.9, "camp", 1, "A", "Fire" })
+end
+M.RefreshTravelPins()
+check(badged:IsShown() and badged.kind ~= "trainer", "its frame is used for another kind")
+check(not badged.badge:IsShown() and badged.info.trainers == nil, "and keeps neither badge nor trainers")
+while services[1] ~= firstSpot do
+	table.remove(services, 1)
+end
+C.WorldMap.TravelTrainer = true
+for i = #services, 1, -1 do
+	if services[i][3] == "trainer" then
+		table.remove(services, i)
+	end
+end
+for _, entry in ipairs(saved) do
+	services[#services + 1] = entry
+end
 K.Faction = faction
 M.RefreshTravelPins()
 

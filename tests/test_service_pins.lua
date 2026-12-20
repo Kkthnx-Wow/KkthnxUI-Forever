@@ -1,4 +1,4 @@
--- World map, spirit healer and innkeeper pins: ServiceData.lua is generated
+-- World map, spirit healer, innkeeper, campfire and trainer pins: ServiceData.lua is generated
 -- from Tools/service-npcs.csv, so check every entry has the shape TravelPins
 -- reads, and that no spot is listed twice.
 
@@ -9,7 +9,22 @@ sandbox:load("Modules/WorldMap/ServiceData.lua")
 local data = sandbox:module("WorldMap").ServiceData
 check(type(data) == "table", "ServiceData is loaded")
 
-local KINDS = { spirit = 0, inn = 0, camp = 0 }
+local KINDS = { spirit = 0, inn = 0, camp = 0, trainer = 0 }
+-- What a trainer teaches: a class, or a skill line with its ranks.
+local CLASSES = { DRUID = 0, HUNTER = 0, MAGE = 0, PALADIN = 0, PRIEST = 0, ROGUE = 0, SHAMAN = 0, WARLOCK = 0, WARRIOR = 0 }
+local ROLES = { pet = "HUNTER", demon = "WARLOCK", portal = "MAGE" }
+local SKILLS = { [129] = 0, [164] = 0, [165] = 0, [171] = 0, [182] = 0, [185] = 0, [186] = 0, [197] = 0, [202] = 0, [333] = 0, [356] = 0, [393] = 0 }
+local function TrainerShape(e)
+	local what, low, high = e[7], e[8], e[9]
+	if CLASSES[what] then
+		CLASSES[what] = CLASSES[what] + 1
+		return low == nil or ROLES[low] == what
+	elseif SKILLS[what] then
+		SKILLS[what] = SKILLS[what] + 1
+		return low == nil and high == nil or (type(low) == "number" and type(high) == "number" and low >= 1 and low <= high and high <= 4)
+	end
+	return false
+end
 local FACTIONS = { A = true, H = true, N = true }
 local bad, dupes, maps = {}, {}, 0
 
@@ -24,10 +39,15 @@ for mapID, list in pairs(data or {}) do
 			and type(e[4]) == "number" and e[4] > 0
 			and FACTIONS[e[5]]
 			and type(e[6]) == "string" and e[6] ~= ""
+			and (e[3] == "trainer" and TrainerShape(e) or e[3] ~= "trainer" and e[7] == nil)
 		if ok then
 			KINDS[e[3]] = KINDS[e[3]] + 1
 			-- Two spots of one kind closer than about a yard on the map are one.
 			local key = format("%s:%d:%d", e[3], math.floor(e[1] * 200 + 0.5), math.floor(e[2] * 200 + 0.5))
+			if e[3] == "trainer" then
+				-- Trainers do stand side by side, so only the same one counts.
+				key = key .. ":" .. e[4] .. ":" .. e[7]
+			end
 			if seen[key] then
 				dupes[#dupes + 1] = where
 			end
@@ -47,6 +67,14 @@ check(KINDS.inn >= 55, "at least 55 innkeepers, got " .. KINDS.inn)
 
 -- One campfire in each of the seven starting zones.
 check(KINDS.camp == 7, "seven campfires, got " .. KINDS.camp)
+
+-- Each class and profession has trainers.
+for class, count in pairs(CLASSES) do
+	check(count >= 10, class .. " has at least 10 trainers, got " .. count)
+end
+for skill, count in pairs(SKILLS) do
+	check(count >= 15, "skill line " .. skill .. " has at least 15 trainers, got " .. count)
+end
 
 -- Spirit healers serve everyone, so all are neutral.
 for mapID, list in pairs(data or {}) do

@@ -9,10 +9,12 @@
 		Journal data Forever does not have.
 
 		Flight points and classic entrances come from TravelData.lua, generated
-		from the client's own tables. Spirit healers, innkeepers and the starting
-		zone campfires come from
-		ServiceData.lua: the client holds no NPCs, so those are thott.bot's
+		from the client's own tables. Spirit healers, innkeepers, the starting
+		zone campfires and trainers come from ServiceData.lua:
+		the client holds no NPCs, so those are thott.bot's
 		community positions, with Wowhead Classic's for most spirit healers.
+		Trainers show for your class and the professions you know, and those
+		standing together share one pin.
 		For graveyards Forever added or moved, the map also shows any graveyard
 		C_DeathInfo hands back and every spirit healer you resurrect at, learned
 		for the account. Docks, zeppelin towers and Forever's new
@@ -44,6 +46,8 @@ local C_Map = C_Map
 local C_Texture = C_Texture
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
+local GetProfessionInfo = _G.GetProfessionInfo
+local GetProfessions = _G.GetProfessions
 local GetRealZoneText = _G.GetRealZoneText
 local concat = table.concat
 local format = string.format
@@ -75,12 +79,14 @@ local KINDS = {
 	-- The fixed campfire in each starting zone, where the camping quests begin.
 	-- Fires players place cannot be shown, the game tells addons nothing of them.
 	camp = { setting = "TravelCamp", atlases = {}, size = 20, fixed = true, file = K.MediaFolder .. "Textures\\Campfire.tga" },
-	-- The Cozy Sleeping Bag's next hiding place (SleepingBagTrail.lua), in the
-	-- bag's own item icon with its border trimmed.
-	trail = { setting = "TravelTrail", atlases = {}, size = 20, fixed = true, file = 133662, crop = true },
+	-- Class trainers take the class icon (29 pixels), profession trainers the
+	-- profession's glyph on a badge, so this file is only the fallback.
+	trainer = { setting = "TravelTrainer", atlases = {}, size = 20, fixed = true, file = "Interface\\Minimap\\Tracking\\Class" },
+	-- The Cozy Sleeping Bag's next hiding place (SleepingBagTrail.lua).
+	trail = { setting = "TravelTrail", atlases = {}, size = 20, fixed = true, file = K.MediaFolder .. "Textures\\SleepingBag.tga" },
 }
 local FACTION_ATLAS = { A = "Alliance", H = "Horde", N = "Neutral" }
-local KIND_ORDER = { "flight", "dungeon", "raid", "transport", "spirit", "inn", "camp", "trail", "rare" }
+local KIND_ORDER = { "flight", "dungeon", "raid", "transport", "spirit", "inn", "trainer", "camp", "trail", "rare" }
 
 local CAPTURE_KINDS = { boat = "transport", zeppelin = "transport", tram = "transport", portal = "transport", dungeon = "dungeon", raid = "raid" }
 
@@ -99,21 +105,60 @@ local function KindLabel(kind)
 		return L["Innkeepers"]
 	elseif kind == "camp" then
 		return L["Campfires"]
+	elseif kind == "trainer" then
+		return L["Trainers"]
 	elseif kind == "trail" then
 		return L["Cozy Sleeping Bag"]
 	end
 	return L["Boats and Zeppelins"]
 end
 
+local function HasAtlas(atlas)
+	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) ~= nil
+end
+
+-- The profession glyphs are 10 to 20 pixels and made for this round badge. As on
+-- Blizzard's quest pins, both keep their own size around a 20 pixel button.
+local BADGE = "UI-QuestPoi-QuestNumber"
+
 -- The first atlas this client has, else the file, and the pin sized to it.
-local function ApplyIcon(pin, kind, faction)
+-- icon is a trainer's own picture: an atlas name or a texture file ID. glyph
+-- says that the atlas goes on a badge.
+local function ApplyIcon(pin, kind, faction, icon, glyph)
 	local info = KINDS[kind]
+	pin.Icon:ClearAllPoints()
+	if glyph then
+		if not pin.badge then
+			pin.badge = pin:CreateTexture(nil, "BACKGROUND")
+			pin.badge:SetPoint("CENTER")
+			pin.badge:SetAtlas(BADGE, true)
+		end
+		pin.badge:Show()
+		pin.Icon:SetPoint("CENTER")
+		pin.Icon:SetAtlas(icon, true, nil, true)
+		pin:SetSize(info.size, info.size)
+		return
+	end
+	if pin.badge then
+		pin.badge:Hide()
+	end
+	pin.Icon:SetAllPoints()
+	if icon then
+		if type(icon) == "string" then
+			pin.Icon:SetAtlas(icon, false, nil, true)
+		else
+			pin.Icon:SetTexture(icon)
+			pin.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		end
+		pin:SetSize(info.size, info.size)
+		return
+	end
 	local side = FACTION_ATLAS[faction] or "Neutral"
 	for _, name in ipairs(info.atlases) do
 		local atlas = format(name, side)
 		local atlasInfo = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
 		if atlasInfo then
-			pin.Icon:SetAtlas(atlas)
+			pin.Icon:SetAtlas(atlas, false, nil, true)
 			if info.fixed or not (atlasInfo.width and atlasInfo.width > 0) then
 				pin:SetSize(info.size, info.size)
 			else
@@ -123,11 +168,7 @@ local function ApplyIcon(pin, kind, faction)
 		end
 	end
 	pin.Icon:SetTexture(info.file)
-	if info.crop then
-		pin.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	else
-		pin.Icon:SetTexCoord(0, 1, 0, 1)
-	end
+	pin.Icon:SetTexCoord(0, 1, 0, 1)
 	pin:SetSize(info.size, info.size)
 end
 
@@ -276,7 +317,15 @@ local function OnEnter(self)
 	end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:AddLine(info.name, 1, 1, 1)
-	GameTooltip:AddLine(info.label, 1, 0.82, 0)
+	if info.trainers then
+		-- Several standing together, one line each.
+		for _, trainer in ipairs(info.trainers) do
+			local label = trainer.ranks and format("%s (%s)", trainer.label, trainer.ranks) or trainer.label
+			GameTooltip:AddDoubleLine(trainer.name, label, 1, 1, 1, 1, 0.82, 0)
+		end
+	else
+		GameTooltip:AddLine(info.label, 1, 0.82, 0)
+	end
 	local levels = LevelText(info.instanceID)
 	if levels then
 		GameTooltip:AddLine(format(L["Level %s"], levels), 1, 1, 1)
@@ -367,21 +416,23 @@ local function Rescale()
 	end
 end
 
-local function Place(mapID, x, y, kind, name, faction, detail, instanceID)
+local function Place(mapID, x, y, kind, name, faction, detail, instanceID, icon, glyph)
 	local pin = AcquirePin()
 	local width, height = holder:GetSize()
 	pin.anchor:ClearAllPoints()
 	pin.anchor:SetPoint("CENTER", holder, "TOPLEFT", x * width, -y * height)
 	pin.anchor:Show()
-	if pin.kind ~= kind or pin.faction ~= faction then
-		pin.kind, pin.faction = kind, faction
-		ApplyIcon(pin, kind, faction)
+	if pin.kind ~= kind or pin.faction ~= faction or pin.icon ~= icon then
+		pin.kind, pin.faction, pin.icon = kind, faction, icon
+		ApplyIcon(pin, kind, faction, icon, glyph)
 	end
 	local info = pin.info
 	info.mapID, info.x, info.y = mapID, x, y
 	info.name, info.label, info.faction, info.detail = name, KindLabel(kind), faction, detail
 	info.instanceID = instanceID
+	info.trainers = nil
 	pin:Show()
+	return info
 end
 
 -- Instance names are read in game so they follow the client's language.
@@ -470,6 +521,140 @@ local function LearnSpirit()
 end
 Module.LearnSpiritHealer = LearnSpirit
 
+-- ---------------------------------------------------------------------------
+-- Trainers
+-- ---------------------------------------------------------------------------
+
+-- Trainers closer than this on the map share a pin. A city hall holds three for
+-- one class, and their pins would cover each other: a pin is 20 of the windowed
+-- map's 697 by 465 units.
+local TOGETHER_X, TOGETHER_Y = 0.03, 0.043
+
+local CLASS_ICON = "groupfinder-icon-class-" .. (K.Class or ""):lower()
+-- By skill line ID. Blizzard's own table of these is keyed the same way.
+local PROFESSION_GLYPH = {
+	[129] = "worldquest-icon-firstaid",
+	[164] = "worldquest-icon-blacksmithing",
+	[165] = "worldquest-icon-leatherworking",
+	[171] = "worldquest-icon-alchemy",
+	[182] = "worldquest-icon-herbalism",
+	[185] = "worldquest-icon-cooking",
+	[186] = "worldquest-icon-mining",
+	[197] = "worldquest-icon-tailoring",
+	[202] = "worldquest-icon-engineering",
+	[333] = "worldquest-icon-enchanting",
+	[356] = "worldquest-icon-fishing",
+	[393] = "worldquest-icon-skinning",
+}
+local ROLE_LABEL = {
+	pet = L["Pet Trainer"],
+	demon = L["Demon Trainer"],
+	portal = L["Portal Trainer"],
+}
+
+-- The professions you know, by skill line ID: the name in your language and the
+-- icon. GetProfessions leaves a hole for each one you lack.
+local function KnownProfessions()
+	local known = {}
+	if not (GetProfessions and GetProfessionInfo) then
+		return known
+	end
+	local slots = { GetProfessions() }
+	for slot = 1, 7 do
+		if slots[slot] then
+			local name, icon, _, _, _, _, skillLine = GetProfessionInfo(slots[slot])
+			if name and skillLine then
+				known[skillLine] = { name = name, icon = icon }
+			end
+		end
+	end
+	return known
+end
+
+local function RankName(rank)
+	if rank == 1 then
+		return _G.APPRENTICE
+	elseif rank == 2 then
+		return _G.JOURNEYMAN
+	elseif rank == 3 then
+		return _G.EXPERT
+	end
+	return _G.ARTISAN
+end
+
+-- The ranks a profession trainer teaches: "Expert" or "Apprentice - Artisan".
+local function RankText(low, high)
+	if not low then
+		return L["Special recipes"]
+	elseif low == high then
+		return RankName(low)
+	end
+	return RankName(low) .. " - " .. RankName(high)
+end
+
+-- What a trainer teaches you: its label, the ranks, the pin's icon and whether
+-- that is a glyph for the badge. Nothing for another class or a profession you
+-- do not know.
+local function TrainerInfo(entry, known)
+	local teaches = entry[7]
+	if type(teaches) == "string" then
+		if teaches ~= K.Class then
+			return
+		end
+		local icon = HasAtlas(CLASS_ICON) and CLASS_ICON or nil
+		return ROLE_LABEL[entry[8]] or format(L["%s Trainer"], (_G.UnitClass("player"))), nil, icon
+	end
+	local profession = known[teaches]
+	if profession then
+		local glyph = PROFESSION_GLYPH[teaches]
+		glyph = glyph and HasAtlas(glyph) and HasAtlas(BADGE) and glyph or nil
+		return format(L["%s Trainer"], profession.name), RankText(entry[8], entry[9]), glyph or profession.icon, glyph ~= nil
+	end
+end
+
+local function PlaceTrainers(mapID, services, faction)
+	local known = KnownProfessions()
+	local groups = {}
+	for _, entry in ipairs(services) do
+		if entry[3] == "trainer" and (entry[5] == "N" or entry[5] == faction) then
+			local label, ranks, icon, glyph = TrainerInfo(entry, known)
+			if label then
+				local group
+				for _, other in ipairs(groups) do
+					if math.abs(other.x - entry[1]) < TOGETHER_X and math.abs(other.y - entry[2]) < TOGETHER_Y then
+						group = other
+						break
+					end
+				end
+				if not group then
+					group = { x = entry[1], y = entry[2] }
+					groups[#groups + 1] = group
+				end
+				-- Your class goes first on a shared pin.
+				if not group.icon or type(entry[7]) == "string" then
+					group.icon, group.glyph = icon, glyph
+				end
+				group[#group + 1] = { name = entry[6], label = label, ranks = ranks, faction = entry[5] }
+			end
+		end
+	end
+	for _, group in ipairs(groups) do
+		local first = group[1]
+		if #group == 1 then
+			local info = Place(mapID, group.x, group.y, "trainer", first.name, first.faction, first.ranks, nil, group.icon, group.glyph)
+			info.label = first.label
+		else
+			local side = first.faction
+			for _, trainer in ipairs(group) do
+				if trainer.faction ~= side then
+					side = nil
+				end
+			end
+			Place(mapID, group.x, group.y, "trainer", L["Trainers"], side, nil, nil, group.icon, group.glyph).trainers = group
+		end
+	end
+end
+
 local function Refresh()
 	if not holder then
 		return
@@ -517,10 +702,13 @@ local function Refresh()
 	for _, entry in ipairs(services or {}) do
 		local kind, side = entry[3], entry[5]
 		local sided = kind ~= "spirit"
-		if Enabled(kind) and (not sided or side == "N" or side == faction) then
+		if kind ~= "trainer" and Enabled(kind) and (not sided or side == "N" or side == faction) then
 			local detail = kind == "camp" and L["Sit by the fire for a minute for Boosted Rest.\nThe camping quests start here at level 4."] or nil
 			Place(mapID, entry[1], entry[2], kind, entry[6], sided and side or nil, detail)
 		end
+	end
+	if services and Enabled("trainer") then
+		PlaceTrainers(mapID, services, faction)
 	end
 	if zone and Enabled("spirit") then
 		local spiritName = L["Spirit Healer"]
@@ -668,8 +856,8 @@ local function AddFilterMenu()
 	end)
 end
 
--- Moves the Cozy Sleeping Bag pin on, a frame later so a quest just handed in
--- already reads as completed.
+-- Redraws an open map, a frame later so a quest just handed in already reads as
+-- completed and the Cozy Sleeping Bag pin moves on.
 local function QuestChanged()
 	C_Timer.After(0, function()
 		local map = _G.WorldMapFrame
@@ -677,6 +865,12 @@ local function QuestChanged()
 			Refresh()
 		end
 	end)
+end
+
+-- A profession learned or dropped while the map is open. Skill points fire this
+-- too, so bursts are folded.
+local function SkillsChanged()
+	K.Coalesce("TravelPinsSkills", 0.5, QuestChanged)
 end
 
 local menuAdded
@@ -703,6 +897,7 @@ function Module:SetupTravelPins()
 	self:RegisterEvent("QUEST_ACCEPTED", QuestChanged)
 	self:RegisterEvent("QUEST_TURNED_IN", QuestChanged)
 	self:RegisterEvent("QUEST_REMOVED", QuestChanged)
+	self:RegisterEvent("SKILL_LINES_CHANGED", SkillsChanged)
 	if not menuAdded then
 		menuAdded = true
 		AddFilterMenu()

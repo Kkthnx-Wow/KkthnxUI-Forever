@@ -10,7 +10,7 @@
 
 		The coordinates are a font string on the map and touch nothing of
 		Blizzard's. The smaller map resizes WorldMapFrame from hooks on
-		Maximize, Minimize and UpdateMaximizedSize. That taints the map's pin
+		Maximize and UpdateMaximizedSize. That taints the map's pin
 		layout and can stop pins from taking clicks, so it is off by default and
 		the option calls it experimental.
 -----------------------------------------------------------------------------]]
@@ -62,14 +62,6 @@ function Module:SetLargeWorldMap()
 	_G.WorldMapFrame:SetScale(1)
 end
 
-function Module:SetSmallWorldMap()
-	local map = _G.WorldMapFrame
-	if not map:IsMaximized() then
-		map:ClearAllPoints()
-		map:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -94)
-	end
-end
-
 -- The size last set here, so a second call on a frame that is already shrunk
 -- does not shrink it again.
 local shrunkWidth, shrunkHeight
@@ -94,15 +86,13 @@ function Module:SynchronizeDisplayState()
 	end
 end
 
--- Apply the right state once the map first shows, then stop caring.
+-- Apply the right state once the map first shows, then stop caring. The windowed
+-- map is the game's to place.
 function Module:FirstShow()
 	local map = _G.WorldMapFrame
-	local maxed = map.IsMaximized and map:IsMaximized()
-	if maxed then
+	if map.IsMaximized and map:IsMaximized() then
 		self:UpdateMaximizedSize()
 		self:SetLargeWorldMap()
-	else
-		self:SetSmallWorldMap()
 	end
 end
 
@@ -227,9 +217,6 @@ function Module:OnEnable()
 		end
 		hooksecurefunc(map, "Maximize", function()
 			Module:SetLargeWorldMap()
-		end)
-		hooksecurefunc(map, "Minimize", function()
-			Module:SetSmallWorldMap()
 		end)
 		hooksecurefunc(map, "SynchronizeDisplayState", function()
 			Module:SynchronizeDisplayState()

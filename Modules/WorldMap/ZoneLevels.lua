@@ -145,9 +145,17 @@ local function BuildLine()
 	return true
 end
 
--- The name text only changes when the hovered area does, so this runs once
--- per new zone, not every frame.
+-- Blizzard's label clears and sets its name again on every frame, so the last
+-- answer stands until the name, the map or your level changes.
+local lastName, lastMap, lastLevel
+
 local function OnNameSet(_, name)
+	local shownMap, level = _G.WorldMapFrame:GetMapID(), UnitLevel("player")
+	if name == lastName and shownMap == lastMap and level == lastLevel then
+		return
+	end
+	lastName, lastMap, lastLevel = name, shownMap, level
+
 	local mapID = name and name ~= "" and IsContinentShown() and ZoneByName(name)
 	local range = mapID and LEVELS[mapID]
 	if not range then
@@ -171,6 +179,7 @@ function Module:SetupZoneLevels()
 	if not BuildLine() then
 		return
 	end
+	lastName, lastMap, lastLevel = nil, nil, nil
 	self:SecureHook(label.Name, "SetText", OnNameSet)
 	-- Switched on while a zone is already hovered: label it now.
 	if label:IsShown() then

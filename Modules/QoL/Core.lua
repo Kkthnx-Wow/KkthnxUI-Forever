@@ -26,6 +26,7 @@
 			QuestLevels.lua      quest levels in NPC quest lists and quest text titles
 			QuickDelete.lua      fill in the word the game asks for before deleting a good item
 			TradeInfo.lua        say who you are trading with on the trade window
+			FlightMap.lua        open the flight map straight from a flight master
 			FlightTimes.lua      time each flight, show it on the flight map and count down in the air
 			FlightLengths.lua    the flown length of each route, used to estimate unflown ones
 			RareCard.lua         the card RareAlert shows, with waypoint and target buttons
@@ -199,6 +200,7 @@ local FEATURES = {
 	{ "QuestLevels", "SetupQuestLevels", true },
 	{ "FishingBar", "SetupFishingBar" },
 	{ "FishingSounds", "SetupFishingSounds" },
+	{ "FlightMap", "SetupFlightMap", true },
 	{ "FlightTimes", "SetupFlightTimes", "StopFlightTimes" },
 	{ "CancelBuffs", "SetupCancelBuffs" },
 }
@@ -228,6 +230,9 @@ function Module:OnEnable()
 	end
 	if self.RestoreFishingSound then
 		self.RestoreFishingSound()
+	end
+	if self.RestoreAutoLog then
+		self:RestoreAutoLog()
 	end
 end
 

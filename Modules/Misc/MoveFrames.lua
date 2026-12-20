@@ -83,6 +83,8 @@ local FRAMES = {
 	PaperDollFrame = "parent",
 	ReputationFrame = "parent",
 	TokenFrame = "parent",
+	SkillsFrame = "parent",
+	PVPRankFrame = "parent",
 	CurrencyTransferMenu = true,
 	DressUpFrame = true,
 	FriendsFrame = true,
@@ -93,6 +95,9 @@ local FRAMES = {
 	HelpFrame = true,
 	ItemTextFrame = true,
 	LFGParentFrame = true,
+	LFGBrowseFrame = "parent",
+	LFGListingFrame = "parent",
+	LFGWhoListFrame = "parent",
 	MailFrame = true,
 	SendMailFrame = "parent",
 	OpenMailFrame = true,
@@ -140,6 +145,8 @@ local FRAMES = {
 	GuideFrame = true,
 	GuildBankFrame = true,
 	InspectFrame = true,
+	InspectPVPFrame = "parent",
+	InspectGuildFrame = "parent",
 	InspectRecipeFrame = true,
 	ItemInteractionFrame = true,
 	ItemSocketingFrame = true,
@@ -166,7 +173,7 @@ local targetOf = setmetatable({}, { __mode = "k" }) -- hooked frame -> window it
 local watched = setmetatable({}, { __mode = "k" }) -- windows with our OnShow/OnHide hooks
 local scales = setmetatable({}, { __mode = "k" }) -- window -> scale set with the wheel
 local ownScale = setmetatable({}, { __mode = "k" }) -- window -> its scale before the wheel
-local home = setmetatable({}, { __mode = "k" }) -- window -> Blizzard's last anchor
+local home = setmetatable({}, { __mode = "k" }) -- window -> Blizzard's last anchor, and the scale it was given at
 local applied = setmetatable({}, { __mode = "k" }) -- window -> the offsets we last anchored it at
 local wheelFrames = setmetatable({}, { __mode = "k" }) -- frame -> "pending", "hooked" or false (left alone)
 local dragging -- the window being dragged, if any
@@ -211,7 +218,7 @@ end
 -- effective scale. Screen units do not change when the frame is scaled, so the
 -- corner can be put back after a SetScale.
 function Module.ScreenCorner(left, top, effectiveScale)
-	if not (left and top and effectiveScale) or IsSecret(left) or IsSecret(top) or effectiveScale <= 0 then
+	if IsSecret(left) or IsSecret(top) or not (left and top and effectiveScale) or effectiveScale <= 0 then
 		return nil
 	end
 	return { left * effectiveScale, top * effectiveScale }
@@ -262,7 +269,7 @@ end
 local function RememberHome(frame)
 	local point, relativeTo, relativePoint, x, y = frame:GetPoint(1)
 	if point and not Module.IsOwnAnchor(point, relativeTo, relativePoint, x, y, applied[frame]) then
-		home[frame] = { point, relativeTo, relativePoint, x, y }
+		home[frame] = { point, relativeTo, relativePoint, x, y, frame:GetScale() }
 	end
 end
 
@@ -273,7 +280,8 @@ local ReapplyScales
 -- the corner Blizzard just gave it. Only the size: where it sits is Blizzard's.
 local function ReapplyScale(frame)
 	local scale = scales[frame]
-	if not scale or frame == dragging or frame:GetScale() == scale then
+	-- The game keeps a scale less exactly than Lua does, so 1.05 comes back as 1.0499999.
+	if not scale or frame == dragging or math.abs(frame:GetScale() - scale) < 0.001 then
 		return
 	end
 	if Locked(frame) then
@@ -297,10 +305,19 @@ function ReapplyScales()
 	end
 end
 
+local function QueueScales()
+	if next(scales) then
+		K.Coalesce("MoveFrames.Scales", 0, ReapplyScales)
+	end
+end
+
 local function Reset(frame)
 	if Locked(frame) then
 		return
 	end
+	-- A window the game has placed again since the drag keeps that place: its
+	-- anchor now is the one to go back to.
+	RememberHome(frame)
 	if scales[frame] then
 		scales[frame] = nil
 		frame:SetScale(ownScale[frame] or 1)
@@ -308,8 +325,10 @@ local function Reset(frame)
 	end
 	local anchor = home[frame]
 	if anchor and not IsMaximizedMap(frame) then
+		-- Offsets are in the window's own scale, which may have changed since.
+		local ratio = anchor[6] / frame:GetScale()
 		frame:ClearAllPoints()
-		frame:SetPoint(anchor[1], anchor[2], anchor[3], anchor[4], anchor[5])
+		frame:SetPoint(anchor[1], anchor[2], anchor[3], anchor[4] * ratio, anchor[5] * ratio)
 	end
 	applied[frame] = nil
 end
@@ -329,6 +348,12 @@ local function StopDrag()
 	-- write it to layout-cache.txt and restore it next session. This feature
 	-- deliberately forgets, so take the mark off again.
 	frame:SetUserPlaced(false)
+	-- Anchor the drop ourselves, so it is known as ours and the reset never takes
+	-- it for the game's place.
+	local corner = Corner(frame)
+	if corner then
+		AnchorAt(frame, corner)
+	end
 end
 
 local function StartDrag(frame)
@@ -393,6 +418,13 @@ end
 -- A window that closes mid drag never sees the mouse come back up.
 local function OnTargetHide(frame)
 	if dragging == frame then
+		StopDrag()
+	end
+end
+
+-- Nor does a tab that closes while its window stays open.
+local function OnSourceHide(source)
+	if dragging and dragging == targetOf[source] then
 		StopDrag()
 	end
 end
@@ -484,6 +516,7 @@ local function Hook(name, spec)
 	source:HookScript("OnMouseUp", OnMouseUp)
 	-- A full size child under the cursor would take the wheel from its window.
 	if source ~= target then
+		source:HookScript("OnHide", OnSourceHide)
 		AddWheel(source)
 	end
 
@@ -562,6 +595,13 @@ function Module:OnEnable()
 	end)
 	if C.Misc.MoveFramesScale ~= false then
 		self:RegisterEvent("MODIFIER_STATE_CHANGED", "MODIFIER_STATE_CHANGED")
+		-- The game fits its open panels to the screen again whenever one of them
+		-- opens, closes or changes width, and that sets their scale back to 1.
+		for _, name in ipairs({ "ShowUIPanel", "HideUIPanel", "UpdateUIPanelPositions", "UpdateScaleForFitForOpenPanels" }) do
+			if _G[name] then
+				hooksecurefunc(name, QueueScales)
+			end
+		end
 	end
 end
 
