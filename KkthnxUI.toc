@@ -2,7 +2,7 @@
 ## Title: |cff5C8BCFKkthnxUI|r |cffbea272Forever|r
 ## Notes: A clean, minimalist interface replacement. Rebuilt from the ground up for WoW Forever.
 ## Author: Josh "Kkthnx" Russell
-## Version: 1.1.20
+## Version: 1.1.21
 ## IconTexture: Interface\AddOns\KkthnxUI\Media\KkthnxUI_Forever_Icon
 ## OptionalDeps: Masque
 ## SavedVariables: KkthnxUIDB

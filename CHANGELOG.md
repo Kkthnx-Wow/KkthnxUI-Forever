@@ -1,3 +1,111 @@
+# KkthnxUI 1.1.21
+
+## New
+
+### Unit frames without reloads
+
+- Most unit frame settings now change the frames as you move them: width and height, spacing, aura rows, health and power text, name length, castbars, class resources, smooth bars and range fade.
+- Some changes still need a reload, such as turning a frame, portrait or power bar on or off. Those keep their reload mark.
+- A change made in combat applies when the fight ends. The `/kk test` frames follow your changes too.
+
+### Borders
+
+- Three new styles under Border Style: Blizzard, Filigree and Steel. Blizzard has a silver line and round corners like the game's own tooltips, Filigree has a small ornament in each corner, and Steel is a flat grey band with cut corners.
+- The KkthnxUI and Beveled borders are redrawn on the pixel grid, so their lines have the same thickness on all four sides.
+- Class Colored Border, on the General page, gives every border the class color of the character you are playing.
+- The minimap button collector has a corner piece cut from each border style.
+
+### World map
+
+- Trainers join the travel pins. You see the trainers of your faction for your class and the professions you know, with the ranks they teach. Trainers standing together share one pin.
+- The Cozy Sleeping Bag pin has a new icon.
+
+### Flight masters
+
+- Talking to a flight master opens the flight map right away. Hold Shift to keep the conversation open. Flight masters with a quest for you are left alone.
+- Open Flight Map under Quality of Life turns it off.
+
+## Changed
+
+- Bags grow into a second column when they would run off the screen. The bottom of the window is shorter when you track no currency, and searching opens folded sections.
+- The reagent bag opens beside the bags when there is no room above them.
+- A starred item counts as kept everywhere. It is never sold as junk, sorted with the junk or offered by the cheapest item delete button. Greys in an equipment set are safe from junk selling too.
+- The game's own Sell All Junk button hides while it would sell a grey you starred or put in an equipment set.
+- Dropping an item on a bag in the bag strip puts it in that bag.
+- Pet bar buttons show when an ability is out of range, in the same colors as the other bars. Stance buttons show their keys.
+- A bar that fades out of combat shows while you drag a spell.
+- Setup asks before it replaces your chat tabs, and your own channels move to General. It stays open through loading screens and cinematics, and starts over when you open it again.
+- Fonts and bar textures from addons that load after KkthnxUI show up in the lists.
+- Windows you drag land on whole pixels, so their lines stay sharp.
+- The options window has its footer in line with the panels, larger small text and room for longer labels in other languages.
+- Move Blizzard Windows can drag seven more tabs: Skills, the PvP rank, the PvP and Guild tabs of the inspect window, and the three Looking For Group tabs.
+- The red requirement tint waits until an item has loaded, so items are no longer tinted by a guess.
+
+## Fixed
+
+### Windows and map
+
+- Shift and right click on a dragged window puts it back in the game's place, also after several drags. A window the game has moved since then stays where it is.
+- A resized window keeps its corner, and its scale holds when another window opens or closes.
+- A drag ends when the tab you are holding closes.
+- Smaller World Map leaves the place of the windowed map to the game.
+
+### Action bars
+
+- Keys for aspects and the quest item follow Cast Actions On. Mouse clicks always act on release.
+- The button to leave a vehicle or land early shows with Extra Buttons turned off.
+- The possess bar's cancel button works again after an early landing.
+- Pet abilities on autocast are no longer marked as in use, and key text does not stay red on an emptied slot.
+- Proc glows follow the size of their button.
+
+### Unit frames and nameplates
+
+- Party pet frames update when a pet is called or dismissed.
+- A cast after an interrupted channel is no longer drawn as a channel.
+- Role icons refresh when the group changes.
+- Target of target frames keep up when their unit changes in dungeons, and their portraits ignore other units.
+- Nameplates keep their click area after a settings change. One that turns from a name into a bar shows a cast that is already running.
+- A neutral unit that changes sides gets the right name color.
+
+### Tooltips
+
+- The gap between the tooltips of compared items no longer goes missing.
+- The tooltip of a chat link has a close button in our style and drops the last item's border color.
+- Holding or releasing a modifier key over a unit no longer leaves its tooltip behind.
+- Tooltips for settings in a side panel open beside that panel.
+- Looking at players no longer takes over the game's inspect window while it waits for an answer.
+
+### Chat
+
+- The Trade tab finds the public channels in every language.
+- Timestamps and class colors you chose in the game's own settings are kept.
+- Whisper windows get the chat font, the sent message history and their system lines.
+- Keyword highlights leave raid icons and the names in emotes alone, and the mention badge shows on every tab.
+
+### Automation
+
+- Auto summon accepts only while the popup is open and you can be summoned. Auto resurrect waits while your group fights a boss.
+- Group invites that ask for a role stay open for you to pick it. Block Stranger Invites closes them too.
+- Declining duels covers duels to the death.
+- The best quest reward is only taken when one choice is a clear upgrade. Trinkets and gear you are too low to wear yet are left to you.
+- Skip Cinematics no longer throws you out of a vehicle.
+- Automatic combat logging tries again when the game refuses, and stops a log it started if you turn the option off.
+- Fast Loot counts the room in your stacks and special bags, and leaves behind only what does not fit.
+
+### Other
+
+- The gold ledger counts automatic repairs, and your own share when the guild bank does not cover a bill.
+- The GCD bar skips Auto Shot and shows the right icon for spells cast back to back.
+- The death log no longer stores the last death twice.
+- Loot rolls keep two copies of the same drop apart, and the loot window plays the game's sounds.
+- Neck and held off hand items count as missing an enchant, since Forever has enchants for them.
+- Reminders know the Incubus.
+- Player notes, whisper invites and map searches treat capitals in accented and Cyrillic letters as the same letter. Your notes are kept.
+- The quest tracker arrows turn when the game opens the tracker itself.
+- Addons that put buttons on the minimap are told whether it is square or round.
+- Calendar reminders show in the chat again.
+- Importing a damaged profile no longer stops the unit frames or bags from loading.
+
 # KkthnxUI 1.1.20
 
 ## New

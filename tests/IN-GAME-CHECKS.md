@@ -344,6 +344,53 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - Options, Skins, Test Loss of Control: the text does not touch the icon, the lines fade out at both ends, the number counts down.
 - The real one (a duel with a rogue, a fearing mob): same look and same place as the test, the border returns once the icon has landed, no Lua error.
 
+# 1.1.21
+
+## Unit frames without a reload
+- With `/kk test` up, drag Width, Health Height, Frame Spacing and the aura sizes for party and raid. The frames follow at once and no icon is left at the old size.
+- Change a health text format and a castbar height. Turn the latency zone, channel ticks and cast icon off and on, then cast and channel.
+- Change a width in combat: nothing moves until the fight ends, then it does, with no "Interface action failed" line.
+- Set Power Height to 0: the setting asks for a reload. Set it back: the mark goes away.
+
+## Blizzard border style (2026-12-19)
+- Pick Blizzard under Border Style and reload: every frame has a thin silver line, brighter along the top, with round corners and a soft shadow. All four sides are equally thick.
+- Action buttons and bag slots: no icon corner sticks out past the round corners.
+- Hover a button, light a proc, and look at a rare or epic item: glow and quality color follow the line.
+- Forever Gold, Class Colored Border and a Border Color of your own all show. The corner on the minimap lies on the line.
+
+## Filigree border style (2026-12-19)
+- Pick Filigree under Border Style and reload, with Border Color white: a thin green-grey line with a dark outline, and gold and blue ornaments in the corners.
+- Small icons (auras, bag slots) and thin bars: the corners look right and cover nothing you need to read.
+- An uncommon or better item, Class Colored Border and Forever Gold: the whole border takes the one color, corners too, with no leftover gold or blue. Set back to white, its own colors return.
+- Two action buttons side by side at the smallest spacing you use: the borders do not run into each other.
+
+## Steel border style (2026-12-19)
+- Pick Steel under Border Style and reload: a flat warm grey band two pixels wide with corners cut at an angle, equally thick on all sides and along the cuts, with a soft shadow outside and a longer one inside.
+- Action buttons and bag slots: no icon corner sticks out past the cut corners, and the bag slots keep a gap between their borders.
+- Quality colors, Class Colored Border, Forever Gold and a Border Color of your own replace the grey.
+
+## Move Blizzard Windows, reset and tabs (2026-12-19)
+- Drag a window twice, then Shift + right click it: it goes back to where the game had it, also after Ctrl + wheel sizing.
+- Drag the character window from its skills and honor tabs, the inspect window from its honor and guild tabs, and the group finder from each tab.
+- With Smaller World Map on, switch the map between large and small: the small one stays where the game puts it.
+
+## Open Flight Map (2026-12-19)
+- Talk to a flight master: the flight map opens at once. Hold Shift while talking: the conversation stays.
+- A flight master who offers or takes a quest keeps the conversation.
+- Turn the option off, no reload: the conversation shows again, also with Skip Gossip on.
+
+## Sleeping bag pin (2026-12-19)
+- Restart the game fully first, the icon is a new file.
+- The next hiding place shows the round bag icon with the gold mark, sharp and about as big as the other pins.
+
+## Trainer pins (2026-12-19)
+- On the map of your faction's capital, the pins are your class's trainers with the class icon, plus one round badge for each profession you know. Nobody else's.
+- Both kinds of pin are sharp, the badge is centred on its glyph, and neither is much larger than the innkeeper's.
+- Stand next to three of them: the pin sits on the trainer. Note any that is off, or an NPC of the wrong faction.
+- Hover: a class trainer says "Hunter Trainer" and the like, a profession trainer adds its ranks, and a pin shared by several lists each on its own line.
+- Learn or drop a profession with the map open. Its pins appear or go within a second.
+- Trainers in the map's filter menu and in the options hides them at once.
+
 # 1.1.20
 
 ## Options window
