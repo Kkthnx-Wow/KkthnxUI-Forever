@@ -218,7 +218,7 @@ end
 -- The server sends the roster again only when asked, and at most every ten
 -- seconds.
 local function AskRoster()
-	if IsInGuild() then
+	if C.MicroInfo.Guild and IsInGuild() then
 		C_GuildInfo.GuildRoster()
 	end
 end
@@ -496,6 +496,7 @@ end
 -- option each time the mouse comes over.
 function Module:Refresh()
 	Panel.Close()
+	AskRoster()
 	UpdateGuild()
 end
 

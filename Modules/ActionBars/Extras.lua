@@ -261,10 +261,12 @@ function Module:SizeVehicleLeave()
 end
 
 function Module:CreateExtras()
+	-- Always, as the game's own place for it is on the main bar, which is hidden.
+	-- Without this there is no way out of a vehicle or an early landing.
+	self:StyleVehicleLeave()
 	if not C.ActionBar.ExtraBar.Enable then
 		return
 	end
 	self:StyleExtraActionButton()
 	self:StyleZoneAbility()
-	self:StyleVehicleLeave()
 end

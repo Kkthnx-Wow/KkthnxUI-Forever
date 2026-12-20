@@ -122,6 +122,21 @@ function Module:StyleAuxButton(button, noSlot)
 	end
 end
 
+-- The flash on the pet's attack button, the same wash the numbered bars use. The
+-- game shows and hides it. StyleAuxButton takes the stock art off every button it
+-- skins, and this puts a texture back for the only ones that flash.
+function Module:StylePetFlash(button)
+	local flash = button.Flash
+	if not flash then
+		return
+	end
+	flash:SetColorTexture(1, 0, 0, 0.35)
+	flash:SetDrawLayer("ARTWORK", 1)
+	flash:ClearAllPoints()
+	flash:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+	flash:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+end
+
 -- The options setting's out of range choice, in the library's terms.
 local RANGE_TINT = { button = "icon", hotkey = "hotkey", none = false }
 

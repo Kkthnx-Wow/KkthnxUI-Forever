@@ -30,7 +30,6 @@ local pairs = pairs
 local sort = table.sort
 local time = time
 
-local C_Container = C_Container
 local GetAverageItemLevel = _G.GetAverageItemLevel
 local GetMoney = GetMoney
 local GetRepairAllCost = GetRepairAllCost
@@ -443,6 +442,21 @@ local function Prune(tracker)
 	end
 end
 
+-- What the guild bank pays of a bill. When your allowance does not cover it,
+-- the game takes the rest from you. An allowance of -1 has no limit, and an
+-- empty bank reads the same as one not looked at yet, so it sets none.
+local function GuildShare(cost)
+	local allowance, bank = GetGuildBankWithdrawMoney(), GetGuildBankMoney()
+	if not K.IsReadable(allowance) then
+		return cost
+	end
+	local share = allowance == -1 and cost or min(cost, allowance)
+	if K.IsReadable(bank) and bank > 0 then
+		share = min(share, bank)
+	end
+	return share
+end
+
 function Module:OnEnable()
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, _, isLogin)
 		local tracker = Store()
@@ -485,12 +499,14 @@ function Module:OnEnable()
 			closedAt = GetTime()
 		end
 	end)
-	-- The bill is read before the server has answered. A guild bank pays its own.
+	-- The bill is read before the server has answered.
 	hooksecurefunc("RepairAllItems", function(guildPays)
-		if not guildPays then
-			local cost = GetRepairAllCost()
-			repairCost, repairAt = K.IsReadable(cost) and cost or 0, GetTime()
+		local cost = GetRepairAllCost()
+		cost = K.IsReadable(cost) and cost or 0
+		if guildPays then
+			cost = max(0, cost - GuildShare(cost))
 		end
+		repairCost, repairAt = cost, GetTime()
 	end)
 
 	local button = _G.CharacterMicroButton

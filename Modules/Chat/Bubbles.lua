@@ -396,7 +396,7 @@ end
 
 -- NPC names are left whole: Ambiguate would cut one with a hyphen in it.
 local function Stash(message, sender, guid, isNPC)
-	if not (message and sender) or IsSecret(message) or IsSecret(sender) then
+	if IsSecret(message) or IsSecret(sender) or not (message and sender) then
 		return
 	end
 	if stashed >= MAX_STASHED then

@@ -69,10 +69,10 @@ function Module:EnableFilter()
 	local function RepeatFilter(_, _, msg, author, _, _, _, _, _, _, _, _, lineID, guid)
 		-- Never touch a secret string (cannot be keyed or compared) or your own
 		-- messages, so what you send is always shown even if you repeat it.
-		if not msg or not author or IsSecret(msg) or IsSecret(author) then
+		if IsSecret(msg) or IsSecret(author) or not msg or not author then
 			return false
 		end
-		if guid and playerGUID and not IsSecret(guid) and guid == playerGUID then
+		if playerGUID and not IsSecret(guid) and guid == playerGUID then
 			return false
 		end
 		if player and (author == player or author == fullName or Ambiguate(author, "short") == player) then
@@ -164,16 +164,26 @@ local TLDS = Set({ "com", "net", "org", "info", "biz", "cn", "ru", "uk", "de", "
 -- Sites players post for guild, raid and addon talk.
 local SAFE_SITES = { "discord.gg", "discord.com", "twitch.tv", "youtube.com", "youtu.be", "wowhead.com", "warcraftlogs.com", "raider.io", "curseforge.com", "wago.io", "battle.net", "blizzard.com", "worldofwarcraft.com", "github.com", "reddit.com", "imgur.com" }
 
-local MONEY_WORDS = { "usd", "eur", "euro", "euros", "paypal", "venmo", "cashapp", "skrill", "btc", "bitcoin", "usdt", "crypto", "rmt" }
+-- Patterns for the words of a list, built once, since each line of chat is tried
+-- against all of them.
+local function Patterns(list, head, tail)
+	local patterns = {}
+	for i, word in ipairs(list) do
+		patterns[i] = head .. word .. tail
+	end
+	return patterns
+end
+
+local MONEY_WORDS = Patterns({ "usd", "eur", "euro", "euros", "paypal", "venmo", "cashapp", "skrill", "btc", "bitcoin", "usdt", "crypto", "rmt" }, "%f[%w]", "%f[%W]")
 local MONEY_PHRASES = { "real money", "irl money", "pay pal" }
 
 -- "<word> gold" reads as selling gold, unless the next word makes it an item.
-local GOLD_SALE_LEADS = { "buy", "sell", "selling", "cheap", "cheapest", "wow", "wts", "legit" }
-local GOLD_SALE_TAILS = { "gold%s+for%s+sale", "gold%s+shop", "gold%s+store", "gold%s+seller" }
+local GOLD_SALE_LEADS = Patterns({ "buy", "sell", "selling", "cheap", "cheapest", "wow", "wts", "legit" }, "%f[%a]", "%s+gold%f[%A]")
+local GOLD_SALE_TAILS = Patterns({ "gold%s+for%s+sale", "gold%s+shop", "gold%s+store", "gold%s+seller" }, "%f[%a]", "%f[%A]")
 local GOLD_ITEMS = Set({ "ore", "bar", "bars", "vein", "ring", "rings", "thread", "wire", "necklace", "band", "pearl", "coin", "coins", "dust", "leaf" })
 
 -- One point each, three at most, so a chatty but honest trade line stays shown.
-local SALE_WORDS = { "cheap", "cheapest", "discount", "discounts", "coupon", "promo", "code", "delivery", "deliver", "instant", "guarantee", "guaranteed", "website", "visit", "stock", "bonus", "lowest", "legit", "powerleveling", "powerlevel" }
+local SALE_WORDS = Patterns({ "cheap", "cheapest", "discount", "discounts", "coupon", "promo", "code", "delivery", "deliver", "instant", "guarantee", "guaranteed", "website", "visit", "stock", "bonus", "lowest", "legit", "powerleveling", "powerlevel" }, "%f[%w]", "%f[%W]")
 local SALE_PATTERNS = { "24/7", "%d+%s*%%%s*off%f[%A]", "best%s+prices?%f[%A]", "power%s+level", "%f[%a]safe%s+and%s+fast%f[%A]", "%f[%a]fast%s+and%s+safe%f[%A]" }
 
 -- Remove colour codes, textures and atlases. Links go entirely for the ad score
@@ -264,16 +274,12 @@ local function FindSite(text)
 	end
 end
 
-local function HasWord(text, word)
-	return find(text, "%f[%w]" .. word .. "%f[%W]") ~= nil
-end
-
 local function HasRealMoney(text)
 	if find(text, "%$%s*%d") or find(text, "%d%s*%$") or find(text, "\226\130\172", 1, true) or find(text, "\194\163", 1, true) then
 		return true
 	end
-	for _, word in ipairs(MONEY_WORDS) do
-		if HasWord(text, word) then
+	for _, pattern in ipairs(MONEY_WORDS) do
+		if find(text, pattern) then
 			return true
 		end
 	end
@@ -291,10 +297,10 @@ local function HasGoldAmount(text)
 end
 
 local function SellsGold(text)
-	for _, lead in ipairs(GOLD_SALE_LEADS) do
+	for _, pattern in ipairs(GOLD_SALE_LEADS) do
 		local init = 1
 		while true do
-			local _, stop = find(text, "%f[%a]" .. lead .. "%s+gold%f[%A]", init)
+			local _, stop = find(text, pattern, init)
 			if not stop then
 				break
 			end
@@ -306,7 +312,7 @@ local function SellsGold(text)
 		end
 	end
 	for _, pattern in ipairs(GOLD_SALE_TAILS) do
-		if find(text, "%f[%a]" .. pattern .. "%f[%A]") then
+		if find(text, pattern) then
 			return true
 		end
 	end
@@ -315,8 +321,8 @@ end
 
 local function SaleWordPoints(text)
 	local points = 0
-	for _, word in ipairs(SALE_WORDS) do
-		if HasWord(text, word) then
+	for _, pattern in ipairs(SALE_WORDS) do
+		if find(text, pattern) then
 			points = points + 1
 		end
 	end
@@ -421,7 +427,7 @@ function Module.IsExemptSender(author, flags, guid)
 	if flags == "GM" or flags == "DEV" then
 		return true
 	end
-	if guid and guid ~= "" and not IsSecret(guid) then
+	if not IsSecret(guid) and guid and guid ~= "" then
 		if guid == _G.UnitGUID("player") or K.IsKnownPlayer(guid) then
 			return true
 		end

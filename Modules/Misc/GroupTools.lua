@@ -669,11 +669,14 @@ function Module:OnEnable()
 	K.SetFont(tab.Text, 12, K.FontOutlineStyle())
 	tab.Text:SetPoint("CENTER")
 	tab.Text:SetText(L["Group Tools"])
+	-- Longer in other languages.
+	local tabWidth = math.max(120, math.ceil(tab.Text:GetStringWidth() or 0) + 16)
+	tab:SetWidth(tabWidth)
 	K.SkinButton(tab)
 	tab:Hide()
 	self.Tab = tab
 
-	K.CreateMover(tab, "GroupTools", L["Group Tools"], { "TOP", UIParent, "TOP", 0, -26 }, 120, 24)
+	K.CreateMover(tab, "GroupTools", L["Group Tools"], { "TOP", UIParent, "TOP", 0, -26 }, tabWidth, 24)
 
 	self:BuildRoleBar(tab)
 	self:BuildPanel(tab)

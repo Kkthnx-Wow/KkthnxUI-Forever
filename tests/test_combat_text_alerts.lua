@@ -397,3 +397,23 @@ sandbox:fire("PLAYER_REGEN_DISABLED")
 check(spawns == 1, "exactly one spawn after restart")
 Module.Spawn = realSpawn
 check(#sandbox.errors == 0, "no errors overall")
+
+-- Unlearned on cooldown: the poller rests. Listed twice: still one alert.
+C.CombatText.CooldownList = "12345,12345"
+Module:Apply()
+reset()
+cooldown = { startTime = SECRET, duration = SECRET, isActive = true, isOnGCD = false }
+sandbox:fire("SPELL_UPDATE_COOLDOWN")
+check(poll.frame:IsShown(), "a listed spell is cooling")
+cooldown = { startTime = 0, duration = 0, isActive = false, isOnGCD = false }
+sandbox:fire("SPELL_UPDATE_COOLDOWN")
+check(count() == 1, "a spell listed twice alerts once, got " .. count())
+cooldown = { startTime = SECRET, duration = SECRET, isActive = true, isOnGCD = false }
+sandbox:fire("SPELL_UPDATE_COOLDOWN")
+env.C_SpellBook.IsSpellKnown = function()
+	return false
+end
+sandbox:fire("SPELLS_CHANGED")
+poll.fn()
+check(not poll.frame:IsShown(), "a spell unlearned on cooldown is not waited for")
+check(#sandbox.errors == 0, "no errors at the end")

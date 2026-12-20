@@ -48,7 +48,7 @@ local function OnItemTooltip(tt, data)
 		return
 	end
 	local bag, slot = info.getterArgs[1], info.getterArgs[2]
-	if not bag or not slot or IsSecret(bag) or IsSecret(slot) then
+	if IsSecret(bag) or IsSecret(slot) or not bag or not slot then
 		return
 	end
 

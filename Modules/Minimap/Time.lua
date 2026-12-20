@@ -4,7 +4,8 @@
 	Purpose:
 		The time datatext across the bottom of the minimap. Honours the game's
 		clock CVars, flags pending calendar invites in red, and shows a lockout
-		summary on hover. Left-click opens the calendar, right-click the stopwatch.
+		summary on hover. Left-click opens the calendar, right-click the clock
+		window with the alarm and the stopwatch switch.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -100,7 +101,7 @@ function Module:TimeTooltip(anchor, point)
 	end
 
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(K.ColorText("info", L["Left Click"]) .. " " .. L["Calendar"] .. "   " .. K.ColorText("info", L["Right Click"]) .. " " .. L["Stopwatch"], K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
+	GameTooltip:AddLine(K.ColorText("info", L["Left Click"]) .. " " .. L["Calendar"] .. "   " .. K.ColorText("info", L["Right Click"]) .. " " .. (_G.TIMEMANAGER_TITLE or L["Stopwatch"]), K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	GameTooltip:Show()
 end
 

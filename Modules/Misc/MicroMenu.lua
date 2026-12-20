@@ -273,6 +273,17 @@ local function Skin(btn, name)
 	end
 end
 
+local function PlaceTicketButton()
+	local ticket = _G.HelpOpenWebTicketButton
+	if not ticket then
+		return
+	end
+	local _, y = bar:GetCenter()
+	local isLow = not y or y * bar:GetEffectiveScale() < UIParent:GetHeight() * UIParent:GetEffectiveScale() / 2
+	ticket:ClearAllPoints()
+	ticket:SetPoint("CENTER", _G.CharacterMicroButton or bar, "CENTER", 0, isLow and 25 or -25)
+end
+
 function Module:Setup()
 	if self.setupDone then
 		return
@@ -311,6 +322,13 @@ function Module:Setup()
 	-- buttons out of that flow, but re-apply on its update just in case.
 	if _G.UpdateMicroButtons then
 		hooksecurefunc("UpdateMicroButtons", Refresh)
+	end
+
+	-- The support ticket button is placed by the buttons in the stock menu, which is
+	-- empty now, and would end up in the middle of the screen.
+	if stock and stock.UpdateHelpTicketButtonAnchor then
+		hooksecurefunc(stock, "UpdateHelpTicketButtonAnchor", PlaceTicketButton)
+		PlaceTicketButton()
 	end
 
 	-- Late-set atlases (some buttons finish their art after login) get one more pass.

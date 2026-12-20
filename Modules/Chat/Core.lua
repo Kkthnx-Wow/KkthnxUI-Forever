@@ -23,10 +23,13 @@ local gsub = string.gsub
 local strfind = string.find
 local strmatch = string.match
 local strlower = string.lower
+local strupper = string.upper
 local concat = table.concat
 local IsSecret = K.IsSecret
 local GetCVar = GetCVar
 local GetCVarBool = GetCVarBool
+local GetCVarDefault = GetCVarDefault
+local GetChatWindowChannels = GetChatWindowChannels
 local SetCVar = SetCVar
 
 -- The chat timestamp format this module writes to the showTimestamps setting.
@@ -771,12 +774,14 @@ end
 -- them back. That is done once per character and then remembered, so a player
 -- with the option off can still color a chat type in the game's own settings.
 function Module:UpdateClassColors()
-	if not C.Chat.Enable then
-		return
-	end
-	local on = C.Chat.ClassColorNames and true or false
+	local enabled = C.Chat.Enable
+	local on = enabled and C.Chat.ClassColorNames and true or false
 	local db = _G.KkthnxUIDB
 	local key = type(db) == "table" and K.DropLegacyCharEntry({})
+	-- With the chat skin off only our own change is taken back.
+	if not enabled and not (key and db.chatClassColors and db.chatClassColors[key]) then
+		return
+	end
 	if key then
 		db.chatClassColors = db.chatClassColors or {}
 		if not on and db.chatClassColors[key] == false then
@@ -1017,7 +1022,7 @@ function Module:CreateCopyWindow()
 	frame:SetMovable(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:SetScript("OnDragStop", K.StopDrag)
 	K.CreateBackground(frame, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.95)
 	K.CreateBorder(frame)
 	frame:Hide()
@@ -1422,6 +1427,23 @@ function Module:StyleFrame(index, target)
 
 	ApplyFont(frame)
 
+	if not frame.KKUI_Hooked then
+		frame.KKUI_Hooked = true
+		-- The scroll button strip beside the window.
+		local buttonFrame = _G[name .. "ButtonFrame"]
+		if buttonFrame then
+			buttonFrame:Hide()
+			buttonFrame:HookScript("OnShow", buttonFrame.Hide)
+		end
+		-- Looking at any chat window counts as reading the mentions.
+		frame:HookScript("OnEnter", function()
+			Module:ClearMentions()
+		end)
+	end
+	if Module.AttachSentLines then
+		Module:AttachSentLines(_G[name .. "EditBox"])
+	end
+
 	-- frame.oldAlpha is deliberately not seeded here. It is Blizzard's field, and a
 	-- value written by us is tainted. FocusGamepad reads it through
 	-- FCF_FadeInChatFrame and then activates the chat footer bindings, so with the
@@ -1501,11 +1523,77 @@ function Module:StyleFrame(index, target)
 	end
 end
 
--- The public channels that go to the Trade tab instead of General. Channel
--- names are the server's base names. LocalDefense and WorldDefense stay in
--- General. Services is a newer channel, and removing or adding a channel the
--- server does not have is harmless.
-local PUBLIC_CHANNELS = { TRADE or "Trade", GENERAL or "General", "LookingForGroup", "GuildRecruitment", "Services" }
+-- The public channels that go to the Trade tab instead of General, by the game's
+-- channel ID, with the English name for when it has none. LocalDefense and
+-- WorldDefense stay in General. Removing or adding a channel the server does not
+-- have is harmless.
+local PUBLIC_CHANNELS = {
+	{ 2, TRADE or "Trade" },
+	{ 1, GENERAL or "General" },
+	{ 26, "LookingForGroup" },
+	{ 25, "GuildRecruitment" },
+	{ 42, "Services" },
+}
+
+-- Their names in the client's language, with a set to look one up in.
+local function PublicChannels()
+	local names, known = {}, {}
+	local function Add(name)
+		if type(name) == "string" and name ~= "" and not known[strupper(name)] then
+			names[#names + 1] = name
+			known[strupper(name)] = true
+		end
+	end
+	local shortcut = C_ChatInfo.GetChannelShortcutForChannelID
+	for _, channel in ipairs(PUBLIC_CHANNELS) do
+		local name = shortcut and shortcut(channel[1])
+		Add(name ~= "" and name or channel[2])
+	end
+	-- Forever's "Trade (Local)". Channel 46 only counts when its name says trade,
+	-- since that number was worked out and not read anywhere.
+	Add("TradeLocal")
+	local localTrade = shortcut and shortcut(46)
+	if type(localTrade) == "string" and strfind(localTrade, names[1], 1, true) then
+		Add(localTrade)
+	end
+	return names, known
+end
+
+-- The channels the player has in any chat window, besides the public ones. The
+-- reset takes every channel out of every window, and a channel in no window is
+-- joined but never seen.
+local function OwnChannels(public)
+	local own, seen = {}, {}
+	for i = 1, NUM_FRAMES do
+		local raw = { GetChatWindowChannels(i) }
+		for j = 1, #raw, 2 do
+			local name = raw[j]
+			if type(name) == "string" and name ~= "" and not public[strupper(name)] and not seen[strupper(name)] then
+				seen[strupper(name)] = true
+				own[#own + 1] = name
+			end
+		end
+	end
+	return own
+end
+
+-- A game setting the player has not touched takes our value, one they chose stays.
+local function SetUntouched(cvar, value)
+	if GetCVar(cvar) == GetCVarDefault(cvar) then
+		SetCVar(cvar, value)
+	end
+end
+
+-- Blizzard puts its own saved size on the chat text when windows are reset,
+-- reused for a whisper, or updated. Every styled window gets ours back.
+local function RestoreFonts()
+	for _, name in ipairs(_G.CHAT_FRAMES) do
+		local frame = _G[name]
+		if frame and frame.KKUI_Styled then
+			ApplyFont(frame)
+		end
+	end
+end
 
 -- Adds only the groups this client knows, so a group missing on Forever is
 -- skipped rather than registered as nothing.
@@ -1544,14 +1632,27 @@ end
 -- Timestamps through the built-in CVar (24h HH:MM). With the option off, our
 -- own format is put back to the game's default, a format the player chose
 -- in the game's settings is left alone. The game reads it for each new line.
+-- The game offers the same format in its own settings, so what we set is noted per
+-- character and only that is taken back.
+local stampsSet
 function Module:UpdateTimestamps()
-	if not C.Chat.Enable then
-		return
-	end
-	if C.Chat.Timestamps then
+	local db = _G.KkthnxUIDB
+	local key = type(db) == "table" and K.DropLegacyCharEntry({})
+	if C.Chat.Enable and C.Chat.Timestamps then
 		SetCVar("showTimestamps", TIMESTAMP_FORMAT)
-	elseif GetCVar("showTimestamps") == TIMESTAMP_FORMAT then
-		SetCVar("showTimestamps", "none")
+		stampsSet = true
+		if key then
+			db.chatTimestamps = db.chatTimestamps or {}
+			db.chatTimestamps[key] = true
+		end
+	elseif stampsSet or (key and db.chatTimestamps and db.chatTimestamps[key]) then
+		stampsSet = nil
+		if key and db.chatTimestamps then
+			db.chatTimestamps[key] = nil
+		end
+		if GetCVar("showTimestamps") == TIMESTAMP_FORMAT then
+			SetCVar("showTimestamps", "none")
+		end
 	end
 end
 
@@ -1628,6 +1729,8 @@ end
 -- then dock General, Combat Log, Whispers, Trade, and Loot tabs with sensible
 -- message groups, and set a few chat CVars. Run from the installer or /kk.
 function Module:InstallChat()
+	local channels, public = PublicChannels()
+	local own = OwnChannels(public)
 	FCF_ResetChatWindows()
 	FCF_SetLocked(_G.ChatFrame1, true)
 	FCF_SetWindowName(_G.ChatFrame1, GENERAL or "General")
@@ -1637,8 +1740,17 @@ function Module:InstallChat()
 	-- LocalDefense stays here, since a town under attack matters wherever you are
 	-- reading.
 	_G.ChatFrame1:RemoveAllMessageGroups()
-	for _, channel in ipairs(PUBLIC_CHANNELS) do
+	for _, channel in ipairs(channels) do
 		_G.ChatFrame1:RemoveChannel(channel)
+	end
+	local has = {}
+	for _, name in pairs(_G.ChatFrame1.channelList or {}) do
+		has[strupper(name)] = true
+	end
+	for _, name in ipairs(own) do
+		if not has[strupper(name)] then
+			_G.ChatFrame1:AddChannel(name)
+		end
 	end
 	local general = {
 		"SAY",
@@ -1699,7 +1811,7 @@ function Module:InstallChat()
 	FCF_DockFrame(trade)
 	trade:RemoveAllMessageGroups()
 	-- The frame carries the channel methods now, the old global wrappers are deprecated.
-	for _, channel in ipairs(PUBLIC_CHANNELS) do
+	for _, channel in ipairs(channels) do
 		trade:AddChannel(channel)
 	end
 
@@ -1712,25 +1824,34 @@ function Module:InstallChat()
 
 	-- Chat behaviour CVars.
 	SetCVar("chatMouseScroll", 1)
-	SetCVar("chatStyle", "im")
-	SetCVar("whisperMode", "inline")
+	SetUntouched("chatStyle", "im")
+	SetUntouched("whisperMode", "inline")
 
 	_G.ChatFrame1:SetUserPlaced(true)
+	RestoreFonts()
 	K.Print(L["Chat layout applied."])
 end
-K.InstallChat = function()
-	Module:InstallChat()
+
+-- Asks first, since the player's own tabs are gone after it. onDone runs once the
+-- windows are set up.
+function K.InstallChat(onDone)
+	K.Confirm(L["Set up the chat windows? This replaces your chat tabs and what each one shows. Channels of your own move to General."], function()
+		Module:InstallChat()
+		if onDone then
+			onDone()
+		end
+	end)
 end
 
 function Module:OnEnable()
+	-- Both also take back what they set in the game while the skin is off.
+	self:UpdateTimestamps()
+	self:UpdateClassColors()
 	if not C.Chat.Enable then
 		return
 	end
 
 	idleFadeOn, chatReady = C.Chat.IdleFade, true
-
-	self:UpdateTimestamps()
-	self:UpdateClassColors()
 
 	-- A soft sound on an incoming whisper, throttled so a burst is one chime, and a
 	-- taskbar flash so a whisper still lands while the game is in the background.
@@ -1888,7 +2009,11 @@ function Module:OnEnable()
 	-- both run FloatingChatFrame_Update, which re-applies the window geometry the
 	-- client has stored. That path resizes as well as moves, so a SetPoint hook
 	-- never sees half of it.
-	self:RegisterEvent("UPDATE_CHAT_WINDOWS", AnchorChat)
+	self:RegisterEvent("UPDATE_CHAT_WINDOWS", function()
+		AnchorChat()
+		-- A frame later, since each window handles the same event for itself.
+		K.Coalesce("Chat.Fonts", 0, RestoreFonts)
+	end)
 	self:RegisterEvent("UPDATE_FLOATING_CHAT_WINDOWS", AnchorChat)
 
 	-- Write the result into Blizzard's own saved chat settings. Without this the
@@ -1935,14 +2060,6 @@ function Module:OnEnable()
 	end
 
 
-	-- Kill the per-frame scroll button clutter and combat-log quick button art.
-	for i = 1, NUM_FRAMES do
-		local buttonFrame = _G["ChatFrame" .. i .. "ButtonFrame"]
-		if buttonFrame then
-			buttonFrame:Hide()
-			buttonFrame:HookScript("OnShow", buttonFrame.Hide)
-		end
-	end
 	-- The Combat Log lives in a load-on-demand addon (Blizzard_CombatLog) that only
 	-- loads the first time its tab is opened, well after we skin the chat. So its
 	-- quick-filter bar and the combat-log frame's own washed background do not exist
@@ -1959,6 +2076,7 @@ function Module:OnEnable()
 	-- instead walk the client's list of windows and style any we have not seen. The
 	-- walk is cheap and a styled window is flagged, so repeat calls do nothing.
 	local function StyleNewWindows()
+		RestoreFonts()
 		local list = _G.CHAT_FRAMES
 		if list then
 			for _, frameName in ipairs(list) do
@@ -2058,11 +2176,8 @@ function Module:OnEnable()
 		-- window pulled out of the dock is left at full alpha.
 		local main = _G.ChatFrame1
 		local windows = {}
-		-- Edit box names built once, since the hover check runs ten times a second.
-		local editBoxNames = {}
 		for i = 1, NUM_FRAMES do
 			windows[#windows + 1] = _G["ChatFrame" .. i]
-			editBoxNames[i] = "ChatFrame" .. i .. "EditBox"
 		end
 		local bar = C.Chat.ChatBar and _G.KKUI_ChatBar
 		local function IsDocked(f)
@@ -2090,11 +2205,10 @@ function Module:OnEnable()
 		-- the tab you are looking at, the tab dock and the channel bar all count.
 		idleGlide = glide
 		idleWatch = K.WatchHover(function()
-			for i = 1, NUM_FRAMES do
-				local editBox = _G[editBoxNames[i]]
-				if editBox and editBox:HasFocus() then
-					return true
-				end
+			-- The box being typed in, a whisper window's too.
+			local editBox = ChatFrameUtil.GetActiveWindow()
+			if editBox and editBox:HasFocus() then
+				return true
 			end
 			local shown = _G.SELECTED_DOCK_FRAME or main
 			if shown:IsMouseOver() or (dock and dock:IsMouseOver()) then

@@ -8,7 +8,7 @@
 		shown.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("Tooltip")
 
@@ -37,8 +37,9 @@ function Module:SetupIDs()
 	local DT = Enum.TooltipDataType
 
 	local function onSpell(tt, data)
-		if not tt:IsForbidden() and data and data.id then
-			AddID(tt, "Spell ID", data.id)
+		data = Module.ReadableData(data)
+		if not tt:IsForbidden() and data then
+			AddID(tt, L["Spell ID"], data.id)
 		end
 	end
 	if DT.Spell then
@@ -46,8 +47,9 @@ function Module:SetupIDs()
 	end
 
 	local function onItem(tt, data)
-		if not tt:IsForbidden() and data and data.id then
-			AddID(tt, "Item ID", data.id)
+		data = Module.ReadableData(data)
+		if not tt:IsForbidden() and data then
+			AddID(tt, L["Item ID"], data.id)
 		end
 	end
 	if DT.Item then
@@ -59,16 +61,18 @@ function Module:SetupIDs()
 
 	if DT.Currency then
 		TooltipDataProcessor.AddTooltipPostCall(DT.Currency, function(tt, data)
-			if not tt:IsForbidden() and data and data.id then
-				AddID(tt, "Currency ID", data.id)
+			data = Module.ReadableData(data)
+			if not tt:IsForbidden() and data then
+				AddID(tt, L["Currency ID"], data.id)
 			end
 		end)
 	end
 
 	if DT.Mount then
 		TooltipDataProcessor.AddTooltipPostCall(DT.Mount, function(tt, data)
-			if not tt:IsForbidden() and data and data.id then
-				AddID(tt, "Mount ID", data.id)
+			data = Module.ReadableData(data)
+			if not tt:IsForbidden() and data then
+				AddID(tt, L["Mount ID"], data.id)
 			end
 		end)
 	end
@@ -78,6 +82,7 @@ function Module:SetupIDs()
 	-- is skipped too.
 	if DT.Unit then
 		TooltipDataProcessor.AddTooltipPostCall(DT.Unit, function(tt, data)
+			data = Module.ReadableData(data)
 			if tt:IsForbidden() or not data then
 				return
 			end
@@ -87,7 +92,7 @@ function Module:SetupIDs()
 			end
 			local kind, _, _, _, _, npcID = strsplit("-", guid)
 			if kind == "Creature" or kind == "Vehicle" then
-				AddID(tt, "NPC ID", npcID)
+				AddID(tt, L["NPC ID"], npcID)
 			end
 		end)
 	end
@@ -96,7 +101,7 @@ function Module:SetupIDs()
 	if DT.UnitAura then
 		TooltipDataProcessor.AddTooltipPostCall(DT.UnitAura, function(tt, data)
 			if not tt:IsForbidden() and C.Tooltip.ShowIDs then
-				AddID(tt, "Spell ID", (Module.ReadTooltipAura(tt, data)))
+				AddID(tt, L["Spell ID"], (Module.ReadTooltipAura(tt, data)))
 			end
 		end)
 	end

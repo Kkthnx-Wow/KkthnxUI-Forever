@@ -24,6 +24,23 @@ local tonumber = tonumber
 
 local Minimap = _G.Minimap
 
+-- Addons that put buttons or pins on the map ask this global for its shape. The
+-- shape is set at login and stays until a reload, like the mask. With our map
+-- off, another addon's answer is passed on.
+local mapShape
+local settled = false
+local otherShape = _G.GetMinimapShape
+
+function _G.GetMinimapShape()
+	if mapShape then
+		return mapShape
+	end
+	if not settled and C.Minimap.Enable then
+		return C.Minimap.Square and "SQUARE" or "ROUND"
+	end
+	return otherShape and otherShape() or "ROUND"
+end
+
 -- Reparent a frame offscreen only if it exists on this client. A hidden parent
 -- keeps it gone even when Blizzard tries to re-show it.
 local function Banish(frame)
@@ -38,7 +55,11 @@ end
 
 -- Pin down every leftover Blizzard piece, we render our own location and time.
 local function HideBlizzardBits()
-	Banish(_G.GameTimeFrame) -- calendar button
+	-- The calendar button is hidden but keeps its events: it writes the reminder
+	-- of a calendar event to the chat.
+	if _G.GameTimeFrame then
+		_G.GameTimeFrame:SetParent(K.HiddenParent)
+	end
 	Banish(_G.TimeManagerClockButton) -- clock
 	Banish(_G.MinimapCompassTexture)
 	-- The rotated-map ring, shown by Blizzard's UpdateMinimapConfig.
@@ -108,8 +129,8 @@ local function TidyQueueStatus()
 	hooksecurefunc(button, "SetPoint", reanchor)
 
 	-- The client re-anchors the popup from QueueStatusFrameMixin:UpdatePosition, which
-	-- the micro menu container calls on every layout pass, so a one time anchor is
-	-- lost. Re-apply after that call.
+	-- the micro menu container calls on every layout pass, and again each time the
+	-- button is hovered, so a one time anchor is lost. Re-apply after both.
 	local popup = _G.QueueStatusFrame
 	if popup then
 		local pinning
@@ -126,6 +147,7 @@ local function TidyQueueStatus()
 		if popup.UpdatePosition then
 			hooksecurefunc(popup, "UpdatePosition", PinPopup)
 		end
+		button:HookScript("OnEnter", PinPopup)
 	end
 end
 
@@ -379,12 +401,14 @@ end
 -- ---------------------------------------------------------------------------
 
 function Module:OnEnable()
+	settled = true
 	if not C.Minimap.Enable then
 		return
 	end
 
 	local db = C.Minimap
 	local size = db.Size
+	mapShape = db.Square and "SQUARE" or "ROUND"
 
 	-- Square mask for a clean bordered look. Blizzard puts its round mask back
 	-- every time Rotate Minimap is changed (UpdateMinimapConfig), so it is set

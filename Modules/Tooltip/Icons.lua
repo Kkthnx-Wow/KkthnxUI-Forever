@@ -102,7 +102,7 @@ function Module:SetupIcons()
 	for tooltipType, getTex in next, TextureByType do
 		TooltipDataProcessor.AddTooltipPostCall(tooltipType, function(tt)
 			if watched[tt] and not tt:IsForbidden() then
-				local data = tt:GetTooltipData()
+				local data = Module.ReadableData(tt:GetTooltipData())
 				local id = data and data.id
 				if not IsSecret(id) and id then
 					Module.AddTooltipIcon(tt, getTex(id))

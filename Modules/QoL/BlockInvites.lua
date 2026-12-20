@@ -124,6 +124,11 @@ local function OnInvite(_, _, name, _, _, _, _, _, guid)
 	end
 	DeclineGroup()
 	StaticPopup_Hide("PARTY_INVITE")
+	-- An invite that asks for a role opens this window instead of the popup.
+	local rolePopup = _G.LFGInvitePopup
+	if rolePopup and _G.StaticPopupSpecial_Hide then
+		_G.StaticPopupSpecial_Hide(rolePopup)
+	end
 	K.Print(format(L["Declined a group invite from %s."], IsSecret(name) and UNKNOWN or name or UNKNOWN))
 end
 
@@ -158,7 +163,9 @@ local function OnQuestDetail()
 	if IsSecret(isPlayer) or not isPlayer then
 		return
 	end
-	if K.IsKnownPlayer(UnitGUID("npc")) then
+	-- A sharer the game will not name could be a friend, so that one is yours.
+	local guid = UnitGUID("npc")
+	if IsSecret(guid) or not guid or K.IsKnownPlayer(guid) then
 		return
 	end
 	local name = UnitName("npc")
@@ -170,6 +177,13 @@ function Module:SetupBlockInvites()
 	WatchOutgoing(self)
 	self:RegisterEvent("PARTY_INVITE_REQUEST", OnInvite)
 	self:RegisterEvent("GROUP_INVITE_CONFIRMATION", OnRequest)
+	-- The game shows waiting requests one at a time and opens the next without
+	-- an event, so each one it opens is looked at too, a frame later.
+	if _G.UpdateInviteConfirmationDialogs then
+		hooksecurefunc("UpdateInviteConfirmationDialogs", function()
+			K.Coalesce("BlockInvites.Request", 0, OnRequest)
+		end)
+	end
 	self:RegisterEvent("QUEST_DETAIL", OnQuestDetail)
 end
 

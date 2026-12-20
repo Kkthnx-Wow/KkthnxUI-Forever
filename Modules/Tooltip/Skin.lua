@@ -135,6 +135,30 @@ local function SkinNestedTooltips()
 	end
 end
 
+-- TooltipComparisonManager:AnchorShoppingTooltips lays the compare tooltips flush
+-- against the main tooltip and each other, which puts two borders on one line.
+-- It joins them side by side without an offset, so that join is made again with
+-- our gap. The sides come from the call itself: reading the anchors back gives
+-- secret values while the main tooltip's place is secret.
+local COMPARE_GAP = 6
+local COMPARE_JOINS = {
+	LEFT = { to = "RIGHT", x = COMPARE_GAP },
+	RIGHT = { to = "LEFT", x = -COMPARE_GAP },
+	TOPLEFT = { to = "TOPRIGHT", x = COMPARE_GAP },
+	TOPRIGHT = { to = "TOPLEFT", x = -COMPARE_GAP },
+}
+
+local function KeepGap(tt, point, relTo, relPoint, x)
+	-- An offset is someone's own choice, or our call below coming back.
+	if K.IsSecret(point) or K.IsSecret(relTo) or K.IsSecret(relPoint) or K.IsSecret(x) or x ~= nil then
+		return
+	end
+	local join = COMPARE_JOINS[point]
+	if join and join.to == relPoint then
+		tt:SetPoint(point, relTo, relPoint, join.x, 0)
+	end
+end
+
 function Module:SetupSkins()
 	for _, name in ipairs(SKIN_LIST) do
 		SkinTooltip(_G[name])
@@ -190,46 +214,21 @@ function Module:SetupSkins()
 	-- built the tooltip, so on a map POI (which then adds a widget set doing secret
 	-- arithmetic) it would taint that path and error. GitHub #138 and #134.
 
-	-- The client's TooltipComparisonManager:AnchorShoppingTooltips lays the compare
-	-- tooltips flush against the main tooltip and each other. Our border sits a few
-	-- pixels outside the frame, so add a small gap by post-hooking that function
-	-- and nudging only the point that joins the stack to the main tooltip. We keep
-	-- Blizzard's own ST1<->ST2 relationship untouched, so there is no anchor cycle.
-	local mgr = _G.TooltipComparisonManager
-	if mgr and mgr.AnchorShoppingTooltips then
-		local GAP = 6
-		-- Find the side point that joins this tooltip to the main tooltip (its
-		-- relative frame is neither shopping tooltip) and push it out by the gap.
-		local function NudgeJoin(tt, st1, st2)
-			if not tt then
-				return
-			end
-			for i = 1, tt:GetNumPoints() do
-				local point, relTo, relPoint, x, y = tt:GetPoint(i)
-				-- GetPoint is documented to return secrets when the region's anchoring
-				-- is secret, and the offset is added to below. All five values are
-				-- secret together, so checking the first covers the rest.
-				if K.IsSecret(point) then
-					return
-				end
-				if relTo ~= st1 and relTo ~= st2 then
-					if point == "LEFT" and relPoint == "RIGHT" then
-						tt:SetPoint("LEFT", relTo, "RIGHT", (x or 0) + GAP, y or 0)
-						return
-					elseif point == "RIGHT" and relPoint == "LEFT" then
-						tt:SetPoint("RIGHT", relTo, "LEFT", (x or 0) - GAP, y or 0)
-						return
-					end
-				end
-			end
+	-- A chat link's tooltip stays until it is closed, so it has a close button. At
+	-- 18 it keeps clear of the item's name, which the client moves aside for it.
+	local refTip = _G.ItemRefTooltip
+	local close = refTip and refTip.CloseButton
+	if close then
+		K.SkinCloseButton(close)
+		close:SetSize(18, 18)
+		close:ClearAllPoints()
+		close:SetPoint("TOPRIGHT", refTip, "TOPRIGHT", -4, -4)
+	end
+
+	for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2" }) do
+		local tt = _G[name]
+		if tt then
+			hooksecurefunc(tt, "SetPoint", KeepGap)
 		end
-		hooksecurefunc(mgr, "AnchorShoppingTooltips", function(self)
-			local tips = self.tooltip and self.tooltip.shoppingTooltips
-			if not tips then
-				return
-			end
-			NudgeJoin(tips[1], tips[1], tips[2])
-			NudgeJoin(tips[2], tips[1], tips[2])
-		end)
 	end
 end

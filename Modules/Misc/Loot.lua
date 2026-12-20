@@ -234,11 +234,15 @@ function Populate()
 	local numItems = GetNumLootItems()
 	if numItems > 0 then
 		for i = 1, numItems do
-			local texture, item, quantity, _, quality, _, isQuestItem, questID, isActive, isCoin = GetLootSlotInfo(i)
+			local texture, item, quantity, currencyID, quality, _, isQuestItem, questID, isActive, isCoin = GetLootSlotInfo(i)
+			-- A bag of some currency has a name and picture of its own, as in the
+			-- game's window.
+			if currencyID and CurrencyContainerUtil then
+				item, texture, quantity, quality = CurrencyContainerUtil.GetCurrencyContainerInfo(currencyID, quantity, item, texture, quality)
+			end
 			-- A slot that was already taken has nothing left in it.
 			if texture or item then
 				local slot = frame.slots[i] or CreateSlot(i)
-				local r, g, b = K.ItemQualityColor(quality)
 
 				-- Coin loot arrives as multi-line text, flatten it to one row.
 				if isCoin and type(item) == "string" then
@@ -248,7 +252,7 @@ function Populate()
 				slot.icon:SetTexture(texture)
 				slot.name:SetText(item or "")
 				slot.name:SetTextColor(NameColor(quality))
-				K.SetBorderColor(slot.iconFrame.KKUI_Border, r, g, b)
+				K.SetQualityBorder(slot.iconFrame.KKUI_Border, quality)
 
 				slot.count:SetShown(quantity and quantity > 1)
 				slot.count:SetText(quantity and quantity > 1 and quantity or "")
@@ -278,7 +282,7 @@ function Populate()
 		local slot = frame.slots[1] or CreateSlot(1)
 		local r, g, b = K.ItemQualityColor(0)
 		slot.icon:SetTexture(BAG_ICON)
-		K.SetBorderColor(slot.iconFrame.KKUI_Border, r, g, b)
+		K.ResetBorderColor(slot.iconFrame.KKUI_Border)
 		slot.name:SetText(L["Nothing to loot"])
 		slot.name:SetTextColor(r, g, b)
 		slot.count:Hide()
@@ -293,8 +297,7 @@ function Populate()
 
 	-- Light the window edge to the best quality in the pile.
 	if frame.KKUI_Border then
-		local r, g, b = K.ItemQualityColor(best)
-		K.SetBorderColor(frame.KKUI_Border, r, g, b)
+		K.SetQualityBorder(frame.KKUI_Border, best)
 	end
 end
 
@@ -340,17 +343,36 @@ local stockWindow = false
 local lootOpen = false
 local openCount = 0
 
-function Module:LOOT_OPENED(_, autoLoot)
+-- The stock window plays these as it opens, and ours takes its place.
+local function PlayOpenSound(fromItem, takenFast)
+	if fromItem then
+		PlaySound(SOUNDKIT.UI_CONTAINER_ITEM_OPEN)
+	elseif IsFishingLoot() then
+		PlaySound(SOUNDKIT.FISHING_REEL_IN)
+	elseif not takenFast and GetNumLootItems() == 0 then
+		PlaySound(SOUNDKIT.LOOT_WINDOW_OPEN_EMPTY)
+	end
+end
+
+function Module:LOOT_OPENED(_, autoLoot, fromItem)
 	if stockWindow then
 		return
 	end
 	lootOpen = true
 	openCount = openCount + 1
-	if autoLoot and C.QoL.FastLoot then
+	local takenFast = autoLoot and C.QoL.FastLoot
+	PlayOpenSound(fromItem, takenFast)
+	if takenFast then
 		local this = openCount
 		C_Timer_After(FAST_LOOT_WAIT, function()
-			if this == openCount and lootOpen and not stockWindow and HasLootLeft() then
+			if this ~= openCount or not lootOpen or stockWindow then
+				return
+			end
+			if HasLootLeft() then
 				ShowLoot(autoLoot)
+			else
+				-- Nothing in it, so no window whose closing would end the loot.
+				CloseLoot()
 			end
 		end)
 		return

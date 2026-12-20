@@ -118,13 +118,13 @@ function Module:UpdateTotemLights()
 				glow:SetFrameLevel(button:GetFrameLevel() + 10)
 				totemGlow[button] = glow
 			end
-			if down == nil and slot and slot > 0 then
-				-- A secret duration in combat: keep the slot as it was.
-			elseif color then
+			-- A secret duration in combat reads as nil: keep the slot as it was.
+			local unreadable = down == nil and slot and slot > 0
+			if color then
 				K.SetBorderColor(border, color[1], color[2], color[3], 1)
 				K.SetBorderColor(glow.Glow, color[1], color[2], color[3], 0.9)
 				glow:Show()
-			else
+			elseif not unreadable then
 				K.ResetBorderColor(border)
 				if glow then
 					glow:Hide()

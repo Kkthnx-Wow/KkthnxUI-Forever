@@ -3,11 +3,11 @@
 	File: Modules/Minimap/Tracking.lua
 	Purpose:
 		The minimap right-click context menu: a Tracking submenu of live toggles
-		plus calendar and stopwatch shortcuts, built with the modern MenuUtil
+		plus calendar and clock window shortcuts, built with the modern MenuUtil
 		descriptor API. Left-click still pings the map.
 -----------------------------------------------------------------------------]]
 
-local K = KkthnxUI[1]
+local K, L = KkthnxUI[1], KkthnxUI[3]
 
 local Module = K:GetModule("Minimap")
 
@@ -80,12 +80,12 @@ local function BuildMenu(_, root)
 		end
 	end
 
-	root:CreateButton(_G.CALENDAR_VIEW_EVENT or "Calendar", function()
+	root:CreateButton(L["Calendar"], function()
 		if ToggleCalendar then
 			ToggleCalendar()
 		end
 	end)
-	root:CreateButton(_G.TIMEMANAGER_TITLE or "Stopwatch", function()
+	root:CreateButton(_G.TIMEMANAGER_TITLE or L["Stopwatch"], function()
 		if ToggleTimeManager then
 			ToggleTimeManager()
 		end

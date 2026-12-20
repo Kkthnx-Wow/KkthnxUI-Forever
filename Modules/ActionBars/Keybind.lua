@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/Keybind.lua
 	Purpose:
-		Shorten hotkey text so it fits the small corner of a button. The library and
-		the Blizzard pet, stance and possess buttons write the HotKey font string
-		with GetBindingText, so we hook its SetText and rewrite the result.
+		Shorten hotkey text so it fits the small corner of a button. The library, the
+		game's pet buttons and our stance and aspect bars write the HotKey font
+		string with GetBindingText, so we hook its SetText and rewrite the result.
 
 		GetBindingText only abbreviates modifiers ("s-", "c-", "a-"). Every other key
 		comes through as its full localized name, such as "Mouse Button 5". Those

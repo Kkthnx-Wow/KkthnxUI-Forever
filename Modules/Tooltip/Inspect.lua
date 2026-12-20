@@ -80,6 +80,8 @@ local lastInspect = 0
 local settleToken = 0
 local settleGUID
 local tooltipInspecting
+-- Time of the last NotifyInspect that was not ours.
+local otherInspect = 0
 
 -- Off unless switched on with /kkdebug ilvl. Secrets are logged as such.
 local stream = K.Debug.Register("ilvl", "Tooltip and inspect window item level steps")
@@ -187,8 +189,10 @@ end
 -- ---------------------------------------------------------------------------
 
 -- True while the Blizzard inspect window owns the inspect target.
+-- It names its unit when it asks and only opens once the reply is in.
 local function InspectWindowOpen()
-	return _G.InspectFrame and _G.InspectFrame:IsShown()
+	local window = _G.InspectFrame
+	return window and (window:IsShown() or (window.unit ~= nil and GetTime() - otherInspect < REPLY_TIMEOUT))
 end
 
 local function GiveUp(guid)
@@ -248,9 +252,10 @@ local function TryInspect(token, guid, unit)
 	end)
 end
 
--- Leave the target alone when the Blizzard inspect window is using it.
+-- Leave the target alone when the Blizzard inspect window is using it, or when
+-- a request for the next player is already out.
 local function Release()
-	if ClearInspectPlayer and not InspectWindowOpen() then
+	if ClearInspectPlayer and not pending and not InspectWindowOpen() then
 		ClearInspectPlayer()
 	end
 end
@@ -393,6 +398,7 @@ function Module:SetupInspect()
 		hooksecurefunc("NotifyInspect", function()
 			if not tooltipInspecting then
 				lastInspect = GetTime()
+				otherInspect = lastInspect
 			end
 		end)
 	end

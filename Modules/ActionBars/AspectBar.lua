@@ -19,7 +19,8 @@
 		9 in the order below), so a key stays on its aspect wherever the button
 		sits. They show in the game's key bindings window and in /kk bind. A key
 		press follows the game's cast on key down setting, a mouse click always
-		casts on release (SecureActionButton_OnClick decides from the arguments).
+		casts on release. The library tells them apart (Kit:SetupClicks), since the
+		game does not tell an addon's button.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -31,6 +32,7 @@ local ipairs = ipairs
 local sort = table.sort
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
+local ClearOverrideBindings = ClearOverrideBindings
 local GetSpellName = C_Spell.GetSpellName
 local GetSpellTexture = C_Spell.GetSpellTexture
 local GetSpellInfo = C_Spell.GetSpellInfo
@@ -84,7 +86,7 @@ end
 -- The aspect on you. Your own wins, another hunter's group aspect only counts
 -- when none of yours is up. A source that cannot be read counts as another's.
 -- While auras are restricted the read can fail or come back out of reach, and
--- then the second return is true so the marks are left as they are.
+-- then the second return is true so the last known mark stays.
 local function ActiveButton(bar)
 	local fallback
 	for _, button in ipairs(bar.buttons) do
@@ -113,8 +115,10 @@ end
 local function UpdateChecked(bar)
 	local active, unreadable = ActiveButton(bar)
 	if unreadable then
-		return
+		-- A click has just flipped its own button, so the last known mark goes back.
+		active = bar.active
 	end
+	bar.active = active
 	for _, button in ipairs(bar.buttons) do
 		button:SetChecked(button == active)
 	end
@@ -162,6 +166,20 @@ local function UpdateHotKeys(bar)
 	end
 end
 
+-- The saved bindings click a button as the left mouse button would, which cannot
+-- be told from the mouse. Each key is sent on as a key press instead. Called from
+-- ReassignBindings, out of combat.
+function Module:RouteAspectKeys()
+	local bar = self.bars.AspectBar
+	if not bar then
+		return
+	end
+	ClearOverrideBindings(bar)
+	for _, button in ipairs(bar.buttons) do
+		self.RouteKeys(bar, BindingCommand(spellOf[button].order), button)
+	end
+end
+
 -- The rank that would be cast, for the tooltip.
 local function ShowTooltip(self)
 	local spell = spellOf[self]
@@ -186,9 +204,9 @@ end
 
 local function CreateAspectButton(bar, index, id, name)
 	local button = CreateFrame("CheckButton", "KKUI_AspectButton" .. index, bar, "SecureActionButtonTemplate")
-	-- Both, so a bound key can cast on press. The secure click handler still
-	-- casts only once, and a mouse click only on release.
-	button:RegisterForClicks("AnyUp", "AnyDown")
+	-- The library's clicks: a bound key can cast on press, a mouse click always
+	-- casts on release. RouteAspectKeys binds the keys the way they need.
+	Module.Kit:SetupClicks(button, bar)
 	button:SetAttribute("type", "spell")
 	button:SetAttribute("spell", name)
 
@@ -264,8 +282,10 @@ function Module:LayoutAspectBar()
 	local known, set = ReadKnown(bar)
 	sort(bar.buttons, ByKnownThenOrder)
 	self:LayoutAuxGrid(bar, C.ActionBar.AspectBar, known)
+	local keyDown = self:GetKeyDownSetting()
 	for i, button in ipairs(bar.buttons) do
 		button:SetShown(i <= known)
+		self.Kit:SetKeyDown(button, keyDown)
 	end
 	bar.known, bar.knownSet = known, set
 	-- The mana tint can change in the options, which lays the bar out again.

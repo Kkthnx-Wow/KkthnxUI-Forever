@@ -138,7 +138,7 @@ function Module:BuildReport()
 	frame:SetClampedToScreen(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:SetScript("OnDragStop", K.StopDrag)
 	K.CreateGradientBackground(frame, 0.96)
 	K.CreateBorder(frame)
 	frame:Hide()
@@ -153,6 +153,7 @@ function Module:BuildReport()
 	local sub = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(sub, 11, K.FontOutlineStyle())
 	sub:SetPoint("TOP", title, "BOTTOM", 0, -2)
+	sub:SetWidth(492)
 	sub:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	sub:SetText(L["Fill in what you can, Generate, copy with Ctrl+C, paste into a new GitHub issue."])
 
@@ -175,7 +176,8 @@ function Module:BuildReport()
 
 	frame.fields = { happened, steps, expected, errorText, extra }
 
-	local y = -52
+	-- The line above takes two rows in some languages.
+	local y = -40 - math.max(12, math.ceil(sub:GetStringHeight() or 0))
 	for _, box in ipairs(frame.fields) do
 		box.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y)
 		box:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y - 16)
@@ -198,11 +200,14 @@ function Module:BuildReport()
 	local outLabel = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(outLabel, 12, K.FontOutlineStyle())
 	outLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y)
+	outLabel:SetWidth(492)
+	outLabel:SetJustifyH("LEFT")
 	outLabel:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
 	outLabel:SetText(L["Generated report (copy this)"])
 
 	local outBox = CreateFrame("Frame", nil, frame)
-	outBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y - 16)
+	-- Under the label, which changes its text and can take two rows.
+	outBox:SetPoint("TOPLEFT", outLabel, "BOTTOMLEFT", 0, -4)
 	outBox:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
 	outBox:SetPoint("BOTTOM", frame, "BOTTOM", 0, 48)
 	K.CreateBackground(outBox, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.85)

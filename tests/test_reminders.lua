@@ -35,6 +35,7 @@ local NAMES = {
 	[2383] = "Find Herbs",
 	[697] = "Summon Voidwalker",
 	[688] = "Summon Imp",
+	[713] = "Summon Incubus",
 	[2580] = "Find Minerals",
 	[24799] = "Well Fed",
 	[19711] = "Well Fed",
@@ -654,6 +655,20 @@ if holder then
 	sandbox:fire("PLAYER_REGEN_DISABLED")
 	check(holder:IsShown(), "with the combat setting the row stays through the fight")
 end
+
+-- ---------------------------------------------------------------------------
+-- The Incubus is remembered like every other demon
+-- ---------------------------------------------------------------------------
+
+reset()
+K.Class = "WARLOCK"
+C.QoL.ReminderPet = true
+world.known[697], world.known[713] = true, true
+world.usable["Summon Voidwalker"], world.usable["Summon Incubus"] = true, true
+sandbox:fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 713)
+list = R.Collect()
+check(#list == 1 and list[1].spell == 713, "after an Incubus the icon offers the Incubus again")
+C.QoL.ReminderPet = false
 
 -- ---------------------------------------------------------------------------
 -- Group aura events: only while grouped and out of combat

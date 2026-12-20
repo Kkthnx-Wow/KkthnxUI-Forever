@@ -21,6 +21,8 @@ local _G = _G
 local InCombatLockdown = InCombatLockdown
 local GetNumShapeshiftForms = GetNumShapeshiftForms
 local GetShapeshiftFormInfo = GetShapeshiftFormInfo
+local GetBindingKey = GetBindingKey
+local GetBindingText = GetBindingText
 
 local NUM_STANCE_SLOTS = 10
 
@@ -55,6 +57,17 @@ function Module:UpdateStanceState()
 			else
 				button.icon:SetVertexColor(0.4, 0.4, 0.4)
 			end
+		end
+	end
+end
+
+-- The first key bound to each stance, shortened by the hotkey hook. The game never
+-- writes these on its own stance buttons.
+local function UpdateHotKeys(bar)
+	for index, button in ipairs(bar.buttons) do
+		if button.HotKey then
+			local key = GetBindingKey("SHAPESHIFTBUTTON" .. index)
+			button.HotKey:SetText(key and GetBindingText(key, true) or "")
 		end
 	end
 end
@@ -139,6 +152,11 @@ function Module:CreateStanceBar()
 			Module:UpdateStanceState()
 		end)
 	end
+
+	self:RegisterEvent("UPDATE_BINDINGS", function()
+		UpdateHotKeys(bar)
+	end)
+	UpdateHotKeys(bar)
 
 	self:UpdateStanceVisibility(bar)
 	return bar

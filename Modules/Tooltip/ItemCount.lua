@@ -28,6 +28,7 @@ function Module:SetupItemCount()
 	end
 
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
+		data = Module.ReadableData(data)
 		if tt:IsForbidden() or not data then
 			return
 		end

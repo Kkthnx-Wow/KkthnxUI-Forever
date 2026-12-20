@@ -226,6 +226,14 @@ hasRecap = true
 sandbox:runTimers()
 check(#DL.deaths == 2 and DL.deaths[1].killer.amount == 999, "the retry records it")
 
+-- A second death right after: the game still hands out the recap of the first.
+sandbox:fire("PLAYER_DEAD")
+check(#DL.deaths == 2, "the old recap is not taken for the new death")
+recapEvents = { { event = "SWING_DAMAGE", timestamp = 350, amount = 111, currentHP = 0 } }
+sandbox:runTimers()
+check(#DL.deaths == 3 and DL.deaths[1].killer.amount == 111, "the new one is recorded once it is there")
+table.remove(DL.deaths, 1)
+
 -- Secret in combat: kept partial, then read again after combat.
 recapEvents = { { event = "SWING_DAMAGE", timestamp = 400, sourceName = SECRET, amount = 77, currentHP = 0 } }
 sandbox:fire("PLAYER_DEAD")
@@ -233,6 +241,19 @@ check(#DL.deaths == 3 and DL.deaths[1].partial, "a secret recap is stored partia
 recapEvents = { { event = "SWING_DAMAGE", timestamp = 400, sourceName = "Defias Thug", amount = 77, currentHP = 0 } }
 sandbox:fire("PLAYER_REGEN_ENABLED")
 check(#DL.deaths == 3 and not DL.deaths[1].partial and DL.deaths[1].killer.source == "Defias Thug", "after combat the full recap replaces it")
+
+-- Secret in combat, and not there yet right when it ends.
+local kept = #DL.deaths
+recapEvents = { { event = "SWING_DAMAGE", timestamp = 450, sourceName = SECRET, amount = 88, currentHP = 0 } }
+sandbox:fire("PLAYER_DEAD")
+check(DL.deaths[1].partial, "the next one is partial too")
+hasRecap = false
+sandbox:fire("PLAYER_REGEN_ENABLED")
+recapEvents = { { event = "SWING_DAMAGE", timestamp = 450, sourceName = "Hogger", amount = 88, currentHP = 0 } }
+hasRecap = true
+sandbox:runTimers()
+check(#DL.deaths == kept + 1 and not DL.deaths[1].partial and DL.deaths[1].killer.source == "Hogger", "the recap is asked for again and replaces the partial one")
+table.remove(DL.deaths, 1)
 
 -- Released and then back alive.
 sandbox:fire("PLAYER_ALIVE")

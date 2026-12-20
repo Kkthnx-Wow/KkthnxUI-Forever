@@ -36,6 +36,10 @@ local hideTimer
 -- Until when a cooldown update may open the bar, set as a cast begins.
 local OPEN_WINDOW = 0.3
 local openUntil = 0
+-- When the cooldown on the bar began.
+local shownStart
+-- When the last cooldown seen began, whoever opened it.
+local lastStart
 
 local function HideBar()
 	if hideTimer then
@@ -67,7 +71,18 @@ local function Arm(refreshOnly)
 
 	bar:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate, bar.direction)
 	bar:Show()
-	openUntil = 0
+	-- A cast can begin while the cooldown before it still runs. That one leaves the
+	-- window open for the cooldown of the cast itself.
+	local start = duration:GetStartTime()
+	if start ~= lastStart then
+		lastStart = start
+		openUntil = 0
+	end
+	-- Only the cooldown a spell opened counts as shown. An update can bring the next
+	-- spell's cooldown before its SUCCEEDED event, which still has to set the icon.
+	if not refreshOnly then
+		shownStart = start
+	end
 
 	-- Hide at the moment the cooldown ends. The duration object knows how long is
 	-- left, so this is one shot at a known time rather than something polled for.
@@ -147,8 +162,26 @@ local function ShowSpell(unit, spellID)
 	return true
 end
 
--- Instants and channels.
+-- True while the bar shows the cooldown that is still running, so a spell that
+-- goes off now did not start it.
+local function SameCooldown()
+	if not bar:IsShown() then
+		return false
+	end
+	local duration = C_Spell.GetSpellCooldownDuration(GCD_SPELL)
+	return duration and not duration:HasSecretValues() and duration:IsActive() and duration:GetStartTime() == shownStart or false
+end
+
+-- Instants and channels. Auto Shot comes through here too and starts no global
+-- cooldown, so it is left out. Other spells without one are caught by the
+-- cooldown that was already running.
 function Module:UNIT_SPELLCAST_SUCCEEDED(_, unit, _, spellID)
+	if not K.IsSecret(spellID) and spellID and C_Spell.IsAutoRepeatSpell(spellID) then
+		return
+	end
+	if SameCooldown() then
+		return
+	end
 	if ShowSpell(unit, spellID) then
 		Arm()
 	end

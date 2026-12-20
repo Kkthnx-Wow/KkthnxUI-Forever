@@ -58,6 +58,8 @@ end
 -- Our chevron per minimise button, and the item buttons already styled. Weak, so
 -- a pooled frame Blizzard drops is not kept alive by us.
 local chevrons = setmetatable({}, { __mode = "k" })
+-- How to read the collapsed state behind each of those buttons.
+local collapsedOf = setmetatable({}, { __mode = "k" })
 local styledItems = setmetatable({}, { __mode = "k" })
 
 -- ---------------------------------------------------------------------------
@@ -110,10 +112,10 @@ end
 local function PaintChevron(arrow, hover)
 	if hover then
 		local a = K.Colors.accent
-		arrow:SetVertexColor(a[1], a[2], a[3])
+		arrow:SetVertexColor(a[1], a[2], a[3], 1)
 	else
 		local c = K.GetBorderColor()
-		arrow:SetVertexColor(c[1], c[2], c[3])
+		arrow:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
 	end
 	arrow.__customColor = hover or nil
 end
@@ -125,6 +127,17 @@ local function UpdateChevron(button, collapsed)
 	if arrow then
 		arrow:SetRotation(collapsed and (math.pi / 2) or 0)
 	end
+end
+
+-- A new quest popup opens a collapsed tracker with no click on the button.
+local function UpdateChevrons()
+	for button, isCollapsed in pairs(collapsedOf) do
+		UpdateChevron(button, isCollapsed())
+	end
+end
+
+local function QueueChevrons()
+	K.Coalesce("ObjectiveTracker.Chevrons", 0, UpdateChevrons)
 end
 
 local function HideRegion(region)
@@ -159,6 +172,7 @@ local function SkinHeader(header, isCollapsedFn)
 	arrow:SetPoint("CENTER")
 	K.TintWithBorder(arrow)
 	chevrons[button] = arrow
+	collapsedOf[button] = isCollapsedFn
 	UpdateChevron(button, isCollapsedFn())
 
 	button:HookScript("OnEnter", function()
@@ -301,6 +315,10 @@ function Module:Style()
 				for _, tb in pairs(tracker.usedTimerBars) do
 					ReskinBar(tb and tb.Bar)
 				end
+			end
+			-- The game opens a collapsed tracker itself, for a quest popup for one.
+			if tracker.ForceExpand then
+				hooksecurefunc(tracker, "ForceExpand", QueueChevrons)
 			end
 			if tracker.GetProgressBar then
 				hooksecurefunc(tracker, "GetProgressBar", HandleProgressBar)

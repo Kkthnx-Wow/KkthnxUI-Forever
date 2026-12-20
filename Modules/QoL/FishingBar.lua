@@ -294,11 +294,11 @@ local function Build()
 
 	fishButton = NewButton(FISH_NAME, "spell")
 	fishButton:SetPoint("LEFT", holder, "LEFT", 0, 0)
-	fishButton:SetScript("OnEnter", FishTooltip)
+	fishButton:HookScript("OnEnter", FishTooltip)
 
 	lureButton = NewButton(LURE_NAME, "macro")
 	lureButton:SetPoint("LEFT", fishButton, "RIGHT", SPACING, 0)
-	lureButton:SetScript("OnEnter", LureTooltip)
+	lureButton:HookScript("OnEnter", LureTooltip)
 
 	-- The minutes left tick from a plain child, so the secure button runs nothing.
 	K.NewTicker(CreateFrame("Frame", nil, lureButton), 1, UpdateLureText)

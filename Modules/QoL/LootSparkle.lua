@@ -128,6 +128,13 @@ function Module:UpdateLootSparkle()
 	if restore == nil or OtherKeeperLoaded() then
 		return
 	end
+	-- The queued run reads the toggle as it is by then.
+	if InCombatLockdown() then
+		K.DeferCombat("LootSparkle", function()
+			Module:UpdateLootSparkle()
+		end)
+		return
+	end
 	db.lootSparkleRestore = nil
 	if GetCVar(CVAR) == "1" then
 		Write(restore)

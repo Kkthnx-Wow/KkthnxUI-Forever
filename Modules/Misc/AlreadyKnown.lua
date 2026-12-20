@@ -306,7 +306,7 @@ local function IsAuctionItemKnown(link)
 end
 
 local function UpdateAuctionItems(self)
-	if not IsActive() then
+	if not IsActive() or not self:HasView() then
 		return
 	end
 	local now = GetTime()
@@ -314,8 +314,7 @@ local function UpdateAuctionItems(self)
 		wipe(unknowns)
 		unknownsUntil = now + UNKNOWN_TIME
 	end
-	for i = 1, self.ScrollTarget:GetNumChildren() do
-		local child = select(i, self.ScrollTarget:GetChildren())
+	for _, child in self:EnumerateFrames() do
 		if child.cells then
 			local button = child.cells[2]
 			local itemKey = button and button.rowData and button.rowData.itemKey

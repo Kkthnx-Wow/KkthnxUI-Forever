@@ -483,7 +483,7 @@ end
 -- The same item: the same link, or the same item id when the two links differ
 -- in their extra fields (level, spec), which the chat and the roll API can.
 function Module.SameItem(a, b)
-	if not (a and b) or IsSecret(a) or IsSecret(b) then
+	if IsSecret(a) or IsSecret(b) or not (a and b) then
 		return false
 	end
 	if a == b then
@@ -522,7 +522,14 @@ end
 
 -- The row a Loot History drop is about. A drop is tied to the oldest row of
 -- its item not tied to another drop yet, and stays tied to it.
+-- Drops whose row has gone stay out, or a late update of one would name its winner
+-- on a second copy still being rolled for.
+local doneDrops = {}
+
 function Module.FindRowForDrop(list, dropKey, link)
+	if doneDrops[dropKey] then
+		return nil
+	end
 	for _, row in ipairs(list) do
 		if row.dropKey == dropKey then
 			return row
@@ -604,7 +611,8 @@ end
 local function IconEnter(icon)
 	local row = icon:GetParent()
 	GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
-	if row.fake then
+	-- The roll id of a shut row is no longer the game's.
+	if row.link and (row.fake or row.closed) then
 		GameTooltip:SetHyperlink(row.link)
 	else
 		GameTooltip:SetLootRollItem(row.rollID)
@@ -880,6 +888,11 @@ local function ReleaseRow(index)
 	row.fake = nil
 	row.serial = nil
 	row.tally = nil
+	if #rows == 0 then
+		wipe(doneDrops)
+	elseif row.dropKey then
+		doneDrops[row.dropKey] = true
+	end
 	row.dropKey = nil
 	row.closed = nil
 	row.holding = nil
@@ -893,9 +906,11 @@ local function ResultsOn()
 	return C.Loot.RollResults ~= false
 end
 
+-- With the surname, since the roll lines in chat carry it. The first name alone
+-- would file your own roll under a second player.
 local function Me()
 	local name = UnitName("player")
-	return (not IsSecret(name) and name) and name or nil
+	return (not IsSecret(name) and name) and K.PlayerFullName() or nil
 end
 
 local function IndexOf(row)
@@ -1035,9 +1050,7 @@ local function AddRoll(rollID, rollTime, fake)
 
 	local r, g, b = QualityColor(quality)
 	row.icon.texture:SetTexture(texture)
-	-- The helper's fourth return is a flag, not an alpha, so only take the colour.
-	local br, bg, bb = K.ItemQualityColor(quality)
-	K.SetBorderColor(K.GetBorder(row.icon), br, bg, bb)
+	K.SetQualityBorder(K.GetBorder(row.icon), quality)
 	row.count:SetText((count and count > 1) and count or "")
 	SetItemLevel(row, link, r, g, b)
 	row.name:SetText(name)

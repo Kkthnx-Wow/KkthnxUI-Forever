@@ -87,6 +87,7 @@ end
 AB.Kit = {
 	SetOptions = function() end,
 	SetKeyDown = function() end,
+	SetupClicks = function() end,
 	SetFlyoutDirection = function() end,
 	GetFlyoutOpener = function() end,
 }
@@ -287,6 +288,23 @@ if auraFrame then
 	auraLookups = 0
 	OnEvent(auraFrame, "UNIT_AURA", "player", { isFullUpdate = true })
 	check(auraLookups > 0, "a full update rescans")
+
+	-- A key press flips the button's own mark while the auras are withheld.
+	local withheld = K.AuraMayBeWithheld
+	local one, two = aspect.buttons[1], aspect.buttons[2]
+	aspect.active = one
+	K.AuraMayBeWithheld = function()
+		return true
+	end
+	local marks = { [two] = true }
+	for _, button in ipairs({ one, two }) do
+		rawset(button, "SetChecked", function(self, on)
+			marks[self] = on
+		end)
+	end
+	two:GetScript("PostClick")(two)
+	check(marks[one] == true and marks[two] == false, "the last known aspect keeps the mark while auras cannot be read")
+	K.AuraMayBeWithheld = withheld
 	auraLookups = 0
 	OnEvent(auraFrame, "UNIT_AURA", "player")
 	check(auraLookups > 0, "no payload at all rescans")

@@ -25,6 +25,25 @@ local GetPossessInfo = GetPossessInfo
 
 local NUM_POSSESS_SLOTS = _G.NUM_POSSESS_SLOTS or 2
 
+-- The game switches the cancel button off once it has asked a taxi to land early,
+-- and only its own bar, which no longer updates, switched it back on. Enable is
+-- refused on these buttons in combat, so it waits for the end of a fight.
+local function EnableButtons()
+	local bar = Module.bars and Module.bars.PossessBar
+	if not bar then
+		return
+	end
+	for _, button in ipairs(bar.buttons) do
+		if not button:IsEnabled() then
+			if InCombatLockdown() then
+				K.DeferCombat("PossessButtonsEnable", EnableButtons)
+				return
+			end
+			button:Enable()
+		end
+	end
+end
+
 -- Icon for each possess slot (the second is always the cancel button). Plain
 -- texture calls, so it can run in combat, which is when mind control tends to
 -- begin.
@@ -43,6 +62,7 @@ function Module:UpdatePossessState()
 		end
 		button:SetChecked(false)
 	end
+	EnableButtons()
 end
 
 -- Lay the possess buttons out from the current settings. Out of combat only.

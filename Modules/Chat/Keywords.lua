@@ -16,8 +16,11 @@ if not Module then
 end
 
 local ipairs = ipairs
+local pairs = pairs
+local type = type
 local find = string.find
 local gsub = string.gsub
+local sub = string.sub
 local lower = string.lower
 local select = select
 local Ambiguate = Ambiguate
@@ -102,6 +105,13 @@ local function ClearMentions()
 	end
 end
 
+-- Core calls this when the mouse enters a chat window.
+function Module:ClearMentions()
+	if mentions > 0 then
+		ClearMentions()
+	end
+end
+
 -- Bump the tally and refresh the badge. The badge only exists while the count
 -- feature is on, so a nil badge just means the count is tracked silently.
 local function BumpMentions()
@@ -131,7 +141,7 @@ end
 
 -- Colour the keywords in one run of text. Handed to OutsideLinks, so item and
 -- player links are never reached into and their own colours stay intact.
-local function Highlight(segment)
+local function HighlightRun(segment)
 	local hex = activeHex
 	for _, pattern in ipairs(keywords) do
 		segment = gsub(segment, pattern, hex .. "%1|r")
@@ -139,12 +149,60 @@ local function Highlight(segment)
 	return segment
 end
 
+-- A raid icon is still written {skull} here, and the game draws it only while the
+-- word between the braces is untouched.
+local function Highlight(segment)
+	if not find(segment, "{", 1, true) then
+		return HighlightRun(segment)
+	end
+	local out, pos = "", 1
+	while true do
+		local s, e = find(segment, "{[^{}%s]+}", pos)
+		if not s then
+			return out .. HighlightRun(sub(segment, pos))
+		end
+		out = out .. HighlightRun(sub(segment, pos, s - 1)) .. sub(segment, s, e)
+		pos = e + 1
+	end
+end
+
+-- An emote line carries the sender's name in its text, and the game turns that
+-- name into the player link after the filters. It is left as it was.
+local function HighlightLine(event, message, author)
+	if event == "CHAT_MSG_TEXT_EMOTE" and not IsSecret(author) and type(author) == "string" and author ~= "" then
+		local s, e = find(message, author, 1, true)
+		if s then
+			return Module.OutsideLinks(sub(message, 1, s - 1), Highlight) .. sub(message, s, e) .. Module.OutsideLinks(sub(message, e + 1), Highlight)
+		end
+	end
+	return Module.OutsideLinks(message, Highlight)
+end
+
+-- The game hands every window every channel line, and each window drops the ones
+-- of channels it does not show after the filters. The same test as there.
+local function ShowsChannel(frame, zoneID, baseName)
+	local list = frame and frame.channelList
+	if not list or IsSecret(zoneID) or IsSecret(baseName) or type(baseName) ~= "string" then
+		return true
+	end
+	local zones = frame.zoneChannelList
+	for index, name in pairs(list) do
+		if type(zoneID) == "number" and zoneID > 0 and zones and zones[index] == zoneID then
+			return true
+		end
+		if upper(name) == upper(baseName) then
+			return true
+		end
+	end
+	return false
+end
+
 -- The last line highlighted. Blizzard runs the filter for each window showing
 -- the line, one straight after the other, so the second window on gets the
 -- first one's result instead of running every keyword pattern again.
 local cacheLine, cacheIn, cacheOut
 
-local function Filter(_, event, message, ...)
+local function Filter(frame, event, message, ...)
 	-- A plain false leaves the line as it was. Handing it back unchanged would
 	-- make Blizzard copy the whole payload again for the filters after this one.
 	if not C.Chat.KeywordHighlight or type(message) ~= "string" or IsSecret(message) then
@@ -155,6 +213,13 @@ local function Filter(_, event, message, ...)
 		return false
 	end
 
+	if event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_COMMUNITIES_CHANNEL" then
+		local zoneID, _, baseName = select(6, ...)
+		if not ShowsChannel(frame, zoneID, baseName) then
+			return false
+		end
+	end
+
 	-- Payload after the text. Author is 1, line ID is 10 (see CHAT_MSG_SAY).
 	local author, lineID = select(1, ...), select(10, ...)
 
@@ -163,7 +228,7 @@ local function Filter(_, event, message, ...)
 		highlighted = cacheOut
 	else
 		CurrentHex()
-		highlighted = Module.OutsideLinks(message, Highlight)
+		highlighted = HighlightLine(event, message, author)
 		cacheLine, cacheIn, cacheOut = lineID, message, highlighted
 	end
 	local changed = highlighted ~= message
@@ -236,7 +301,9 @@ local function CreateBadge()
 		return
 	end
 
-	badge = CreateFrame("Button", "KKUI_KeywordBadge", anchor)
+	-- Not a child of the chat window. The dock hides that one while another tab is
+	-- open, and the badge would go with it.
+	badge = CreateFrame("Button", "KKUI_KeywordBadge", UIParent)
 	badge:SetSize(20, 16)
 	badge:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -2, 2)
 	badge:SetFrameStrata("HIGH")
@@ -258,9 +325,6 @@ local function CreateBadge()
 		GameTooltip:Show()
 	end)
 	badge:SetScript("OnLeave", GameTooltip_Hide)
-
-	-- Looking at the chat counts as reading the mentions.
-	anchor:HookScript("OnEnter", ClearMentions)
 end
 
 function Module:SetupKeywords()

@@ -86,7 +86,6 @@ local UnitXPMax = UnitXPMax
 local WorldFrame = _G.WorldFrame
 local securecall = _G.securecall
 local time = _G.time
-local C_Container = C_Container
 local C_PetBattles = C_PetBattles
 local C_Timer = C_Timer
 local IsSecret = K.IsSecret
@@ -195,6 +194,7 @@ local EXIT_EVENTS = {
 	"RESURRECT_REQUEST",
 	"PARTY_INVITE_REQUEST",
 	"DUEL_REQUESTED",
+	"DUEL_TO_THE_DEATH_REQUESTED",
 	"TRADE_SHOW",
 	"PLAYER_CAMPING",
 	"PLAYER_DEAD",
@@ -1183,13 +1183,20 @@ end
 -- Events
 -- ---------------------------------------------------------------------------
 
-function Module:OnFlagsChanged(_, unit)
-	if unit ~= "player" then
-		return
+-- The flag is gone: book the stretch away.
+local function BackAgain()
+	session.away = session.away + (GetTime() - afkSince)
+	wasAFK = false
+	CancelRetry()
+	if shown and not testing then
+		Module:Close()
 	end
+end
+
+local function ReadFlag()
 	local afk = UnitIsAFK("player")
 	-- In chat messaging lockdown the flag can be secret. Nothing is changed
-	-- until it can be read.
+	-- until it can be read, see OnRestriction.
 	if IsSecret(afk) then
 		return
 	end
@@ -1197,21 +1204,29 @@ function Module:OnFlagsChanged(_, unit)
 		if not wasAFK then
 			wasAFK = true
 			MarkAway()
-			self:TryOpen()
+			Module:TryOpen()
 		end
 	elseif wasAFK then
-		session.away = session.away + (GetTime() - afkSince)
-		wasAFK = false
-		CancelRetry()
-		if shown and not testing then
-			self:Close()
-		end
+		BackAgain()
 	end
+end
+
+function Module:OnFlagsChanged(_, unit)
+	if unit == "player" then
+		ReadFlag()
+	end
+end
+
+-- The flag can change while it is secret, and no event follows once it can be
+-- read again. The game still reports the old state during this event, so it is
+-- read a frame later.
+function Module:OnRestriction()
+	K.Coalesce("AFKScreen.Flag", 0, ReadFlag)
 end
 
 function Module:OnExitEvent(event)
 	-- A duel the Automation module turns down needs no answer.
-	if event == "DUEL_REQUESTED" and C.Automation.Enable and C.Automation.DeclineDuels then
+	if (event == "DUEL_REQUESTED" or event == "DUEL_TO_THE_DEATH_REQUESTED") and C.Automation.Enable and C.Automation.DeclineDuels then
 		return
 	end
 	self:Close()
@@ -1306,9 +1321,11 @@ function Module:PLAYER_ENTERING_WORLD()
 		return
 	end
 	if afk and not wasAFK then
+		wasAFK = true
 		MarkAway()
+	elseif wasAFK and not afk then
+		BackAgain()
 	end
-	wasAFK = afk and true or false
 end
 
 -- A reload or logout while away would drop the stretch so far, since it is
@@ -1355,6 +1372,7 @@ function Module:OnEnable()
 	-- the session numbers count whether or not the screen is used. The option
 	-- itself is read each time the flag turns on.
 	self:RegisterEvent("PLAYER_FLAGS_CHANGED", "OnFlagsChanged")
+	self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", "OnRestriction")
 	self:RegisterEvent("PLAYER_XP_UPDATE", "OnXPUpdate")
 	self:RegisterEvent("QUEST_TURNED_IN", "OnQuestTurnedIn")
 	self:RegisterEvent("PLAYER_DEAD", "OnPlayerDead")

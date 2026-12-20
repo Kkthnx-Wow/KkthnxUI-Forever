@@ -265,6 +265,19 @@ function Module:UpdateAllBars()
 	local quest = K:GetModule("QuestItemButton", true)
 	if quest and quest.ApplyFonts then
 		quest:ApplyFonts()
+		quest:ApplyKeyDown()
+	end
+end
+
+-- Send every key bound to a command to one of our buttons. "Keybind" tells the
+-- library this click is a key press. Out of combat only, and the caller clears
+-- the owner's old keys first.
+function Module.RouteKeys(owner, command, button)
+	for k = 1, select("#", GetBindingKey(command)) do
+		local key = select(k, GetBindingKey(command))
+		if key and key ~= "" then
+			SetOverrideBindingClick(owner, false, key, button:GetName(), "Keybind")
+		end
 	end
 end
 
@@ -287,17 +300,14 @@ function Module:ReassignBindings()
 			local shown = cfg and cfg.Buttons or #bar.buttons
 			bar.boundCount = shown
 			for i, button in ipairs(bar.buttons) do
-				local binding = def.bindName .. i
-				local count = i <= shown and select("#", GetBindingKey(binding)) or 0
-				for k = 1, count do
-					local key = select(k, GetBindingKey(binding))
-					if key and key ~= "" then
-						-- "Keybind" tells the library this click is a key press.
-						SetOverrideBindingClick(bar, false, key, button:GetName(), "Keybind")
-					end
+				if i <= shown then
+					Module.RouteKeys(bar, def.bindName .. i, button)
 				end
 			end
 		end
+	end
+	if self.RouteAspectKeys then
+		self:RouteAspectKeys()
 	end
 end
 
@@ -370,12 +380,12 @@ local function Retarget(bar)
 		return
 	end
 
-	-- Full while fighting, and (for mouseover bars) while hovered or while something
-	-- is being dragged. Otherwise the bar rests at the faded alpha. A combat fade bar
+	-- Full while fighting, while something is being dragged, and (for mouseover bars)
+	-- while hovered. Otherwise the bar rests at the faded alpha. A combat fade bar
 	-- therefore hides out of combat and comes up the moment a fight starts. A
 	-- mouseover bar with Show in Combat off stays hidden through the fight and
 	-- still answers a hover, since only the alpha changes.
-	local reveal = state.mouseover and (state.hovered or gridShown)
+	local reveal = gridShown or (state.mouseover and state.hovered)
 	local want = ((inCombat and state.combat) or reveal) and state.target or state.faded
 	state.want = want
 

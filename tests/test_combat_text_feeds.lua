@@ -248,7 +248,9 @@ check(shown("Incoming") == "Absorb", "no number with Incoming Damage off")
 C.CombatText.IncomingDamage = true
 C.CombatText.IncomingAvoids = false
 sandbox:fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", 120, 1)
-check(last("Incoming").fmt == "-%s", "no word with Misses and Dodges off")
+check(shown("Incoming") == "-120 ", "no word with Misses and Dodges off")
+sandbox:fire("UNIT_COMBAT", "player", "WOUND", "ABSORB", 0, 1)
+check(shown("Incoming") == "", "and no lone zero for a hit that was soaked in full")
 reset()
 sandbox:fire("UNIT_COMBAT", "player", "DODGE", "", 0, 1)
 check(count("Incoming") == 0, "Misses and Dodges off hides a dodge")

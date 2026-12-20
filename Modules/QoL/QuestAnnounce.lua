@@ -39,7 +39,7 @@ local done = {} -- quest id -> true once announced as complete
 -- The quest log fills in over several updates after login, so completion states
 -- seen inside this window are recorded but never announced.
 local SETTLE_TIME = 15
-local startTime = GetTime()
+local startTime = 0
 
 -- Seconds between messages, and how many may wait. Past the cap, newest are dropped.
 local SAY_GAP = 1.5
@@ -209,6 +209,10 @@ local function OnLogChanged()
 end
 
 function Module:SetupQuestAnnounce()
+	-- After a reload in a fight this runs only once the fight is over, so the
+	-- window is counted from here, and the log as it stands is read at once.
+	startTime = GetTime()
+	OnLogChanged()
 	self:RegisterEvent("QUEST_ACCEPTED", OnAccepted)
 	self:RegisterEvent("QUEST_LOG_UPDATE", OnLogChanged)
 	self:RegisterEvent("QUEST_REMOVED", function(_, _, questID)

@@ -45,6 +45,10 @@ local goldRunner, inboxIndex, collecting
 -- Scratch tables for the attachment tooltip, by item ID, reused so hovering a
 -- full inbox does not churn tables per row.
 local attachCount, attachName, attachTexture, attachQuality = {}, {}, {}, {}
+-- The finished lines of the mail under the mouse. The game runs the row's hover
+-- code on every frame, so the list is only built again for another mail or
+-- after the inbox changed.
+local attachRows, attachRowsFor = {}, nil
 
 -- ---------------------------------------------------------------------------
 -- Collect gold
@@ -207,14 +211,13 @@ end
 -- Attachment tooltip
 -- ---------------------------------------------------------------------------
 
--- Blizzard shows only the first attachment icon on a row. This lists the rest,
--- stacked by item, so a mail can be judged without opening it.
-local function ShowAttachments(self)
-	local index = self.index
-	if not index then
-		return
-	end
+local function ForgetAttachments()
+	attachRowsFor = nil
+end
 
+local function BuildAttachments(index)
+	wipe(attachRows)
+	attachRowsFor = index
 	local _, _, _, _, _, _, _, itemCount = GetInboxHeaderInfo(index)
 	if not itemCount or itemCount < 2 then
 		return
@@ -243,17 +246,40 @@ local function ShowAttachments(self)
 		end
 	end
 
-	local tooltip = _G.GameTooltip
-	tooltip:AddLine(" ")
-	tooltip:AddLine(L["Attached"])
 	for itemID, count in pairs(attachCount) do
 		local r, g, b = C_Item.GetItemQualityColor(attachQuality[itemID] or 1)
 		local label = attachName[itemID] or ("item:" .. itemID)
+		if not attachName[itemID] then
+			-- Not cached by the client yet, so it is asked for again.
+			attachRowsFor = nil
+		end
 		local texture = attachTexture[itemID]
 		if texture then
 			label = format("|T%s:12:12:0:0:64:64:5:59:5:59|t %s", texture, label)
 		end
-		tooltip:AddDoubleLine(label, count, r, g, b, r, g, b)
+		attachRows[#attachRows + 1] = { label, count, r, g, b }
+	end
+end
+
+-- Blizzard shows only the first attachment icon on a row. This lists the rest,
+-- stacked by item, so a mail can be judged without opening it.
+local function ShowAttachments(self)
+	local index = self.index
+	if not index then
+		return
+	end
+	if attachRowsFor ~= index then
+		BuildAttachments(index)
+	end
+	if #attachRows == 0 then
+		return
+	end
+
+	local tooltip = _G.GameTooltip
+	tooltip:AddLine(" ")
+	tooltip:AddLine(L["Attached"])
+	for _, row in ipairs(attachRows) do
+		tooltip:AddDoubleLine(row[1], row[2], row[3], row[4], row[5], row[3], row[4], row[5])
 	end
 	-- Enclosed gold is already on the tooltip, Blizzard adds it above.
 	tooltip:Show()
@@ -262,6 +288,14 @@ end
 -- ---------------------------------------------------------------------------
 -- Setup
 -- ---------------------------------------------------------------------------
+
+local function StopTakeAll()
+	local takeAll = Module.TakeAllButton
+	if takeAll then
+		takeAll:SetScript("OnUpdate", nil)
+		takeAll.wait = nil
+	end
+end
 
 local function BuildButtons()
 	local inbox = _G.InboxFrame
@@ -323,18 +357,13 @@ local function BuildButtons()
 			takeAll:SetEnabled(mailID ~= nil and not IsCOD(mailID))
 		end
 		openMail:HookScript("OnShow", UpdateTakeAll)
+		-- The button's OnUpdate only sleeps while the mail is closed, and would go on
+		-- with the next one opened if that has the same sender and subject.
+		openMail:HookScript("OnHide", StopTakeAll)
 		if _G.InboxFrame_OnClick then
 			hooksecurefunc("InboxFrame_OnClick", UpdateTakeAll)
 		end
 		Module.TakeAllButton = takeAll
-	end
-end
-
-local function StopTakeAll()
-	local takeAll = Module.TakeAllButton
-	if takeAll then
-		takeAll:SetScript("OnUpdate", nil)
-		takeAll.wait = nil
 	end
 end
 
@@ -343,6 +372,7 @@ function Module:MAIL_CLOSED()
 		StopCollecting()
 	end
 	StopTakeAll()
+	ForgetAttachments()
 end
 
 -- A take the server refused (full bags, a unique item already owned) leaves the
@@ -377,7 +407,10 @@ function Module:OnEnable()
 	self:RegisterEvent("MAIL_OPEN_ALL_CANCELED", "MAIL_OPEN_ALL_CANCELED")
 	-- The inbox fills in after the frame opens and changes as mail is taken, so
 	-- the gold button follows it.
-	self:RegisterEvent("MAIL_INBOX_UPDATE", UpdateGoldButton)
+	self:RegisterEvent("MAIL_INBOX_UPDATE", function()
+		ForgetAttachments()
+		UpdateGoldButton()
+	end)
 
 	-- Inbox rows are recycled, so hook the shared handler once rather than each
 	-- row. InboxFrameItem_OnEnter is what the XML calls and it carries self.index.

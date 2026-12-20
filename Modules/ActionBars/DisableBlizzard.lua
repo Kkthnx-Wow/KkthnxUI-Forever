@@ -17,7 +17,6 @@ local strmatch = string.match
 
 -- Bars we reparent offscreen so they never draw.
 local FRAMES_TO_HIDE = {
-	"MainMenuBar",
 	"MainActionBar",
 	"MultiBarBottomLeft",
 	"MultiBarBottomRight",
@@ -50,6 +49,52 @@ local FRAMES_TO_DISABLE = {
 -- The game's totem bar buttons, which a shaman still uses on our totem bar.
 local function IsTotemButton(name)
 	return name and strmatch(name, "^MultiCastActionButton%d") ~= nil
+end
+
+-- What the bar controller and the button broadcaster listen to and nothing here
+-- needs. Taken away one by one, so the events they keep are still the game's own
+-- registrations. One made again by our code could taint what the event updates.
+--
+-- The controller keeps SETTINGS_LOADED, UPDATE_EXTRA_ACTIONBAR and
+-- UPDATE_SHAPESHIFT_FORMS. The stock StanceBar shows and hides each stance button
+-- from a form count that only its Update refreshes, and the last one is what calls
+-- it. Without it the count went stale and a form learned after login was hidden
+-- again at the next stance cooldown.
+local CONTROLLER_EVENTS = {
+	"PLAYER_ENTERING_WORLD",
+	"ACTIONBAR_PAGE_CHANGED",
+	"UPDATE_BONUS_ACTIONBAR",
+	"UNIT_DISPLAYPOWER",
+	"UPDATE_VEHICLE_ACTIONBAR",
+	"UPDATE_OVERRIDE_ACTIONBAR",
+	"UPDATE_SHAPESHIFT_FORM",
+	"UPDATE_SHAPESHIFT_USABLE",
+	"UPDATE_INVENTORY_ALERTS",
+	"UPDATE_POSSESS_BAR",
+	"ACTIONBAR_SHOW_BOTTOMLEFT",
+	"PET_BATTLE_CLOSE",
+	"PET_BATTLE_OPENING_START",
+}
+
+-- The broadcaster keeps ACTIONBAR_SLOT_CHANGED and ACTIONBAR_UPDATE_COOLDOWN for
+-- the extra action button.
+local BROADCASTER_EVENTS = {
+	"PLAYER_ENTERING_WORLD",
+	"UPDATE_BINDINGS",
+	"GAME_PAD_ACTIVE_CHANGED",
+	"UPDATE_SHAPESHIFT_FORM",
+	"PET_BAR_UPDATE",
+	"UNIT_FLAGS",
+	"UNIT_AURA",
+	"PLAYER_MOUNT_DISPLAY_CHANGED",
+}
+
+local function Quieten(frame, events)
+	for _, event in ipairs(events) do
+		if frame:IsEventRegistered(event) then
+			frame:UnregisterEvent(event)
+		end
+	end
 end
 
 local keepTotems = false
@@ -91,14 +136,7 @@ end
 local function DisableControllerEvents()
 	keepTotems = Module:CanUseTotemBar()
 	if _G.ActionBarController then
-		_G.ActionBarController:UnregisterAllEvents()
-		_G.ActionBarController:RegisterEvent("SETTINGS_LOADED")
-		_G.ActionBarController:RegisterEvent("UPDATE_EXTRA_ACTIONBAR")
-		-- The stock StanceBar shows and hides each stance button from a form count
-		-- that only its Update refreshes, and this event is what calls it. Without
-		-- it the count went stale and a form learned after login was hidden again
-		-- at the next stance cooldown.
-		_G.ActionBarController:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
+		Quieten(_G.ActionBarController, CONTROLLER_EVENTS)
 	end
 	local actionEvents = _G.ActionBarActionEventsFrame
 	if actionEvents then
@@ -111,9 +149,7 @@ local function DisableControllerEvents()
 	end
 	if _G.ActionBarButtonEventsFrame then
 		if not keepTotems then
-			_G.ActionBarButtonEventsFrame:UnregisterAllEvents()
-			_G.ActionBarButtonEventsFrame:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
-			_G.ActionBarButtonEventsFrame:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN")
+			Quieten(_G.ActionBarButtonEventsFrame, BROADCASTER_EVENTS)
 		end
 		hooksecurefunc(_G.ActionBarButtonEventsFrame, "RegisterFrame", TrimButtonEventFrames)
 		TrimButtonEventFrames(_G.ActionBarButtonEventsFrame)
@@ -147,12 +183,7 @@ function Module:DisableBlizzardBars()
 		_G.PetActionBar:SetParent(hidden)
 	end
 
+	-- The XP and rep tracker is left to the experience bar, which hides it while
+	-- ours is on and gives it back when ours is off.
 	DisableControllerEvents()
-
-	-- The page number is part of the old look too. The XP and rep tracker is left
-	-- to the experience bar, which hides it while ours is on and gives it back
-	-- when ours is off.
-	if _G.MainMenuBarPageNumber then
-		_G.MainMenuBarPageNumber:Hide()
-	end
 end

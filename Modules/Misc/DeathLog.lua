@@ -425,6 +425,12 @@ function Module:Capture(replaceLatest)
 		end
 		return "retry"
 	end
+	-- The recap can still be the one from the death before this. Ask again
+	-- rather than take it for this death.
+	local last = self.deaths[1]
+	if not replaceLatest and not record.partial and last and last.signature == record.signature and last.capturedAt ~= self.deathCount then
+		return "retry"
+	end
 	self:Push(record, replaceLatest)
 	self:Refresh()
 	if record.partial then
@@ -433,12 +439,12 @@ function Module:Capture(replaceLatest)
 	return "done"
 end
 
-function Module:TryCapture(triesLeft)
-	local result = self:Capture()
+function Module:TryCapture(triesLeft, replaceLatest)
+	local result = self:Capture(replaceLatest)
 	if result == "retry" and triesLeft > 1 then
 		C_Timer.After(CAPTURE_DELAY, function()
 			if Module.waitingForRecap then
-				Module:TryCapture(triesLeft - 1)
+				Module:TryCapture(triesLeft - 1, replaceLatest)
 			end
 		end)
 		return
@@ -467,15 +473,14 @@ function Module:OnRegenEnabled()
 	if not self.secretPending then
 		return
 	end
-	self.secretPending = false
+	local replace = self.storedPartial
+	self.secretPending, self.storedPartial = false, false
 	local dead = _G.UnitIsDeadOrGhost
 	if type(dead) == "function" and dead("player") then
-		self:Capture(self.storedPartial)
-		if #self.deaths > 0 then
-			self:ShowDeathButton()
-		end
+		-- The game may need a moment here too before it has the recap.
+		self.waitingForRecap = true
+		self:TryCapture(CAPTURE_TRIES, replace)
 	end
-	self.storedPartial = false
 end
 
 function Module:OnRegenDisabled()
@@ -657,7 +662,7 @@ local function CreateRow(parent)
 	row.ability:SetWordWrap(false)
 
 	row.detail = row:CreateFontString(nil, "OVERLAY")
-	K.SetFont(row.detail, 10, K.FontOutlineStyle())
+	K.SetFont(row.detail, 11, K.FontOutlineStyle())
 	row.detail:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 6, -1)
 	row.detail:SetPoint("RIGHT", row.amount, "LEFT", -6, 0)
 	row.detail:SetJustifyH("LEFT")
@@ -723,7 +728,7 @@ function Module:BuildWindow()
 	frame:SetClampedToScreen(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:SetScript("OnDragStop", K.StopDrag)
 	K.CreateGradientBackground(frame, 0.96)
 	K.CreateBorder(frame)
 	frame:Hide()

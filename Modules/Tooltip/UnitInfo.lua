@@ -450,6 +450,15 @@ function Module:SetupUnitInfo()
 		end
 	end)
 
+	-- A door or chest can show the bar too, and must not keep the last unit's
+	-- color and health on it.
+	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Object, function(tt)
+		if tt == _G.GameTooltip then
+			Module.tooltipUnit = nil
+			Module.ClearHealthBarColor()
+		end
+	end)
+
 	-- Rebuild the tooltip when shift is pressed or released over a unit, so the
 	-- shift-gated item level appears without having to move the cursor away and
 	-- back. There is no refresh call on a tooltip, so the unit is simply set again,
@@ -459,8 +468,24 @@ function Module:SetupUnitInfo()
 	-- because that one can be a secret on Midnight. If the cursor is over a unit at
 	-- all then mouseover is that unit, and it stays readable.
 	local modifierWatcher = CreateFrame("Frame")
+	-- What the tooltip shows after we set a unit in the world again.
+	local rebuiltInfo, rebuiltOwner
 	modifierWatcher:RegisterEvent("MODIFIER_STATE_CHANGED")
-	modifierWatcher:SetScript("OnEvent", function(_, _, key)
+	modifierWatcher:RegisterEvent("WORLD_CURSOR_TOOLTIP_UPDATE")
+	modifierWatcher:SetScript("OnEvent", function(_, event, key)
+		if event == "WORLD_CURSOR_TOOLTIP_UPDATE" then
+			-- The game only takes down a world tooltip it set itself, so one we set
+			-- again would stay up after the mouse has left the unit.
+			local tt = _G.GameTooltip
+			if rebuiltInfo and not C_TooltipInfo.GetWorldCursor() then
+				-- Text set by a button keeps the old info, but has its own owner.
+				if tt:GetPrimaryTooltipInfo() == rebuiltInfo and tt:GetOwner() == rebuiltOwner then
+					tt:Hide()
+				end
+				rebuiltInfo, rebuiltOwner = nil, nil
+			end
+			return
+		end
 		-- Nothing on the unit tooltip depends on shift unless the item level line is
 		-- on and gated by it, and a rebuild drops lines a frame added after SetUnit.
 		if not (C.Tooltip.ShowItemLevel and C.Tooltip.ItemLevelOnShift) then
@@ -474,7 +499,11 @@ function Module:SetupUnitInfo()
 		-- screen while a mouseover unit still exists was swapped for that unit.
 		local _, shownUnit = tt:GetUnit()
 		if tt:IsShown() and not IsSecret(shownUnit) and shownUnit and UnitExists("mouseover") then
+			local before = tt:GetPrimaryTooltipInfo()
+			local fromWorld = before and (before == rebuiltInfo or before.getterName == "GetWorldCursor")
 			tt:SetUnit("mouseover")
+			rebuiltInfo = fromWorld and tt:GetPrimaryTooltipInfo() or nil
+			rebuiltOwner = rebuiltInfo and tt:GetOwner()
 		end
 	end)
 
@@ -510,8 +539,9 @@ function Module:SetupUnitInfo()
 				end
 			end
 			-- The class on a line of its own, already shown on the level line.
-			-- Folded in whether or not the crest is on, so it always goes.
-			if CLASS_NAMES[text] then
+			-- Folded in whether or not the crest is on, so it always goes. An NPC
+			-- with such a title ("Mage") keeps it.
+			if CLASS_NAMES[text] and not (unit and not UnitIsPlayer(unit)) then
 				return true
 			end
 			-- The creature type on a line of its own, which the level rewrite folds
@@ -529,7 +559,11 @@ function Module:SetupUnitInfo()
 	-- including the compare (shopping) tooltips, not just the main one.
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt)
 		local border = K.GetBorder(tt)
-		if not C.Tooltip.BorderColor or not border then
+		if not border then
+			return
+		end
+		if not C.Tooltip.BorderColor then
+			K.ResetBorderColor(border)
 			return
 		end
 		local _, link

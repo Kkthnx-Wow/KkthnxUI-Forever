@@ -145,7 +145,7 @@ local WEIGHT = { 12643, 7965, 3241, 3240, 3239 }
 local BLUNT = { [4] = true, [5] = true, [10] = true, [13] = true }
 
 local CALL_PET, REVIVE_PET, FEED_PET = 883, 982, 6991
-local DEMONS = { 697, 688, 712, 691 } -- Voidwalker, Imp, Succubus, Felhunter
+local DEMONS = { 697, 688, 712, 713, 691 } -- Voidwalker, Imp, Succubus, Incubus, Felhunter
 local DEMON_SET = {}
 for _, id in ipairs(DEMONS) do
 	DEMON_SET[id] = true
@@ -189,10 +189,9 @@ local GROUP_BUFFS = {
 }
 
 -- Every rank of the group buffs, keyed by the lowest. The rank counts match the
--- Forever 1.60.1.71346 spell data above, but the lookup lists ranks without
--- their IDs: these come from ElvUI's Forever aura filters and are not yet
--- verified in game. Only Known() reads them, as a second way to find a trained
--- rank; a wrong one is simply never known.
+-- Forever 1.60.1.71346 spell data above, and every ID carries its family's name
+-- in the client's SpellName table. Only Known() reads them, as a second way to
+-- find a trained rank.
 local RANKS = {
 	[1459] = { 1459, 1460, 1461, 10156, 10157 }, -- Arcane Intellect
 	[1243] = { 1243, 1244, 1245, 2791, 10937, 10938 }, -- Power Word: Fortitude
@@ -1107,6 +1106,9 @@ local function OnGroupUnitEvent(_, _, unit)
 end
 
 local function OnUnitEvent(_, _, unit)
+	if K.IsSecret(unit) then
+		return
+	end
 	if unit == "player" or unit == "pet" then
 		QueueRefresh()
 	end
@@ -1237,4 +1239,6 @@ function Module:SetupReminders()
 	UpdateGroupEvents()
 	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", OnSpellcast, "player")
 	self:RegisterEvent("PLAYER_REGEN_DISABLED", OnCombatStart)
+	-- The login events are already over when this starts after a fight.
+	QueueRefresh()
 end

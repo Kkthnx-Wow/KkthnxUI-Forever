@@ -27,6 +27,15 @@ local function InGroupContent()
 	return inInstance and GROUP_CONTENT[instanceType] or false
 end
 
+-- Runs with the quality option off too, or a colour from before it was turned
+-- off would stay.
+local function ResetTipBorder(tt)
+	local border = K.GetBorder(tt)
+	if border then
+		K.ResetBorderColor(border)
+	end
+end
+
 function Module:SetupAnchor()
 	-- Blizzard re-anchors GameTooltip on each show, so we re-point it to the
 	-- anchor in the SetDefaultAnchor hook rather than attaching it once.
@@ -58,11 +67,25 @@ function Module:SetupAnchor()
 	if _G.GameTooltip and _G.GameTooltip.SetOwner then
 		hooksecurefunc(_G.GameTooltip, "SetOwner", function(tt)
 			defaultAnchored = false
-			local border = K.GetBorder(tt)
-			if C.Tooltip.BorderColor and border then
-				K.ResetBorderColor(border)
-			end
+			ResetTipBorder(tt)
 		end)
+	end
+
+	-- The tooltip of a clicked chat link. One link after another goes into it
+	-- without a new owner, so it is also reset when its data comes in. The client
+	-- runs this before the item post call, which then colours an item.
+	local refTip = _G.ItemRefTooltip
+	if refTip then
+		if refTip.SetOwner then
+			hooksecurefunc(refTip, "SetOwner", ResetTipBorder)
+		end
+		if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and TooltipDataProcessor.AllTypes then
+			TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes, function(tt)
+				if tt == refTip then
+					ResetTipBorder(tt)
+				end
+			end)
+		end
 	end
 
 	hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tt, parent)
@@ -76,10 +99,7 @@ function Module:SetupAnchor()
 		-- Fresh border for each default-anchored tooltip so a previous unit or item
 		-- colour does not carry over. Safe from here (a hooksecurefunc, not an insecure
 		-- script hook), and map POIs do not use this anchor, so nothing taints them.
-		local border = K.GetBorder(tt)
-		if C.Tooltip.BorderColor and border then
-			K.ResetBorderColor(border)
-		end
+		ResetTipBorder(tt)
 		-- Set after our own SetOwner above, which clears it.
 		defaultAnchored = tt == _G.GameTooltip
 	end)

@@ -176,3 +176,31 @@ check(Module:IsHooked(bank, "Update"), "on again hooks the loaded Guild Bank")
 check(bank.Update == update, "on again does not wrap the Guild Bank a second time")
 set(false)
 check(not Module:IsHooked(bank, "Update"), "and off takes it off again")
+
+-- The auction house paints the rows its list shows, and only once it has a list.
+local rows = {}
+for i = 1, 3 do
+	local cell = { Icon = newIcon(), IconBorder = newIcon(), rowData = { itemKey = { itemID = 3000 + i } } }
+	local highlight = newIcon()
+	highlight.SetAlpha, highlight.Show, highlight.Hide = function() end, function() end, function() end
+	rows[i] = { cells = { {}, cell }, SelectedHighlight = highlight }
+end
+rows[2].cells = nil
+local view = false
+local scrollBox = { Update = function() end, HasView = function()
+	return view
+end, EnumerateFrames = function()
+	return ipairs(rows)
+end }
+local auction = sandbox:newFrame("Frame", "AuctionHouseFrame")
+auction.BrowseResultsFrame = { ItemList = { ScrollBox = scrollBox } }
+env.AuctionHouseFrame = auction
+set(true)
+Module:HookAuctionHouse()
+scrollBox:Update()
+check(near(rows[1].cells[2].Icon, 1, 1, 1), "nothing is painted before the list is set up")
+view = true
+scrollBox:Update()
+check(near(rows[1].cells[2].Icon, jade[1], jade[2], jade[3]) and near(rows[3].cells[2].Icon, jade[1], jade[2], jade[3]), "every row with an item is tinted")
+set(false)
+check(near(rows[1].cells[2].Icon, 1, 1, 1), "and goes back to white when switched off")

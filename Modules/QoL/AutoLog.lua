@@ -15,14 +15,17 @@
 		never stopped.
 -----------------------------------------------------------------------------]]
 
-local K, _, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:GetModule("QoL")
 
+local C_ChatInfo = C_ChatInfo
 local GetInstanceInfo = GetInstanceInfo
 local LoggingCombat = LoggingCombat
 
 local STOP_DELAY = 30
+-- Longer than the ten seconds the rate limit looks back.
+local RETRY_DELAY = 12
 
 -- Saved, because a /reload inside the instance would otherwise forget that we
 -- turned logging on, and it would then run for the rest of the session.
@@ -48,33 +51,61 @@ local function CancelStop()
 	end
 end
 
+-- LoggingCombat is rate limited across every addon and /combatlog. A refused call
+-- answers nil and changes nothing, so nil never counts as "off".
+local function IsLogging()
+	return (C_ChatInfo.IsLoggingCombat())
+end
+
+-- Returns false while the game refuses.
+local function StopLog()
+	if IsLogging() then
+		if LoggingCombat(false) ~= false then
+			return false
+		end
+		K.Print(L["Combat logging stopped."])
+	end
+	SetStarted(false)
+	return true
+end
+
+local function ScheduleStop(delay)
+	CancelStop()
+	stopTimer = C_Timer.NewTimer(delay, function()
+		stopTimer = nil
+		if not weStarted or (C.QoL.AutoLog and ShouldLog()) then
+			return
+		end
+		if not StopLog() then
+			ScheduleStop(RETRY_DELAY)
+		end
+	end)
+end
+
+local retryWaiting = false
+
 local function Apply()
 	if ShouldLog() then
 		CancelStop()
-		if not LoggingCombat() then
+		if not IsLogging() then
 			-- The detailed log is what log sites expect. Set once, never undone.
 			if GetCVar("advancedCombatLogging") ~= "1" then
 				SetCVar("advancedCombatLogging", "1")
 			end
-			-- The call is rate limited across every addon and /combatlog, so it can
-			-- be refused. Only claim the log once it is really running.
-			LoggingCombat(true)
-			if LoggingCombat() then
+			-- Only claim the log once it is really running.
+			if LoggingCombat(true) or IsLogging() then
 				SetStarted(true)
 				K.Print(L["Combat logging started."])
+			elseif not retryWaiting then
+				retryWaiting = true
+				C_Timer.After(RETRY_DELAY, function()
+					retryWaiting = false
+					Apply()
+				end)
 			end
 		end
 	elseif weStarted and not stopTimer then
-		stopTimer = C_Timer.NewTimer(STOP_DELAY, function()
-			stopTimer = nil
-			if weStarted and not ShouldLog() then
-				SetStarted(false)
-				if LoggingCombat() then
-					LoggingCombat(false)
-					K.Print(L["Combat logging stopped."])
-				end
-			end
-		end)
+		ScheduleStop(STOP_DELAY)
 	end
 end
 
@@ -85,7 +116,28 @@ end
 
 function Module:SetupAutoLog()
 	-- Only trust the saved flag while logging is still on.
-	SetStarted(K.DB and K.DB.autoLogStarted and LoggingCombat() and true or false)
+	SetStarted(K.DB and K.DB.autoLogStarted and IsLogging() and true or false)
+	-- Somebody turned our log off, so the next one is not ours to stop. Our own calls
+	-- go through the local above and never reach this.
+	hooksecurefunc("LoggingCombat", function(newState)
+		if newState == false and not IsLogging() then
+			SetStarted(false)
+		end
+	end)
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", OnZone)
 	self:RegisterEvent("ZONE_CHANGED_NEW_AREA", OnZone)
+	-- The zone event is already over when this starts after a fight.
+	OnZone()
+end
+
+-- Runs either way. Turning the option off takes a reload, and a log we started
+-- would otherwise keep running after it.
+function Module:RestoreAutoLog()
+	if C.QoL.AutoLog or not (K.DB and K.DB.autoLogStarted) then
+		return
+	end
+	weStarted = true
+	if not StopLog() then
+		ScheduleStop(RETRY_DELAY)
+	end
 end

@@ -29,6 +29,7 @@ local math_huge = math.huge
 local string_match = string.match
 local tonumber = tonumber
 
+local ClearOverrideBindings = ClearOverrideBindings
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
 local GetBindingKey = GetBindingKey
@@ -43,6 +44,7 @@ local C_Item = C_Item
 local C_QuestLog = C_QuestLog
 local C_Timer = C_Timer
 
+local Kit = LibStub and LibStub("LibActionButtonKit-1.0", true)
 local BUTTON_NAME = "KKUI_QuestItemButton"
 local BINDING = "CLICK " .. BUTTON_NAME .. ":LeftButton"
 
@@ -114,6 +116,22 @@ end
 local function UpdateHotKey()
 	local key = GetBindingKey(BINDING)
 	button.HotKey:SetText(key and GetBindingText(key, true) or "")
+end
+
+-- The saved binding clicks the button as the left mouse button would, which
+-- cannot be told from the mouse, so the keys are sent on as key presses.
+local function RouteKeys()
+	if InCombatLockdown() then
+		K.DeferCombat("QuestItemButtonKeys", RouteKeys)
+		return
+	end
+	local bars = K:GetModule("ActionBars", true)
+	if not (Kit and bars and bars.RouteKeys) then
+		return
+	end
+	local holder = button:GetParent()
+	ClearOverrideBindings(holder)
+	bars.RouteKeys(holder, BINDING, button)
 end
 
 local function UpdateCount()
@@ -256,7 +274,7 @@ local function Build()
 
 	-- The holder carries the mover and the state driver that hides the button in
 	-- a pet battle or a vehicle, which works in combat where Show and Hide do not.
-	local holder = CreateFrame("Frame", BUTTON_NAME .. "Holder", UIParent)
+	local holder = CreateFrame("Frame", BUTTON_NAME .. "Holder", UIParent, "SecureHandlerStateTemplate")
 	holder:SetSize(size, size)
 	K.CreateMover(holder, "QuestItemButton", L["Quest Item Button"], DefaultPoint(), size, size)
 	RegisterStateDriver(holder, "visibility", "[petbattle][overridebar][vehicleui] hide; show")
@@ -264,9 +282,14 @@ local function Build()
 	button = CreateFrame("Button", BUTTON_NAME, holder, "SecureActionButtonTemplate")
 	button:SetSize(size, size)
 	button:SetPoint("CENTER", holder, "CENTER", 0, 0)
-	-- Both edges, so the secure handler can act on the press or the release to
-	-- follow the "cast on key down" setting, the same as an action button.
-	button:RegisterForClicks("AnyUp", "AnyDown")
+	-- The same clicks as an action button: a key follows the "cast on key down"
+	-- setting, a mouse click always acts on the release.
+	if Kit then
+		Kit:SetupClicks(button, holder)
+	else
+		button:RegisterForClicks("AnyUp")
+		button:SetAttribute("useOnKeyDown", false)
+	end
 	button:SetAttribute("type", "item")
 	button:Hide()
 
@@ -337,6 +360,15 @@ function Module:ApplyFonts()
 	bars:ApplyHotKeyFont(button.Count)
 end
 
+-- The "Cast Actions On" choice, for key presses only. The action bars call this
+-- again when it changes.
+function Module:ApplyKeyDown()
+	local bars = K:GetModule("ActionBars", true)
+	if button and Kit and bars and bars.GetKeyDownSetting then
+		Kit:SetKeyDown(button, bars:GetKeyDownSetting())
+	end
+end
+
 -- ---------------------------------------------------------------------------
 -- Events
 -- ---------------------------------------------------------------------------
@@ -348,6 +380,7 @@ end
 
 function Module:UPDATE_BINDINGS()
 	UpdateHotKey()
+	RouteKeys()
 end
 
 function Module:BAG_UPDATE_COOLDOWN()
@@ -435,6 +468,8 @@ function Module:OnEnable()
 	self:RegisterEvent("ZONE_CHANGED", QueueScan)
 	self:RegisterEvent("ZONE_CHANGED_NEW_AREA", QueueScan)
 
+	self:ApplyKeyDown()
+	RouteKeys()
 	UpdateHotKey()
 	QueueScan()
 end

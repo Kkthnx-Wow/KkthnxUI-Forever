@@ -87,7 +87,7 @@ local CharKey = K.DropLegacyCharEntry
 -- ---------------------------------------------------------------------------
 
 local sentLines
-local restoringSent = false
+local restoringSent, sentReady = false, false
 
 local function IsSecureLine(text)
 	local command = match(text, "^(/%S+)")
@@ -108,6 +108,30 @@ local function RememberSent(_, text)
 	while #sentLines > SENT_LIMIT do
 		tremove(sentLines, 1)
 	end
+end
+
+-- The saved lines, oldest first so the newest is one arrow press away.
+local function FillHistory(editBox)
+	restoringSent = true
+	for _, line in ipairs(sentLines) do
+		if type(line) == "string" then
+			editBox:AddHistoryLine(line)
+		end
+	end
+	restoringSent = false
+end
+
+-- Gives an edit box the saved lines and remembers what is sent from it. Every
+-- window has its own box and its own history. Also called for each whisper window as it is styled.
+function Module:AttachSentLines(editBox)
+	if not sentReady or not editBox or editBox.KKUI_SentLines or not editBox.AddHistoryLine then
+		return
+	end
+	editBox.KKUI_SentLines = true
+	FillHistory(editBox)
+	hooksecurefunc(editBox, "AddHistoryLine", RememberSent)
+	-- The game empties the history of a whisper window it uses again.
+	hooksecurefunc(editBox, "ClearHistory", FillHistory)
 end
 
 local function SetupSentMemory()
@@ -133,21 +157,10 @@ local function SetupSentMemory()
 		tremove(sentLines, 1)
 	end
 
-	-- Each window has its own edit box and its own history, so every one gets the
-	-- saved lines, oldest first so the newest is one arrow press away.
-	restoringSent = true
+	sentReady = true
 	for i = 1, NUM_FRAMES do
-		local editBox = _G["ChatFrame" .. i .. "EditBox"]
-		if editBox and editBox.AddHistoryLine then
-			for _, line in ipairs(sentLines) do
-				if type(line) == "string" then
-					editBox:AddHistoryLine(line)
-				end
-			end
-			hooksecurefunc(editBox, "AddHistoryLine", RememberSent)
-		end
+		Module:AttachSentLines(_G["ChatFrame" .. i .. "EditBox"])
 	end
-	restoringSent = false
 end
 
 -- With the option off, the lines this character had saved are dropped, so
@@ -407,8 +420,13 @@ end
 -- an item level inside its brackets. That only works because K.FormatToPattern
 -- turns each %s into a loose (.-): a tighter capture would stop loot lines
 -- shortening.
-local function Rewrite(_, _, msg, ...)
+local function Rewrite(frame, event, msg, ...)
 	if type(msg) ~= "string" or IsSecret(msg) then
+		return false
+	end
+	-- A whisper window keeps only the system lines about its own player, and finds
+	-- them by their full text.
+	if event == "CHAT_MSG_SYSTEM" and frame and frame.privateMessageList then
 		return false
 	end
 	local db = C.Chat
@@ -518,6 +536,11 @@ end
 
 local function GroupLearned(frame, _, msg)
 	if not C.Chat.GroupLearned or type(msg) ~= "string" or IsSecret(msg) then
+		return false
+	end
+	-- A whisper window drops these lines by itself, after the filters. Held and
+	-- printed by us they would show up in it.
+	if frame and frame.privateMessageList then
 		return false
 	end
 	for _, rule in ipairs(learnPatterns) do

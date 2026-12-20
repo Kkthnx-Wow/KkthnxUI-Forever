@@ -102,7 +102,7 @@ function Module.NameOf(name, surname)
 end
 
 local function KeyOf(name)
-	return lower(name)
+	return K.Lower(name)
 end
 
 -- A unit's name, only for a real player and never for you.
@@ -139,7 +139,8 @@ end
 -- The note as it was typed, or nil. Ignores the option, for the edit box.
 local function Saved(name)
 	local notes = name and Store(false)
-	local note = notes and notes[KeyOf(name)]
+	-- Up to 1.1.20 the key kept capitals like Ä and И.
+	local note = notes and (notes[KeyOf(name)] or notes[lower(name)])
 	if type(note) == "table" and type(note.text) == "string" and note.text ~= "" then
 		return note.text
 	end
@@ -162,12 +163,11 @@ function Module.Set(name, text)
 	end
 	text = match(text, "^%s*(.-)%s*$")
 	local key = KeyOf(name)
-	if text == "" then
-		local notes = Store(false)
-		if notes then
-			notes[key] = nil
-		end
-	else
+	local notes = Store(false)
+	if notes then
+		notes[key], notes[lower(name)] = nil, nil
+	end
+	if text ~= "" then
 		Store(true)[key] = { name = name, text = text, time = time() }
 	end
 	return true

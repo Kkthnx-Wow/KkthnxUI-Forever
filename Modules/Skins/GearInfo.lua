@@ -48,13 +48,15 @@ local MISSING_ICON = 134400 -- inv_misc_questionmark
 local EMPTY_SOCKET_ATLAS = "character-emptysocket" -- Blizzard's own, used by the slot socket display
 
 -- Slots that take a permanent enchant, by inventory slot id, as in this era:
--- Enchanting covers back, chest, wrist, hands, feet and weapons, an arcanum the
+-- Enchanting covers back, chest, wrist, hands, feet and weapons, and on Forever
+-- the neck and a held off hand too (spells 1249019 and 1219577). An arcanum fits the
 -- head and legs, a shoulder enchant the shoulders, and a scope the ranged slot.
 -- Rings are left out, ring enchanting came later (the Retail list had them,
--- which flagged every ring). The off hand and ranged slots only count for the
--- items that can carry one, see Enchantable.
+-- which flagged every ring). The ranged slot only counts for the items that can
+-- carry one, see Enchantable.
 local ENCHANTABLE = {
 	[1] = "HEADSLOT",
+	[2] = "NECKSLOT",
 	[3] = "SHOULDERSLOT",
 	[15] = "BACKSLOT",
 	[5] = "CHESTSLOT",
@@ -70,22 +72,19 @@ local ENCHANTABLE = {
 -- A scope fits a bow, gun or crossbow, never a wand or a thrown weapon.
 local SCOPE_SUBCLASSES = { [2] = true, [3] = true, [18] = true }
 
--- Whether the item in this slot can carry a permanent enchant. An off hand only
--- can when it is a weapon or a shield, not a held item such as a tome.
+-- Whether the item in this slot can carry a permanent enchant. Weapons, shields and
+-- held items each have their own, so anything in the off hand can.
 local function Enchantable(id, link)
 	if not ENCHANTABLE[id] then
 		return false
 	end
-	if id ~= 17 and id ~= 18 then
+	if id ~= 18 then
 		return true
 	end
 	if not (C_Item.GetItemInfoInstant and Enum.ItemClass) then
 		return false
 	end
-	local _, _, _, equipLoc, _, classID, subClassID = C_Item.GetItemInfoInstant(link)
-	if id == 17 then
-		return classID == Enum.ItemClass.Weapon or equipLoc == "INVTYPE_SHIELD"
-	end
+	local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(link)
 	return classID == Enum.ItemClass.Weapon and SCOPE_SUBCLASSES[subClassID] == true
 end
 

@@ -593,7 +593,9 @@ function Module:ToggleCalibration()
 	end
 
 	local mode
-	if UnitInParty("target") or UnitInRaid("target") then
+	-- Being in the raid can be secret, being in the party cannot.
+	local raidIndex = UnitInRaid("target")
+	if UnitInParty("target") or (Readable(raidIndex) and raidIndex) then
 		local _, checked = UnitDistanceSquared("target")
 		if Readable(checked) and checked then
 			mode = "party"

@@ -170,9 +170,11 @@ function Module:RefreshCooldownList()
 	local listed = {}
 	for id in gmatch(text, "%d+") do
 		id = tonumber(id)
-		watchedCount = watchedCount + 1
-		watched[watchedCount] = id
-		listed[id] = true
+		if not listed[id] then
+			watchedCount = watchedCount + 1
+			watched[watchedCount] = id
+			listed[id] = true
+		end
 	end
 	for id in pairs(cooling) do
 		if not listed[id] then
@@ -231,7 +233,10 @@ local function OnCooldown(_, event)
 	for i = 1, watchedCount do
 		local id = resolved[i]
 		local info = id and C_Spell.GetSpellCooldown(id)
-		if info then
+		if not id then
+			-- Unlearned on cooldown: nothing to wait for, or the poller never rests.
+			cooling[watched[i]] = nil
+		elseif info then
 			local key = watched[i]
 			local isCooling
 			if event then

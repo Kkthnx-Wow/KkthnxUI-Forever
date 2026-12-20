@@ -151,6 +151,13 @@ env.GetRepairAllCost = function()
 	return 300
 end
 env.RepairAllItems = function() end
+local guildAllowance, guildBank = 0, 0
+env.GetGuildBankWithdrawMoney = function()
+	return guildAllowance
+end
+env.GetGuildBankMoney = function()
+	return guildBank
+end
 env.Enum = env.Enum or {}
 env.Enum.PlayerInteractionType = { Merchant = 5, MailInfo = 17, Banker = 8 }
 
@@ -394,6 +401,14 @@ Book(-300)
 Book(-40)
 check(Source("vendor") == 500 and select(2, Source("vendor")) == 40, "a vendor's gains and buys are its own")
 check(select(2, Source("repair")) == 300, "the repair bill is apart")
+guildAllowance, guildBank = 100, 0
+env.RepairAllItems(true)
+Book(-200)
+check(select(2, Source("repair")) == 500, "your part of a bill the guild covers in part is a repair")
+guildAllowance = -1
+env.RepairAllItems(true)
+Book(-40)
+check(select(2, Source("repair")) == 500 and select(2, Source("vendor")) == 80, "a bill the guild pays in full costs you nothing")
 sandbox:fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
 clock = clock + 1
 Book(5)
@@ -417,7 +432,7 @@ check(tracker.session.earned == earned and not tracker.session.sources.bank, "mo
 clock = clock + 10
 
 local today = tracker.days[env.date("%Y-%m-%d")]
-check(today.earned == earned and today.spent == 450, "the day adds up to the session")
+check(today.earned == earned and today.spent == 690, "the day adds up to the session")
 
 C.MicroInfo.Character = false
 Book(1000)
@@ -454,7 +469,7 @@ for _, f in ipairs(sandbox.frames) do
 		chart = line.days
 	end
 end
-check(chart and #chart == 7 and chart[7].today and chart[7].value == earned + 1 - 450, "the chart ends with today")
+check(chart and #chart == 7 and chart[7].today and chart[7].value == earned + 1 - 690, "the chart ends with today")
 for _, f in ipairs(sandbox.frames) do
 	local line = rawget(f, "line")
 	if line and line.left and line.left:find("Start over", 1, true) then

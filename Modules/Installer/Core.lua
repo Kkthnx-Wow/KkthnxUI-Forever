@@ -31,11 +31,12 @@ local GetChatWindowMessages = GetChatWindowMessages
 local GetChatWindowChannels = GetChatWindowChannels
 local InCinematic = InCinematic
 local concat = table.concat
+local ceil = math.ceil
 local floor = math.floor
 local max = math.max
 local min = math.min
 local format = string.format
-local tinsert = table.insert
+local wipe = wipe
 local C_Timer = C_Timer
 local CreateFrame = CreateFrame
 
@@ -43,8 +44,11 @@ local CreateFrame = CreateFrame
 local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
 local SetCVar = SetCVar
 local InCombatLockdown = InCombatLockdown
+local hooksecurefunc = hooksecurefunc
 local ReloadUI = ReloadUI
 
+-- The width inside a step.
+local PANEL_W = 464
 -- The UI's gap between bordered neighbours.
 local GAP = 6
 
@@ -57,13 +61,46 @@ local silver = K.Colors.silver
 -- addon's own Class Colored Health option and ignore the game's setting.
 local CVAR_TWEAKS = {
 	{ key = "autoloot", cvar = "autoLootDefault", value = 1, label = L["Auto Loot"] },
-	-- 2.0 is the top of the game's own Max Camera Distance slider on this client,
-	-- the same value the QoL camera option uses.
-	{ key = "camera", cvar = "cameraDistanceMaxZoomFactor", value = 2.0, label = L["Max Camera Distance"] },
+	-- 2.0 is the top of the game's own Max Camera Distance slider on this client.
+	-- Applied through our own option, which never lowers a higher value, keeps the
+	-- old one to put back, and then shows as on in the options window.
+	{ key = "camera", cvar = "cameraDistanceMaxZoomFactor", value = 2.0, atLeast = true, option = { "QoL", "MaxCameraDistance" }, method = "UpdateCameraDistance", label = L["Max Camera Distance"] },
 	-- Forever only has the _v2 combat text settings, the old name does not exist.
 	{ key = "combatText", cvar = "floatingCombatTextCombatDamage_v2", value = 1, label = L["Floating Combat Text"] },
-	{ key = "questObjectives", cvar = "autoQuestProgress", value = 1, label = L["Auto Quest Tracking"] },
 }
+
+-- Whether the game already has a tweak's value, or a better one.
+local function TweakIsOn(tweak)
+	local current = tonumber(GetCVar(tweak.cvar))
+	if not current then
+		return false
+	end
+	return current == tweak.value or (tweak.atLeast and current > tweak.value) or false
+end
+
+-- Turns a tweak on. Returns whether the game took it.
+local function ApplyTweak(tweak)
+	if tweak.option then
+		K:SetConfig({ tweak.option[1], tweak.option[2] }, true)
+		local owner = K:GetModule(tweak.option[1], true)
+		if owner and owner[tweak.method] then
+			owner[tweak.method](owner)
+		end
+		return TweakIsOn(tweak)
+	end
+	-- SetCVar reports whether the game took the value.
+	local ok, success = pcall(SetCVar, tweak.cvar, tweak.value)
+	return ok and success and true or false
+end
+
+-- The choices that are only drawn in full after a reload, as one text to compare
+-- with what they were when this session loaded.
+local function ReloadChoices()
+	local general, chat = C.General or {}, C.Chat or {}
+	local color = general.BorderColor or {}
+	return concat({ tostring(chat.Style), tostring(general.ForeverGold), tostring(general.ClassBorder), tostring(color[1]), tostring(color[2]), tostring(color[3]) }, " ")
+end
+local loadedChoices, loadedStyle
 
 -- ---------------------------------------------------------------------------
 -- Small skinned widgets
@@ -104,6 +141,13 @@ local function Button(parent, width, text, onClick)
 	b:SetScript("OnClick", onClick)
 	K.SkinButton(b)
 	return b
+end
+
+-- A note level with the button it follows, in the room left of the panel's edge.
+local function PlaceNote(note, button, used)
+	note:SetPoint("LEFT", button, "RIGHT", 10, 0)
+	note:SetWidth(PANEL_W - used - 10)
+	note:SetJustifyH("LEFT")
 end
 
 local function Check(parent, text, checked, size)
@@ -171,15 +215,13 @@ local STEPS = {
 				{ icon = "INV_Misc_Bag_08", title = L["Bags"], text = L["One bag and one bank window that sort items into categories."] },
 				{ icon = "Trade_Engineering", title = L["Automation & Tools"], text = L["Quest and vendor automation, rare alerts and a movable minimap."] },
 			}
-			local CARD_H = 86
 			local grid = CreateFrame("Frame", nil, panel)
 			grid:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -14)
 			grid:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-			grid:SetHeight(CARD_H * 2 + GAP)
+			grid:SetHeight(86 * 2 + GAP)
 			local cards = {}
 			for i, feature in ipairs(FEATURES) do
 				local card = CreateFrame("Frame", nil, grid)
-				card:SetHeight(CARD_H)
 				K.CreateBackground(card, K.Colors.raised[1], K.Colors.raised[2], K.Colors.raised[3], 0.6)
 				K.CreateBorder(card)
 
@@ -188,26 +230,39 @@ local STEPS = {
 
 				local name = Header(card, 12, feature.title, accent)
 				name:SetPoint("LEFT", chip, "RIGHT", 8, 0)
-				name:SetPoint("RIGHT", card, "RIGHT", -8, 0)
 				name:SetJustifyH("LEFT")
 				name:SetWordWrap(false)
+				K.ShrinkToAskedSize(name, 12)
 
 				local line = Body(card, feature.text)
 				K.SetFont(line, 11, K.FontOutlineStyle())
 				line:SetPoint("TOPLEFT", chip, "BOTTOMLEFT", 0, -6)
-				line:SetPoint("RIGHT", card, "RIGHT", -8, 0)
+				card.Name, card.Line = name, line
 				cards[i] = card
 			end
 			-- Two columns sharing the width with the UI's 6px gap. Widths follow the
-			-- grid, which only knows its size once the window has laid out.
+			-- grid, which only knows its size once the window has laid out. The height
+			-- follows the longest text: 38 above it for the chip, 8 below.
+			local laidOut
 			grid:SetScript("OnSizeChanged", function(self, width)
+				if width == laidOut then
+					return
+				end
+				laidOut = width
 				local w = (width - GAP) / 2
+				local height = 86
+				for _, card in ipairs(cards) do
+					card.Name:SetWidth(w - 48)
+					card.Line:SetWidth(w - 16)
+					height = max(height, ceil(card.Line:GetStringHeight() or 0) + 46)
+				end
 				for i, card in ipairs(cards) do
 					local col, row = (i - 1) % 2, floor((i - 1) / 2)
 					card:ClearAllPoints()
-					card:SetWidth(w)
-					card:SetPoint("TOPLEFT", self, "TOPLEFT", col * (w + GAP), -row * (CARD_H + GAP))
+					card:SetSize(w, height)
+					card:SetPoint("TOPLEFT", self, "TOPLEFT", col * (w + GAP), -row * (height + GAP))
 				end
+				self:SetHeight(height * 2 + GAP)
 			end)
 		end,
 	},
@@ -224,21 +279,22 @@ local STEPS = {
 
 			local chatDone = Header(panel, 12, "", gold)
 			local chat = Button(panel, 150, L["Apply Chat Setup"], function()
-				K:SetConfig({ "Chat", "Enable" }, true)
-				if K.InstallChat then
-					K.InstallChat()
-				end
-				chatDone:SetText(CHECK .. " " .. K.ColorText("positive", L["Applied"]))
+				-- Asks first, and reports back once the tabs are in place.
+				K.InstallChat(function()
+					chatDone:SetText(CHECK .. " " .. K.ColorText("positive", L["Applied"]))
+				end)
 			end)
 			chat:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -20)
 			chatDone:SetPoint("LEFT", chat, "RIGHT", 10, 0)
 
 			local layoutDone = Header(panel, 12, "", gold)
-			local layout = Button(panel, 150, L["Apply UI Layout"], function()
+			local layout
+			layout = Button(panel, 150, L["Apply UI Layout"], function()
 				-- Clears every saved position, so it asks first. Combat refuses
 				-- the reset, and the label says so instead of claiming success.
-				K.Confirm(L["Put every frame back in its default place?"], function()
+				K.Confirm(L["Put every frame back in its default place? This affects every character that uses this profile."], function()
 					if K.ResetMovers() then
+						layout:SetEnabled(false)
 						layoutDone:SetText(CHECK .. " " .. K.ColorText("positive", L["Applied"]))
 					else
 						layoutDone:SetText(K.ColorText("warning", L["Not applied in combat"]))
@@ -246,7 +302,7 @@ local STEPS = {
 				end)
 			end)
 			layout:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -12)
-			layoutDone:SetPoint("LEFT", layout, "RIGHT", 10, 0)
+			PlaceNote(layoutDone, layout, layout:GetWidth())
 
 			-- The chat look, the same choice as Chat Style in the options. It is
 			-- built when the chat loads, so it lands with the reload at the end.
@@ -265,11 +321,14 @@ local STEPS = {
 			local function ShowStyle(value)
 				for _, style in ipairs(styles) do
 					if style.value == value then
-						styleDone:SetText(CHECK .. " " .. K.ColorText("positive", style.label))
+						-- The look is built when the chat loads.
+						local text = style.value == loadedStyle and style.label or format(L["Switches to %s after a reload"], style.label)
+						styleDone:SetText(CHECK .. " " .. K.ColorText("positive", text))
 					end
 				end
 			end
 			local last
+			local used = 0
 			for i, style in ipairs(styles) do
 				local b = Button(panel, 120, style.label, function()
 					K:SetConfig({ "Chat", "Style" }, style.value)
@@ -280,11 +339,25 @@ local STEPS = {
 				else
 					b:SetPoint("LEFT", last, "RIGHT", 10, 0)
 				end
+				used = used + b:GetWidth() + (i > 1 and 10 or 0)
 				last = b
 			end
-			styleDone:SetPoint("LEFT", last, "RIGHT", 10, 0)
-			-- Show what is set now, so skipping the choice is a clear default.
-			ShowStyle(C.Chat and C.Chat.Style or "Gradient")
+			PlaceNote(styleDone, last, used)
+			local function ShowCurrent()
+				-- With nothing moved there is nothing to put back.
+				local moved = K.HasSavedPositions()
+				layout:SetEnabled(moved)
+				layoutDone:SetText(moved and "" or K.ColorText("muted", L["Every frame is already in its default place."]))
+				-- Show what is set now, so skipping the choice is a clear default.
+				ShowStyle(C.Chat and C.Chat.Style or "Gradient")
+			end
+			panel.Refresh = function()
+				chatDone:SetText("")
+				ShowCurrent()
+			end
+			-- Frames can be moved and options changed with this window open.
+			panel:SetScript("OnShow", ShowCurrent)
+			hooksecurefunc(K, "ToggleMovers", ShowCurrent)
 		end,
 	},
 	{
@@ -298,13 +371,14 @@ local STEPS = {
 			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
-			-- Each theme writes both settings, so picking one always replaces the
-			-- last instead of mixing with it. Forever Gold overrides the colour.
+			-- Each theme writes both switches, so picking one always replaces the last
+			-- instead of mixing with it. Forever Gold comes before the class colour,
+			-- which is each character's own and not a fixed colour.
 			local cc = K.ClassColor
 			local themes = {
-				{ label = L["Default"], gold = false, color = { 1, 1, 1, 1 } },
-				{ label = L["Forever Gold"], gold = true },
-				{ label = L["Class Color"], gold = false, color = { cc.r, cc.g, cc.b, 1 } },
+				{ label = L["Default"], gold = false, class = false, color = { 1, 1, 1, 1 } },
+				{ label = L["Forever Gold"], gold = true, class = false },
+				{ label = L["Class Color"], gold = false, class = true, same = { cc.r, cc.g, cc.b } },
 			}
 
 			local done = Header(panel, 12, "", gold)
@@ -315,20 +389,33 @@ local STEPS = {
 			local function SameColor(a, b)
 				return type(a) == "table" and abs((a[1] or 0) - b[1]) < 0.01 and abs((a[2] or 0) - b[2]) < 0.01 and abs((a[3] or 0) - b[3]) < 0.01
 			end
-			local general = C.General or {}
-			local current = L["Custom"]
-			for _, theme in ipairs(themes) do
-				if theme.gold == (general.ForeverGold == true) and (theme.gold or SameColor(general.BorderColor, theme.color)) then
-					current = theme.label
-					break
+			panel.Refresh = function()
+				local general = C.General or {}
+				local isGold, isClass = general.ForeverGold == true, general.ClassBorder == true
+				local current = L["Custom"]
+				for _, theme in ipairs(themes) do
+					local match
+					if isGold or theme.gold then
+						match = isGold and theme.gold
+					elseif isClass then
+						match = theme.class
+					else
+						match = SameColor(general.BorderColor, theme.color or theme.same)
+					end
+					if match then
+						current = theme.label
+						break
+					end
 				end
+				done:SetText(K.ColorText("muted", L["In use:"]) .. " " .. current)
 			end
-			done:SetText(K.ColorText("muted", L["In use:"]) .. " " .. current)
+			panel:SetScript("OnShow", panel.Refresh)
 
 			local last
 			for i, theme in ipairs(themes) do
 				local b = Button(panel, 150, theme.label, function()
 					K:SetConfig({ "General", "ForeverGold" }, theme.gold)
+					K:SetConfig({ "General", "ClassBorder" }, theme.class)
 					if theme.color then
 						local c = theme.color
 						K:SetConfig({ "General", "BorderColor" }, { c[1], c[2], c[3], c[4] })
@@ -353,7 +440,7 @@ local STEPS = {
 			local title = Header(panel, 15, L["System Tweaks"], accent)
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 
-			local body = Body(panel, L["Tick the game settings you want, then press apply. Each one can be changed back later in the game's own options."])
+			local body = Body(panel, L["Tick the game settings you want, then press apply. Each one can be changed back later in the game's options. The camera distance is in the KkthnxUI options."])
 			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
@@ -361,17 +448,8 @@ local STEPS = {
 			panel.checks = {}
 			local BOX = 24
 			local top = -14
-			-- Combat Text turns the game's floating numbers off while it is on, so
-			-- the tweak that turns them on is not offered then.
-			local tweaks = {}
-			for _, tweak in ipairs(CVAR_TWEAKS) do
-				if not (tweak.key == "combatText" and C.CombatText and C.CombatText.Enable) then
-					tweaks[#tweaks + 1] = tweak
-				end
-			end
-			for i, tweak in ipairs(tweaks) do
+			for i, tweak in ipairs(CVAR_TWEAKS) do
 				local cb = Check(panel, tweak.label, false, BOX)
-				cb:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, top - (i - 1) * (BOX + GAP))
 				cb.tweak = tweak
 				panel.checks[i] = cb
 
@@ -385,11 +463,9 @@ local STEPS = {
 
 			local function RefreshState()
 				for _, cb in ipairs(panel.checks) do
-					local on = tonumber(GetCVar(cb.tweak.cvar)) == cb.tweak.value
-					cb.State:SetText(on and K.ColorText("muted", L["Already on"]) or "")
+					cb.State:SetText(TweakIsOn(cb.tweak) and K.ColorText("muted", L["Already on"]) or "")
 				end
 			end
-			RefreshState()
 			panel:SetScript("OnShow", RefreshState)
 
 			local done = Header(panel, 12, "", gold)
@@ -398,14 +474,12 @@ local STEPS = {
 					done:SetText(K.ColorText("warning", L["Not applied in combat"]))
 					return
 				end
-				-- SetCVar reports whether the game took the value, so a refused
-				-- setting is not shown as applied.
+				-- A setting the game refused is not shown as applied.
 				local refused, picked = 0, 0
 				for _, cb in ipairs(panel.checks) do
-					if cb:GetChecked() then
+					if cb:IsShown() and cb:GetChecked() then
 						picked = picked + 1
-						local ok, success = pcall(SetCVar, cb.tweak.cvar, cb.tweak.value)
-						if not ok or not success then
+						if not ApplyTweak(cb.tweak) then
 							refused = refused + 1
 						end
 					end
@@ -419,8 +493,25 @@ local STEPS = {
 					done:SetText(CHECK .. " " .. K.ColorText("positive", L["Applied"]))
 				end
 			end)
-			apply:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, top - #tweaks * (BOX + GAP) - 8)
 			done:SetPoint("LEFT", apply, "RIGHT", 10, 0)
+
+			panel.Refresh = function()
+				done:SetText("")
+				-- Combat Text turns the game's floating numbers off while it is on,
+				-- so the tweak that turns them on is not offered then.
+				local shown = 0
+				for _, cb in ipairs(panel.checks) do
+					local offered = not (cb.tweak.key == "combatText" and C.CombatText and C.CombatText.Enable)
+					cb:SetChecked(false)
+					cb:SetShown(offered)
+					if offered then
+						cb:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, top - shown * (BOX + GAP))
+						shown = shown + 1
+					end
+				end
+				apply:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, top - shown * (BOX + GAP) - 8)
+				RefreshState()
+			end
 		end,
 	},
 	{
@@ -442,7 +533,7 @@ local STEPS = {
 -- ---------------------------------------------------------------------------
 
 local MARGIN = 16
-local SIDEBAR_W = 170
+local SIDEBAR_W = 190
 local NAV_H = 60
 
 function Module:GetPanel(index)
@@ -453,6 +544,9 @@ function Module:GetPanel(index)
 	panel:SetPoint("TOPLEFT", self.content, "TOPLEFT", MARGIN, -MARGIN)
 	panel:SetPoint("BOTTOMRIGHT", self.content, "BOTTOMRIGHT", -MARGIN, MARGIN)
 	STEPS[index].build(self, panel)
+	if panel.Refresh then
+		panel.Refresh()
+	end
 	self.panels[index] = panel
 	return panel
 end
@@ -495,14 +589,49 @@ function Module:Open()
 	if not self.frame then
 		self:BuildFrame()
 	end
+	if self.frame:IsShown() then
+		return
+	end
+	-- Opened again later, it starts over and reads what is set by then.
+	wipe(self.visited)
+	for _, panel in pairs(self.panels) do
+		if panel.Refresh then
+			panel.Refresh()
+		end
+	end
 	self.frame:Show()
-	self:ShowStep(self.current or 1)
+	self:ShowStep(1)
 end
 
+-- The X and Escape, the only ways to close the window early. That counts as done,
+-- so a player who skips setup is not shown it again at every login.
 function Module:Close()
-	if self.frame then
-		self.frame:Hide()
+	if not self.frame or not self.frame:IsShown() then
+		return
 	end
+	local skipped = not self:IsInstalled()
+	self.frame:Hide()
+	self:MarkInstalled()
+	if skipped then
+		K.Print(L["Setup closed. Type /kk install to open it again."])
+	end
+	if ReloadChoices() ~= loadedChoices then
+		K.Confirm(L["Reload the UI now to apply this?"], ReloadUI)
+	end
+end
+
+-- The first showing on a character. It waits for a fight to end.
+function Module:OpenFirst()
+	if self:IsInstalled() then
+		return
+	end
+	if InCombatLockdown() then
+		K.DeferCombat("InstallerOpen", function()
+			Module:OpenFirst()
+		end)
+		return
+	end
+	self:Open()
 end
 
 function Module:Finish()
@@ -512,32 +641,23 @@ end
 
 function Module:BuildFrame()
 	local f = CreateFrame("Frame", "KKUI_Installer", UIParent)
-	f:SetSize(660, 460)
+	f:SetSize(720, 500)
 	f:SetPoint("CENTER")
 	f:SetFrameStrata("HIGH")
 	f:EnableMouse(true)
 	f:SetMovable(true)
+	f:SetClampedToScreen(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
-	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	f:SetScript("OnDragStop", K.StopDrag)
 	K.CreateGradientBackground(f)
 	K.CreateBorder(f)
-	-- Closing the window in any way (the X, Escape) counts as done, so a player
-	-- who skips setup is not shown it again at every login. /kk install reopens it.
-	-- OnHide also fires when UIParent hides (Alt+Z, a cinematic), and the window
-	-- itself is still shown then, so that is not a close.
-	-- A cinematic starting (a new character's intro) closes every open window
-	-- too, before the player has seen this one, so that close is not counted and
-	-- the window comes back when the cinematic ends.
-	f:HookScript("OnHide", function(self)
-		if self:IsShown() then
-			return
-		end
-		if Module.cinematicPlaying then
-			Module.reopenAfterCinematic = true
-		else
-			Module:MarkInstalled()
-		end
+	f:Hide()
+	-- Not in UISpecialFrames. The game hides everything in that list on a loading
+	-- screen, on death, on losing control and when a cinematic starts, and setup
+	-- would be gone before the player had finished it.
+	K.TakeEscape(f, function()
+		Module:Close()
 	end)
 	self.frame = f
 	self.panels = {}
@@ -583,6 +703,7 @@ function Module:BuildFrame()
 		tab.Text:SetJustifyH("LEFT")
 		tab.Text:SetWordWrap(false)
 		tab.Text:SetText(step.name)
+		K.ShrinkToAskedSize(tab.Text, 12)
 		GUI.HookStateButton(tab, GUI.PaintStateButton)
 		tab:SetScript("OnClick", function()
 			Module:ShowStep(i)
@@ -606,6 +727,10 @@ function Module:BuildFrame()
 			Module:ShowStep(Module.current + 1)
 		end
 	end)
+	-- Wide enough for both of its texts.
+	f.next.Text:SetText(L["Finish & Reload"])
+	f.next:SetWidth(max(f.next:GetWidth(), ceil(f.next.Text:GetStringWidth() or 0) + 20))
+	f.next.Text:SetText(L["Next"])
 	f.next:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 16)
 
 	f.back = Button(f, 90, L["Back"], function()
@@ -628,8 +753,6 @@ function Module:BuildFrame()
 	K.SetFont(f.stepText, 11, K.FontOutlineStyle())
 	f.stepText:SetTextColor(silver[1], silver[2], silver[3])
 	f.stepText:SetPoint("LEFT", f.dots[#STEPS], "RIGHT", 10, 0)
-
-	tinsert(UISpecialFrames, "KKUI_Installer")
 end
 
 -- ---------------------------------------------------------------------------
@@ -734,16 +857,15 @@ function Module:OnEnable()
 	K.OpenInstaller = function()
 		Module:Open()
 	end
+	loadedChoices, loadedStyle = ReloadChoices(), C.Chat and C.Chat.Style or "Gradient"
 
 	if self:IsInstalled() then
 		return
 	end
 
 	-- A new character's intro cinematic starts a few seconds into the first
-	-- login, and starting it closes every open window. The window waits for the
-	-- cinematic to end, and one closed by the cinematic opens again after it.
-	-- Both callbacks fire from the game's cinematic frame. Starting comes before
-	-- it closes the other windows.
+	-- login. The window waits for it to end. Both callbacks fire from the game's
+	-- cinematic frame.
 	if EventRegistry then
 		EventRegistry:RegisterCallback("CinematicFrame.CinematicStarting", function()
 			Module.cinematicPlaying = true
@@ -753,9 +875,7 @@ function Module:OnEnable()
 			if Module.reopenAfterCinematic and not Module:IsInstalled() then
 				Module.reopenAfterCinematic = nil
 				C_Timer.After(1, function()
-					if not Module:IsInstalled() then
-						Module:Open()
-					end
+					Module:OpenFirst()
 				end)
 			end
 		end, Module)
@@ -770,6 +890,6 @@ function Module:OnEnable()
 			Module.reopenAfterCinematic = true
 			return
 		end
-		Module:Open()
+		Module:OpenFirst()
 	end)
 end

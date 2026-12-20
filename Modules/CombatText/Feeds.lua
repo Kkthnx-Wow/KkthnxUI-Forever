@@ -100,6 +100,11 @@ local function Incoming(action, flagText, amount, school)
 	if word and o.IncomingAvoids then
 		local value = o.IncomingDamage and SoakedAmount(amount, "-") or ""
 		Module:Spawn("Incoming", { fmt = "%s" .. word, value = value, color = K.Colors.muted })
+	elseif word then
+		-- The words are off. What came through still shows, and nothing for a zero.
+		if o.IncomingDamage then
+			Module:Spawn("Incoming", { fmt = "%s", value = SoakedAmount(amount, "-"), color = K.Colors.negative })
+		end
 	elseif action == "WOUND" then
 		if o.IncomingDamage then
 			local color = crit and o.CritHighlight and K.Colors.highlight or K.Colors.negative

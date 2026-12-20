@@ -17,6 +17,15 @@ local pcall = pcall
 local IsSecret = K.IsSecret
 local canaccesstable = _G.canaccesstable
 
+-- The tooltip data a post call is handed, or nil. In combat the table itself can
+-- be out of reach, and indexing one then errors.
+function Module.ReadableData(data)
+	if IsSecret(data) or type(data) ~= "table" or (canaccesstable and canaccesstable(data) == false) then
+		return nil
+	end
+	return data
+end
+
 -- Every aura setter (SetUnitAura, SetUnitBuff, SetUnitDebuff and their
 -- ByAuraInstanceID forms, which the buff frame uses whenever a button has an
 -- instance id) makes UnitAura tooltip data. So the files that read auras use
@@ -33,12 +42,9 @@ function Module.ReadTooltipAura(tt, data)
 	if IsSecret(unit) then
 		unit = nil
 	end
-	-- In combat the data table itself can be out of reach, and indexing one
-	-- errors. Its id can also be secret, and a secret is never compared, so
-	-- the lookup by aura below only runs when the id is plainly missing.
-	if type(data) ~= "table" or IsSecret(data) or (canaccesstable and canaccesstable(data) == false) then
-		data = nil
-	end
+	-- The id can be secret too, and a secret is never compared, so the lookup by
+	-- aura below only runs when the id is plainly missing.
+	data = Module.ReadableData(data)
 	local spellID = data and data.id
 	local idSecret = IsSecret(spellID)
 	local key = args and args[2]

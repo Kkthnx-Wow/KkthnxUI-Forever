@@ -26,6 +26,7 @@ local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 local Module = K:GetModule("QoL")
 
 local band = bit.band
+local max = math.max
 local select = select
 local C_Container = C_Container
 local C_Item = C_Item
@@ -78,30 +79,88 @@ end
 -- Whether the bags have room. A partly filled stack of the same item counts,
 -- and a special bag counts only for items of its kind. An item the client has
 -- not loaded yet is let through, the server has the final word anyway.
+--
+-- A special bag that takes the item is looked at first. Counting a herb against
+-- the last normal slot would leave the next item behind although both fit.
+--
+-- Nothing looted has landed yet while one corpse is gone through, so what
+-- earlier slots of the pass will fill is kept here and taken off.
+local freeSlots = {} -- bag -> slots still free
+local openStacks = {} -- item link -> room left in partly filled stacks
+
+-- Room left in the stacks of an item you already carry. Every bag slot is asked,
+-- since a stack can be split in several, and the total alone does not show that.
+local function StackRoom(link, stackSize)
+	if C_Item.GetItemCount(link) == 0 then
+		return 0
+	end
+	local itemID = C_Item.GetItemInfoInstant(link)
+	local room = 0
+	for bag = 0, LAST_BAG do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) do
+			if C_Container.GetContainerItemID(bag, slot) == itemID then
+				local info = C_Container.GetContainerItemInfo(bag, slot)
+				if info then
+					room = room + max(0, stackSize - info.stackCount)
+				end
+			end
+		end
+	end
+	return room
+end
+
+-- The bag an item can go to. wantSpecial asks only the bags made for its kind,
+-- otherwise only the normal ones.
+local function FindBag(itemFamily, wantSpecial)
+	for bag = 0, LAST_BAG do
+		local free, bagFamily = C_Container.GetContainerNumFreeSlots(bag)
+		free = freeSlots[bag] or free
+		bagFamily = bagFamily or 0
+		local fits
+		if wantSpecial then
+			fits = band(itemFamily, bagFamily) > 0
+		else
+			fits = bagFamily == 0 and bag < LAST_BAG
+		end
+		if fits and free and free > 0 then
+			return bag, free
+		end
+	end
+end
+
 local function HasRoom(link, quantity)
 	if IsSecret(link) or not link then
 		return true
 	end
+	quantity = quantity or 1
 	local stackSize = select(8, C_Item.GetItemInfo(link))
 	if not stackSize then
 		return true
 	end
+	local open = 0
 	if stackSize > 1 then
-		local held = C_Item.GetItemCount(link)
-		local partial = held % stackSize
-		if partial > 0 and stackSize - partial >= (quantity or 1) then
+		open = openStacks[link] or StackRoom(link, stackSize)
+		if open >= quantity then
+			openStacks[link] = open - quantity
 			return true
 		end
 	end
 	local itemFamily = C_Item.GetItemFamily(link) or 0
-	for bag = 0, LAST_BAG do
-		local free, bagFamily = C_Container.GetContainerNumFreeSlots(bag)
-		local general = (not bagFamily or bagFamily == 0) and bag < LAST_BAG
-		if free and free > 0 and (general or band(itemFamily, bagFamily or 0) > 0) then
-			return true
-		end
+	local bag, free
+	if itemFamily ~= 0 then
+		bag, free = FindBag(itemFamily, true)
 	end
-	return false
+	if not bag then
+		bag, free = FindBag(itemFamily, false)
+	end
+	if not bag then
+		return false
+	end
+	freeSlots[bag] = free - 1
+	if stackSize > 1 then
+		openStacks[link] = open + stackSize - quantity
+	end
+	return true
 end
 
 local function OnLootReady(_, _, autoLoot)
@@ -114,6 +173,8 @@ local function OnLootReady(_, _, autoLoot)
 	end
 	lastRun = now
 
+	wipe(freeSlots)
+	wipe(openStacks)
 	local threshold = GroupThreshold()
 	local leftForSpace = false
 	-- Last to first, so a slot that empties never shifts the ones still to come.

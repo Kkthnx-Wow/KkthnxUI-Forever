@@ -25,11 +25,16 @@ local Module = K:NewModule("ChatDebug")
 -- even if something later in setup fails.
 local stream = K.Debug.Register("chat", "Chat window position and size")
 
-function Module:OnEnable()
+-- The hooks sit on functions the game calls all the time and cannot be taken off
+-- again, so they go on only once somebody asks for them.
+local installed = false
+
+function stream:Setup()
 	local chat = _G.ChatFrame1
-	if not chat then
+	if installed or not chat then
 		return
 	end
+	installed = true
 	stream:Watch(chat, "ChatFrame1")
 	stream:Watch(_G.GeneralDockManager, "Dock")
 
@@ -98,4 +103,10 @@ function Module:OnEnable()
 		stream:SnapshotSettled(_G.KKUI_ChatHolder, event .. " holder")
 		stream:SnapshotSettled(_G.GeneralDockManager, event .. " dock")
 	end)
+end
+
+function Module:OnEnable()
+	if stream.enabled then
+		stream:Setup()
+	end
 end
