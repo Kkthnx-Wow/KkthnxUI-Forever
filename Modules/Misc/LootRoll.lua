@@ -1331,6 +1331,29 @@ end
 -- Enable
 -- ---------------------------------------------------------------------------
 
+local function RegisterResults(self)
+	self:RegisterEvent("CHAT_MSG_LOOT")
+	-- The Loot History event is in the Forever API docs; checked anyway, since
+	-- registering an event the client does not know is an error.
+	local valid = C_EventUtils and C_EventUtils.IsEventValid
+	if C_LootHistory and (not valid or valid("LOOT_HISTORY_UPDATE_DROP")) then
+		self:RegisterEvent("LOOT_HISTORY_UPDATE_DROP")
+	end
+end
+
+-- Also called when the option changes. A roll already on screen keeps the way it
+-- started, the next one follows the option.
+function Module:ApplyRollResults()
+	if not anchor then
+		return
+	end
+	if ResultsOn() then
+		self:StartFeature("RollResults", RegisterResults)
+	else
+		self:StopFeature("RollResults")
+	end
+end
+
 function Module:OnEnable()
 	local db = C.Loot
 	if not (db and db.RollFrames) then
@@ -1357,15 +1380,7 @@ function Module:OnEnable()
 	self:RegisterEvent("CANCEL_LOOT_ROLL")
 	self:RegisterEvent("CANCEL_ALL_LOOT_ROLLS")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
-	if ResultsOn() then
-		self:RegisterEvent("CHAT_MSG_LOOT")
-		-- The Loot History event is in the Forever API docs; checked anyway, since
-		-- registering an event the client does not know is an error.
-		local valid = C_EventUtils and C_EventUtils.IsEventValid
-		if C_LootHistory and (not valid or valid("LOOT_HISTORY_UPDATE_DROP")) then
-			self:RegisterEvent("LOOT_HISTORY_UPDATE_DROP")
-		end
-	end
+	self:ApplyRollResults()
 
 	_G.SLASH_KKUI_LOOTROLL1 = "/kkroll"
 	_G.SlashCmdList.KKUI_LOOTROLL = RollSlash

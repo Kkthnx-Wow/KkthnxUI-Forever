@@ -12,6 +12,7 @@
 	<Script file="WhisperInvite.lua" />
 	<!-- Hands-off questing: the shared helpers first, then the per-stage handlers. -->
 	<Script file="Quest.lua" />
+	<Script file="QuestExceptions.lua" />
 	<Script file="Accept.lua" />
 	<Script file="TurnIn.lua" />
 	<Script file="Gossip.lua" />

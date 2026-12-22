@@ -197,6 +197,10 @@ function GUI.DescribeValue(control, value)
 		end
 		return nil
 	end
+	-- A list by its length: the text itself can fill the screen.
+	if control.kind == "list" then
+		return format(L["%d entries"], GUI.CountEntries(value, control.entry))
+	end
 	-- Show the readable label for a dropdown rather than the stored value.
 	if control.options then
 		for _, opt in ipairs(control.options) do

@@ -965,7 +965,7 @@ local URL_EVENTS = {
 Module.URL_EVENTS = URL_EVENTS
 
 local function URLFilter(_, _, text, ...)
-	if type(text) ~= "string" or IsSecret(text) or not MayHaveURL(text) then
+	if not C.Chat.URLLinks or type(text) ~= "string" or IsSecret(text) or not MayHaveURL(text) then
 		return false
 	end
 	local linked = Module.OutsideLinks(text, LinkURLs)
@@ -1501,9 +1501,7 @@ function Module:StyleFrame(index, target)
 	-- The Combat Log (window 2) prints a line per event and its text is not player
 	-- chat, so the rewrite and the history capture stay off it.
 	if name ~= "ChatFrame2" then
-		if db.ShortenChannels or Module.DecoratesNames() or db.CoinIcons then
-			HookShortening(frame)
-		end
+		HookShortening(frame)
 
 		if Module.HookHistoryFrame then
 			Module:HookHistoryFrame(frame)
@@ -1518,9 +1516,7 @@ function Module:StyleFrame(index, target)
 		end
 	end
 
-	if Module.hyperlinkTooltips then
-		Module:HookHyperlinkFrame(frame)
-	end
+	Module:HookHyperlinkFrame(frame)
 end
 
 -- The public channels that go to the Trade tab instead of General, by the game's
@@ -1858,30 +1854,31 @@ function Module:OnEnable()
 	-- The game chimes by itself, on the effects channel, for a whisper after five
 	-- quiet minutes. Ours stays out of that one, so the first whisper does not
 	-- chime twice, unless effects are muted and the game's chime would be silent.
-	if C.Chat.WhisperSound then
-		local constants = _G.ChatFrameConstants
-		local gameQuiet = constants and constants.WhisperSoundAlertCooldown or 300
-		local lastPlay, lastWhisper = 0, nil
-		local function OnWhisper(_, event, ...)
-			if K.HidesWhisper(event, ...) then
-				return
-			end
-			local now = GetTime()
-			local gameChimes = (not lastWhisper or now > lastWhisper + gameQuiet) and GetCVarBool("Sound_EnableSFX")
-			lastWhisper = now
-			if now - lastPlay > 3 then
-				lastPlay = now
-				if not gameChimes then
-					PlaySound(SOUNDKIT.TELL_MESSAGE, "Master")
-				end
-			end
-			if FlashClientIcon then
-				FlashClientIcon()
+	local constants = _G.ChatFrameConstants
+	local gameQuiet = constants and constants.WhisperSoundAlertCooldown or 300
+	local lastPlay, lastWhisper = 0, nil
+	local function OnWhisper(_, event, ...)
+		if K.HidesWhisper(event, ...) then
+			return
+		end
+		local now = GetTime()
+		local gameChimes = (not lastWhisper or now > lastWhisper + gameQuiet) and GetCVarBool("Sound_EnableSFX")
+		lastWhisper = now
+		if not C.Chat.WhisperSound then
+			return
+		end
+		if now - lastPlay > 3 then
+			lastPlay = now
+			if not gameChimes then
+				PlaySound(SOUNDKIT.TELL_MESSAGE, "Master")
 			end
 		end
-		self:RegisterEvent("CHAT_MSG_WHISPER", OnWhisper)
-		self:RegisterEvent("CHAT_MSG_BN_WHISPER", OnWhisper)
+		if FlashClientIcon then
+			FlashClientIcon()
+		end
 	end
+	self:RegisterEvent("CHAT_MSG_WHISPER", OnWhisper)
+	self:RegisterEvent("CHAT_MSG_BN_WHISPER", OnWhisper)
 
 	-- Remove the stock chat clutter around the frames. The quick-join social button
 	-- is kept and skinned instead, since hiding it also hides the toasts other
@@ -2101,49 +2098,43 @@ function Module:OnEnable()
 
 	-- Link URLs in chat text through a filter, and open a copy box when one of our
 	-- links is clicked.
-	if C.Chat.URLLinks then
-		for _, event in ipairs(URL_EVENTS) do
-			ChatFrameUtil.AddMessageEventFilter(event, URLFilter)
-		end
-		-- A registered handler answers the click as handled, so SetItemRef stops
-		-- there. A plain hook ran after SetItemRef had already opened an empty
-		-- ItemRefTooltip for a link type the client did not know.
-		local LinkUtil = LinkUtil
-		if LinkUtil and LinkUtil.RegisterLinkHandler and LinkProcessorResponse then
-			if not LinkUtil.IsLinkHandlerRegistered("kkurl") then
-				LinkUtil.RegisterLinkHandler("kkurl", function(link)
-					local url = link:match("^kkurl:(.+)")
-					if url then
-						ShowURL(url)
-					end
-					return LinkProcessorResponse.Handled
-				end)
-			end
-		else
-			hooksecurefunc("SetItemRef", function(link)
+	for _, event in ipairs(URL_EVENTS) do
+		ChatFrameUtil.AddMessageEventFilter(event, URLFilter)
+	end
+	-- A registered handler answers the click as handled, so SetItemRef stops
+	-- there. A plain hook ran after SetItemRef had already opened an empty
+	-- ItemRefTooltip for a link type the client did not know.
+	local LinkUtil = LinkUtil
+	if LinkUtil and LinkUtil.RegisterLinkHandler and LinkProcessorResponse then
+		if not LinkUtil.IsLinkHandlerRegistered("kkurl") then
+			LinkUtil.RegisterLinkHandler("kkurl", function(link)
 				local url = link:match("^kkurl:(.+)")
 				if url then
 					ShowURL(url)
 				end
+				return LinkProcessorResponse.Handled
 			end)
 		end
+	else
+		hooksecurefunc("SetItemRef", function(link)
+			local url = link:match("^kkurl:(.+)")
+			if url then
+				ShowURL(url)
+			end
+		end)
 	end
 
-	if C.Chat.HyperlinkTooltip then
-		self:EnableHyperlinkTooltips()
-	end
+	self:EnableHyperlinkTooltips()
 	if C.Chat.ChatBar then
 		self:CreateChatBar()
 	end
 	if C.Chat.SideButtons then
 		self:CreateSideButtons()
 	end
-	if C.Chat.SpamFilter then
-		self:EnableFilter()
-	end
-	if C.Chat.HideFleeEmotes then
-		self:EnableFleeFilter()
-	end
+	-- Every filter is added once, in this order, and reads its own option on each
+	-- line, so a toggle works at once and never changes the order they run in.
+	self:EnableFilter()
+	self:EnableFleeFilter()
 	if C.Chat.SkinBubbles then
 		self:SetupBubbles()
 	end

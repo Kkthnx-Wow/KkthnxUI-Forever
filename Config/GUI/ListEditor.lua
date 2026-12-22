@@ -125,8 +125,12 @@ local function ReadText(control)
 	return GUI.GetValue(control.path)
 end
 
+function GUI.CountEntries(text, entry)
+	return #Parse(text, entry)
+end
+
 local function Count(control)
-	return #Parse(ReadText(control), control.entry)
+	return GUI.CountEntries(ReadText(control), control.entry)
 end
 
 -- ---------------------------------------------------------------------------
@@ -750,6 +754,8 @@ function GUI.CreateListButton(parent, control)
 		else
 			GUI.HideExtras(extra)
 			extra:Show()
+			-- The list opens where the row's tooltip stands.
+			GameTooltip:Hide()
 		end
 	end)
 	row:SetScript("OnShow", UpdateText)

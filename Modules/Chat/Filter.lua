@@ -69,7 +69,7 @@ function Module:EnableFilter()
 	local function RepeatFilter(_, _, msg, author, _, _, _, _, _, _, _, _, lineID, guid)
 		-- Never touch a secret string (cannot be keyed or compared) or your own
 		-- messages, so what you send is always shown even if you repeat it.
-		if IsSecret(msg) or IsSecret(author) or not msg or not author then
+		if not C.Chat.SpamFilter or IsSecret(msg) or IsSecret(author) or not msg or not author then
 			return false
 		end
 		if playerGUID and not IsSecret(guid) and guid == playerGUID then
@@ -123,7 +123,7 @@ end
 local flee
 
 local function FleeFilter(_, _, msg)
-	if IsSecret(msg) or not msg then
+	if not C.Chat.HideFleeEmotes or IsSecret(msg) or not msg then
 		return false
 	end
 	return msg == flee

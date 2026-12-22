@@ -15,6 +15,10 @@ end
 env.Enum = env.Enum or {}
 env.Enum.ItemClass = { Weapon = 2, Armor = 4 }
 local class, subclass = 4, 0
+local quality
+env.GetInventoryItemQuality = function()
+	return quality
+end
 env.C_Item = {
 	GetItemInfoInstant = function()
 		return nil, nil, nil, nil, nil, class, subclass
@@ -60,6 +64,11 @@ class, subclass = 2, 19
 check(Marker(18, PLAIN) == nil, "a wand takes no scope")
 subclass = 2
 check(Marker(18, PLAIN) == "missing", "a bow does")
+quality = 1
+check(Marker(2, PLAIN) == nil, "white gear is not worth a warning")
+check(Marker(2, ENCHANTED) == "enchanted", "but its enchant still shows")
+quality = 2
+check(Marker(2, PLAIN) == "missing", "green gear is")
 level = 40
 check(Marker(2, PLAIN) == nil, "nothing is marked below the cap")
 check(#sandbox.errors == 0, "no errors")

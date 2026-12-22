@@ -334,12 +334,25 @@ local function CreateBadge()
 	badge:SetScript("OnLeave", GameTooltip_Hide)
 end
 
+local keywordsReady = false
+
 function Module:SetupKeywords()
 	self:RefreshKeywords()
 	for _, event in ipairs(EVENTS) do
 		ChatFrameUtil.AddMessageEventFilter(event, Filter)
 	end
+	keywordsReady = true
+	self:UpdateKeywordCount()
+end
+
+-- Also called when the option changes.
+function Module:UpdateKeywordCount()
+	if not keywordsReady then
+		return
+	end
 	if C.Chat.KeywordCount then
 		CreateBadge()
+	else
+		ClearMentions()
 	end
 end

@@ -481,7 +481,8 @@ end
 
 -- The page list and the tabs inside a page share one look, the skinned button
 -- recipes and border the rest of the UI uses. The open one sits pushed in with
--- its border lit in the accent. Hover adds the border glow.
+-- its border lit in the accent. Hover lights and glows the border only, so the
+-- button under the mouse never reads as the open one.
 local function SetupStateButton(btn)
 	K.GradientBG(btn)
 	K.CreateBorder(btn)
@@ -493,18 +494,16 @@ local function PaintStateButton(btn)
 	local pressed = btn.KKUI_Pressed and btn.KKUI_Hover
 	if btn.KKUI_Active or pressed then
 		K.ApplyGradient(btn.KKUI_Background, "buttonPressed")
-	elseif btn.KKUI_Hover then
-		K.ApplyGradient(btn.KKUI_Background, "buttonHover")
 	else
 		K.ApplyGradient(btn.KKUI_Background, "buttonRest")
 	end
 	if btn.KKUI_Active or btn.KKUI_Hover then
 		K.SetBorderColor(btn.KKUI_Border, ACCENT[1], ACCENT[2], ACCENT[3], 1)
-		btn.Text:SetTextColor(P.info[1], P.info[2], P.info[3])
 	else
 		K.ResetBorderColor(btn.KKUI_Border)
-		btn.Text:SetTextColor(P.offWhite[1], P.offWhite[2], P.offWhite[3])
 	end
+	local text = btn.KKUI_Active and P.info or P.offWhite
+	btn.Text:SetTextColor(text[1], text[2], text[3])
 	btn.KKUI_HoverGlow:SetShown(btn.KKUI_Hover == true)
 end
 
@@ -1185,6 +1184,25 @@ local function BuildWindow()
 		end
 	end
 
+	-- Scroll the page list just far enough to show the open page's button, which
+	-- can be out of view when a search result or a reload opened it.
+	local function RevealPage()
+		local btn = buttons[currentName]
+		local top, listTop = btn and btn:IsShown() and btn:GetTop(), navChild:GetTop()
+		if type(top) ~= "number" or type(listTop) ~= "number" then
+			return
+		end
+		local view = navScroll:GetHeight()
+		local offset = listTop - top
+		local scroll = navScroll:GetVerticalScroll()
+		local range = max(navChild:GetHeight() - view, 0)
+		if offset < scroll then
+			navScroll:SetVerticalScroll(max(offset - 8, 0))
+		elseif offset + btn:GetHeight() > scroll + view then
+			navScroll:SetVerticalScroll(min(offset + btn:GetHeight() + 8 - view, range))
+		end
+	end
+
 	function GUI.SelectPage(name)
 		if name ~= currentName then
 			CommitSeen(currentName)
@@ -1228,6 +1246,7 @@ local function BuildWindow()
 		undo:SetShown(hasSettings)
 		GUI.UpdateNav()
 		GUI.UpdatePageButtons()
+		RevealPage()
 		-- Kept across a reload, so changing a setting that needs one brings the
 		-- player back to where they were.
 		local state = GUI.State()
@@ -1237,6 +1256,7 @@ local function BuildWindow()
 	end
 
 	window:HookScript("OnShow", GUI.RefreshControls)
+	window:HookScript("OnShow", RevealPage)
 	window:HookScript("OnHide", function()
 		-- A window closed under the cursor may never send OnLeave or OnMouseUp, so
 		-- a button would reopen still lit or pressed.
@@ -1632,6 +1652,7 @@ local function BuildWindow()
 		end
 		navChild:SetHeight(-y + 10)
 		navScroll:SetVerticalScroll(0)
+		RevealPage()
 	end
 	Relayout("")
 	GUI.RelayoutNav = Relayout

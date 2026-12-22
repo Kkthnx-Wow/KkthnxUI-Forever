@@ -22,7 +22,7 @@ local format = string.format
 local next = next
 local pairs = pairs
 local type = type
-local CreateFrame = CreateFrame
+local wipe = wipe
 local GetMirrorTimerInfo = GetMirrorTimerInfo
 local GetMirrorTimerProgress = GetMirrorTimerProgress
 local PlaySound = PlaySound
@@ -156,10 +156,14 @@ end
 
 function Module:SetupBreathWarning()
 	alert = self:RegisterAlert("BreathAlert", L["Breath Warning"], "CENTER", 200)
-	local events = CreateFrame("Frame")
-	events:RegisterEvent("MIRROR_TIMER_START")
-	events:RegisterEvent("MIRROR_TIMER_PAUSE")
-	events:RegisterEvent("MIRROR_TIMER_STOP")
-	events:SetScript("OnEvent", OnEvent)
+	self:RegisterEvent("MIRROR_TIMER_START", OnEvent)
+	self:RegisterEvent("MIRROR_TIMER_PAUSE", OnEvent)
+	self:RegisterEvent("MIRROR_TIMER_STOP", OnEvent)
 	ReadRunning()
+end
+
+function Module:StopBreathWarning()
+	StopTicker()
+	wipe(state)
+	alert:Clear()
 end

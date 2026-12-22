@@ -992,7 +992,8 @@ local function BuildName(self)
 
 	local selectShade = K.CreateTextShade(self, "ARTWORK", 2)
 	selectShade:SetRegion(name, 10, 4)
-	selectShade:SetColor(TARGET_ACCENT[1], TARGET_ACCENT[2], TARGET_ACCENT[3], K.GradientAlpha.lineSoft)
+	-- Weaker than the hover shade: on the full one a green name was hard to read.
+	selectShade:SetColor(TARGET_ACCENT[1], TARGET_ACCENT[2], TARGET_ACCENT[3], K.GradientAlpha.lineSoft * 0.7)
 	self.NameSelect = selectShade
 
 	-- Guild line under the name (players only, empty tag hides itself).

@@ -51,7 +51,6 @@ local strupper = string.upper
 local tconcat = table.concat
 local tremove = table.remove
 local tonumber = tonumber
-local CreateFrame = CreateFrame
 local C_Timer = C_Timer
 local hooksecurefunc = hooksecurefunc
 local UnitGUID = UnitGUID
@@ -413,6 +412,12 @@ end
 -- The rewrite filter
 -- ---------------------------------------------------------------------------
 
+-- Money turns up in looted coins and splits, and in quest rewards.
+local COIN_EVENTS = {
+	CHAT_MSG_MONEY = true,
+	CHAT_MSG_SYSTEM = true,
+}
+
 -- Short lines and coin icons are one filter, so the order is fixed: the line
 -- is shortened first and the money in the result gets its icons. Two filters
 -- would each see the other's output. On loot lines the link filters
@@ -430,6 +435,10 @@ local function Rewrite(frame, event, msg, ...)
 		return false
 	end
 	local db = C.Chat
+	-- With short lines off, coins are only looked for where money turns up.
+	if not db.ShortLines and not COIN_EVENTS[event] then
+		return false
+	end
 	local text = db.ShortLines and compiled and ShortText(msg) or msg
 	if db.CoinIcons then
 		text = CoinText(text)
@@ -450,26 +459,15 @@ local SHORT_EVENTS = {
 	"CHAT_MSG_SYSTEM",
 }
 
--- Money turns up in looted coins and splits, and in quest rewards.
-local COIN_EVENTS = {
-	"CHAT_MSG_MONEY",
-	"CHAT_MSG_SYSTEM",
-}
-
-local function SetupRewrite(shortLines, coinIcons)
-	if shortLines then
-		compiled = {}
-		for _, rule in ipairs(RULES) do
-			local pattern = Compile(rule[1])
-			if pattern then
-				compiled[#compiled + 1] = { pattern, rule[3] and rule[2] or L[rule[2]] }
-			end
+local function SetupRewrite()
+	compiled = {}
+	for _, rule in ipairs(RULES) do
+		local pattern = Compile(rule[1])
+		if pattern then
+			compiled[#compiled + 1] = { pattern, rule[3] and rule[2] or L[rule[2]] }
 		end
 	end
-	if not (shortLines or coinIcons) then
-		return
-	end
-	for _, event in ipairs(shortLines and SHORT_EVENTS or COIN_EVENTS) do
+	for _, event in ipairs(SHORT_EVENTS) do
 		_G.ChatFrameUtil.AddMessageEventFilter(event, Rewrite)
 	end
 end
@@ -663,11 +661,9 @@ local function SetupChannelColors()
 	db.chatChannelColors = db.chatChannelColors or {}
 	channelColors = db.chatChannelColors
 
-	local watcher = CreateFrame("Frame")
-	watcher:RegisterEvent("CHANNEL_UI_UPDATE")
-	watcher:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE")
-	watcher:RegisterEvent("UPDATE_CHAT_COLOR")
-	watcher:SetScript("OnEvent", OnColorEvent)
+	Module:RegisterEvent("CHANNEL_UI_UPDATE", OnColorEvent)
+	Module:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE", OnColorEvent)
+	Module:RegisterEvent("UPDATE_CHAT_COLOR", OnColorEvent)
 	QueueApply()
 end
 
@@ -873,11 +869,9 @@ function Module.DecorateNames(text)
 end
 
 local function SetupNameLevels()
-	local watcher = CreateFrame("Frame")
 	for _, event in ipairs({ "GROUP_ROSTER_UPDATE", "UNIT_LEVEL", "PLAYER_LEVEL_UP", "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do
-		watcher:RegisterEvent(event)
+		Module:RegisterEvent(event, OnLevelEvent)
 	end
-	watcher:SetScript("OnEvent", OnLevelEvent)
 	ReadGroup()
 	ReadFriends()
 	if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then
@@ -887,6 +881,8 @@ end
 
 -- ---------------------------------------------------------------------------
 
+local extrasReady = false
+
 function Module:SetupExtras()
 	SetupFindCommand()
 	SetupTellTarget()
@@ -895,14 +891,25 @@ function Module:SetupExtras()
 	else
 		ForgetSentLines()
 	end
-	SetupRewrite(C.Chat.ShortLines, C.Chat.CoinIcons)
-	if C.Chat.GroupLearned then
-		SetupGroupLearned()
+	SetupRewrite()
+	SetupGroupLearned()
+	extrasReady = true
+	self:UpdateExtras()
+end
+
+-- Also called when one of these two options changes.
+function Module:UpdateExtras()
+	if not extrasReady then
+		return
 	end
 	if C.Chat.ChannelColorMemory then
-		SetupChannelColors()
+		self:StartFeature("ChannelColors", SetupChannelColors)
+	elseif self:StopFeature("ChannelColors") then
+		K.CancelCoalesce("Chat.ApplyColors")
 	end
 	if C.Chat.NameLevels then
-		SetupNameLevels()
+		self:StartFeature("NameLevels", SetupNameLevels)
+	elseif self:StopFeature("NameLevels") then
+		K.CancelCoalesce("Chat.ReadGuild")
 	end
 end

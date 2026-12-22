@@ -45,7 +45,7 @@ local GetDodgeChance = GetDodgeChance
 local FIRST_SCHOOL, LAST_SCHOOL = 2, 7
 local DELAY = 0.2
 
-local frame
+local frame, watcher
 local shown
 local values = {}
 
@@ -201,7 +201,7 @@ end
 
 -- Some of these events only exist on certain clients. Registering an unknown one
 -- is an error, so each is checked first where the client can say.
-local function SafeRegister(watcher, event, unit)
+local function SafeRegister(event, unit)
 	local util = C_EventUtils
 	if util and util.IsEventValid and not util.IsEventValid(event) then
 		return
@@ -217,26 +217,38 @@ function Module:SetupSecondaryStats()
 	local _, class = UnitClass("player")
 	shown = BY_CLASS[class] or HYBRID
 
-	frame = CreateFrame("Frame", nil, UIParent)
-	frame:SetSize(120, 60)
-	frame:EnableMouse(false)
-	frame.Text = frame:CreateFontString(nil, "OVERLAY")
-	frame.Text:SetPoint("TOPLEFT", 2, -2)
-	frame.Text:SetJustifyH("LEFT")
-	frame.Text:SetSpacing(2)
-	K.CreateMover(frame, "SecondaryStats", L["On-Screen Stats"], { "TOPLEFT", UIParent, "TOPLEFT", 12, -240 })
+	if not frame then
+		frame = CreateFrame("Frame", nil, UIParent)
+		frame:SetSize(120, 60)
+		frame:EnableMouse(false)
+		frame.Text = frame:CreateFontString(nil, "OVERLAY")
+		frame.Text:SetPoint("TOPLEFT", 2, -2)
+		frame.Text:SetJustifyH("LEFT")
+		frame.Text:SetSpacing(2)
+		K.CreateMover(frame, "SecondaryStats", L["On-Screen Stats"], { "TOPLEFT", UIParent, "TOPLEFT", 12, -240 })
+		-- A frame of its own, since the module keeps one unit list per event.
+		watcher = CreateFrame("Frame")
+		watcher:SetScript("OnEvent", Queue)
+	end
+	frame:Show()
+	K.SetMoverEnabled("SecondaryStats", true)
 	self:RestyleStats()
 
-	local watcher = CreateFrame("Frame")
 	for _, event in ipairs({ "COMBAT_RATING_UPDATE", "PLAYER_DAMAGE_DONE_MODS", "SPELL_POWER_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED" }) do
-		SafeRegister(watcher, event)
+		SafeRegister(event)
 	end
 	-- Only your own stats are of interest, so the unit events listen to the
 	-- player alone rather than to every unit in the game.
 	for _, event in ipairs({ "UNIT_AURA", "UNIT_STATS", "UNIT_ATTACK_POWER", "UNIT_RANGED_ATTACK_POWER" }) do
-		SafeRegister(watcher, event, "player")
+		SafeRegister(event, "player")
 	end
-	watcher:SetScript("OnEvent", Queue)
 
 	Refresh()
+end
+
+function Module:StopSecondaryStats()
+	watcher:UnregisterAllEvents()
+	K.CancelCoalesce("SecondaryStats.Refresh")
+	frame:Hide()
+	K.SetMoverEnabled("SecondaryStats", false)
 end

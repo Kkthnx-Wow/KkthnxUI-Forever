@@ -746,6 +746,7 @@ K.ConfigDefaults = {
 		IgnoreTrivial = false, -- leave low-level (grey) quests alone
 		Repeatable = false, -- daily and repeatable quests, which usually eat materials
 		SkipGoldCost = true, -- leave quests that cost gold to hand in
+		SkipRisky = true, -- leave escorts, path choices, reputation costs and mount picks to you
 		SharedQuests = true, -- accept quests a party member shares
 		Share = true, -- push accepted quests to the party
 		BlockedNPCs = "", -- comma separated NPC IDs automation ignores
@@ -797,7 +798,11 @@ K.ConfigDefaults = {
 		SpamFilter = false,
 		HideFleeEmotes = true, -- drop "attempts to run away in fear!" creature emotes
 		GoldSpamFilter = true, -- hide gold seller and real-money ads from strangers
-		BlockedWords = "", -- comma separated; a line from a stranger with any of them is hidden
+		-- Comma separated; a line from a stranger with any of them is hidden. The
+		-- starter list holds what the ad filter scores too low on its own: account
+		-- sales, paid leveling and casino ads. Only phrases sellers use, so trade,
+		-- boost and portal lines between players stay.
+		BlockedWords = "powerleveling, power leveling, powerlevelling, power levelling, leveling service, levelling service, boosting service, boosting services, wts account, wts accounts, wts acc, selling account, selling accounts, selling my account, account for sale, accounts for sale, buy account, buy accounts, gold for cash, casino, free game time, onlyfans",
 		LeaveChannelMenu = true, -- a Leave entry when right-clicking a channel name
 		CopyButton = true,
 		Timestamps = true,

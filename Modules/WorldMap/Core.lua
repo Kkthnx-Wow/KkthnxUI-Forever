@@ -145,7 +145,8 @@ function Module:CreateCoords()
 
 	local player = coords:CreateFontString(nil, "OVERLAY")
 	K.SetFont(player, 13, K.FontOutlineStyle())
-	player:SetTextColor(K.Colors.highlight[1], K.Colors.highlight[2], K.Colors.highlight[3])
+	-- White, since the gold of our other coordinates sinks into the parchment.
+	player:SetTextColor(1, 1, 1)
 	coords.player = player
 
 	local mouse = coords:CreateFontString(nil, "OVERLAY")

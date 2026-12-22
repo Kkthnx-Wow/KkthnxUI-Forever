@@ -47,6 +47,11 @@ function Module:HandleGossipSkip()
 		return
 	end
 
+	-- One click here starts a fight or sends you away.
+	if C.AutoQuest.SkipRisky and self.RiskyGossip and self.RiskyGossip[self:GetNPCID()] then
+		return
+	end
+
 	local options = C_GossipInfo.GetOptions()
 	if not options or #options ~= 1 then
 		return

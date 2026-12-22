@@ -156,6 +156,9 @@ local function ActivityTag(resultID, info)
 end
 
 local function UpdateRow(row)
+	if not C.GroupTools.FinderRows then
+		return
+	end
 	local resultID = row.resultID
 	local info = resultID and C_LFGList.GetSearchResultInfo(resultID)
 	-- During a boss fight the game hides every listing from addons, all of its
@@ -297,6 +300,9 @@ function Module.RequestText(activity)
 end
 
 local function OnSendMessage()
+	if not C.GroupTools.FinderWhisper then
+		return
+	end
 	local browse = _G.LFGBrowseFrame
 	local selection = browse and browse.selectionBehavior
 	local selected = selection and selection:HasSelection() and selection:GetSelectedElementData()[1]
@@ -319,18 +325,19 @@ end
 -- Setup
 -- ---------------------------------------------------------------------------
 
+-- Both are always hooked and read their own option, so they switch at once.
 local function Install()
-	if C.GroupTools.FinderRows and _G.LFGBrowseSearchEntry_Update then
+	if _G.LFGBrowseSearchEntry_Update then
 		hooksecurefunc("LFGBrowseSearchEntry_Update", UpdateRow)
 	end
 	local button = _G.LFGBrowseFrame and _G.LFGBrowseFrame.SendMessageButton
-	if C.GroupTools.FinderWhisper and button and _G.ChatFrameUtil and _G.ChatFrameUtil.SendTellWithMessage then
+	if button and _G.ChatFrameUtil and _G.ChatFrameUtil.SendTellWithMessage then
 		button:HookScript("OnClick", OnSendMessage)
 	end
 end
 
 function Module:OnEnable()
-	if self.installed or not (C.GroupTools.FinderRows or C.GroupTools.FinderWhisper) then
+	if self.installed then
 		return
 	end
 	self.installed = true

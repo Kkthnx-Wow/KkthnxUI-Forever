@@ -9,6 +9,7 @@
 			Accept.lua  gossip quests, quest lists, detail, and auto-popups
 			TurnIn.lua  progress, completion, and reward selection
 			Gossip.lua  clicking through a single-option gossip
+		QuestExceptions.lua lists the quests and NPCs that are always left to you.
 		Each window is handled one quest at a time. Picking a quest swaps the
 		window, so the next quest is handled when the NPC shows its list again.
 		The whole thing pauses while a modifier is held, so nothing runs away from
@@ -244,13 +245,52 @@ function Module:IsQuestLogFull()
 	return numQuests and maxQuests and numQuests >= maxQuests or false
 end
 
+-- Why each kind of quest in QuestExceptions.lua is left to you, and at which end.
+local RISKS = {
+	fight = { accept = true, text = L["it starts an escort, a fight or a timed event"] },
+	choice = { accept = true, turnIn = true, text = L["it rules out another path"] },
+	rep = { turnIn = true, text = L["it costs reputation with another faction"] },
+	mount = { turnIn = true, text = L["you pick a mount as the reward"] },
+}
+
+-- The entry above when this quest is left to you at this stage ("accept" or
+-- "turnIn"), or nil.
+local function GetRisk(questID, stage)
+	if not C.AutoQuest.SkipRisky or not Module.RiskyQuests then
+		return nil
+	end
+	local reason = Module.RiskyQuests[questID]
+	local risk = reason and RISKS[reason]
+	return risk and risk[stage] and risk or nil
+end
+
+-- Said once per quest and stage, and only from the quest's own page: in a list
+-- the quest simply stays where it is.
+local notedRisks = {}
+function Module:NoteRisk(questID, stage)
+	if not self:ValidQuest(questID) then
+		return
+	end
+	local risk = GetRisk(questID, stage)
+	local key = stage .. ":" .. questID
+	if risk and not notedRisks[key] then
+		notedRisks[key] = true
+		K.Print(L["Auto quest left %s to you because %s."], K.ColorText("highlight", self.QuestName(questID)), risk.text)
+	end
+end
+
 -- Should this quest be picked up? isTrivial, frequency and isRepeatable are the
--- list entry's own flags when the caller has them.
-function Module:ShouldAccept(questID, isTrivial, frequency, isRepeatable)
+-- list entry's own flags when the caller has them. hasStarted is for an escort a
+-- party member already set off, where waiting would only leave you out.
+function Module:ShouldAccept(questID, isTrivial, frequency, isRepeatable, hasStarted)
 	if not C.AutoQuest.Accept or not self:ValidQuest(questID) then
 		return false
 	end
 	if C_QuestLog.IsWorldQuest(questID) then
+		return false
+	end
+	local risk = GetRisk(questID, "accept")
+	if risk and not (hasStarted and risk == RISKS.fight) then
 		return false
 	end
 	if C.AutoQuest.IgnoreTrivial then
@@ -270,7 +310,7 @@ end
 -- Should this quest be handed in? Grey quests always are, since you already
 -- hold them. Repeatable ones usually eat materials, so they follow their toggle.
 function Module:ShouldTurnIn(questID, frequency, isRepeatable)
-	if not C.AutoQuest.TurnIn or not self:ValidQuest(questID) then
+	if not C.AutoQuest.TurnIn or not self:ValidQuest(questID) or GetRisk(questID, "turnIn") then
 		return false
 	end
 	if not C.AutoQuest.Repeatable then
@@ -398,6 +438,7 @@ local function QuestName(questID)
 	end
 	return title
 end
+Module.QuestName = QuestName
 
 -- Put a quest on hold and say so once.
 function Module:HoldQuest(questID, reason)
@@ -514,28 +555,39 @@ function Module:WaitForItemData(itemID, callback)
 	Item:CreateFromItemID(itemID):ContinueOnItemLoad(callback)
 end
 
--- Wired from the Automation module's OnEnable. Gated on its own toggle so the
--- rest of the module still runs when auto-quest is off.
+local function RegisterQuests(self)
+	if self.SetupAccept then
+		self:SetupAccept()
+	end
+	if self.SetupTurnIn then
+		self:SetupTurnIn()
+	end
+	-- The failure guard. Refusals, and the changes that lift a hold.
+	self:RegisterEvent("UI_ERROR_MESSAGE", "OnQuestError")
+	self:RegisterEvent("BAG_UPDATE_DELAYED", "OnBagsChanged")
+	self:RegisterEvent("PLAYER_MONEY", "OnMoneyChanged")
+	self:RegisterEvent("QUEST_TURNED_IN", "OnQuestDone")
+	self:RegisterEvent("QUEST_ACCEPTED", "OnQuestDone")
+	self:RegisterEvent("GOSSIP_CLOSED", "EndVisit")
+	self:RegisterEvent("QUEST_FINISHED", "EndVisit")
+end
+
+-- Wired from the Automation module's OnEnable, and called again when the option
+-- changes. Gated on its own toggle so the rest of the module still runs when
+-- auto-quest is off.
 function Module:SetupQuests()
 	if not C.AutoQuest.Enable then
+		if self:StopFeature("AutoQuest") and self.StopTurnIn then
+			self:StopTurnIn()
+		end
 		return
 	end
 
-	-- A short delay after login lets the quest APIs settle before we hook in.
+	-- A short delay after login lets the quest APIs settle before we hook in. The
+	-- option can be switched off again in that second.
 	C_Timer.After(1, function()
-		if self.SetupAccept then
-			self:SetupAccept()
+		if C.AutoQuest.Enable then
+			self:StartFeature("AutoQuest", RegisterQuests)
 		end
-		if self.SetupTurnIn then
-			self:SetupTurnIn()
-		end
-		-- The failure guard. Refusals, and the changes that lift a hold.
-		self:RegisterEvent("UI_ERROR_MESSAGE", "OnQuestError")
-		self:RegisterEvent("BAG_UPDATE_DELAYED", "OnBagsChanged")
-		self:RegisterEvent("PLAYER_MONEY", "OnMoneyChanged")
-		self:RegisterEvent("QUEST_TURNED_IN", "OnQuestDone")
-		self:RegisterEvent("QUEST_ACCEPTED", "OnQuestDone")
-		self:RegisterEvent("GOSSIP_CLOSED", "EndVisit")
-		self:RegisterEvent("QUEST_FINISHED", "EndVisit")
 	end)
 end

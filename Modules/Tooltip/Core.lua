@@ -124,4 +124,10 @@ function Module:OnEnable()
 	if self.SetupGatherSkill then
 		self:SetupGatherSkill()
 	end
+	-- With the mouse on someone during a reload, the game shows its tooltip before
+	-- ours is set up, and that one stayed up in the game's own look and place.
+	local tooltip = _G.GameTooltip
+	if tooltip and tooltip:IsShown() then
+		tooltip:Hide()
+	end
 end

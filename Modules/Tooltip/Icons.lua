@@ -85,9 +85,6 @@ local TextureByType = {
 }
 
 function Module:SetupIcons()
-	if not C.Tooltip.ShowIcons then
-		return
-	end
 	if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType) then
 		return
 	end
@@ -101,7 +98,7 @@ function Module:SetupIcons()
 
 	for tooltipType, getTex in next, TextureByType do
 		TooltipDataProcessor.AddTooltipPostCall(tooltipType, function(tt)
-			if watched[tt] and not tt:IsForbidden() then
+			if C.Tooltip.ShowIcons and watched[tt] and not tt:IsForbidden() then
 				local data = Module.ReadableData(tt:GetTooltipData())
 				local id = data and data.id
 				if not IsSecret(id) and id then

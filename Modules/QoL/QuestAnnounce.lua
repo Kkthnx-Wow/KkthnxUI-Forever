@@ -26,6 +26,7 @@ local format = string.format
 local ipairs = ipairs
 local ceil = math.ceil
 local type = type
+local wipe = wipe
 local tonumber = tonumber
 local strsplit = strsplit
 local GetLocale = GetLocale
@@ -48,8 +49,12 @@ local outbox, draining = {}, false
 
 local function Drain()
 	local text = table.remove(outbox, 1)
+	if not text then
+		draining = false
+		return
+	end
 	local channel = Channel()
-	if text and channel and not K.ChatLocked() then
+	if channel and not K.ChatLocked() then
 		SendChatMessage(text, channel)
 	end
 	if #outbox > 0 then
@@ -220,4 +225,14 @@ function Module:SetupQuestAnnounce()
 		progress[questID] = nil
 		peaks[questID] = nil
 	end)
+end
+
+-- What was seen is dropped too, so switching it on again only records the log
+-- first and does not announce what was finished in between.
+function Module:StopQuestAnnounce()
+	K.CancelCoalesce("QuestAnnounce.Scan")
+	wipe(outbox)
+	wipe(done)
+	wipe(progress)
+	wipe(peaks)
 end

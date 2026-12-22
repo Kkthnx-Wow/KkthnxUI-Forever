@@ -150,6 +150,28 @@ check(Chat.HasBlockedWord("it is 100% done", odd), "percent entry matches litera
 check(Chat.HasBlockedWord("(lol) ok", odd), "bracket entry matches literally")
 check(Chat.HasBlockedWord("^^ hehe", odd), "caret entry matches literally")
 
+-- The starter list: seller lines the ad score lets through are hidden, and no
+-- normal line above is.
+local starter = Chat.ParseBlockedWords(K.ConfigDefaults.Chat.BlockedWords)
+check(#starter > 0, "the list starts filled")
+for _, line in ipairs({
+	"WTS account 60 rogue full epic, pst",
+	"Selling my account, 60 mage",
+	"Powerleveling 1-60, whisper me",
+	"power  leveling all classes, pst",
+	"Best boosting service on the server",
+	"Come play at our casino, x2 payouts",
+}) do
+	check(not Chat.IsAd(line), "the ad score alone lets it through: " .. line)
+	check(Chat.HasBlockedWord(line, starter), "the starter list hides: " .. line)
+end
+for _, line in ipairs(ham) do
+	check(not Chat.HasBlockedWord(line, starter), "the starter list leaves: " .. line)
+end
+for _, line in ipairs({ "WTS boost SM cath, 3g a run", "LF someone leveling in Westfall", "is this account wide?", "WTS Gold Ring" }) do
+	check(not Chat.HasBlockedWord(line, starter), "the starter list leaves: " .. line)
+end
+
 -- ---------------------------------------------------------------------------
 -- Senders never judged
 -- ---------------------------------------------------------------------------

@@ -61,7 +61,7 @@ local iconLine, iconIn, iconOut
 local levelLine, levelIn, levelOut
 
 local function LootIconFilter(_, _, msg, ...)
-	if type(msg) ~= "string" or IsSecret(msg) then
+	if not C.Chat.LootIcons or type(msg) ~= "string" or IsSecret(msg) then
 		return false
 	end
 	local lineID = select(10, ...)
@@ -95,7 +95,7 @@ local function WithLevel(head, name, tail)
 end
 
 local function ItemLevelFilter(_, _, msg, ...)
-	if type(msg) ~= "string" or IsSecret(msg) then
+	if not C.Chat.LinkItemLevel or type(msg) ~= "string" or IsSecret(msg) then
 		return false
 	end
 	-- Rewrite only the text inside the brackets, the link data stays untouched so
@@ -118,12 +118,8 @@ local function ItemLevelFilter(_, _, msg, ...)
 end
 
 function Module:SetupLinkInfo()
-	if C.Chat.LootIcons then
-		ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_LOOT", LootIconFilter)
-	end
-	if C.Chat.LinkItemLevel then
-		for _, event in ipairs(LEVEL_EVENTS) do
-			ChatFrameUtil.AddMessageEventFilter(event, ItemLevelFilter)
-		end
+	ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_LOOT", LootIconFilter)
+	for _, event in ipairs(LEVEL_EVENTS) do
+		ChatFrameUtil.AddMessageEventFilter(event, ItemLevelFilter)
 	end
 end

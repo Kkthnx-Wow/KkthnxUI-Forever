@@ -24,17 +24,18 @@ local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local UnregisterUnitWatch = UnregisterUnitWatch
 local ipairs = ipairs
+local max = math.max
 local min = math.min
 local floor = math.floor
 
 local TARGET_ACCENT = { 1, 0.9, 0.2 }
 
 -- x is the offset from screen centre. Wide enough apart that a full row of
--- debuffs on one plate never reaches the next.
+-- debuffs, the icons beside the bar and the target arrows never reach the next.
 local VARIANTS = {
-	{ x = -240, pct = 62, enemy = true, elite = true, quest = true },
+	{ x = -270, pct = 62, enemy = true, elite = true, quest = true },
 	{ x = 0, pct = 35, enemy = true, target = true, marker = true, private = true },
-	{ x = 240, nameOnly = true },
+	{ x = 270, nameOnly = true },
 	-- A fire totem badge under the middle plate, shown when badges are on.
 	{ x = 0, y = -90, badge = "fire" },
 }
@@ -116,7 +117,11 @@ local function Decorate(plate, variant)
 	plate:UpdateAllElements("KKUI_Preview")
 
 	if variant.badge then
-		-- Drawn by the health pass once the plate updates. Nothing to fill in.
+		-- Drawn by the health pass once the plate updates. Nothing to fill in, but
+		-- the player behind it has a class, which no totem does.
+		if plate.ClassIcon then
+			plate.ClassIcon:Hide()
+		end
 		plate:SetShown(C.Nameplate.TotemBadges or C.Nameplate.MinionBadges)
 		return
 	end
@@ -214,7 +219,6 @@ local function Build()
 	local db = C.Nameplate
 	local holder = CreateFrame("Frame", nil, UIParent)
 	holder:SetSize(1, 1)
-	holder:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 	holder:SetFrameStrata("MEDIUM")
 	holder:Hide()
 	-- A secure child cannot be hidden in combat, its plain parent can.
@@ -282,6 +286,33 @@ function Module:RefreshPreview()
 	end
 end
 
+-- How far the row reaches from its middle, icons and long names included.
+local REACH_LEFT, REACH_RIGHT, REACH_UP = 410, 360, 180
+
+-- The middle of the screen is where the options window sits, and it hid the
+-- plates its own button had just switched on. With the window open they go
+-- beside it, or under it when neither side has the room.
+local function PlaceHolder(holder)
+	local window = K.GUI and K.GUI.window
+	holder:ClearAllPoints()
+	if not (window and window:IsShown() and window:GetLeft()) then
+		holder:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+		return
+	end
+	local scale = window:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	local left, right = window:GetLeft() * scale, window:GetRight() * scale
+	local bottom = window:GetBottom() * scale
+	local _, middle = window:GetCenter()
+	middle = middle * scale
+	if left >= REACH_LEFT + REACH_RIGHT then
+		holder:SetPoint("CENTER", UIParent, "BOTTOMLEFT", left - REACH_RIGHT, middle)
+	elseif UIParent:GetWidth() - right >= REACH_LEFT + REACH_RIGHT then
+		holder:SetPoint("CENTER", UIParent, "BOTTOMLEFT", right + REACH_LEFT, middle)
+	else
+		holder:SetPoint("CENTER", UIParent, "BOTTOM", 0, max(bottom - REACH_UP, 120))
+	end
+end
+
 function Module:TogglePreview()
 	if InCombatLockdown() then
 		K.Print(L["Cannot show the test plates in combat."])
@@ -300,6 +331,7 @@ function Module:TogglePreview()
 
 	-- Spawned on first use, so it costs nothing until it is asked for.
 	preview = preview or Build()
+	PlaceHolder(preview.holder)
 	preview.holder:Show()
 	for i, plate in ipairs(preview.plates) do
 		Decorate(plate, VARIANTS[i])

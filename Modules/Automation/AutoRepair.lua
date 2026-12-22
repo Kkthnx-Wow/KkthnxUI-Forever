@@ -286,3 +286,9 @@ end
 function Module:SetupAutoRepair()
 	self:RegisterEvent("MERCHANT_SHOW", "MERCHANT_SHOW_REPAIR")
 end
+
+-- A repair that is waiting for gold or for an answer registered its events after
+-- the setup, so they come off here, the same as when the merchant closes.
+function Module:StopAutoRepair()
+	self:MERCHANT_CLOSED_REPAIR()
+end

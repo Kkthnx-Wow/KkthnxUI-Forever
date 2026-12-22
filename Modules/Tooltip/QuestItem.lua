@@ -40,7 +40,7 @@ local function StatusFor(questID, isActive)
 end
 
 local function OnItemTooltip(tt, data)
-	if tt:IsForbidden() or not data then
+	if C.Tooltip.QuestItemInfo == false or tt:IsForbidden() or not data then
 		return
 	end
 	local info = tt.processingInfo
@@ -78,9 +78,6 @@ local function OnItemTooltip(tt, data)
 end
 
 function Module:SetupQuestItem()
-	if C.Tooltip.QuestItemInfo == false then
-		return
-	end
 	if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item) then
 		return
 	end

@@ -146,6 +146,8 @@ function Module:OnQuestDetail()
 
 	if self:ShouldAccept(questID) and self:TryAction("accept", questID) then
 		AcceptQuest()
+	else
+		self:NoteRisk(questID, "accept")
 	end
 end
 
@@ -218,7 +220,7 @@ function Module:OnQuestAcceptConfirm(_, name, _, questID)
 	if C.QoL.BlockInvites and C.QoL.BlockSharedQuests and not StartedByFriend(name) then
 		return
 	end
-	if questID and not self:ShouldAccept(questID) then
+	if questID and not self:ShouldAccept(questID, nil, nil, nil, true) then
 		return
 	end
 	ConfirmAcceptQuest()

@@ -17,9 +17,6 @@ local C_Item = C_Item
 local IsSecret = K.IsSecret
 
 function Module:SetupItemCount()
-	if not C.Tooltip.ShowItemCount then
-		return
-	end
 	if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item) then
 		return
 	end
@@ -28,6 +25,9 @@ function Module:SetupItemCount()
 	end
 
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
+		if not C.Tooltip.ShowItemCount then
+			return
+		end
 		data = Module.ReadableData(data)
 		if tt:IsForbidden() or not data then
 			return

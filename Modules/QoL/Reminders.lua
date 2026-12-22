@@ -947,6 +947,7 @@ Module.ReminderLogic = {
 -- ---------------------------------------------------------------------------
 
 local holder
+local running = false
 local buttons = {}
 
 local function OnEnter(self)
@@ -1051,6 +1052,7 @@ local function Layout(count)
 	holder:SetSize(width, size)
 	for i = 1, count do
 		local button = buttons[i]
+		button:SetSize(size, size)
 		button:ClearAllPoints()
 		button:SetPoint("LEFT", holder, "LEFT", (i - 1) * (size + SPACING), 0)
 	end
@@ -1061,7 +1063,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local function Refresh()
-	if not holder or InCombatLockdown() then
+	if not running or InCombatLockdown() then
 		return
 	end
 	Collect()
@@ -1084,7 +1086,7 @@ end
 -- pet health and aura ticks in a fight start no timers. Group changes wait a
 -- little longer: a raid's auras and ranges change all the time out of combat.
 local function QueueRefresh(delay)
-	if InCombatLockdown() then
+	if not running or InCombatLockdown() then
 		return
 	end
 	K.Coalesce("Reminders.Refresh", type(delay) == "number" and delay or REFRESH_DELAY, Refresh)
@@ -1137,7 +1139,8 @@ end
 local GROUP_EVENTS = { "UNIT_AURA", "UNIT_CONNECTION", "UNIT_IN_RANGE_UPDATE" }
 
 local function UpdateGroupEvents(inCombat)
-	local want = GROUP_BUFFS[K.Class] ~= nil
+	local want = running
+		and GROUP_BUFFS[K.Class] ~= nil
 		and C.QoL.ReminderGroupBuffs ~= false
 		and not inCombat
 		and not InCombatLockdown()
@@ -1183,15 +1186,39 @@ function Module:RefreshReminders()
 	QueueRefresh()
 end
 
-function Module:SetupReminders()
-	if holder then
+-- The icons are secure buttons, so the row cannot be hidden in a fight.
+local function HideRow()
+	if running then
 		return
 	end
-	local size = C.QoL.ReminderSize or 36
-	holder = CreateFrame("Frame", "KKUI_Reminders", UIParent)
-	holder:SetSize(size, size)
+	if InCombatLockdown() then
+		K.DeferCombat("Reminders.Hide", HideRow)
+		return
+	end
 	holder:Hide()
-	K.CreateMover(holder, "Reminders", L["Reminders"], { "BOTTOM", UIParent, "BOTTOM", 0, 320 }, size * 4 + SPACING * 3, size)
+end
+
+function Module:StopReminders()
+	running = false
+	-- Nothing marks the known-spell cache stale from here on.
+	knownWatched = false
+	MarkSpellsDirty()
+	UpdateGroupEvents()
+	K.CancelCoalesce("Reminders.Refresh")
+	HideRow()
+	K.SetMoverEnabled("Reminders", false)
+end
+
+function Module:SetupReminders()
+	running = true
+	if not holder then
+		local size = C.QoL.ReminderSize or 36
+		holder = CreateFrame("Frame", "KKUI_Reminders", UIParent)
+		holder:SetSize(size, size)
+		holder:Hide()
+		K.CreateMover(holder, "Reminders", L["Reminders"], { "BOTTOM", UIParent, "BOTTOM", 0, 320 }, size * 4 + SPACING * 3, size)
+	end
+	K.SetMoverEnabled("Reminders", true)
 
 	-- Registered before the refresh handlers so the cache is marked stale first.
 	for _, event in ipairs({ "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "TRAIT_CONFIG_UPDATED", "LEARNED_SPELL_IN_SKILL_LINE" }) do

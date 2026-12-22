@@ -30,6 +30,7 @@ local canaccesstable = _G.canaccesstable
 local MAX_BUFFS = 40
 
 local unwanted = {}
+local watcher
 
 local function ReadList()
 	wipe(unwanted)
@@ -52,6 +53,10 @@ local function CancelListed()
 end
 
 local function Sweep()
+	-- Also covers a sweep that waited for a fight to end while this was switched off.
+	if not C.QoL.CancelBuffs then
+		return
+	end
 	if InCombatLockdown() then
 		K.DeferCombat("CancelBuffs", Sweep)
 		return
@@ -103,9 +108,7 @@ end
 -- Called by the options when the list is edited.
 function Module:RefreshCancelBuffs()
 	ReadList()
-	if C.QoL.CancelBuffs then
-		Sweep()
-	end
+	Sweep()
 end
 
 -- /kk buffs. Each current buff with its spell ID.
@@ -136,8 +139,16 @@ function Module:SetupCancelBuffs()
 	-- A frame of its own. The module keeps one unit event frame per event, and
 	-- registering it for the player alone would drop the pet that Reminders
 	-- listens to on the same event.
-	local watcher = CreateFrame("Frame")
+	if not watcher then
+		watcher = CreateFrame("Frame")
+		watcher:SetScript("OnEvent", OnAura)
+	end
 	watcher:RegisterUnitEvent("UNIT_AURA", "player")
-	watcher:SetScript("OnEvent", OnAura)
 	Sweep()
+end
+
+function Module:StopCancelBuffs()
+	if watcher then
+		watcher:UnregisterAllEvents()
+	end
 end

@@ -304,7 +304,7 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 			if kind == "kept" then
 				keptSome = true
 			elseif kind then
-				local entry = { bag = bag, slot = slot, itemID = info.itemID, quality = quality, flagged = includeFlagged }
+				local entry = { bag = bag, slot = slot, itemID = info.itemID, quality = quality, flagged = includeFlagged, auto = oneByOne }
 				if kind == "grey" then
 					entry.stack = info.stackCount or 1
 					greys[#greys + 1] = entry
@@ -455,4 +455,14 @@ end
 
 function Module:SetupSellJunk()
 	self:RegisterEvent("MERCHANT_SHOW", "MERCHANT_SHOW_SELLJUNK")
+end
+
+-- Drops what the automatic sale still has queued. Items the player's own Sell
+-- press added stay in.
+function Module:StopSellJunk()
+	for index = #sellQueue, 1, -1 do
+		if sellQueue[index].auto then
+			tremove(sellQueue, index)
+		end
+	end
 end

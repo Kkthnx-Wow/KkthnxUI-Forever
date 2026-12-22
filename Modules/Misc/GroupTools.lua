@@ -217,6 +217,16 @@ local ICON = 24
 -- Space between bordered neighbours, the UI's gap rule.
 local GAP = 6
 
+local function PullText()
+	return L["Pull"] .. " " .. (C.GroupTools.PullTime or 8)
+end
+
+function Module:RefreshPullTime()
+	if self.PullButton then
+		self.PullButton.Text:SetText(PullText())
+	end
+end
+
 function Module:BuildPanel(tab)
 	local panel = CreateFrame("Frame", "KKUI_GroupToolsPanel", tab)
 	-- Open below the role bar (which sits under the tab), or the tab if there is none.
@@ -251,12 +261,13 @@ function Module:BuildPanel(tab)
 	y = y - ROW - PAD
 
 	-- Pull timer. The configured default and a cancel.
-	local pull = TextButton(panel, half, ROW, (L["Pull"] .. " " .. (C.GroupTools.PullTime or 8)), function()
+	local pull = TextButton(panel, half, ROW, PullText(), function()
 		if C_PartyInfo and C_PartyInfo.DoCountdown then
 			C_PartyInfo.DoCountdown(C.GroupTools.PullTime or 8)
 		end
 	end)
 	pull:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, y)
+	self.PullButton = pull
 	local cancel = TextButton(panel, half, ROW, CANCEL or L["Cancel"], function()
 		if C_PartyInfo and C_PartyInfo.DoCountdown then
 			C_PartyInfo.DoCountdown(0)

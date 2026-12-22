@@ -117,9 +117,6 @@ local function PlayerSkill(skillLineID)
 end
 
 function Module:SetupGatherSkill()
-	if not C.Tooltip.GatherSkill then
-		return
-	end
 	if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Object) then
 		return
 	end
@@ -138,7 +135,7 @@ function Module:SetupGatherSkill()
 	}
 
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Object, function(tt)
-		if tt:IsForbidden() or tt ~= _G.GameTooltip then
+		if not C.Tooltip.GatherSkill or tt:IsForbidden() or tt ~= _G.GameTooltip then
 			return
 		end
 		local prefix = tt:GetName()

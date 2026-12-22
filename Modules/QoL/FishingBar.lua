@@ -84,7 +84,8 @@ local SOUND_CVARS = {
 -- Seconds after the last cast before the sound goes back. A cast lasts up to 21.
 local SOUND_HOLD = 25
 
-local holder, fishButton, lureButton
+local holder, fishButton, lureButton, barWatcher, soundWatcher
+local barRunning = false
 local lureItem -- the lure the Lure button uses, nil when there is none
 
 -- ---------------------------------------------------------------------------
@@ -183,7 +184,7 @@ local appliedSpell, appliedLure = false, false
 -- while questing, so nothing is read or written while no pole is in hand; the
 -- bar is hidden then, and equipping one runs this again.
 local function Apply()
-	if not PoleEquipped() then
+	if not barRunning or not PoleEquipped() then
 		return
 	end
 	if InCombatLockdown() then
@@ -288,10 +289,6 @@ local function Build()
 	holder:SetSize(SIZE * 2 + SPACING, SIZE)
 	K.CreateMover(holder, "FishingBar", L["Fishing Bar"], { "BOTTOM", UIParent, "BOTTOM", 0, 260 }, SIZE * 2 + SPACING, SIZE)
 
-	-- Localized subclass name, as the macro condition wants it.
-	local poles = C_Item.GetItemSubClassInfo(Enum.ItemClass.Weapon, Enum.ItemWeaponSubclass.Fishingpole)
-	RegisterStateDriver(holder, "visibility", format("[petbattle][vehicleui][overridebar] hide; [equipped:%s] show; hide", poles or "Fishing Poles"))
-
 	fishButton = NewButton(FISH_NAME, "spell")
 	fishButton:SetPoint("LEFT", holder, "LEFT", 0, 0)
 	fishButton:HookScript("OnEnter", FishTooltip)
@@ -363,41 +360,83 @@ end
 -- Setup
 -- ---------------------------------------------------------------------------
 
-function Module:SetupFishingBar()
-	if holder or not (GetProfessions and C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo and C_Item.GetItemSubClassInfo) then
+local function OnBarEvent(_, event)
+	if event == "UPDATE_BINDINGS" then
+		UpdateHotKey()
+	else
+		Apply()
+	end
+end
+
+-- Put the bar in line with its option. The buttons are secure, so in a fight
+-- this waits for the end of it and reads the option again then.
+local function SyncBar()
+	if InCombatLockdown() then
+		K.DeferCombat("FishingBar.Sync", SyncBar)
 		return
 	end
-	Build()
-	local watcher = CreateFrame("Frame")
-	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-	watcher:RegisterEvent("BAG_UPDATE_DELAYED")
-	watcher:RegisterEvent("SKILL_LINES_CHANGED")
-	watcher:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
-	watcher:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
-	watcher:RegisterEvent("UPDATE_BINDINGS")
-	watcher:SetScript("OnEvent", function(_, event)
-		if event == "UPDATE_BINDINGS" then
-			UpdateHotKey()
-		else
-			Apply()
-		end
-	end)
+	local on = C.QoL.FishingBar and true or false
+	if on == barRunning then
+		return
+	end
+	barRunning = on
+	if not on then
+		barWatcher:UnregisterAllEvents()
+		UnregisterStateDriver(holder, "visibility")
+		holder:Hide()
+		K.SetMoverEnabled("FishingBar", false)
+		return
+	end
+	if not holder then
+		Build()
+		barWatcher = CreateFrame("Frame")
+		barWatcher:SetScript("OnEvent", OnBarEvent)
+	end
+	K.SetMoverEnabled("FishingBar", true)
+	-- Localized subclass name, as the macro condition wants it.
+	local poles = C_Item.GetItemSubClassInfo(Enum.ItemClass.Weapon, Enum.ItemWeaponSubclass.Fishingpole)
+	RegisterStateDriver(holder, "visibility", format("[petbattle][vehicleui][overridebar] hide; [equipped:%s] show; hide", poles or "Fishing Poles"))
+	barWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+	barWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
+	barWatcher:RegisterEvent("SKILL_LINES_CHANGED")
+	barWatcher:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
+	barWatcher:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
+	barWatcher:RegisterEvent("UPDATE_BINDINGS")
 	UpdateHotKey()
 	Apply()
+end
+
+function Module:SetupFishingBar()
+	if GetProfessions and C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo and C_Item.GetItemSubClassInfo then
+		SyncBar()
+	end
+end
+
+function Module:StopFishingBar()
+	if holder or barRunning then
+		SyncBar()
+	end
 end
 
 function Module:SetupFishingSounds()
 	-- Values left from a reload or crash in the middle of a cast go back first.
 	RestoreSound()
-	local watcher = CreateFrame("Frame")
-	watcher:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
-	watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
-	watcher:RegisterEvent("PLAYER_LOGOUT")
-	watcher:SetScript("OnEvent", function(self, event, ...)
-		if event == "UNIT_SPELLCAST_CHANNEL_START" then
-			OnChannelStart(self, event, ...)
-		else
-			RestoreSound()
-		end
-	end)
+	if not soundWatcher then
+		soundWatcher = CreateFrame("Frame")
+		soundWatcher:SetScript("OnEvent", function(self, event, ...)
+			if event == "UNIT_SPELLCAST_CHANNEL_START" then
+				OnChannelStart(self, event, ...)
+			else
+				RestoreSound()
+			end
+		end)
+	end
+	soundWatcher:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
+	soundWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
+	soundWatcher:RegisterEvent("PLAYER_LOGOUT")
+end
+
+function Module:StopFishingSounds()
+	soundWatcher:UnregisterAllEvents()
+	RestoreSound()
 end

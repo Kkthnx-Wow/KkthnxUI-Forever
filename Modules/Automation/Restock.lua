@@ -432,15 +432,15 @@ local function OnEvent(_, event, ...)
 end
 
 function Module:SetupRestock()
-	if not C.Automation.Restock then
-		return
+	for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "UI_ERROR_MESSAGE" }) do
+		self:RegisterEvent(event, OnEvent)
 	end
-	local events = CreateFrame("Frame")
-	events:RegisterEvent("MERCHANT_SHOW")
-	events:RegisterEvent("MERCHANT_CLOSED")
-	events:RegisterEvent("MERCHANT_UPDATE")
-	events:RegisterEvent("BAG_UPDATE_DELAYED")
-	events:RegisterEvent("PLAYER_MONEY")
-	events:RegisterEvent("UI_ERROR_MESSAGE")
-	events:SetScript("OnEvent", OnEvent)
+	-- Switched on while a merchant is already open.
+	if _G.MerchantFrame and _G.MerchantFrame:IsShown() then
+		OnEvent(self, "MERCHANT_SHOW")
+	end
+end
+
+function Module:StopRestock()
+	OnEvent(self, "MERCHANT_CLOSED")
 end

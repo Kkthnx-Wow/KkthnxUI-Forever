@@ -22,6 +22,7 @@ local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 local Module = K:NewModule("Automation")
 
 local GetTime = GetTime
+local ipairs = ipairs
 local IsShiftKeyDown = IsShiftKeyDown
 
 -- Holding Shift while a merchant opens leaves selling and repairing to you for
@@ -40,34 +41,53 @@ function Module:MerchantSkipped()
 	return true
 end
 
-function Module:OnEnable()
-	-- The small quality-of-life automations share one toggle.
-	if C.Automation.Enable then
-		if self.SetupDeclineDuel then
-			self:SetupDeclineDuel()
-		end
-		if self.SetupMovieSkip then
-			self:SetupMovieSkip()
-		end
-		if self.SetupAutoRepair then
-			self:SetupAutoRepair()
-		end
-		if self.SetupSellJunk then
-			self:SetupSellJunk()
-		end
-		if self.SetupRestock then
-			self:SetupRestock()
-		end
-		if self.SetupAutoAccept then
-			self:SetupAutoAccept()
-		end
-		if self.SetupBattlegroundRelease then
-			self:SetupBattlegroundRelease()
-		end
-		if self.SetupWhisperInvite then
-			self:SetupWhisperInvite()
+local SMALL_SETUPS = {
+	"SetupDeclineDuel",
+	"SetupMovieSkip",
+	"SetupAutoRepair",
+	"SetupSellJunk",
+	"SetupAutoAccept",
+	"SetupBattlegroundRelease",
+	"SetupWhisperInvite",
+}
+
+-- What some of them still have going when they are switched off mid-use.
+local SMALL_STOPS = {
+	"StopAutoRepair",
+	"StopSellJunk",
+	"StopAutoAccept",
+}
+
+local function SetupSmall(self)
+	for _, name in ipairs(SMALL_SETUPS) do
+		if self[name] then
+			self[name](self)
 		end
 	end
+end
+
+-- The small automations share one toggle, the Restock button has one more of its
+-- own. Also called when either is changed, so both switch without a reload.
+function Module:ApplyAutomation()
+	local on = C.Automation.Enable
+	if on then
+		self:StartFeature("Automation", SetupSmall)
+	elseif self:StopFeature("Automation") then
+		for _, name in ipairs(SMALL_STOPS) do
+			if self[name] then
+				self[name](self)
+			end
+		end
+	end
+	if on and C.Automation.Restock and self.SetupRestock then
+		self:StartFeature("Restock", self.SetupRestock)
+	elseif self:StopFeature("Restock") then
+		self:StopRestock()
+	end
+end
+
+function Module:OnEnable()
+	self:ApplyAutomation()
 
 	-- Hands-off questing (Quest.lua) has its own C.AutoQuest toggle, so it runs
 	-- independently of the small-automations toggle above.

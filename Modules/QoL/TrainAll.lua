@@ -43,6 +43,7 @@ local MAX_PER_PRESS = 60
 local REPLY_TIMEOUT = 3
 
 local button
+local enabled = false
 local training = false
 local learned = 0
 local spent = 0
@@ -182,7 +183,7 @@ end
 
 local function Build()
 	local train = _G.ClassTrainerTrainButton
-	if button or not train then
+	if button or not train or not enabled then
 		return
 	end
 	button = CreateFrame("Button", "KKUI_TrainAllButton", train:GetParent(), "MagicButtonTemplate")
@@ -198,14 +199,19 @@ local function Build()
 		button:Hide()
 	end)
 	hooksecurefunc(train, "Show", function()
-		button:Show()
+		button:SetShown(enabled)
 	end)
-	button:SetShown(train:IsShown())
+	button:SetShown(enabled and train:IsShown())
 	UpdateButton()
 end
 
 function Module:SetupTrainAll()
+	enabled = true
 	K.OnAddOnLoaded("Blizzard_TrainerUI", Build)
+	if button then
+		button:SetShown(_G.ClassTrainerTrainButton:IsShown())
+		UpdateButton()
+	end
 	self:RegisterEvent("TRAINER_SHOW", function()
 		Build()
 		UpdateButton()
@@ -222,4 +228,14 @@ function Module:SetupTrainAll()
 			Finish()
 		end
 	end)
+end
+
+function Module:StopTrainAll()
+	enabled = false
+	if training then
+		Finish()
+	end
+	if button then
+		button:Hide()
+	end
 end

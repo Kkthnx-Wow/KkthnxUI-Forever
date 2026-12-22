@@ -566,6 +566,7 @@ function Module:SetupRareAlert()
 	if self.CreateRareCard then
 		self:CreateRareCard()
 	end
+	K.SetMoverEnabled("RareCard", true)
 
 	self:RegisterEvent("VIGNETTE_MINIMAP_UPDATED", function(_, _, vignetteGUID, onMinimap)
 		if onMinimap and Readable(vignetteGUID) then
@@ -588,4 +589,15 @@ function Module:SetupRareAlert()
 		wipe(alertedSpawn)
 		held = nil
 	end)
+end
+
+function Module:StopRareAlert()
+	-- No zone change is heard while off, so the session starts over here.
+	wipe(lookedAt)
+	wipe(alertedSpawn)
+	held = nil
+	if self.HideRareCard then
+		self:HideRareCard()
+	end
+	K.SetMoverEnabled("RareCard", false)
 end

@@ -63,3 +63,63 @@ shift = false
 check(Auto:CanAutomate(true) == false, "still paused at the same NPC after letting go")
 npc = "Creature-0-0-0-0-200-0"
 check(Auto:CanAutomate(true) == true, "a different NPC opened without the key is not paused")
+
+-- ---------------------------------------------------------------------------
+-- Quests left to you (QuestExceptions.lua)
+-- ---------------------------------------------------------------------------
+npc = "Creature-0-0-0-0-300-0"
+shift = false
+sandbox:load("Modules/Automation/QuestExceptions.lua")
+local FIGHT, CHOICE, REP, MOUNT = 1, 5283, 1367, 95511
+for id, kind in pairs(Auto.RiskyQuests) do
+	if kind == "fight" then
+		FIGHT = id
+		break
+	end
+end
+for _, id in ipairs({ FIGHT, CHOICE, REP, MOUNT }) do
+	inLog[id] = 3
+end
+check(C.AutoQuest.SkipRisky == true, "risky quests are left to you by default")
+check(not Auto:ShouldAccept(FIGHT), "an escort is not accepted for you")
+check(Auto:ShouldAccept(FIGHT, nil, nil, nil, true), "one a party member already started is")
+check(Auto:ShouldTurnIn(FIGHT), "a finished escort is handed in")
+check(not Auto:ShouldAccept(CHOICE), "a one-way choice is not accepted")
+check(not Auto:ShouldTurnIn(CHOICE), "nor handed in")
+check(Auto:ShouldAccept(REP) and not Auto:ShouldTurnIn(REP), "a quest that costs reputation is only stopped at the hand in")
+check(Auto:ShouldAccept(MOUNT) and not Auto:ShouldTurnIn(MOUNT), "a mount is picked by you")
+
+local lines = 0
+K.Print = function()
+	lines = lines + 1
+end
+Auto:NoteRisk(CHOICE, "accept")
+Auto:NoteRisk(CHOICE, "accept")
+check(lines == 1, "the reason is said once, got " .. lines)
+Auto:NoteRisk(300, "accept")
+check(lines == 1, "and never for an ordinary quest")
+
+C.AutoQuest.SkipRisky = false
+check(Auto:ShouldAccept(FIGHT) and Auto:ShouldAccept(CHOICE) and Auto:ShouldTurnIn(CHOICE) and Auto:ShouldTurnIn(MOUNT), "with the option off all of them are automated")
+C.AutoQuest.SkipRisky = true
+
+for id, kind in pairs(Auto.RiskyQuests) do
+	check(type(id) == "number" and (kind == "fight" or kind == "choice" or kind == "rep" or kind == "mount"), "every entry has a known kind: " .. tostring(id))
+end
+
+-- ---------------------------------------------------------------------------
+-- On and off without a reload
+-- ---------------------------------------------------------------------------
+C.AutoQuest.Enable = true
+Auto:SetupQuests()
+C.AutoQuest.Enable = false
+sandbox:runTimers()
+check(not Auto:IsFeatureRunning("AutoQuest"), "switched off within the first second it never starts")
+C.AutoQuest.Enable = true
+Auto:SetupQuests()
+sandbox:runTimers()
+check(Auto:IsFeatureRunning("AutoQuest"), "switched on it starts")
+C.AutoQuest.Enable = false
+Auto:SetupQuests()
+check(not Auto:IsFeatureRunning("AutoQuest"), "switched off it stops")
+check(#sandbox.errors == 0, "no errors: " .. tostring(sandbox.errors[1]))

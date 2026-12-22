@@ -31,6 +31,7 @@ local Item = Item
 local GameTooltip = GameTooltip
 local UnitLevel = UnitLevel
 local GetInventoryItemLink = GetInventoryItemLink
+local GetInventoryItemQuality = GetInventoryItemQuality
 local GetMaxLevelForPlayerExpansion = GetMaxLevelForPlayerExpansion
 local IsSecret = K.IsSecret
 
@@ -243,6 +244,16 @@ local function AtLevelCap(unit)
 	return level >= GetMaxLevelForPlayerExpansion()
 end
 
+-- Grey and white gear is about to be replaced, so nobody enchants it. An unknown
+-- quality still gets the warning.
+local function WorthEnchanting(unit, id)
+	local quality = GetInventoryItemQuality(unit, id)
+	if IsSecret(quality) or not quality then
+		return true
+	end
+	return quality >= 2
+end
+
 local function Clear(overlay)
 	overlay.used = 0
 	for i = 1, MAX_GEMS + 1 do
@@ -274,7 +285,7 @@ function Module.UpdateGear(slot, unit, id, link)
 			frame.edge:SetColorTexture(positive[1], positive[2], positive[3])
 			frame.icon:SetTexture(ENCHANTED_ICON)
 			frame.icon:SetVertexColor(1, 1, 1)
-		elseif AtLevelCap(unit) then
+		elseif AtLevelCap(unit) and WorthEnchanting(unit, id) then
 			local frame = Place(slot, overlay, id)
 			frame.isMissing = true
 			frame.slotName = _G[slotGlobal]

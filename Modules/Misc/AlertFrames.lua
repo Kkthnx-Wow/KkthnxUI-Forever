@@ -289,7 +289,8 @@ function Module:OnEnable()
 
 	parentFrame = CreateFrame("Frame", nil, UIParent)
 	parentFrame:SetSize(200, 30)
-	K.CreateMover(parentFrame, "AlertFrames", L["Alert Frames"], { "TOP", UIParent, "TOP", 0, -40 })
+	-- Clear of the Group Tools button, which ends 50 below the top.
+	K.CreateMover(parentFrame, "AlertFrames", L["Alert Frames"], { "TOP", UIParent, "TOP", 0, -56 })
 
 	InstallHooks()
 	RefreshLayout()

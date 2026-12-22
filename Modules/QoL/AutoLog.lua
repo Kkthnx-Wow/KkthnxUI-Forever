@@ -85,6 +85,9 @@ end
 local retryWaiting = false
 
 local function Apply()
+	if not C.QoL.AutoLog then
+		return
+	end
 	if ShouldLog() then
 		CancelStop()
 		if not IsLogging() then
@@ -119,7 +122,7 @@ function Module:SetupAutoLog()
 	SetStarted(K.DB and K.DB.autoLogStarted and IsLogging() and true or false)
 	-- Somebody turned our log off, so the next one is not ours to stop. Our own calls
 	-- go through the local above and never reach this.
-	hooksecurefunc("LoggingCombat", function(newState)
+	self:SecureHook("LoggingCombat", function(newState)
 		if newState == false and not IsLogging() then
 			SetStarted(false)
 		end
@@ -130,13 +133,14 @@ function Module:SetupAutoLog()
 	OnZone()
 end
 
--- Runs either way. Turning the option off takes a reload, and a log we started
--- would otherwise keep running after it.
+-- Runs at login and when the option is switched off, so a log we started does
+-- not keep running without it.
 function Module:RestoreAutoLog()
 	if C.QoL.AutoLog or not (K.DB and K.DB.autoLogStarted) then
 		return
 	end
 	weStarted = true
+	CancelStop()
 	if not StopLog() then
 		ScheduleStop(RETRY_DELAY)
 	end

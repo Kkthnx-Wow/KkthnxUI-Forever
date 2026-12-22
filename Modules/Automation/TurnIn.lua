@@ -47,10 +47,16 @@ end
 
 -- Continue past the progress page when the quest can be turned in.
 function Module:OnQuestProgress()
-	if not self:CanAutomate(true) or not self:ShouldTurnIn(GetQuestID()) then
+	if not self:CanAutomate(true) then
 		return
 	end
 	local questID = GetQuestID()
+	if not self:ShouldTurnIn(questID) then
+		if C.AutoQuest.TurnIn and IsQuestCompletable() then
+			self:NoteRisk(questID, "turnIn")
+		end
+		return
+	end
 	if CostsGold() then
 		self:LeaveToPlayer(questID)
 		return
@@ -300,6 +306,9 @@ function Module:OnQuestComplete()
 		self:LeaveToPlayer(questID)
 	end
 	local turnIn = self:ShouldTurnIn(questID) and not CostsGold()
+	if not turnIn and C.AutoQuest.TurnIn then
+		self:NoteRisk(questID, "turnIn")
+	end
 	local mode = C.AutoQuest.RewardMode
 	local numChoices = GetNumQuestChoices() or 0
 
@@ -377,4 +386,10 @@ function Module:SetupTurnIn()
 	self:RegisterEvent("QUEST_PROGRESS", "OnQuestProgress")
 	self:RegisterEvent("QUEST_COMPLETE", "OnQuestComplete")
 	self:RegisterEvent("QUEST_FINISHED", "OnQuestFinished")
+end
+
+-- Switched off with a reward page open: a reward still waiting for its item data
+-- must not be taken, and the marker must not stay on the game's button.
+function Module:StopTurnIn()
+	self:OnQuestFinished()
 end

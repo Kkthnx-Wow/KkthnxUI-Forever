@@ -97,12 +97,9 @@ local function OnWhisperSent(_, _, ...)
 	end
 end
 
-local watchingOutgoing = false
+-- Shared by the three blocks below. It stays on while any of them runs.
 local function WatchOutgoing(module)
-	if not watchingOutgoing then
-		watchingOutgoing = true
-		module:RegisterEvent("CHAT_MSG_WHISPER_INFORM", OnWhisperSent)
-	end
+	module:RegisterEvent("CHAT_MSG_WHISPER_INFORM", OnWhisperSent)
 end
 
 -- Someone you whispered this session. On Forever the Group Finder has no apply
@@ -208,11 +205,16 @@ function Module:SetupBlockInvites()
 	-- The game shows waiting requests one at a time and opens the next without
 	-- an event, so each one it opens is looked at too, a frame later.
 	if _G.UpdateInviteConfirmationDialogs then
-		hooksecurefunc("UpdateInviteConfirmationDialogs", function()
+		self:SecureHook("UpdateInviteConfirmationDialogs", function()
 			K.Coalesce("BlockInvites.Request", 0, OnRequest)
 		end)
 	end
 	self:RegisterEvent("QUEST_DETAIL", OnQuestDetail)
+end
+
+function Module:StopBlockInvites()
+	blocking = false
+	K.CancelCoalesce("BlockInvites.Request")
 end
 
 -- ---------------------------------------------------------------------------
@@ -462,9 +464,18 @@ function Module:SetupBlockGuildInvites()
 	end
 end
 
+function Module:StopBlockGuildInvites()
+	ChatFrameUtil.RemoveMessageEventFilter("CHAT_MSG_SYSTEM", GuildInviteLineFilter)
+end
+
 function Module:SetupBlockWhispers()
 	WatchOutgoing(self)
 	whisperBlocking = true
 	self:RegisterEvent("CHAT_MSG_WHISPER", OnWhisper)
 	ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_WHISPER", WhisperFilter)
+end
+
+function Module:StopBlockWhispers()
+	whisperBlocking = false
+	ChatFrameUtil.RemoveMessageEventFilter("CHAT_MSG_WHISPER", WhisperFilter)
 end

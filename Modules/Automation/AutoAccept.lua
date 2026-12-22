@@ -153,3 +153,7 @@ function Module:SetupAutoAccept()
 	self:RegisterEvent("PARTY_INVITE_REQUEST", OnInvite)
 	self:RegisterEvent("GROUP_ROSTER_UPDATE", OnRosterUpdate)
 end
+
+function Module:StopAutoAccept()
+	CancelSummonTimer()
+end

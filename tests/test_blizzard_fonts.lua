@@ -21,6 +21,9 @@ local function newFont(file, size, flags)
 end
 
 env.STANDARD_TEXT_FONT = FRIZ
+-- The scan also looks at _G itself. The sandbox stores every unknown name it is
+-- asked for, and a name added in the middle of the walk can make it skip a font.
+env.GetObjectType = false
 env.TestFontNormal = newFont(FRIZ, 12, "")
 env.TestFontOutline = newFont("fonts/frizqt__.ttf", 18, "OUTLINE") -- other case and slash
 env.TestNumberFont = newFont(ARIAL, 14, "OUTLINE")

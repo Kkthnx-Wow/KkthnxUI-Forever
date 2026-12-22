@@ -81,6 +81,12 @@ local ApplyLootRoll = Applies("LootRoll", "ApplySettings")
 local ApplyChat = Applies("Chat", "ApplySettings")
 local ApplyTimestamps = Applies("Chat", "UpdateTimestamps")
 local ApplyChatClassColors = Applies("Chat", "UpdateClassColors")
+local ApplyChatExtras = Applies("Chat", "UpdateExtras")
+local ApplyKeywordCount = Applies("Chat", "UpdateKeywordCount")
+local ApplyAutomation = Applies("Automation", "ApplyAutomation")
+local ApplyAutoQuest = Applies("Automation", "SetupQuests")
+local ApplyPullTime = Applies("GroupTools", "RefreshPullTime")
+local ApplyRollResults = Applies("LootRoll", "ApplyRollResults")
 
 -- Plates showing quest marks read the quest options again.
 local function ApplyQuestPlates()
@@ -1217,7 +1223,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Reverse Order"], path = { "Auras", "SortReverse" }, apply = ApplyAuras, since = "1.1.6", dependsOn = { "Auras", "Enable" }, tooltip = L["Flip the sort order, so Time Left puts untimed auras first and the ones about to run out last."] },
 
 			{ kind = "header", label = L["Buff Cleanup"] },
-			{ kind = "check", label = L["Cancel Unwanted Buffs"], path = { "QoL", "CancelBuffs" }, since = "1.1.2", reload = true, tooltip = L["Take off the buffs in the list below as soon as they land, such as costumes or the shrink from Noggenfogger Elixir. In combat they come off when the fight ends."] },
+			{ kind = "check", label = L["Cancel Unwanted Buffs"], path = { "QoL", "CancelBuffs" }, since = "1.1.2", apply = ToggleQoL("CancelBuffs"), tooltip = L["Take off the buffs in the list below as soon as they land, such as costumes or the shrink from Noggenfogger Elixir. In combat they come off when the fight ends."] },
 			{ kind = "list", entry = "spell", name = "List_CancelBuffs", label = L["Buffs to Cancel"], path = { "QoL", "CancelBuffList" }, since = "1.1.2", dependsOn = { "QoL", "CancelBuffs" }, tooltip = L["Buffs taken off as soon as they land."], help = L["Type a spell ID. /kk buffs lists the buffs you have now with their IDs."], apply = function()
 				local m = K:GetModule("QoL", true)
 				if m and m.RefreshCancelBuffs then
@@ -1298,36 +1304,36 @@ GUI.schema = {
 			{ kind = "slider", label = L["Fade Time"], path = { "Chat", "FadeTime" }, apply = ApplyChat, tooltip = L["Seconds a line stays before it fades."], min = 5, max = 60, step = 5, dependsOn = { "Chat", "Fade" } },
 			{ kind = "header", label = L["Behavior"], tab = L["Messages"] },
 			{ kind = "check", label = L["Mouse Wheel Scroll"], path = { "Chat", "MouseWheelScroll" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Scroll the chat with the mouse wheel. Hold Ctrl to move a page at a time, or Shift to jump to the top or bottom."] },
-			{ kind = "check", label = L["Whisper Sound"], path = { "Chat", "WhisperSound" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Play a sound when you receive a whisper."] },
+			{ kind = "check", label = L["Whisper Sound"], path = { "Chat", "WhisperSound" }, dependsOn = { "Chat", "Enable" }, tooltip = L["Play a sound when you receive a whisper."] },
 			{ kind = "check", label = L["Remember Chat History"], path = { "Chat", "HistoryPersist" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Replay your recent player chat after a reload or relog."] },
 			{ kind = "check", label = L["Remember Sent Lines"], path = { "Chat", "RememberSent" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["The up and down arrows in the chat box also bring back lines you sent in earlier sessions. Secure commands are never saved."] },
-			{ kind = "check", label = L["Remember Channel Colors"], path = { "Chat", "ChannelColorMemory" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Keep the color you gave a channel when the game gives it a different number in a later session."] },
+			{ kind = "check", label = L["Remember Channel Colors"], path = { "Chat", "ChannelColorMemory" }, since = "1.1.2", apply = ApplyChatExtras, dependsOn = { "Chat", "Enable" }, tooltip = L["Keep the color you gave a channel when the game gives it a different number in a later session."] },
 			{ kind = "check", label = L["Leave from Channel Menu"], path = { "Chat", "LeaveChannelMenu" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Leave a channel such as Trade or LookingForGroup without typing. Right-click a channel name in a chat line for Leave, or right-click a chat tab for a Leave Channel list."] },
 			{ kind = "header", label = L["Names and Links"] },
-			{ kind = "check", label = L["Shorten Channel Names"], path = { "Chat", "ShortenChannels" }, reload = true, dependsOn = { "Chat", "Enable" } },
+			{ kind = "check", label = L["Shorten Channel Names"], path = { "Chat", "ShortenChannels" }, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Class Colored Names"], path = { "Chat", "ClassColorNames" }, apply = ApplyChatClassColors, tooltip = L["Color player names in chat by class."], dependsOn = { "Chat", "Enable" } },
-			{ kind = "check", label = L["Levels on Names"], path = { "Chat", "NameLevels" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a player's level in front of their name, colored by how it compares to yours. Shown whenever the game knows it, which always covers your group, guild and friends, and anyone you target or point at."] },
-			{ kind = "check", label = L["Class Icons on Names"], path = { "Chat", "NameClassIcon" }, since = "1.1.3", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a small class icon in front of each player's name in chat."] },
-			{ kind = "check", label = L["Race Icons on Names"], path = { "Chat", "NameRaceIcon" }, since = "1.1.3", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a small race icon in front of each player's name in chat, before the class icon when both are on."] },
-			{ kind = "check", label = L["Clickable URLs"], path = { "Chat", "URLLinks" }, reload = true, dependsOn = { "Chat", "Enable" } },
+			{ kind = "check", label = L["Levels on Names"], path = { "Chat", "NameLevels" }, since = "1.1.2", apply = ApplyChatExtras, dependsOn = { "Chat", "Enable" }, tooltip = L["Show a player's level in front of their name, colored by how it compares to yours. Shown whenever the game knows it, which always covers your group, guild and friends, and anyone you target or point at."] },
+			{ kind = "check", label = L["Class Icons on Names"], path = { "Chat", "NameClassIcon" }, since = "1.1.3", dependsOn = { "Chat", "Enable" }, tooltip = L["Show a small class icon in front of each player's name in chat."] },
+			{ kind = "check", label = L["Race Icons on Names"], path = { "Chat", "NameRaceIcon" }, since = "1.1.3", dependsOn = { "Chat", "Enable" }, tooltip = L["Show a small race icon in front of each player's name in chat, before the class icon when both are on."] },
+			{ kind = "check", label = L["Clickable URLs"], path = { "Chat", "URLLinks" }, dependsOn = { "Chat", "Enable" } },
 			{ kind = "check", label = L["Characters Left Count"], path = { "Chat", "CharacterCount" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["While you type, the right of the chat box shows how many characters you have left. It turns from gold to red as you near the limit."] },
-			{ kind = "check", label = L["Hyperlink Hover Tooltips"], path = { "Chat", "HyperlinkTooltip" }, reload = true, dependsOn = { "Chat", "Enable" } },
-			{ kind = "check", label = L["Loot Icons"], path = { "Chat", "LootIcons" }, since = "1.0.0-beta5", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show the item icon in front of items in loot messages."] },
-			{ kind = "check", label = L["Short System Lines"], path = { "Chat", "ShortLines" }, since = "1.1.2", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Shorten loot, money, currency, experience, reputation, skill, quest, AFK, friend and exploration messages, for example Loot: [Linen Cloth] x2, +25 Stormwind or Quest: The Fargodeep Mine."] },
-			{ kind = "check", label = L["Group Learned Spells"], path = { "Chat", "GroupLearned" }, since = "1.1.18", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["When a trainer teaches you several spells at once, show one Learned: line listing them all instead of a line for each."] },
-			{ kind = "check", label = L["Item Level in Links"], path = { "Chat", "LinkItemLevel" }, since = "1.0.0-beta5", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Show the item level inside the brackets of weapon and armor links in chat."] },
+			{ kind = "check", label = L["Hyperlink Hover Tooltips"], path = { "Chat", "HyperlinkTooltip" }, dependsOn = { "Chat", "Enable" } },
+			{ kind = "check", label = L["Loot Icons"], path = { "Chat", "LootIcons" }, since = "1.0.0-beta5", dependsOn = { "Chat", "Enable" }, tooltip = L["Show the item icon in front of items in loot messages."] },
+			{ kind = "check", label = L["Short System Lines"], path = { "Chat", "ShortLines" }, since = "1.1.2", dependsOn = { "Chat", "Enable" }, tooltip = L["Shorten loot, money, currency, experience, reputation, skill, quest, AFK, friend and exploration messages, for example Loot: [Linen Cloth] x2, +25 Stormwind or Quest: The Fargodeep Mine."] },
+			{ kind = "check", label = L["Group Learned Spells"], path = { "Chat", "GroupLearned" }, since = "1.1.18", dependsOn = { "Chat", "Enable" }, tooltip = L["When a trainer teaches you several spells at once, show one Learned: line listing them all instead of a line for each."] },
+			{ kind = "check", label = L["Item Level in Links"], path = { "Chat", "LinkItemLevel" }, since = "1.0.0-beta5", dependsOn = { "Chat", "Enable" }, tooltip = L["Show the item level inside the brackets of weapon and armor links in chat."] },
 			{ kind = "header", label = L["Filters"] },
-			{ kind = "check", label = L["Repeat Spam Filter"], path = { "Chat", "SpamFilter" }, reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Drop identical messages repeated in public channels within 30 seconds."] },
-			{ kind = "check", label = L["Hide Flee Emotes"], path = { "Chat", "HideFleeEmotes" }, since = "1.1.1", reload = true, dependsOn = { "Chat", "Enable" }, tooltip = L["Hide the line a creature sends when it attempts to run away in fear."] },
+			{ kind = "check", label = L["Repeat Spam Filter"], path = { "Chat", "SpamFilter" }, dependsOn = { "Chat", "Enable" }, tooltip = L["Drop identical messages repeated in public channels within 30 seconds."] },
+			{ kind = "check", label = L["Hide Flee Emotes"], path = { "Chat", "HideFleeEmotes" }, since = "1.1.1", dependsOn = { "Chat", "Enable" }, tooltip = L["Hide the line a creature sends when it attempts to run away in fear."] },
 			{ kind = "check", label = L["Hide Gold Seller Ads"], path = { "Chat", "GoldSpamFilter" }, since = "1.1.13", dependsOn = { "Chat", "Enable" }, tooltip = L["Hide web shop and real-money gold ads from strangers in public channels, say, yell and whispers. Friends, guild and group are never filtered."] },
-			{ kind = "list", entry = "word", name = "List_ChatBlockedWords", label = L["Blocked Words"], path = { "Chat", "BlockedWords" }, since = "1.1.13", dependsOn = { "Chat", "Enable" }, tooltip = L["Hide lines from strangers in public channels, say, yell and whispers that contain any of these words."], help = L["Each entry hides a line that contains it as a whole word, ignoring case. Friends, guild and group are never filtered."] },
+			{ kind = "list", entry = "word", name = "List_ChatBlockedWords", label = L["Blocked Words"], path = { "Chat", "BlockedWords" }, since = "1.1.13", dependsOn = { "Chat", "Enable" }, tooltip = L["Hide lines from strangers in public channels, say, yell and whispers that contain any of these words. The list starts with common seller phrases, and you can remove any of them."], help = L["Each entry hides a line that contains it as a whole word, ignoring case. Friends, guild and group are never filtered."] },
 			{ kind = "header", label = L["Keywords"] },
 			{ kind = "check", label = L["Highlight Keywords"], path = { "Chat", "KeywordHighlight" }, dependsOn = { "Chat", "Enable" }, tooltip = L["Color your name and any keywords you set wherever they appear in chat."] },
 			{ kind = "check", label = L["Watch Your Name"], path = { "Chat", "KeywordOwnName" }, since = "1.1.19", dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Count your own first name as a keyword. Turn it off if your name is a common word."], apply = RefreshKeywords },
 			{ kind = "list", entry = "word", name = "List_ChatKeywords", label = L["Extra Keywords"], path = { "Chat", "KeywordList" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Words and phrases to watch for."], help = L["Each entry is matched anywhere in a chat line, ignoring case."], apply = RefreshKeywords },
 			{ kind = "color", label = L["Keyword Color"], path = { "Chat", "KeywordColor" }, dependsOn = { "Chat", "KeywordHighlight" } },
 			{ kind = "check", label = L["Keyword Sound"], path = { "Chat", "KeywordSound" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Play a short sound when a keyword is mentioned."] },
-			{ kind = "check", label = L["Keyword Count Badge"], path = { "Chat", "KeywordCount" }, reload = true, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Show a badge counting unread keyword mentions in the corner of the chat."] },
+			{ kind = "check", label = L["Keyword Count Badge"], path = { "Chat", "KeywordCount" }, apply = ApplyKeywordCount, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Show a badge counting unread keyword mentions in the corner of the chat."] },
 		},
 	},
 
@@ -1340,7 +1346,7 @@ GUI.schema = {
 		controls = {
 			{ kind = "header", label = L["Nameplates"], tab = L["General"] },
 			{ kind = "check", label = L["Enable Nameplates"], path = { "Nameplate", "Enable" }, tooltip = L["Replace the game's nameplates with ours. Turn off to keep Blizzard's."], reload = true },
-			{ kind = "button", label = L["Toggle Test Plates"], dependsOn = { "Nameplate", "Enable" }, since = "1.0.0-beta7", tooltip = L["Show an enemy, a targeted enemy and a friendly plate in the middle of the screen, filled with placeholder buffs, debuffs, a cast and a quest marker. Settings marked reload apply after a reload."], onClick = function()
+			{ kind = "button", label = L["Toggle Test Plates"], dependsOn = { "Nameplate", "Enable" }, since = "1.0.0-beta7", tooltip = L["Show an enemy, a targeted enemy and a friendly plate beside this window, filled with placeholder buffs, debuffs, a cast and a quest marker. Settings marked reload apply after a reload."], onClick = function()
 				local np = K:GetModule("Nameplates", true)
 				if np and np.TogglePreview then
 					np:TogglePreview()
@@ -1488,13 +1494,13 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Items and Objects"] },
 			{ kind = "check", label = L["Item Quality Border"], path = { "Tooltip", "BorderColor" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Tint the tooltip border in the item's quality color. Unit tooltips keep the normal border color."] },
-			{ kind = "check", label = L["Show Icons"], path = { "Tooltip", "ShowIcons" }, reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show the item, spell, or mount icon beside the tooltip title."] },
+			{ kind = "check", label = L["Show Icons"], path = { "Tooltip", "ShowIcons" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show the item, spell, or mount icon beside the tooltip title."] },
 			{ kind = "check", label = L["Short Equip Stats"], path = { "Tooltip", "ShortStats" }, since = "1.1.13", dependsOn = { "Tooltip", "Enable" }, tooltip = L["Shorten the green Equip lines on items into stat text, such as Equip: +1% Crit instead of Equip: Improves your chance to get a critical strike by 1%. Lines it does not recognize stay as they are. English game clients only."] },
-			{ kind = "check", label = L["Show Mount Source"], path = { "Tooltip", "ShowMountSource" }, reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Hold Shift over a player's mount buff to see its collection status and source."] },
+			{ kind = "check", label = L["Show Mount Source"], path = { "Tooltip", "ShowMountSource" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Hold Shift over a player's mount buff to see its collection status and source."] },
 			{ kind = "check", label = L["Show IDs"], path = { "Tooltip", "ShowIDs" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Add spell, item, currency and mount IDs to tooltips."] },
-			{ kind = "check", label = L["Show Item Count"], path = { "Tooltip", "ShowItemCount" }, reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show how many of an item you hold in the bags and the bank."] },
-			{ kind = "check", label = L["Quest Starting Items"], path = { "Tooltip", "QuestItemInfo" }, since = "1.1.2", reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["On a bag item that starts a quest, name the quest and say whether you have not started it, have it in your log or already finished it."] },
-			{ kind = "check", label = L["Gathering Skill on Nodes"], path = { "Tooltip", "GatherSkill" }, since = "1.1.4", reload = true, dependsOn = { "Tooltip", "Enable" }, tooltip = L["On a herb or ore node, show the skill it needs, such as Requires Mining (175), colored by your chance to skill up there: orange, yellow, green or grey. English node names only."] },
+			{ kind = "check", label = L["Show Item Count"], path = { "Tooltip", "ShowItemCount" }, dependsOn = { "Tooltip", "Enable" }, tooltip = L["Show how many of an item you hold in the bags and the bank."] },
+			{ kind = "check", label = L["Quest Starting Items"], path = { "Tooltip", "QuestItemInfo" }, since = "1.1.2", dependsOn = { "Tooltip", "Enable" }, tooltip = L["On a bag item that starts a quest, name the quest and say whether you have not started it, have it in your log or already finished it."] },
+			{ kind = "check", label = L["Gathering Skill on Nodes"], path = { "Tooltip", "GatherSkill" }, since = "1.1.4", dependsOn = { "Tooltip", "Enable" }, tooltip = L["On a herb or ore node, show the skill it needs, such as Requires Mining (175), colored by your chance to skill up there: orange, yellow, green or grey. English node names only."] },
 		},
 	},
 
@@ -1533,13 +1539,13 @@ GUI.schema = {
 			{ kind = "check", label = L["Enable Group Tools"], path = { "GroupTools", "Enable" }, reload = true, tooltip = L["A movable panel shown only in a group, with ready check, role check, pull timer, world markers, target icons and a role count."] },
 
 			{ kind = "header", label = L["Pull Timer"] },
-			{ kind = "slider", label = L["Pull Button Seconds"], path = { "GroupTools", "PullTime" }, min = 3, max = 30, step = 1, reload = true, dependsOn = { "GroupTools", "Enable" }, tooltip = L["Seconds counted down by the pull timer button."] },
+			{ kind = "slider", label = L["Pull Button Seconds"], path = { "GroupTools", "PullTime" }, min = 3, max = 30, step = 1, apply = ApplyPullTime, dependsOn = { "GroupTools", "Enable" }, tooltip = L["Seconds counted down by the pull timer button."] },
 			{ kind = "check", label = L["/pull Command"], path = { "PullCountdown", "Enable" }, reload = true, tooltip = L["Count down a pull in party or raid chat with /pull and a number of seconds, or /pc. A second /pull cancels. Turn off to leave /pull to the game or another addon."] },
 			{ kind = "slider", label = L["Seconds for /pull"], path = { "PullCountdown", "Seconds" }, min = 3, max = 30, step = 1, dependsOn = { "PullCountdown", "Enable" }, tooltip = L["Seconds used when you type /pull with no number."] },
 
 			{ kind = "header", label = L["Group Finder"] },
-			{ kind = "check", label = L["Group Finder Details"], path = { "GroupTools", "FinderRows" }, since = "1.1.6", reload = true, tooltip = L["Show the leader's level and how long ago each group was listed, with levels colored by how they compare to yours. Groups with your friends or guild members, and five player groups with room for your role, are marked."] },
-			{ kind = "check", label = L["Whisper Request"], path = { "GroupTools", "FinderWhisper" }, since = "1.1.6", reload = true, tooltip = L["When you press Send Message on a group, fill in the text below. It is only typed into the chat box, you still press Enter to send it."] },
+			{ kind = "check", label = L["Group Finder Details"], path = { "GroupTools", "FinderRows" }, since = "1.1.6", tooltip = L["Show the leader's level and how long ago each group was listed, with levels colored by how they compare to yours. Groups with your friends or guild members, and five player groups with room for your role, are marked."] },
+			{ kind = "check", label = L["Whisper Request"], path = { "GroupTools", "FinderWhisper" }, since = "1.1.6", tooltip = L["When you press Send Message on a group, fill in the text below. It is only typed into the chat box, you still press Enter to send it."] },
 			{ kind = "editbox", label = L["Request Text"], path = { "GroupTools", "FinderWhisperText" }, since = "1.1.6", dependsOn = { "GroupTools", "FinderWhisper" }, tooltip = L["{level}, {class}, {role} and {activity} are filled in for you. Your role comes from the roles picked in the group finder."] },
 
 			{ kind = "header", label = L["Players"] },
@@ -1547,11 +1553,11 @@ GUI.schema = {
 			{ kind = "check", label = L["Trade Partner Info"], path = { "QoL", "TradeInfo" }, since = "1.0.0-beta6", apply = ToggleQoL("TradeInfo"), tooltip = L["Show under the trade partner's name whether they are a friend, a Battle.net friend, a guild member or a stranger."] },
 
 			{ kind = "header", label = L["Strangers"] },
-			{ kind = "check", label = L["Block Stranger Invites"], path = { "QoL", "BlockInvites" }, reload = true, tooltip = L["Turn away group invites from anyone who is not a friend, Battle.net friend or guild member. Not used while you have a group finder application or listing."] },
+			{ kind = "check", label = L["Block Stranger Invites"], path = { "QoL", "BlockInvites" }, apply = ToggleQoL("BlockInvites"), tooltip = L["Turn away group invites from anyone who is not a friend, Battle.net friend or guild member. Not used while you have a group finder application or listing."] },
 			{ kind = "check", label = L["Block Join Requests"], path = { "QoL", "BlockRequests" }, dependsOn = { "QoL", "BlockInvites" }, tooltip = L["Also turn away requests from strangers to join your group."] },
 			{ kind = "check", label = L["Block Shared Quests"], path = { "QoL", "BlockSharedQuests" }, since = "1.1.2", dependsOn = { "QoL", "BlockInvites" }, tooltip = L["Also turn away quests that a stranger in your group shares with you. Auto quest leaves them alone too."] },
-			{ kind = "check", label = L["Block Stranger Guild Invites"], path = { "QoL", "BlockGuildInvites" }, since = "1.1.6", reload = true, tooltip = L["Turn away guild invites unless the inviter is a friend, a Battle.net friend playing WoW or someone you whispered this session. The invite only names the inviter, so a stranger who shares a friend's first name still gets through."] },
-			{ kind = "check", label = L["Hide Stranger Whispers"], path = { "QoL", "BlockWhispers" }, since = "1.1.6", reload = true, tooltip = L["Hide whispers from anyone who is not a friend, guild member, group member or someone you whispered first. GMs always get through, and so does everyone while you have a group finder application or listing. A line in chat says when one was hidden, and /kk whispers shows them."] },
+			{ kind = "check", label = L["Block Stranger Guild Invites"], path = { "QoL", "BlockGuildInvites" }, since = "1.1.6", apply = ToggleQoL("BlockGuildInvites"), tooltip = L["Turn away guild invites unless the inviter is a friend, a Battle.net friend playing WoW or someone you whispered this session. The invite only names the inviter, so a stranger who shares a friend's first name still gets through."] },
+			{ kind = "check", label = L["Hide Stranger Whispers"], path = { "QoL", "BlockWhispers" }, since = "1.1.6", apply = ToggleQoL("BlockWhispers"), tooltip = L["Hide whispers from anyone who is not a friend, guild member, group member or someone you whispered first. GMs always get through, and so does everyone while you have a group finder application or listing. A line in chat says when one was hidden, and /kk whispers shows them."] },
 		},
 	},
 
@@ -1568,14 +1574,14 @@ GUI.schema = {
 			{ kind = "check", label = L["Open at Cursor"], path = { "Loot", "UnderMouse" }, dependsOn = { "Loot", "Enable" }, tooltip = L["Open the loot window at the mouse instead of the saved spot."] },
 
 			{ kind = "header", label = L["Looting"] },
-			{ kind = "check", label = L["Faster Auto Loot"], path = { "QoL", "FastLoot" }, since = "1.0.0-beta7", reload = true, tooltip = L["Take everything at once when you auto loot, instead of one item at a time. Follows the game's Auto Loot setting and its modifier key. Locked items, group rolls, items for the loot master and items that will not fit in your bags are left in the loot window."] },
+			{ kind = "check", label = L["Faster Auto Loot"], path = { "QoL", "FastLoot" }, since = "1.0.0-beta7", apply = ToggleQoL("FastLoot"), tooltip = L["Take everything at once when you auto loot, instead of one item at a time. Follows the game's Auto Loot setting and its modifier key. Locked items, group rolls, items for the loot master and items that will not fit in your bags are left in the loot window."] },
 			{ kind = "check", label = L["Auto Confirm Bind on Pickup Solo"], path = { "QoL", "ConfirmBoPSolo" }, since = "1.1.2", apply = ToggleQoL("ConfirmBoPSolo"), tooltip = L["Skip the bind on pickup question when you loot while not in a group. In a group the game always asks."] },
 
 			{ kind = "header", label = L["Loot Rolls"] },
 			{ kind = "check", label = L["Compact Loot Rolls"], path = { "Loot", "RollFrames" }, since = "1.0.0", reload = true, tooltip = L["Show group loot rolls as slim bars with Need, Greed and Pass on the right and the time left as the fill. Move them from Move UI."] },
 			{ kind = "slider", label = L["Roll Bar Width"], path = { "Loot", "RollWidth" }, apply = ApplyLootRoll, min = 240, max = 420, step = 4, since = "1.0.0", dependsOn = { "Loot", "RollFrames" } },
 			{ kind = "slider", label = L["Roll Bar Height"], path = { "Loot", "RollHeight" }, apply = ApplyLootRoll, min = 20, max = 36, step = 2, since = "1.0.0", dependsOn = { "Loot", "RollFrames" } },
-			{ kind = "check", label = L["Roll Results"], path = { "Loot", "RollResults" }, since = "1.1.13", reload = true, dependsOn = { "Loot", "RollFrames" }, tooltip = L["Show what the group picks on each roll: a count on each button, the names and roll numbers when you hover a button, and the winner on the bar. After you pick, the bar stays until the winner is known."] },
+			{ kind = "check", label = L["Roll Results"], path = { "Loot", "RollResults" }, since = "1.1.13", apply = ApplyRollResults, dependsOn = { "Loot", "RollFrames" }, tooltip = L["Show what the group picks on each roll: a count on each button, the names and roll numbers when you hover a button, and the winner on the bar. After you pick, the bar stays until the winner is known."] },
 
 			{ kind = "header", label = L["Alert Popups"] },
 			{ kind = "check", label = L["Enable Alert Frames"], path = { "AlertFrames", "Enable" }, reload = true, tooltip = L["Move achievement, loot and reward popups to one movable anchor at the top of the screen. Turn off and reload to bring the game's back."] },
@@ -1714,7 +1720,7 @@ GUI.schema = {
 		tags = L["quest quests"],
 		controls = {
 			{ kind = "header", label = L["Auto Quest"] },
-			{ kind = "check", label = L["Enable Auto Quest"], path = { "AutoQuest", "Enable" }, reload = true, tooltip = L["Accept and turn in quests automatically. Hold the pause key to do it by hand."] },
+			{ kind = "check", label = L["Enable Auto Quest"], path = { "AutoQuest", "Enable" }, apply = ApplyAutoQuest, tooltip = L["Accept and turn in quests automatically. Hold the pause key to do it by hand."] },
 			{ kind = "check", label = L["Accept Quests"], path = { "AutoQuest", "Accept" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Pick up quests an NPC offers, one at a time. Stops when your quest log is full."] },
 			{ kind = "check", label = L["Turn In Quests"], path = { "AutoQuest", "TurnIn" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Hand in finished quests, grey ones included."] },
 			{ kind = "dropdown", label = L["Reward Choice"], path = { "AutoQuest", "RewardMode" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, options = {
@@ -1727,6 +1733,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Ignore Trivial Quests"], path = { "AutoQuest", "IgnoreTrivial" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Do not pick up low-level grey quests. Grey quests you already have are still handed in."] },
 			{ kind = "check", label = L["Repeatable Quests"], path = { "AutoQuest", "Repeatable" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Also accept and hand in daily and repeatable quests. Off by default, since these usually take your materials each time."] },
 			{ kind = "check", label = L["Skip Quests That Cost Gold"], path = { "AutoQuest", "SkipGoldCost" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Leave a quest for you to hand in when it asks for gold."] },
+			{ kind = "check", label = L["Leave Risky Quests to Me"], path = { "AutoQuest", "SkipRisky" }, since = "1.1.24", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Do not accept quests that start an escort, a fight or a timed event. Quests that rule out another profession or reputation path, cost reputation with another faction or let you pick a mount wait for you too. Gossip that starts a fight or teleports you is not skipped."] },
 			{ kind = "check", label = L["Accept Quests from Party"], path = { "AutoQuest", "SharedQuests" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Accept quests a party member shares with you, and confirm escort quests they start."] },
 			{ kind = "check", label = L["Share Quests with Party"], path = { "AutoQuest", "Share" }, dependsOn = { "AutoQuest", "Enable" }, tooltip = L["Push accepted quests to your party."] },
 			{ kind = "list", entry = "npc", name = "List_QuestBlockedNPCs", label = L["Ignored NPCs"], path = { "AutoQuest", "BlockedNPCs" }, since = "1.0.0-beta6", dependsOn = { "AutoQuest", "Enable" }, tooltip = L["NPCs that auto quest leaves alone. While talking to an NPC, type /kk questblock to add or remove it."], help = L["Target an NPC and press Add Target, or type its NPC ID."] },
@@ -1745,7 +1752,7 @@ GUI.schema = {
 				end
 			end, tooltip = L["Keep the game's sparkle on quest items you can loot, even after a graphics preset turns it off. Quest givers sparkle too, the game uses one setting for both. Turning this off puts your old setting back, and the sparkles go after a game restart."] },
 			{ kind = "check", label = L["Quest Levels at NPCs"], path = { "QoL", "QuestLevels" }, since = "1.0.0-beta7", apply = ToggleQoL("QuestLevels"), tooltip = L["Show the quest level in an NPC's quest list and at the top of the quest text, in the same [12] style the quest log uses, with a + for elite."] },
-			{ kind = "check", label = L["Announce Quests to Group"], path = { "QoL", "QuestAnnounce" }, reload = true, tooltip = L["Tell your party or raid when you accept or finish a quest. World quests are left out."] },
+			{ kind = "check", label = L["Announce Quests to Group"], path = { "QoL", "QuestAnnounce" }, apply = ToggleQoL("QuestAnnounce"), tooltip = L["Tell your party or raid when you accept or finish a quest. World quests are left out."] },
 			{ kind = "dropdown", label = L["Objective Progress"], path = { "QoL", "QuestProgress" }, since = "1.1.17", dependsOn = { "QoL", "QuestAnnounce" }, options = {
 				{ text = L["Milestones"], value = "MILESTONE" },
 				{ text = L["Finished Objectives"], value = "DONE" },
@@ -1766,7 +1773,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Combat Alert"], path = { "QoL", "CombatAlert" }, apply = ToggleQoL("CombatAlert"), tooltip = L["Show +Combat and -Combat in the middle of the screen when combat starts and ends."] },
 			{ kind = "check", label = L["Low Durability Warning"], path = { "QoL", "LowDurability" }, apply = ToggleQoL("LowDurability"), tooltip = L["Pulse a warning while your most worn piece of gear is below the chosen percentage."] },
 			{ kind = "slider", label = L["Warn Below"], path = { "QoL", "DurabilityThreshold" }, min = 5, max = 75, step = 5, apply = RefreshDurability, dependsOn = { "QoL", "LowDurability" }, tooltip = L["Durability percentage that starts the warning."] },
-			{ kind = "check", label = L["Breath Warning"], path = { "QoL", "BreathWarning" }, reload = true, since = "1.1.6", tooltip = L["Count down in the middle of the screen, with a warning sound, when you are about to drown or your fatigue in deep water is about to run out."] },
+			{ kind = "check", label = L["Breath Warning"], path = { "QoL", "BreathWarning" }, apply = ToggleQoL("BreathWarning"), since = "1.1.6", tooltip = L["Count down in the middle of the screen, with a warning sound, when you are about to drown or your fatigue in deep water is about to run out."] },
 			{ kind = "slider", label = L["Warn with Seconds Left"], path = { "QoL", "BreathWarningSeconds" }, min = 5, max = 60, step = 5, since = "1.1.6", dependsOn = { "QoL", "BreathWarning" }, tooltip = L["How many seconds of breath or fatigue are left when the warning starts."] },
 			{ kind = "check", label = L["Server Restart Warning"], path = { "QoL", "ShutdownWarning" }, apply = ToggleQoL("ShutdownWarning"), since = "1.1.11", tooltip = L["Show the time left in the middle of the screen when the server announces a restart or shutdown. The last minute counts down with a warning sound. Reads the server's own [SERVER] chat lines, so it only works on realms that send them."] },
 			{ kind = "check", label = L["Pet Mood Alert"], path = { "QoL", "PetMoodAlert" }, apply = ToggleQoL("PetMoodAlert"), since = "1.1.16", tooltip = L["Hunters: show one line in the middle of the screen when your pet drops to Unhappy, with the damage it now does. Quiet at login and when you call a pet, waits for combat to end, and repeats a mood at most every ten minutes."] },
@@ -1775,7 +1782,7 @@ GUI.schema = {
 			{ kind = "slider", label = L["Screen Alert Text Size"], path = { "QoL", "AlertSize" }, min = 14, max = 48, step = 1, apply = ApplyQoL, tooltip = L["Size of the center screen alert text. Drag the alerts from Move UI."] },
 
 			{ kind = "header", label = L["Rare Alert"] },
-			{ kind = "check", label = L["Rare Alert"], path = { "QoL", "RareAlert" }, reload = true, tooltip = L["Spot rares from the minimap, nameplates, your target and your mouseover, and show a card with where it is, how far, Target and Set Waypoint. An alert in combat waits until the fight ends. Every rare you meet is remembered, see /kk rares and the Rares Seen map pins. Not used inside instances."] },
+			{ kind = "check", label = L["Rare Alert"], path = { "QoL", "RareAlert" }, apply = ToggleQoL("RareAlert"), tooltip = L["Spot rares from the minimap, nameplates, your target and your mouseover, and show a card with where it is, how far, Target and Set Waypoint. An alert in combat waits until the fight ends. Every rare you meet is remembered, see /kk rares and the Rares Seen map pins. Not used inside instances."] },
 			{ kind = "check", label = L["Treasures Too"], path = { "QoL", "RareTreasures" }, since = "1.1.4", dependsOn = { "QoL", "RareAlert" }, tooltip = L["Also alert treasures and other unique objects that show on the minimap."] },
 			{ kind = "check", label = L["Skip Grey Rares"], path = { "QoL", "RareSkipGrey" }, since = "1.1.7", dependsOn = { "QoL", "RareAlert" }, tooltip = L["No alert for a rare that is grey to you, the way a quest of its level would be. It is still remembered and pinned on the map. Right-click any alert card to stop alerts for that rare, /kk rares ignored lists them."] },
 			{ kind = "slider", label = L["Card Duration"], path = { "QoL", "RareCardSeconds" }, since = "1.1.4", min = 5, max = 60, step = 5, dependsOn = { "QoL", "RareAlert" }, tooltip = L["Seconds the rare alert card stays up. It holds while the cursor is on it."] },
@@ -1783,8 +1790,8 @@ GUI.schema = {
 			{ kind = "check", label = L["Rare Alert Chat Link"], path = { "QoL", "RareAlertChat" }, dependsOn = { "QoL", "RareAlert" }, tooltip = L["Print a clickable map link to the creature in chat."] },
 
 			{ kind = "header", label = L["Reminders"], tab = L["Reminders"] },
-			{ kind = "check", label = L["Enable Reminders"], path = { "QoL", "Reminders" }, since = "1.0.0-beta7", reload = true, tooltip = L["A row of icons for what your character is missing, shown out of combat. Click an icon to fix it. Move the row from Move UI."] },
-			{ kind = "slider", label = L["Reminder Icon Size"], path = { "QoL", "ReminderSize" }, min = 24, max = 56, step = 2, reload = true, dependsOn = { "QoL", "Reminders" } },
+			{ kind = "check", label = L["Enable Reminders"], path = { "QoL", "Reminders" }, since = "1.0.0-beta7", apply = ToggleQoL("Reminders"), tooltip = L["A row of icons for what your character is missing, shown out of combat. Click an icon to fix it. Move the row from Move UI."] },
+			{ kind = "slider", label = L["Reminder Icon Size"], path = { "QoL", "ReminderSize" }, min = 24, max = 56, step = 2, apply = RefreshReminders, dependsOn = { "QoL", "Reminders" } },
 			{ kind = "check", label = L["Class Buffs"], path = { "QoL", "ReminderBuffs" }, dependsOn = { "QoL", "Reminders" }, apply = RefreshReminders, tooltip = L["Your own class buffs, such as armors, Arcane Intellect, Fortitude, Mark of the Wild, auras, blessings, aspects and shields. A buff someone else cast on you counts."] },
 			{ kind = "check", label = L["Weapon Enchants"], path = { "QoL", "ReminderWeapons" }, dependsOn = { "QoL", "Reminders" }, apply = RefreshReminders, tooltip = L["Rogue poisons, shaman imbues, and oils or stones when you carry one."] },
 			{ kind = "check", label = L["Pet or Demon"], path = { "QoL", "ReminderPet" }, dependsOn = { "QoL", "Reminders" }, apply = RefreshReminders, tooltip = L["A missing, dead or unhappy hunter pet, or a missing warlock demon."] },
@@ -1809,7 +1816,7 @@ GUI.schema = {
 		enable = { "Automation", "Enable" },
 		controls = {
 			{ kind = "header", label = L["Automation"] },
-			{ kind = "check", label = L["Enable Automation"], path = { "Automation", "Enable" }, reload = true, tooltip = L["Turn off to stop everything on this page at once. Auto Quest on the Questing page has its own switch."] },
+			{ kind = "check", label = L["Enable Automation"], path = { "Automation", "Enable" }, apply = ApplyAutomation, tooltip = L["Turn off to stop everything on this page at once. Auto Quest on the Questing page has its own switch."] },
 			{ kind = "check", label = L["Skip Cinematics"], path = { "Automation", "SkipCinematics" }, dependsOn = { "Automation", "Enable" }, tooltip = L["Skip cinematics and movies. Leave off on a first playthrough."] },
 			{ kind = "check", label = L["Release in Battlegrounds"], path = { "Automation", "BattlegroundRelease" }, since = "1.0.0-beta6", dependsOn = { "Automation", "Enable" }, tooltip = L["Release your spirit as soon as you die in a battleground. Never in arenas, and never when you have a soulstone or similar way back. Hold Shift as you die to stay where you fell."] },
 
@@ -1822,7 +1829,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Sell Outgrown Gear"], path = { "Automation", "SellOldGear" }, since = "1.1.2", tooltip = L["Also sell soulbound weapons and armor, up to rare, whose item level is far below the item you wear in that slot. Never sells trinkets, equipment set items or looks you have not collected, and keeps a piece when its slot is empty."] },
 			{ kind = "slider", label = L["Outgrown Below"], path = { "Automation", "SellOldGearPercent" }, since = "1.1.2", min = 10, max = 90, step = 5, dependsOn = { "Automation", "SellOldGear" }, tooltip = L["A piece counts as outgrown when its item level is under this percent of the item you wear in that slot."] },
 			{ kind = "check", label = L["Shift Skips Selling and Repair"], path = { "Automation", "ShiftSkipsMerchant" }, since = "1.1.6", dependsOn = { "Automation", "Enable" }, tooltip = L["Hold Shift while you open a merchant to skip the auto sell and auto repair for that visit."] },
-			{ kind = "check", label = L["Restock Button"], path = { "Automation", "Restock" }, since = "1.1.6", reload = true, dependsOn = { "Automation", "Enable" }, tooltip = L["Put a Restock button at the top of the merchant window. Pressing it tops your bags up to the amounts in the list below, from whatever this merchant sells for gold. Nothing is bought until you press it, and its tooltip shows what it would buy and the cost."] },
+			{ kind = "check", label = L["Restock Button"], path = { "Automation", "Restock" }, since = "1.1.6", apply = ApplyAutomation, dependsOn = { "Automation", "Enable" }, tooltip = L["Put a Restock button at the top of the merchant window. Pressing it tops your bags up to the amounts in the list below, from whatever this merchant sells for gold. Nothing is bought until you press it, and its tooltip shows what it would buy and the cost."] },
 			{ kind = "list", entry = "item", name = "RestockList", label = L["Restock List"], since = "1.1.6", dependsOn = { "Automation", "Restock" }, get = function() return K.GetRestockText and K.GetRestockText() or "" end, set = function(text) if K.SetRestockText then K.SetRestockText(text) end end, help = L["Items to keep in your bags on this character, with how many. Type an item ID or drop an item on the box. Adding an item again changes its amount."], tooltip = L["What the Restock button keeps in stock. Kept per character, so each one has its own list."] },
 
 			{ kind = "header", label = L["Social"] },
@@ -1899,15 +1906,15 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Shortcuts"] },
 			{ kind = "check", label = L["Quick Item Delete"], path = { "QoL", "QuickDelete" }, since = "1.0.0-beta6", apply = ToggleQoL("QuickDelete"), tooltip = L["Fill in DELETE for you when destroying a good or quest item, so it only takes a click on Yes. The dialog still asks first."] },
-			{ kind = "check", label = L["Train All Button"], path = { "QoL", "TrainAll" }, since = "1.0.0-beta7", reload = true, tooltip = L["Add a Train All button beside Train. It learns everything available that you can afford. New professions and pet training are left to you."] },
+			{ kind = "check", label = L["Train All Button"], path = { "QoL", "TrainAll" }, since = "1.0.0-beta7", apply = ToggleQoL("TrainAll"), tooltip = L["Add a Train All button beside Train. It learns everything available that you can afford. New professions and pet training are left to you."] },
 			{ kind = "check", label = L["Max Camera Distance"], path = { "QoL", "MaxCameraDistance" }, since = "1.1.0", apply = function()
 				local m = K:GetModule("QoL", true)
 				if m and m.UpdateCameraDistance then
 					m:UpdateCameraDistance()
 				end
 			end, tooltip = L["Let the camera zoom out as far as the game's own Max Camera Distance slider allows. Turning this off puts your old setting back."] },
-			{ kind = "check", label = L["Fishing Bar"], path = { "QoL", "FishingBar" }, since = "1.1.7", reload = true, tooltip = L["Fish and Lure buttons that show while a fishing pole is in your main hand. Lure puts the best lure in your bags on the pole and shows the minutes left on it. Fish has a key binding under Key Bindings, AddOns. Move it in Move UI."] },
-			{ kind = "check", label = L["Fishing Sounds"], path = { "QoL", "FishingSounds" }, since = "1.1.7", reload = true, tooltip = L["While you fish, turn sound effects to full and music and ambience off so the bite splash is easy to hear. Your settings come back shortly after your last cast or when a fight starts."] },
+			{ kind = "check", label = L["Fishing Bar"], path = { "QoL", "FishingBar" }, since = "1.1.7", apply = ToggleQoL("FishingBar"), tooltip = L["Fish and Lure buttons that show while a fishing pole is in your main hand. Lure puts the best lure in your bags on the pole and shows the minutes left on it. Fish has a key binding under Key Bindings, AddOns. Move it in Move UI."] },
+			{ kind = "check", label = L["Fishing Sounds"], path = { "QoL", "FishingSounds" }, since = "1.1.7", apply = ToggleQoL("FishingSounds"), tooltip = L["While you fish, turn sound effects to full and music and ambience off so the bite splash is easy to hear. Your settings come back shortly after your last cast or when a fight starts."] },
 
 			{ kind = "header", label = L["World"] },
 			{ kind = "check", label = L["Interact Key Icons"], path = { "QoL", "InteractIcons" }, since = "1.1.2", apply = function()
@@ -1920,7 +1927,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Flight Times"], path = { "QoL", "FlightTimes" }, since = "1.1.2", apply = ToggleQoL("FlightTimes"), tooltip = L["Time every flight you take and remember it on this account. The flight map then shows how long each flight takes, and a bar counts down while you fly. A route you have not flown yet is timed the first time you take it. Move the bar from Move UI, and type /kk flighttest to preview it."] },
 
 			{ kind = "header", label = L["On-Screen Stats"] },
-			{ kind = "check", label = L["On-Screen Stats"], path = { "QoL", "SecondaryStats" }, reload = true, tooltip = L["Show the combat stats that matter for your class on screen, such as attack power, spell power, crit and hit. A value the game hides keeps its last reading."] },
+			{ kind = "check", label = L["On-Screen Stats"], path = { "QoL", "SecondaryStats" }, apply = ToggleQoL("SecondaryStats"), tooltip = L["Show the combat stats that matter for your class on screen, such as attack power, spell power, crit and hit. A value the game hides keeps its last reading."] },
 			{ kind = "slider", label = L["Stats Text Size"], path = { "QoL", "StatsSize" }, min = 9, max = 28, step = 1, apply = ApplyQoL, dependsOn = { "QoL", "SecondaryStats" } },
 
 			{ kind = "header", label = L["Quiet the Interface"] },
@@ -1953,7 +1960,7 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Logging and Screenshots"] },
 			{ kind = "check", label = L["Achievement Screenshot"], path = { "QoL", "AchievementShot" }, apply = ToggleQoL("AchievementShot"), tooltip = L["Take a screenshot a moment after you earn an achievement."] },
-			{ kind = "check", label = L["Automatic Combat Logging"], path = { "QoL", "AutoLog" }, reload = true, tooltip = L["Turn combat logging on when you enter a raid and off half a minute after you leave. A log you start yourself is never stopped."] },
+			{ kind = "check", label = L["Automatic Combat Logging"], path = { "QoL", "AutoLog" }, apply = ToggleQoL("AutoLog"), tooltip = L["Turn combat logging on when you enter a raid and off half a minute after you leave. A log you start yourself is never stopped."] },
 		},
 	},
 

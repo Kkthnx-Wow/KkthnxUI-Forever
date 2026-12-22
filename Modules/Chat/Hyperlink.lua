@@ -7,7 +7,7 @@
 		unsupported link type never errors.
 -----------------------------------------------------------------------------]]
 
-local K = KkthnxUI[1]
+local K, C = KkthnxUI[1], KkthnxUI[2]
 
 local Module = K:GetModule("Chat")
 
@@ -18,7 +18,7 @@ local NUM_FRAMES = Constants.ChatFrameConstants.MaxChatWindows
 
 local function OnHyperlinkEnter(frame, link)
 	-- A link inside a secret message can itself be secret, and cannot be matched.
-	if K.IsSecret(link) then
+	if not C.Chat.HyperlinkTooltip or K.IsSecret(link) then
 		return
 	end
 	local kind = link:match("^(%a+):")
@@ -54,7 +54,6 @@ function Module:HookHyperlinkFrame(frame)
 end
 
 function Module:EnableHyperlinkTooltips()
-	self.hyperlinkTooltips = true
 	for i = 1, NUM_FRAMES do
 		self:HookHyperlinkFrame(_G["ChatFrame" .. i])
 	end

@@ -168,6 +168,12 @@ local function Close()
 	DisarmTarget()
 end
 
+function Module:HideRareCard()
+	if card then
+		Close()
+	end
+end
+
 local function OnUpdate(self, elapsed)
 	-- The countdown holds while the cursor is on the card or its Target overlay.
 	local hovered = self:IsMouseOver() or (targetButton and targetButton:IsShown() and targetButton:IsMouseOver())
@@ -232,6 +238,25 @@ local function FitHeight()
 		h = h + GAP + BUTTON_H
 	end
 	card:SetHeight(h + PAD)
+end
+
+-- The secure overlay. Out of combat only: the option can be switched on in a
+-- fight, and a secure button cannot be set up there.
+local function CreateTargetButton()
+	local target = card.Target
+	targetButton = CreateFrame("Button", "KKUI_RareCardTarget", UIParent, "SecureActionButtonTemplate")
+	targetButton:SetFrameStrata("HIGH")
+	targetButton:SetFrameLevel(card:GetFrameLevel() + 20)
+	targetButton:RegisterForClicks("AnyUp", "AnyDown")
+	targetButton:SetAttribute("type1", "macro")
+	targetButton:Hide()
+	-- The visible button lights with the overlay, since it never gets the mouse.
+	targetButton:SetScript("OnEnter", function()
+		target:LockHighlight()
+	end)
+	targetButton:SetScript("OnLeave", function()
+		target:UnlockHighlight()
+	end)
 end
 
 function Module:CreateRareCard()
@@ -352,19 +377,9 @@ function Module:CreateRareCard()
 	end)
 	card:SetScript("OnLeave", GameTooltip_Hide)
 
-	targetButton = CreateFrame("Button", "KKUI_RareCardTarget", UIParent, "SecureActionButtonTemplate")
-	targetButton:SetFrameStrata("HIGH")
-	targetButton:SetFrameLevel(card:GetFrameLevel() + 20)
-	targetButton:RegisterForClicks("AnyUp", "AnyDown")
-	targetButton:SetAttribute("type1", "macro")
-	targetButton:Hide()
-	-- The visible button lights with the overlay, since it never gets the mouse.
-	targetButton:SetScript("OnEnter", function()
-		target:LockHighlight()
-	end)
-	targetButton:SetScript("OnLeave", function()
-		target:UnlockHighlight()
-	end)
+	if not InCombatLockdown() then
+		CreateTargetButton()
+	end
 
 	local watcher = CreateFrame("Frame")
 	watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -373,10 +388,15 @@ function Module:CreateRareCard()
 		if event == "PLAYER_REGEN_DISABLED" then
 			-- Just before the lockdown, so the secure overlay can still hide and let
 			-- go of the card, which then stays free to close in the fight.
-			targetButton:Hide()
-			targetButton:ClearAllPoints()
+			if targetButton then
+				targetButton:Hide()
+				targetButton:ClearAllPoints()
+			end
 			target:Disable()
 		else
+			if not targetButton then
+				CreateTargetButton()
+			end
 			target:Enable()
 			if shownFor and card:IsShown() then
 				ArmTarget(shownFor)

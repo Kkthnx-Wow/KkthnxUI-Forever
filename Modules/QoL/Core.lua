@@ -37,8 +37,8 @@
 			FishingBar.lua       a fishing bar with pole, lure and cast buttons, and louder fishing sounds
 
 		A feature only registers its events when its toggle is on, so a switched
-		off feature costs nothing. Most toggles apply on reload, the ones marked
-		live in FEATURES below switch at once.
+		off feature costs nothing. Every toggle switches at once, see FEATURES
+		below.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -172,37 +172,37 @@ end
 -- A third field marks a feature that switches on and off without a reload: its
 -- events come off through StopFeature, and a Stop method name, when given, undoes
 -- the rest. Hooks made with self:SecureHook or self:HookScript come off with the
--- events. A feature without the field still has something only a reload undoes.
+-- events.
 local FEATURES = {
 	{ "CombatAlert", "SetupCombatAlert", "StopCombatAlert" },
 	{ "LowDurability", "SetupDurability", "StopDurability" },
-	{ "BreathWarning", "SetupBreathWarning" },
+	{ "BreathWarning", "SetupBreathWarning", "StopBreathWarning" },
 	{ "ShutdownWarning", "SetupShutdownWarning", "StopShutdownWarning" },
 	{ "PetMoodAlert", "SetupPetMoodAlert", "StopPetMoodAlert" },
 	{ "GroupDeath", "SetupGroupDeath", "StopGroupDeath" },
 	{ "HideErrors", "SetupHideErrors", "StopHideErrors" },
 	{ "HideTips", "SetupHideTips", "StopHideTips" },
-	{ "SecondaryStats", "SetupSecondaryStats" },
-	{ "RareAlert", "SetupRareAlert" },
-	{ "BlockInvites", "SetupBlockInvites" },
-	{ "BlockGuildInvites", "SetupBlockGuildInvites" },
-	{ "BlockWhispers", "SetupBlockWhispers" },
-	{ "QuestAnnounce", "SetupQuestAnnounce" },
+	{ "SecondaryStats", "SetupSecondaryStats", "StopSecondaryStats" },
+	{ "RareAlert", "SetupRareAlert", "StopRareAlert" },
+	{ "BlockInvites", "SetupBlockInvites", "StopBlockInvites" },
+	{ "BlockGuildInvites", "SetupBlockGuildInvites", "StopBlockGuildInvites" },
+	{ "BlockWhispers", "SetupBlockWhispers", "StopBlockWhispers" },
+	{ "QuestAnnounce", "SetupQuestAnnounce", "StopQuestAnnounce" },
 	{ "AchievementShot", "SetupAchievementShot", true },
-	{ "AutoLog", "SetupAutoLog" },
+	{ "AutoLog", "SetupAutoLog", "RestoreAutoLog" },
 	{ "LevelAnnouncer", "SetupLevelAnnouncer", true },
 	{ "QuickDelete", "SetupQuickDelete", true },
 	{ "TradeInfo", "SetupTradeInfo", "StopTradeInfo" },
-	{ "FastLoot", "SetupFastLoot" },
+	{ "FastLoot", "SetupFastLoot", true },
 	{ "ConfirmBoPSolo", "SetupBoPConfirm", true },
-	{ "Reminders", "SetupReminders" },
-	{ "TrainAll", "SetupTrainAll" },
+	{ "Reminders", "SetupReminders", "StopReminders" },
+	{ "TrainAll", "SetupTrainAll", "StopTrainAll" },
 	{ "QuestLevels", "SetupQuestLevels", true },
-	{ "FishingBar", "SetupFishingBar" },
-	{ "FishingSounds", "SetupFishingSounds" },
+	{ "FishingBar", "SetupFishingBar", "StopFishingBar" },
+	{ "FishingSounds", "SetupFishingSounds", "StopFishingSounds" },
 	{ "FlightMap", "SetupFlightMap", true },
 	{ "FlightTimes", "SetupFlightTimes", "StopFlightTimes" },
-	{ "CancelBuffs", "SetupCancelBuffs" },
+	{ "CancelBuffs", "SetupCancelBuffs", "StopCancelBuffs" },
 }
 
 local featureByKey = {}
