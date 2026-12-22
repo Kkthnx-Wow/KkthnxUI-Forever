@@ -1,3 +1,60 @@
+# KkthnxUI 1.1.24
+
+Restart the game after this update. A `/reload` does not load the new files.
+
+## New
+
+### Bags and bank
+
+- A storage window shows the bags, bank, worn gear and mail of each of your characters, wherever you are, with one search across all four. Open it from the button on the bags or with `/kk bank`. A character shows up once you have logged in with it, and its bank and mail once you have opened them.
+- Item tooltips list your other characters on the realm that hold the item. Count on Other Characters, on the Tooltip page, turns it off.
+- Right-click a bag section to move everything in it to the bank, the bags, a trade or a mail, or to sell it after a question. New items can be marked as seen there.
+
+### Unit frames
+
+- Frames show a level only when it differs from yours. Elites, rares and bosses always show theirs.
+- Hide Level at Max takes the level off your own frame at the highest level. Off by default.
+
+### Chat
+
+- While you are scrolled up, a button counts the new messages and takes you down to them.
+- Names of your group's members are colored by class inside messages.
+- The same away or Do Not Disturb reply from a player shows once every five minutes.
+- `/gr` and a message goes to your party, raid or instance group, whichever you are in.
+
+### Setup and commands
+
+- The setup window has new pages to choose the parts of the interface and what gets automated. Quick Setup does the usual steps at once, and a reload is only asked for when a choice needs one.
+- `/kk help` lists the commands.
+
+### Auto Quest
+
+- Escorts, timed events, choices you cannot undo, quests that cost reputation and mount picks are left to you. Leave Risky Quests to Me turns this off.
+
+## Changed
+
+- Most Quality of Life, Automation, Chat, Tooltip and Group Finder options work at once, without a reload.
+- Options that depend on another one are grey and say what to turn on first.
+- The button that scrolls the chat to the newest line sits at the bottom of the window and has a new arrow.
+- Blocked Words comes with common seller phrases. A list you made yourself stays as it is.
+- `/kk resetpos` asks before it moves every frame back.
+- The setup window hides during a fight and comes back on the same page.
+- Test nameplates open beside the options window with more room between them.
+- Map coordinates and names of targeted units are easier to read.
+- Large pulls cost less at once, because nameplates build their aura rows one after the other.
+
+## Fixed
+
+- The highlight for debuffs you can dispel works during combat on your own, party and raid frames.
+- A party member's cast bar no longer stays over their name when they get out of sight in the middle of a cast.
+- As a tank, mobs held by the other tank are blue in dungeons and raids too.
+- Selling from the bag menus leaves out quest items and items you can still return for a refund.
+- Blizzard's Sell All Junk button hides when it would sell something KkthnxUI keeps.
+- Train All counts only what the trainer really taught you.
+- Blizzard's tooltip no longer stays up after a reload.
+- Alerts start clear of the Group Tools button.
+- The ammo count fits its slot, and grey and white gear no longer gets a missing enchant mark.
+
 # KkthnxUI 1.1.23
 
 Restart the game after this update. A `/reload` is not enough when you come from 1.1.21 or older.
