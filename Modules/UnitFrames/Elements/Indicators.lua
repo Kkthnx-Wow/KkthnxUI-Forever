@@ -182,6 +182,9 @@ local DISPEL_FILTER = "HARMFUL|RAID"
 -- own. The border still lights up, just in a neutral shade.
 local UNKNOWN_SCHOOL = CreateColor(1, 1, 1)
 
+-- The client draws the highlight, see K.CreateDispelOverlay. This reads the aura
+-- instead only where that is not available, and clears the colour the test mode
+-- leaves behind.
 -- Colour the health border for the first dispellable debuff on the unit. Aura
 -- fields can be secret in Midnight, so the dispel type is only trusted when it
 -- reads as a plain string. Implemented as a real oUF element so oUF drives it on
@@ -200,7 +203,7 @@ local function Update(self, event, unit)
 	-- right now, spec and talents included, so the first aura it returns is the one
 	-- to show and there is nothing to walk.
 	local color
-	local data = K.GetAuraData(unit, 1, DISPEL_FILTER)
+	local data = not self.KKUI_DispelOverlay and K.GetAuraData(unit, 1, DISPEL_FILTER)
 	if data then
 		local dispel = data.dispelName
 		if not IsSecret(dispel) and dispel then
@@ -231,7 +234,9 @@ local function Enable(self)
 	if element then
 		element.__owner = self
 		element.ForceUpdate = ForceUpdate
-		self:RegisterEvent("UNIT_AURA", Path)
+		if not self.KKUI_DispelOverlay then
+			self:RegisterEvent("UNIT_AURA", Path)
+		end
 		return true
 	end
 end
@@ -260,6 +265,10 @@ function Build.DispelHighlight(self)
 		wash:SetColorTexture(1, 1, 1, 1)
 		wash:Hide()
 		self.KKUI_DispelWash = wash
+
+		local overlay = K.CreateDispelOverlay(self, health)
+		self.KKUI_DispelOverlay = overlay
+		K.TrackAuraContainer(self, overlay)
 	end
 end
 

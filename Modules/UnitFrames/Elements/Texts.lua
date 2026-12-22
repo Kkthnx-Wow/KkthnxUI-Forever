@@ -126,7 +126,7 @@ function Build.Name(self, size, tag)
 	tag = tag or "[kkui:namecolor][kkui:name]|r[kkui:afkdnd]"
 	-- An overlay portrait has no box for the level strip, so the level leads the name.
 	if self.__kkuiLevelInName then
-		tag = "[kkui:difficulty][kkui:level]|r " .. tag
+		tag = (self.mystyle == "player" and "[kkui:playerlevel<$ ]" or "[kkui:smartlevel<$ ]") .. tag
 	end
 	self:Tag(name, tag)
 	self.Name = name

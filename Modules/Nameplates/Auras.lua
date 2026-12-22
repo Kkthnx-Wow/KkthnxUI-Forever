@@ -16,6 +16,8 @@ local UnitCanAttack = UnitCanAttack
 local tonumber = tonumber
 local floor = math.floor
 local ipairs = ipairs
+local tremove = table.remove
+local C_Timer_After = C_Timer.After
 local pairs = pairs
 local pcall = pcall
 local setmetatable = setmetatable
@@ -373,29 +375,72 @@ end
 -- them the first time it shows a unit that is not name-only, so a town full of
 -- friendly names never pays for rows it would hide. Preview plates build them
 -- at once.
-local function EnsureAuraRows(self)
-	if self.__nameOnly then
-		return
-	end
-	self.__aurasPending = nil
-	BuildDebuffs(self)
-	BuildEnemyBuffs(self)
-	BuildCrowdControl(self)
-	-- The tracker only repoints containers on a unit change, so point these at
-	-- the unit the plate already shows.
+-- The debuffs come first, and the other two rows wait their turn. One is built
+-- per frame over all plates, or a pull of ten enemies would build thirty rows in
+-- a single one.
+local LATER = { BuildEnemyBuffs, BuildCrowdControl }
+local queue, building = {}, false
+local UpdateEnemyBuffs
+
+-- The tracker only repoints containers on a unit change, so point these at the
+-- unit the plate already shows.
+local function PointRows(self)
 	local tracked = self.KKUIAuras
 	if tracked and tracked.ForceUpdate then
 		tracked:ForceUpdate()
 	end
 end
 
+local function BuildNext()
+	building = false
+	local self = tremove(queue, 1)
+	if not self then
+		return
+	end
+	-- A plate that went away meanwhile asks again with its next enemy.
+	self.__rowQueued = nil
+	if self.unit and not self.__nameOnly then
+		local step = self.__rowsLeft
+		self.__rowsLeft = LATER[step + 1] and step + 1 or nil
+		LATER[step](self)
+		PointRows(self)
+		UpdateEnemyBuffs(self)
+	end
+	if #queue > 0 and not building then
+		building = true
+		C_Timer_After(0, BuildNext)
+	end
+end
+
+local function QueueRows(self)
+	self.__rowQueued = true
+	queue[#queue + 1] = self
+	if not building then
+		building = true
+		C_Timer_After(0, BuildNext)
+	end
+end
+
+local function EnsureAuraRows(self)
+	if self.__nameOnly then
+		return
+	end
+	self.__aurasPending = nil
+	self.__rowsLeft = 1
+	BuildDebuffs(self)
+	PointRows(self)
+end
+
 -- The enemy buff row filters on dispel type alone, so on a friendly unit it
 -- would list that unit's own Magic buffs. Hide it on anything the player cannot
 -- attack. The debuff row and the crowd control icon are hidden on name-only
 -- plates, which show a name and nothing under it.
-local function UpdateEnemyBuffs(self)
+function UpdateEnemyBuffs(self)
 	if self.__aurasPending then
 		EnsureAuraRows(self)
+	end
+	if self.__rowsLeft and not self.__rowQueued and not self.__nameOnly then
+		QueueRows(self)
 	end
 	local debuffs = self.KKUI_Debuffs
 	if debuffs then

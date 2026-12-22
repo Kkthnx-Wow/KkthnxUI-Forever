@@ -395,17 +395,13 @@ local function StartVisit()
 end
 
 -- Blizzard's own Sell All Junk button takes every grey, so it stays hidden while
--- it would sell one that is starred or in an equipment set.
+-- it would sell one that our own seller keeps.
 local function HasProtectedGrey()
-	local favourites = C.Bags and C.Bags.Favorites or {}
 	for bag = 0, LAST_BAG do
 		local slots = SellExcluded(bag) and 0 or C_Container.GetContainerNumSlots(bag) or 0
 		for slot = 1, slots do
-			local info = C_Container.GetContainerItemInfo(bag, slot)
-			if info and not IsSecret(info.itemID) and not IsSecret(info.quality) then
-				if info.quality == POOR and not info.hasNoValue and info.itemID and (favourites[info.itemID] or InEquipmentSet(bag, slot)) then
-					return true
-				end
+			if Classify(bag, slot, C_Container.GetContainerItemInfo(bag, slot)) == "kept" then
+				return true
 			end
 		end
 	end

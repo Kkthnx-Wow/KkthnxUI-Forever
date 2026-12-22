@@ -303,6 +303,14 @@ function Module:OnEnable()
 	if K.BuildNameplateColors then
 		K.BuildNameplateColors()
 	end
+	-- The unit frames set the shared colours too, but they can be off, and after a
+	-- /reload in combat they start only when it ends.
+	if K.ApplyUnitColors then
+		K.ApplyUnitColors()
+	end
+
+	self:RegisterEvent("GROUP_ROSTER_UPDATE", self.ForgetGroupTanks)
+	self:RegisterEvent("PLAYER_ROLES_ASSIGNED", self.ForgetGroupTanks)
 
 	oUF:RegisterStyle("KkthnxUI_NamePlate", self.Style)
 	oUF:SetActiveStyle("KkthnxUI_NamePlate")

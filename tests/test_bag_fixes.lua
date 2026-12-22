@@ -521,6 +521,20 @@ do
 	check(Bags:FindCheapestJunk() ~= nil and K.IsJunkForSale(0, 1, bags[0][1], true), "unless you flagged it as junk yourself")
 	C.Bags.JunkList = {}
 	env.C_Container.GetContainerItemEquipmentSetInfo = info
+
+	-- One whose look the character has not collected.
+	local uncollected = K.IsUncollectedAppearance
+	Fire("MERCHANT_SHOW")
+	env.MerchantFrame_UpdateMerchantInfo()
+	K.UpdateSellAllButton()
+	check(button:IsShown(), "the game's sell all shows while it takes only junk")
+	K.IsUncollectedAppearance = function()
+		return true
+	end
+	K.UpdateSellAllButton()
+	check(not button:IsShown(), "and hides while it would take a look you do not have")
+	Fire("MERCHANT_CLOSED")
+	K.IsUncollectedAppearance = uncollected
 end
 C.Bags.Favorites[GREY] = true
 C.Bags.Favorites[HAT] = true

@@ -31,6 +31,7 @@ local GetPhysicalScreenSize = GetPhysicalScreenSize
 local InCombatLockdown = InCombatLockdown
 local UnitCanAttack = UnitCanAttack
 local UnitEffectiveLevel = UnitEffectiveLevel
+local UnitLevel = UnitLevel
 
 -- ---------------------------------------------------------------------------
 -- Player info
@@ -728,6 +729,38 @@ function K.UnitDifficultyColor(unit)
 	end
 	-- Skull level reads as far above you.
 	return _G.GetCreatureDifficultyColor(level > 0 and level or 999)
+end
+
+-- Your level. UnitLevel can still give the old one while PLAYER_LEVEL_UP runs, so
+-- the level from the event counts until it catches up.
+local newLevel = 0
+local levelWatch = CreateFrame("Frame")
+levelWatch:RegisterEvent("PLAYER_LEVEL_UP")
+levelWatch:SetScript("OnEvent", function(_, _, level)
+	newLevel = level or 0
+end)
+
+function K.PlayerLevel()
+	return max(UnitLevel("player") or 0, newLevel)
+end
+
+function K.IsAtLevelCap()
+	local rules = _G.GameRulesUtil
+	local cap = rules and rules.GetEffectiveMaxLevelForPlayer and rules.GetEffectiveMaxLevelForPlayer() or _G.GetMaxPlayerLevel()
+	return K.PlayerLevel() >= cap
+end
+
+-- Whether a unit's level is known and the same as yours. Effective levels, as on
+-- the Blizzard target frame, so a synced or scaled fight compares what counts.
+function K.IsSameLevel(unit)
+	local level, mine = UnitEffectiveLevel(unit), UnitEffectiveLevel("player")
+	if IsSecret(level) or IsSecret(mine) or not level or not mine then
+		return false
+	end
+	if newLevel > UnitLevel("player") then
+		mine = newLevel
+	end
+	return level > 0 and level == mine
 end
 
 -- One of the game's format strings, such as LOOT_ITEM_SELF, turned into an

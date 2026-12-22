@@ -63,6 +63,26 @@ env.C_CurveUtil = { CreateCurve = function()
 	}
 end }
 
+local group = { on = false, roles = {}, threat = {} }
+env.IsInGroup = function()
+	return group.on
+end
+env.IsInRaid = function()
+	return false
+end
+env.UnitExists = function(unit)
+	return unit == "party1" or unit == "party2" or not unit:find("^party")
+end
+env.UnitGroupRolesAssigned = function(unit)
+	return group.roles[unit] or "NONE"
+end
+env.GetPartyAssignment = function()
+	return false
+end
+env.UnitThreatSituation = function(unit)
+	return group.threat[unit]
+end
+
 local K, C = sandbox:loadCore()
 sandbox:setupConfig({})
 local db = C.Nameplate
@@ -89,7 +109,10 @@ K.oUF = {
 
 -- The aura container, with the client's own calls written down.
 local calls = {}
-K.TrackAuraContainer = function() end
+local trackedRows = 0
+K.TrackAuraContainer = function()
+	trackedRows = trackedRows + 1
+end
 K.CreateAuraContainer = function(parent, opts)
 	local container = sandbox.newFrame(sandbox, "AuraContainer", nil, parent)
 	container.__kkuiOpts = opts
@@ -195,8 +218,15 @@ end
 
 local plate = NewPlate()
 plate.Health:ForceUpdate()
+check(plate.KKUI_Debuffs and not plate.KKUI_Buffs and not plate.KKUI_CrowdControl, "the first enemy builds the debuffs at once")
+plate.Health:ForceUpdate()
+sandbox:runTimers()
 local debuffs, cc = plate.KKUI_Debuffs, plate.KKUI_CrowdControl
-check(debuffs and cc, "the first enemy builds the aura rows")
+check(cc, "and the other rows right after")
+local before = trackedRows
+plate.Health:ForceUpdate()
+sandbox:runTimers()
+check(trackedRows == before, "each only once")
 check(plate.HealthText and plate.Classification and not plate.Power and not plate.ExecuteTint, "parts follow the defaults")
 local oldText, oldIcon = plate.HealthText, plate.Classification
 
@@ -293,6 +323,32 @@ check(not plate.__events.UNIT_THREAT_LIST_UPDATE, "no threat option, no threat e
 db.ThreatHealthColor = true
 Apply()
 check(plate.__events.UNIT_THREAT_LIST_UPDATE and plate.__repaintOnTarget, "threat colour brings its events back")
+
+-- A mob on the other tank gets its own colour, a loose one stays red.
+do
+	local isTank, painted = K.PlayerIsTank, nil
+	K.PlayerIsTank = function()
+		return true
+	end
+	local health = { __owner = plate, SetStatusBarColor = function(_, r)
+		painted = r
+	end }
+	local function OffTank()
+		painted = nil
+		plate.Health.PostUpdateColor(health, "nameplate1")
+		return painted == 0.3
+	end
+	group.on, group.roles.party2 = true, "TANK"
+	group.threat = { player = 0, party2 = 3 }
+	check(OffTank(), "a mob the other tank holds is calm (got " .. tostring(painted) .. ")")
+	group.threat = { player = 0, party1 = 3, party2 = 0 }
+	check(not OffTank() and painted, "one on a damage dealer is not")
+	group.roles.party1 = "TANK"
+	check(not OffTank(), "the tanks are remembered")
+	NP.ForgetGroupTanks()
+	check(OffTank(), "until the group changes")
+	group.on, K.PlayerIsTank = false, isTank
+end
 
 check(not moduleEvents.PLAYER_FOCUS_CHANGED, "focus is not watched by default")
 db.FocusHighlight = true

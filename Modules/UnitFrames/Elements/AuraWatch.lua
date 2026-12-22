@@ -25,6 +25,7 @@ local Build = Module.Build
 local oUF = K.oUF
 
 local CreateFrame = CreateFrame
+local UnitIsUnit = UnitIsUnit
 local IsSecret = K.IsSecret
 local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 local GetSpellName = C_Spell and C_Spell.GetSpellName
@@ -96,6 +97,7 @@ end
 Module.GetWatchCorner = GetCorner
 
 local NONE = {}
+local OWN_UNITS = { "player", "pet", "vehicle" }
 
 -- Show a matched entry in its corner, either as a plain coloured dot or as the
 -- spell icon with its swipe.
@@ -191,6 +193,22 @@ local function Readable(value)
 	return not IsSecret(value) and not (type(value) == "table" and canaccesstable and not canaccesstable(value))
 end
 
+-- Whether someone else put this aura there, for certain. Yours counts as yours
+-- from a pet or a vehicle too, as the PLAYER filter has it.
+local function NotMine(data)
+	local source = data.sourceUnit
+	if IsSecret(source) or type(source) ~= "string" then
+		return false
+	end
+	for _, own in ipairs(OWN_UNITS) do
+		local same = UnitIsUnit(source, own)
+		if IsSecret(same) or same then
+			return false
+		end
+	end
+	return true
+end
+
 -- Whether a UNIT_AURA payload can be ignored: nothing it adds is watched, and
 -- nothing it updates or removes is on show. In a raid most aura changes are
 -- neither, and each one used to read every aura on the unit again. Anything
@@ -209,7 +227,8 @@ local function CanSkip(element, info)
 			return false
 		end
 		local key, unread = WatchKey(element, data)
-		if key or unread then
+		-- Another healer's copy of a spell watched only from you never lights up.
+		if unread or (key and not (element.watch[key].mine and NotMine(data))) then
 			return false
 		end
 	end

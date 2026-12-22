@@ -127,6 +127,11 @@ function Module:ToggleTest()
 		K.Print(L["Enable the aura display first."])
 		return
 	end
+	-- Switched on, but not built before the reload.
+	if not _G.KKUI_PlayerBuffsAnchor then
+		K.Print(L["Takes effect after a reload."])
+		return
+	end
 
 	self.PreviewOn = not self.PreviewOn
 	self.PreviewBuffs = self.PreviewBuffs or {}

@@ -7,7 +7,9 @@
 	<Script file="Filter.lua" />
 	<Script file="LinkInfo.lua" />
 	<Script file="Keywords.lua" />
+	<Script file="Mentions.lua" />
 	<Script file="Emojis.lua" />
+	<Script file="Reminder.lua" />
 	<Script file="History.lua" />
 	<Script file="Extras.lua" />
 	<Script file="LeaveChannel.lua" />

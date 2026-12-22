@@ -51,6 +51,23 @@ local function Login(settings, class, movers)
 		return "Me", 0, 6
 	end
 	env.GROUP_NUMBER = "Group %d"
+	sb.levels, sb.classification = { player = 42, target = 42 }, {}
+	env.UnitLevel = function(unit)
+		return sb.levels[unit] or 60
+	end
+	env.UnitEffectiveLevel = env.UnitLevel
+	env.GetMaxPlayerLevel = function()
+		return 60
+	end
+	env.UnitIsCorpse = function()
+		return sb.corpse or false
+	end
+	env.UnitIsBattlePetCompanion = function()
+		return false
+	end
+	env.UnitClassification = function(unit)
+		return sb.classification[unit] or "normal"
+	end
 	local containers = {}
 	local create = env.CreateFrame
 	env.CreateFrame = function(kind, name, parent, template)
@@ -554,6 +571,71 @@ Is(cast.SafeZone:GetWidth(), 40, "the latency zone grows with the bar")
 Is(updates, 1, "and the tick lines are placed again")
 M.ChannelTicks.Update = ticks
 cast:Hide()
+
+-- The smart level: a number only when it tells you something.
+do
+	local tags = sb.K.oUF.Tags.Methods
+	local smart = tags["kkui:smartlevel"]
+	local label = target.LevelText
+	local function Shown()
+		label:SetText(smart("target"))
+		return label.Shade.Left:IsShown()
+	end
+	Is(smart("target"), "", "a unit of your level shows none")
+	check(not Shown(), "and no empty strip")
+	sb.classification.target = "elite"
+	check(smart("target"):find("42+", 1, true), "an elite of your level does")
+	sb.classification.target = nil
+	sb.levels.target = 43
+	check(smart("target"):find("43", 1, true) and Shown(), "another level shows")
+	sb.corpse = true
+	Is(smart("target"), "", "a corpse has none")
+	sb.corpse = false
+	sb.levels.target = -1
+	check(smart("target"):find("??", 1, true), "a skull stays a skull")
+
+	-- Your own frame.
+	local own = tags["kkui:playerlevel"]
+	Is(own("player"), 42, "your frame shows your level")
+	C.Unitframe.Player.HideMaxLevel = true
+	Is(own("player"), 42, "also with Hide Level at Max below the cap")
+	sb.levels.target = 60
+	sb.Fire("PLAYER_LEVEL_UP", 60)
+	Is(own("player"), "", "at the cap it goes, before UnitLevel knows the new level")
+	Is(smart("target"), "", "and the others compare with the new level")
+	C.Unitframe.Player.HideMaxLevel = false
+	Is(own("player"), 60, "without the option it stays")
+end
+
+-- A caster who leaves the client's sight sends no stop.
+do
+	local G = getfenv(0)
+	local tick = cast.LostCastWatch:GetScript("OnUpdate")
+	local casting = true
+	for index = 1, 60 do
+		local name = G.debug.getupvalue(tick, index)
+		if name == "UnitCastingInfo" then
+			G.debug.setupvalue(tick, index, function()
+				return casting and "Fireball" or nil
+			end)
+		elseif name == "UnitChannelInfo" then
+			G.debug.setupvalue(tick, index, function() end)
+		end
+	end
+	local held = cast.timeToHold
+	cast.timeToHold = 0.4
+	cast:Show()
+	for _ = 1, 10 do
+		tick(cast.LostCastWatch, 0.5)
+	end
+	check(cast:IsShown(), "a bar stays while its unit casts")
+	casting = false
+	tick(cast.LostCastWatch, 0.5)
+	check(cast:IsShown(), "and through the hold after a stop")
+	tick(cast.LostCastWatch, 0.5)
+	check(not cast:IsShown(), "but not when the cast is long gone")
+	cast.timeToHold = held
+end
 
 -- Health Height and Big Raid Health Height decide together whether one waits.
 local pair = Login({ ["Unitframe.Raid.Height"] = 30 }, "ROGUE")

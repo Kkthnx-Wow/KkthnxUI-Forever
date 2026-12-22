@@ -342,6 +342,38 @@ local function ConfigureBar(cast)
 	return newIcon
 end
 
+-- A group member who leaves the client's sight in the middle of a cast sends no
+-- stop event, and the frame stays, so the full bar covered the name until the
+-- next cast. While a bar is up the unit is asked now and then, and a bar whose
+-- unit has had no cast for longer than a stopped one is held goes away. The
+-- frame is a child of the bar, so it runs only while the bar shows.
+local LOST_CAST_CHECK = 0.5
+
+local function WatchForLostCast(self, cast)
+	local watch = CreateFrame("Frame", nil, cast)
+	local elapsed, idle = 0, 0
+	watch:SetScript("OnShow", function()
+		elapsed, idle = 0, 0
+	end)
+	watch:SetScript("OnUpdate", function(_, delta)
+		elapsed = elapsed + delta
+		if elapsed < LOST_CAST_CHECK then
+			return
+		end
+		local unit = self.unit
+		if cast.__kkuiFake or not unit or UnitCastingInfo(unit) or UnitChannelInfo(unit) then
+			idle = 0
+		else
+			idle = idle + elapsed
+			if idle > (cast.timeToHold or 0) + LOST_CAST_CHECK then
+				cast:Hide()
+			end
+		end
+		elapsed = 0
+	end)
+	cast.LostCastWatch = watch
+end
+
 -- The bar itself with the parts every bar has. opts stays on the bar for
 -- ConfigureBar:
 --   height          bar height
@@ -371,6 +403,8 @@ local function CreateBar(self, parent, opts)
 	cast.PostCastInterruptible = OnCastInterruptible
 	cast.PostCastFail = OnCastFail
 	cast.PostCastInterrupted = OnCastFail
+
+	WatchForLostCast(self, cast)
 
 	-- A padlock over the bar while the cast cannot be interrupted (with the grey
 	-- bar colour from OnCastStart). oUF drives its alpha from notInterruptible, so

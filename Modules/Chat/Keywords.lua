@@ -156,21 +156,8 @@ local function HighlightRun(segment)
 	return (gsub(gsub(segment, "\001", activeHex), "\002", "|r"))
 end
 
--- A raid icon is still written {skull} here, and the game draws it only while the
--- word between the braces is untouched.
 local function Highlight(segment)
-	if not find(segment, "{", 1, true) then
-		return HighlightRun(segment)
-	end
-	local out, pos = "", 1
-	while true do
-		local s, e = find(segment, "{[^{}%s]+}", pos)
-		if not s then
-			return out .. HighlightRun(sub(segment, pos))
-		end
-		out = out .. HighlightRun(sub(segment, pos, s - 1)) .. sub(segment, s, e)
-		pos = e + 1
-	end
+	return Module.OutsideCodes(segment, HighlightRun)
 end
 
 -- An emote line carries the sender's name in its text, and the game turns that

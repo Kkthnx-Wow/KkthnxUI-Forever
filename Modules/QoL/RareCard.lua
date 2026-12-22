@@ -78,7 +78,9 @@ local function LivePosition(s)
 		local pos = C_VignetteInfo.GetVignettePosition(s.vignetteGUID, s.mapID)
 		if pos then
 			local x, y = pos:GetXY()
-			s.x, s.y = x, y
+			if not K.IsSecret(x) and not K.IsSecret(y) then
+				s.x, s.y = x, y
+			end
 		end
 	end
 	return s.mapID, s.x, s.y
@@ -101,6 +103,10 @@ local function Distance(s)
 	end
 	local ax, ay = a:GetXY()
 	local bx, by = b:GetXY()
+	-- Instances can hide where the player is.
+	if K.IsSecret(ax) or K.IsSecret(ay) or K.IsSecret(bx) or K.IsSecret(by) then
+		return nil
+	end
 	return sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
 end
 

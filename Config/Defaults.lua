@@ -180,7 +180,7 @@ K.ConfigDefaults = {
 			[8] = { 0.25, 0.72, 0.30 },
 		},
 
-		Player = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = false, BuffsAbove = false, Debuffs = true, ClassPower = true, AdditionalPower = true, ShowName = false, ShowLevel = true, PowerTick = true, FiveSecondRule = true, CostPrediction = true, Totems = true, TotemIcons = true, PvPIcon = true, GroupStatus = true, DispelHighlight = true },
+		Player = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = false, BuffsAbove = false, Debuffs = true, ClassPower = true, AdditionalPower = true, ShowName = false, ShowLevel = true, HideMaxLevel = false, PowerTick = true, FiveSecondRule = true, CostPrediction = true, Totems = true, TotemIcons = true, PvPIcon = true, GroupStatus = true, DispelHighlight = true },
 		Target = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = true, BuffsAbove = false, Debuffs = true, PvPIcon = true, Threat = false, GroupStatus = true },
 		TargetOfTarget = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true },
 		Pet = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true, Debuffs = false, Happiness = true, FeedMenu = true, DispelHighlight = true },
@@ -766,6 +766,7 @@ K.ConfigDefaults = {
 		IdleFade = false, -- dim the whole chat to a resting alpha when idle, lift on hover
 		IdleFadeAlpha = 0.25, -- resting alpha while idle
 		MouseWheelScroll = true,
+		ScrollReminder = true, -- a button counting new lines while the chat is scrolled up
 		WhisperSound = true, -- play a sound on an incoming whisper
 		HistoryPersist = true, -- keep recent player chat across a reload or relog
 		RememberSent = true, -- the edit box arrows reach lines sent in earlier sessions
@@ -788,6 +789,7 @@ K.ConfigDefaults = {
 		NameClassIcon = false, -- class icon in front of a player's name
 		NameRaceIcon = false, -- race icon in front of a player's name
 		ClassColorNames = true,
+		ColorMentions = true, -- class colour on group members' names inside messages
 		URLLinks = true,
 		CharacterCount = true, -- characters left to type, on the right of the chat edit box
 		HyperlinkTooltip = true,
@@ -796,6 +798,7 @@ K.ConfigDefaults = {
 		ChatBar = true,
 		SideButtons = true, -- vertical icon strip on the left of the chat
 		SpamFilter = false,
+		HideRepeatedAway = true, -- the same AFK or DND answer shows once in five minutes
 		HideFleeEmotes = true, -- drop "attempts to run away in fear!" creature emotes
 		GoldSpamFilter = true, -- hide gold seller and real-money ads from strangers
 		-- Comma separated; a line from a stranger with any of them is hidden. The

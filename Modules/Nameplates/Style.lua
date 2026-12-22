@@ -18,8 +18,10 @@ local Module = K:GetModule("Nameplates")
 
 local oUF = K.oUF
 local CreateFrame = CreateFrame
-local UnitIsUnit = UnitIsUnit
 local IsInGroup = IsInGroup
+local IsInRaid = IsInRaid
+local GetNumGroupMembers = GetNumGroupMembers
+local UnitExists = UnitExists
 local GetPartyAssignment = GetPartyAssignment
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
@@ -710,24 +712,50 @@ local customColors = K.NameplateCustomColors
 -- includes the ones the other tank is meant to have. Those get their own calm
 -- colour so a loose mob still stands out. The other tank is a group member with
 -- the tank role or the raid main tank assignment, and any secret answer counts
--- as no.
+-- as no. The mob's target cannot be asked: whatever goes through "nameplate1target"
+-- is secret in dungeons and raids, while a group member's threat on a plate is not.
 local OFFTANK_COLOR = { 0.3, 0.55, 0.9 }
 
+local groupTanks
+
+function Module.ForgetGroupTanks()
+	groupTanks = nil
+end
+
+local function GroupTanks()
+	if groupTanks then
+		return groupTanks
+	end
+	groupTanks = {}
+	local prefix, count = "party", 4
+	if IsInRaid() then
+		prefix, count = "raid", GetNumGroupMembers()
+	end
+	for index = 1, count do
+		local unit = prefix .. index
+		if UnitExists(unit) then
+			local role, mainTank = UnitGroupRolesAssigned(unit), GetPartyAssignment("MAINTANK", unit)
+			if not IsSecret(role) and role == "TANK" or not IsSecret(mainTank) and mainTank == true then
+				groupTanks[#groupTanks + 1] = unit
+			end
+		end
+	end
+	return groupTanks
+end
+
+-- Asked only while the player's own threat on the mob is 0, so the player being
+-- one of these tanks does no harm.
 local function MobOnOtherTank(unit)
 	if not IsInGroup() then
 		return false
 	end
-	local target = unit .. "target"
-	local isMe = UnitIsUnit(target, "player")
-	if IsSecret(isMe) or isMe then
-		return false
+	for _, tank in ipairs(GroupTanks()) do
+		local status = UnitThreatSituation(tank, unit)
+		if not IsSecret(status) and status and status >= 2 then
+			return true
+		end
 	end
-	local role = UnitGroupRolesAssigned(target)
-	if not IsSecret(role) and role == "TANK" then
-		return true
-	end
-	local mainTank = GetPartyAssignment("MAINTANK", target)
-	return not IsSecret(mainTank) and mainTank == true
+	return false
 end
 
 local function CustomHealthColor(health, unit)

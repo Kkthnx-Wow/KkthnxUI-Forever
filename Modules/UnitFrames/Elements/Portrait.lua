@@ -31,6 +31,7 @@ local UnitIsUnit = UnitIsUnit
 local UnitIsVisible = UnitIsVisible
 local C_Timer = C_Timer
 local GetTime = GetTime
+local hooksecurefunc = hooksecurefunc
 local IsSecret = K.IsSecret
 local math_floor = math.floor
 
@@ -283,6 +284,22 @@ local function BuildOverlay(self)
 	return portrait
 end
 
+-- The strip behind a level goes with the text, so a level that is left out
+-- leaves no empty bar above the portrait.
+local function ShadeFollowsText(level)
+	local text = level:GetText()
+	level.Shade:SetShown(IsSecret(text) or (text ~= nil and text ~= ""))
+end
+
+local function LevelStrip(self, anchor)
+	local level = Module.GradientLabel(self, anchor, 12)
+	hooksecurefunc(level, "SetFormattedText", ShadeFollowsText)
+	hooksecurefunc(level, "SetText", ShadeFollowsText)
+	self:Tag(level, self.mystyle == "player" and "[kkui:playerlevel]" or "[kkui:smartlevel]")
+	self.LevelText = level
+	return level
+end
+
 -- Run after a style has built the whole frame. Everything the health bar draws
 -- on its OVERLAY layer (values, role, leader and marker icons, the hover tint
 -- and dispel wash) moves to a layer above the model, so it stays sharp over the
@@ -308,9 +325,7 @@ function Module.FinishOverlayPortrait(self)
 	-- A frame with no name strip, such as the player with its name off, still
 	-- needs its level somewhere. It takes the strip the name would have used.
 	if self.__kkuiLevelInName and not self.Name then
-		local level = Module.GradientLabel(self, health, 12)
-		self:Tag(level, "[kkui:difficulty][kkui:level]")
-		self.LevelText = level
+		LevelStrip(self, health)
 	end
 end
 
@@ -429,8 +444,5 @@ function Build.PortraitLevel(self)
 
 	-- Centered level on the gradient strip above the portrait, using the exact
 	-- same helper as the name over the health bar so they match.
-	local level = Module.GradientLabel(self, holder, 12)
-	self:Tag(level, "[kkui:difficulty][kkui:level]")
-	self.LevelText = level
-	return level
+	return LevelStrip(self, holder)
 end

@@ -936,6 +936,41 @@ function Module.OutsideLinks(text, fn)
 	return concat(out)
 end
 
+-- What a rewrite steps over inside a run of text. A raid icon is still written
+-- {skull} there, and the game draws it only while the word between the braces is
+-- untouched. The digits of a colour code read as letters.
+local CODES = { "^{[^{}%s]+}", "^|c%x%x%x%x%x%x%x%x", "^|cn[^:|]+:", "^|r" }
+
+-- Run fn over the text between those codes.
+function Module.OutsideCodes(text, fn)
+	if not text:find("[{|]") then
+		return fn(text)
+	end
+	local out, from, pos = {}, 1, 1
+	while true do
+		local s = text:find("[{|]", pos)
+		if not s then
+			break
+		end
+		pos = s + 1
+		for _, code in ipairs(CODES) do
+			local _, e = text:find(code, s)
+			if e then
+				if s > from then
+					out[#out + 1] = fn(text:sub(from, s - 1))
+				end
+				out[#out + 1] = text:sub(s, e)
+				from, pos = e + 1, e + 1
+				break
+			end
+		end
+	end
+	if from <= #text then
+		out[#out + 1] = fn(text:sub(from))
+	end
+	return concat(out)
+end
+
 -- A message event filter, not an AddMessage wrapper. The filter sees the spoken
 -- text before the client adds the player link and channel prefix, so it can link a
 -- URL in any line, and it keeps our code out of the call path of the client's own
@@ -1502,6 +1537,9 @@ function Module:StyleFrame(index, target)
 	-- chat, so the rewrite and the history capture stay off it.
 	if name ~= "ChatFrame2" then
 		HookShortening(frame)
+		if Module.WatchScrolling then
+			Module:WatchScrolling(frame)
+		end
 
 		if Module.HookHistoryFrame then
 			Module:HookHistoryFrame(frame)
@@ -2135,6 +2173,7 @@ function Module:OnEnable()
 	-- line, so a toggle works at once and never changes the order they run in.
 	self:EnableFilter()
 	self:EnableFleeFilter()
+	self:EnableAwayFilter()
 	if C.Chat.SkinBubbles then
 		self:SetupBubbles()
 	end
@@ -2143,6 +2182,9 @@ function Module:OnEnable()
 	end
 	if self.SetupKeywords then
 		self:SetupKeywords()
+	end
+	if self.SetupMentions then
+		self:SetupMentions()
 	end
 	if self.SetupEmojis then
 		self:SetupEmojis()

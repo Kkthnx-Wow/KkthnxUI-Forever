@@ -188,6 +188,19 @@ check(Passes({ updatedAuraInstanceIDs = { 7 } }), "a refresh of the shown aura i
 check(Passes({ removedAuraInstanceIDs = { 7 } }), "its end is read")
 check(Passes({ addedAuras = { renew } }), "a new watched aura is read")
 check(Passes({ isFullUpdate = true }), "a full update is read")
+local function RenewFrom(source)
+	return Passes({ addedAuras = { { name = "Renew", spellId = 139, auraInstanceID = 11, sourceUnit = source } } })
+end
+check(RenewFrom("raid5"), "someone's copy of an aura watched from anyone is read")
+watched.AuraWatch.watch[139].mine = true
+env.UnitIsUnit = function(a, b)
+	return a == b or (a == "raid2" and b == "player")
+end
+sandbox:load("Modules/UnitFrames/Elements/AuraWatch.lua")
+auraWatch = elements.AuraWatch
+check(not RenewFrom("raid5"), "watched from you only, another healer's copy is skipped")
+check(RenewFrom("player") and RenewFrom("raid2") and RenewFrom("pet"), "your own is read, under any name for you")
+check(RenewFrom(nil) and RenewFrom(SECRET), "and so is one whose caster cannot be told")
 check(Passes({ addedAuras = { { name = SECRET, spellId = SECRET, auraInstanceID = 10 } } }), "an unreadable aura is read")
 reads = {}
 auraWatch(watched, "ForceUpdate", "raid1")

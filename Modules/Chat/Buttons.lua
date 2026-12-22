@@ -123,14 +123,14 @@ function Module:CreateSideButtons()
 	local bar = CreateFrame("Frame", "KKUI_ChatButtons", UIParent)
 	-- Lifted so the top button lines up with the tab strip rather than the frame's
 	-- message top.
+	local region, lift = anchor, 6
 	if Module.IsPanelStyle() then
 		-- The Panel style's window covers the background region, which runs past
 		-- the frame on the right, so the strip keeps its gap from that edge, and its
 		-- top button's border lines up with the top of the window's border.
-		bar:SetPoint("TOPLEFT", Module.BackdropRegion(anchor), "TOPRIGHT", GAP, 0)
-	else
-		bar:SetPoint("TOPLEFT", anchor, "TOPRIGHT", GAP, 6)
+		region, lift = Module.BackdropRegion(anchor), 0
 	end
+	bar:SetPoint("TOPLEFT", region, "TOPRIGHT", GAP, lift)
 	bar:SetWidth(SIZE)
 	bar:SetAlpha(FADE_OUT)
 
@@ -150,10 +150,9 @@ function Module:CreateSideButtons()
 		Module:CopyChat(CurrentFrame())
 	end)
 
-	local scroll = MakeButton(bar, "Interface\\CHATFRAME\\UI-ChatIcon-ScrollDown-Up", L["Scroll to newest"], function()
+	local scroll = MakeButton(bar, K.MediaFolder .. "Textures\\DropdownArrow.tga", L["Scroll to newest"], function()
 		CurrentFrame():ScrollToBottom()
 	end)
-	buttons[#buttons + 1] = scroll
 
 	buttons[#buttons + 1] = MakeButton(bar, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L["Quick Roll"], function()
 		-- Either button rolls, and the tooltip says only what the click does.
@@ -168,13 +167,24 @@ function Module:CreateSideButtons()
 		end
 	end)
 
-	-- Stack the buttons top to bottom and size the strip to fit.
+	-- Stack the buttons top to bottom.
 	local y = 0
 	for _, button in ipairs(buttons) do
 		button:SetPoint("TOP", bar, "TOP", 0, y)
 		y = y - (SIZE + GAP)
 	end
-	bar:SetHeight(math.max(SIZE, -y - GAP))
+	-- The way down sits at the bottom edge of the chat window, where the newest
+	-- line is. On a very low window it comes right under the others.
+	scroll:SetPoint("BOTTOM", bar, "BOTTOM", 0, 0)
+	local lowest = -y + SIZE
+	local function FitHeight()
+		local height = math.max(lowest, (region:GetHeight() or 0) + lift)
+		if height ~= bar.fitted then
+			bar.fitted = height
+			bar:SetHeight(height)
+		end
+	end
+	FitHeight()
 	self.sideButtons = bar
 
 	-- Fade on hover through the shared hover poll (Core/HoverWatch.lua) rather
@@ -196,6 +206,7 @@ function Module:CreateSideButtons()
 	end, function()
 		-- Only show the jump-to-newest button while the window is scrolled up,
 		-- so it tracks scrolling and new lines.
+		FitHeight()
 		local frame = CurrentFrame()
 		scroll:SetShown(frame and not frame:AtBottom() or false)
 	end)

@@ -47,6 +47,7 @@ local enabled = false
 local training = false
 local learned = 0
 local spent = 0
+local pending -- the price of a purchase the trainer has not answered yet
 local stepQueued = false
 local purchase = 0
 
@@ -111,6 +112,11 @@ local function Step()
 	if not training then
 		return
 	end
+	-- A step follows the trainer's answer to the one before it, and only then has
+	-- that one been learned.
+	if pending then
+		learned, spent, pending = learned + 1, spent + pending, nil
+	end
 	if learned >= MAX_PER_PRESS or not (_G.ClassTrainerFrame and _G.ClassTrainerFrame:IsShown()) then
 		Finish()
 		return
@@ -118,8 +124,7 @@ local function Step()
 	local bought = false
 	EachTrainable(function(index, _, cost)
 		BuyTrainerService(index)
-		learned = learned + 1
-		spent = spent + cost
+		pending = cost
 		bought = true
 		return true
 	end)
@@ -158,7 +163,7 @@ local function OnClick()
 		return
 	end
 	training = true
-	learned, spent = 0, 0
+	learned, spent, pending = 0, 0, nil
 	button:Disable()
 	Step()
 end

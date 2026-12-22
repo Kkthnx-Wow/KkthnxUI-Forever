@@ -83,10 +83,12 @@ local THEME = {
 -- ---------------------------------------------------------------------------
 
 local function Store()
-	KkthnxUIDB.movers = KkthnxUIDB.movers or {}
+	if type(KkthnxUIDB.movers) ~= "table" then
+		KkthnxUIDB.movers = {}
+	end
 	local profile = K:GetActiveProfileName() or "Default"
 	local store = KkthnxUIDB.movers[profile]
-	if not store then
+	if type(store) ~= "table" then
 		store = {}
 		KkthnxUIDB.movers[profile] = store
 	end
@@ -357,7 +359,7 @@ local PlaceAllWindows
 local sessionStart -- every saved position as move mode opened, for Revert
 
 local function CopyEntry(entry)
-	if not entry then
+	if type(entry) ~= "table" then
 		return false
 	end
 	local copy = {}

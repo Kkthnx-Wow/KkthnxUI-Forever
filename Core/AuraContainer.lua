@@ -26,6 +26,8 @@
 			dispelIcon   - dispel school badge in the icon corner
 			cancel       - right-click cancels (player buffs), also set on the slot
 			processAura  - optional per-aura callback
+			initializer  - own button setup instead of the icon, see
+			               K.CreateDispelOverlay
 			centred      - read by the config mode stand-ins only
 			resizable    - remember the icons, so K.UpdateAuraContainer can give
 			               them a new size
@@ -691,7 +693,7 @@ function K.CreateAuraContainer(parent, opts)
 		end
 		local slotSize = slot.size or size
 		local key = looks and slot.key or (plain and "p" or "") .. (cancel and "c" or "") .. slotSize
-		local slotInit = variants[key]
+		local slotInit = opts.initializer or variants[key]
 		if not slotInit then
 			local variant = opts
 			if plain or cancel ~= (opts.cancel and true or false) then
@@ -742,6 +744,63 @@ function K.CreateAuraContainer(parent, opts)
 	Guarded(container.UpdateAllAuras, container)
 
 	return container
+end
+
+-- Lights up a bar while its unit has a debuff the player can dispel: a wash over
+-- the bar and a border around it, both in the colour of the school. An addon
+-- cannot read auras in combat, so the client does the drawing. It shows an aura
+-- button for the first such debuff and tints what is registered on it, and here
+-- that is art laid over the bar instead of an icon.
+local OVERLAY_LOOK = { size = 1 }
+
+function K.CreateDispelOverlay(parent, bar)
+	local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
+	if not styles then
+		return nil
+	end
+	-- A debuff without a school still shows, in white.
+	local tint = {
+		style = styles.PreserveAsset,
+		showWhenHarmful = true,
+		showWithoutDispelType = true,
+		customDispelColorMap = { None = CreateColor(1, 1, 1) },
+	}
+
+	local function Initialize(button)
+		if not button.AddDispelTypeTexture then
+			return
+		end
+		-- On the bar's own level, so the texts drawn over the bar stay on top.
+		local host = CreateFrame("Frame", nil, button)
+		host:SetAllPoints(bar)
+		host:SetFrameLevel(bar:GetFrameLevel())
+		local wash = host:CreateTexture(nil, "OVERLAY", nil, -2)
+		wash:SetTexture(K.MediaFolder .. "Textures\\DispelWash.tga")
+		wash:SetAllPoints(host)
+		pcall(button.AddDispelTypeTexture, button, wash, tint)
+
+		-- Over the bar's border and under the hover and target glow.
+		local edge = CreateFrame("Frame", nil, button)
+		edge:SetAllPoints(bar)
+		edge:SetFrameLevel(bar:GetFrameLevel() + 2)
+		local border = K.CreateBorder(edge, nil, nil, nil, true)
+		K.PrepareEngineTint(border)
+		for _, key in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+			pcall(button.AddDispelTypeTexture, button, border[key], tint)
+		end
+
+		ApplyLocked(button, false, OVERLAY_LOOK)
+		finished[button] = true
+	end
+
+	return K.CreateAuraContainer(parent, {
+		point = { "CENTER", bar, "CENTER", 0, 0 },
+		size = 1,
+		spacing = 0,
+		perRow = 1,
+		initializer = Initialize,
+		slots = { { key = "dispel", filter = "HARMFUL|RAID", max = 1 } },
+	})
 end
 
 local function ResizeSkin(skin, size)

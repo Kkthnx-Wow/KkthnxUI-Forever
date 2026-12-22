@@ -127,7 +127,7 @@ local function Click(step, text)
 end
 
 Installer:Open()
-for step = 1, 5 do
+for step = 1, 6 do
 	Installer:ShowStep(step)
 end
 
@@ -137,7 +137,7 @@ K:GetModule("Chat").InstallChat = function()
 	installs = installs + 1
 end
 K:SetConfig({ "Chat", "Enable" }, false)
-Click(2, L["Apply Chat Setup"])
+Click(3, L["Apply Chat Setup"])
 check(#asked == 1 and installs == 0, "chat setup asks before it replaces the tabs")
 accept()
 check(installs == 1, "and runs once accepted")
@@ -145,49 +145,105 @@ check(C.Chat.Enable == false, "it leaves the chat switch alone")
 K:SetConfig({ "Chat", "Enable" }, true)
 
 -- Layout
-check(Button(2, L["Apply UI Layout"]):IsEnabled() == false, "with nothing moved the layout button is off")
+check(Button(3, L["Apply UI Layout"]):IsEnabled() == false, "with nothing moved the layout button is off")
 env.KkthnxUIDB.movers = { [K:GetActiveProfileName()] = { Player = { 1, 2 } } }
-Installer.panels[2].Refresh()
-check(Button(2, L["Apply UI Layout"]):IsEnabled(), "with a moved frame it is on")
-Click(2, L["Apply UI Layout"])
+Installer.panels[3].Refresh()
+check(Button(3, L["Apply UI Layout"]):IsEnabled(), "with a moved frame it is on")
+Click(3, L["Apply UI Layout"])
 check(asked[2]:find("every character", 1, true), "and its question says who it affects")
 accept()
 check(next(env.KkthnxUIDB.movers[K:GetActiveProfileName()] or {}) == nil, "accepting it clears the positions")
-check(not Button(2, L["Apply UI Layout"]):IsEnabled(), "and turns the button off")
+check(not Button(3, L["Apply UI Layout"]):IsEnabled(), "and turns the button off")
 
 -- Theme
 K.ClassColor.r, K.ClassColor.g, K.ClassColor.b = 0.78, 0.61, 0.43
 local own = { unpack(C.General.BorderColor) }
-Click(3, L["Class Color"])
+Click(4, L["Class Color"])
 check(C.General.ClassBorder == true, "Class Color is a switch")
 check(C.General.BorderColor[1] == own[1], "and leaves the saved color alone")
 check(K.GetBorderColor()[1] == 0.78, "borders take the class color")
 K.ClassColor.r, K.ClassColor.g, K.ClassColor.b = 0.25, 0.78, 0.92
 check(K.GetBorderColor()[1] == 0.25, "each character gets its own")
-Click(3, L["Forever Gold"])
+Click(4, L["Forever Gold"])
 check(C.General.ClassBorder == false and C.General.ForeverGold == true, "Forever Gold replaces it")
 
--- Tweaks
-env.SetCVar("cameraDistanceMaxZoomFactor", "2.6")
-local camera
-for _, box in ipairs(Installer.panels[4].checks) do
-	check(box.tweak.cvar ~= "autoQuestProgress", "no tweak for a setting the game does not show")
-	if box.tweak.key == "camera" then
-		camera = box
-	end
+local function Chosen(step, text)
+	return Button(step, text).KKUI_Active == true
 end
-Installer.panels[4].Refresh()
-check((camera.State:GetText() or "") ~= "", "a longer camera distance counts as on")
-camera:SetChecked(true)
-Click(4, L["Apply Selected Tweaks"])
-check(tonumber(env.GetCVar("cameraDistanceMaxZoomFactor")) == 2.6, "and is not shortened")
-env.SetCVar("cameraDistanceMaxZoomFactor", "1.9")
+check(Chosen(4, L["Forever Gold"]) and not Chosen(4, L["Class Color"]) and not Chosen(4, L["Default"]), "the theme in use is pushed in, and only that")
+
+-- Tweaks
+local page = Installer.panels[5]
+local tweaks = {}
+for _, box in ipairs(page.checks) do
+	check(box.tweak.cvar ~= "autoQuestProgress", "no tweak for a setting the game does not show")
+	tweaks[box.tweak.key] = box
+end
+local function Tick(box, on)
+	box:SetChecked(on)
+	box.__scripts.OnClick(box, "LeftButton")
+end
+local camera = tweaks.camera
+env.SetCVar("cameraDistanceMaxZoomFactor", "2.6")
 K:SetConfig({ "QoL", "MaxCameraDistance" }, false)
-Installer.panels[4].Refresh()
-camera:SetChecked(true)
-Click(4, L["Apply Selected Tweaks"])
-check(tonumber(env.GetCVar("cameraDistanceMaxZoomFactor")) == 2, "a shorter one is raised")
+page.Refresh()
+check(camera:GetChecked() and not camera:IsEnabled(), "a longer camera distance of the game's own counts as on and stays")
+env.SetCVar("cameraDistanceMaxZoomFactor", "1.9")
+page.Refresh()
+check(not camera:GetChecked() and camera:IsEnabled(), "a shorter one reads as off")
+Tick(camera, true)
+check(tonumber(env.GetCVar("cameraDistanceMaxZoomFactor")) == 2, "and is raised at once")
 check(C.QoL.MaxCameraDistance == true, "and the options window shows it on")
+env.SetCVar("autoLootDefault", "0")
+page.Refresh()
+Tick(tweaks.autoloot, true)
+check(tonumber(env.GetCVar("autoLootDefault")) == 1, "Auto Loot goes on")
+Tick(tweaks.autoloot, false)
+check(tonumber(env.GetCVar("autoLootDefault")) == 0 and not tweaks.autoloot:GetChecked(), "and off again")
+
+-- Helpers and features
+local repair = page.helpers[2]
+local was = C.Automation.AutoRepair
+Tick(repair, not was)
+check(C.Automation.AutoRepair == not was, "a helper is the setting of the options window")
+K:SetConfig({ "Automation", "Enable" }, false)
+page.Refresh()
+check(not repair:IsEnabled(), "and is grey while Automation is off")
+K:SetConfig({ "Automation", "Enable" }, true)
+local pending = K.GUI.pendingCount
+local plates = Installer.panels[2].checks[3]
+check(plates:GetChecked(), "a part in use is ticked")
+Tick(plates, false)
+check(C.Nameplate.Enable == false and K.GUI.pendingCount == pending + 1, "turning it off waits for a reload")
+Tick(plates, true)
+check(C.Nameplate.Enable == true and K.GUI.pendingCount == pending, "and turning it back on does not")
+
+-- Health colour
+Click(4, L["Class"])
+check(C.Unitframe.HealthColor == "Class" and Chosen(4, L["Class"]), "the health color can be picked")
+check(K.GUI.pendingCount == pending + 1, "and waits for the reload")
+
+-- A fight
+local back
+local Defer = K.DeferCombat
+K.DeferCombat = function(_, fn)
+	back = fn
+end
+Installer:ShowStep(4)
+Fire("PLAYER_REGEN_DISABLED")
+check(not Installer.frame:IsShown() and back ~= nil, "a fight hides the window")
+back()
+check(Installer.frame:IsShown() and Installer.current == 4, "and it comes back on the same step")
+K.DeferCombat = Defer
+
+-- Quick Setup
+env.SetCVar("autoLootDefault", "0")
+Installer:ShowStep(1)
+Click(1, L["Quick Setup"])
+check(tonumber(env.GetCVar("autoLootDefault")) == 0 and Installer.current == 1, "Quick Setup asks before anything changes")
+accept()
+check(installs == 2 and tonumber(env.GetCVar("autoLootDefault")) == 1, "then sets up the chat and Auto Loot")
+check(Installer.current == 6, "and ends on the last step")
 
 -- ---------------------------------------------------------------------------
 -- Closing with a change, and opening again
@@ -206,21 +262,22 @@ K:SetConfig({ "General", "ForeverGold" }, false)
 K:SetConfig({ "General", "ClassBorder" }, true)
 Installer:Open()
 check(Installer.current == 1, "it opens at the first step again")
-local refresh = Installer.panels[3].Refresh
-local _, label = G.debug.getupvalue(refresh, Upvalue(refresh, "done"))
+local refresh = Installer.panels[4].Refresh
+local _, theme = G.debug.getupvalue(refresh, Upvalue(refresh, "RefreshTheme"))
+local _, label = G.debug.getupvalue(theme, Upvalue(theme, "done"))
 local shown = label:GetText()
 check(shown:find(L["Class Color"], 1, true), "and shows the theme in use now")
 
 -- ---------------------------------------------------------------------------
 -- Moving frames with setup open, and Escape after a fight
 -- ---------------------------------------------------------------------------
-Installer:ShowStep(2)
+Installer:ShowStep(3)
 env.KkthnxUIDB.movers = {}
 K.ToggleMovers(false)
-check(not Button(2, L["Apply UI Layout"]):IsEnabled(), "nothing moved, the layout button is off")
+check(not Button(3, L["Apply UI Layout"]):IsEnabled(), "nothing moved, the layout button is off")
 env.KkthnxUIDB.movers = { [K:GetActiveProfileName()] = { Player = { 1, 2 } } }
 K.ToggleMovers(false)
-check(Button(2, L["Apply UI Layout"]):IsEnabled(), "it turns on once a frame was moved")
+check(Button(3, L["Apply UI Layout"]):IsEnabled(), "it turns on once a frame was moved")
 
 local keyboard, after
 local probe = env.CreateFrame("Frame")

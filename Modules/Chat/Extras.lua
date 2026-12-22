@@ -10,6 +10,8 @@
 		/tt and a message whispers your target. On its own it opens the chat box
 		on a whisper to them.
 
+		/gr and a message goes to the group you are in, whichever kind it is.
+
 		/find and a word lists the matching lines of the chat window you are
 		looking at in the copy window.
 
@@ -56,6 +58,7 @@ local hooksecurefunc = hooksecurefunc
 local UnitGUID = UnitGUID
 local UnitLevel = UnitLevel
 local UnitIsPlayer = UnitIsPlayer
+local IsInGroup = IsInGroup
 local IsInRaid = IsInRaid
 local IsInGuild = IsInGuild
 local GetNumGroupMembers = GetNumGroupMembers
@@ -236,6 +239,30 @@ local function SetupTellTarget()
 		-- it is opened again on the next frame.
 		C_Timer.After(0, function()
 			_G.ChatFrameUtil.SendTellWithMessage(name, msg, _G.SELECTED_DOCK_FRAME)
+		end)
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Whatever group you are in
+-- ---------------------------------------------------------------------------
+
+local function SetupGroupChat()
+	_G.SLASH_KKUI_GROUPCHAT1 = "/gr"
+	_G.SlashCmdList.KKUI_GROUPCHAT = function(msg)
+		local chatType = (IsInGroup(_G.LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT") or (IsInRaid() and "RAID") or (IsInGroup() and "PARTY")
+		if not chatType then
+			K.Print(L["You are not in a group."])
+			return
+		end
+		msg = msg and msg:match("^%s*(.-)%s*$") or ""
+		if msg ~= "" and not C_ChatInfo.InChatMessagingLockdown() then
+			C_ChatInfo.SendChatMessage(msg, chatType)
+			return
+		end
+		-- As with /tt, left in the chat box when addons cannot send.
+		C_Timer.After(0, function()
+			_G.ChatFrameUtil.OpenChat(_G["SLASH_" .. chatType .. "1"] .. " " .. msg, _G.SELECTED_DOCK_FRAME)
 		end)
 	end
 end
@@ -886,6 +913,7 @@ local extrasReady = false
 function Module:SetupExtras()
 	SetupFindCommand()
 	SetupTellTarget()
+	SetupGroupChat()
 	if C.Chat.RememberSent then
 		SetupSentMemory()
 	else

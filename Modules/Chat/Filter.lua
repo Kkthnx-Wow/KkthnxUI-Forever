@@ -134,6 +134,40 @@ function Module:EnableFleeFilter()
 	ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_MONSTER_EMOTE", FleeFilter)
 end
 
+-- Someone who is away answers every whisper with the same line. It is shown once,
+-- and again after a while.
+local AWAY_WINDOW = 300
+local MAX_AWAY = 100
+local awaySeen, awayCount = {}, 0
+
+local function AwayFilter(_, event, msg, author)
+	if not C.Chat.HideRepeatedAway or IsSecret(msg) or IsSecret(author) or not msg or not author then
+		return false
+	end
+	local key = event .. "\001" .. author .. "\001" .. msg
+	local last, now = awaySeen[key], GetTime()
+	if last and now - last < AWAY_WINDOW then
+		-- The clock stands still within a frame, so at the same time it is the same
+		-- line, asked about by the next chat window that shows it.
+		return now ~= last
+	end
+	if not last then
+		if awayCount >= MAX_AWAY then
+			wipe(awaySeen)
+			awayCount = 0
+		end
+		awayCount = awayCount + 1
+	end
+	awaySeen[key] = now
+	return false
+end
+
+function Module:EnableAwayFilter()
+	for _, event in ipairs({ "CHAT_MSG_AFK", "CHAT_MSG_DND" }) do
+		ChatFrameUtil.AddMessageEventFilter(event, AwayFilter)
+	end
+end
+
 -- ---------------------------------------------------------------------------
 -- Gold seller ads and blocked words
 -- ---------------------------------------------------------------------------

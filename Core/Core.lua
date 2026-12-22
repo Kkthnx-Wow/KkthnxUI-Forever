@@ -40,6 +40,23 @@ end
 -- search it.
 local OPEN_WORDS = { config = true, options = true, gui = true, settings = true }
 
+-- What /kk help lists.
+local HELP = {
+	{ "/kk", L["Open the options"] },
+	{ "/kk <text>", L["Open a page of the options or search them"] },
+	{ "/kk move", L["Move frames"] },
+	{ "/kk bind", L["Set key bindings on the action bars"] },
+	{ "/kk bank", L["See your bank and other characters' items"] },
+	{ "/kk chat", L["Set up the chat windows"] },
+	{ "/kk install", L["Run Setup"] },
+	{ "/kk rares", L["Show the rares you have seen"] },
+	{ "/kk deaths", L["Show the death log"] },
+	{ "/kk whispers", L["Show hidden whispers"] },
+	{ "/kk buffs", L["List your buffs with their IDs"] },
+	{ "/kk resetpos", L["Put every frame back in its default place"] },
+	{ "/kk rl", L["Reload the UI"] },
+}
+
 SLASH_KKTHNXUI1 = "/kk"
 SLASH_KKTHNXUI2 = "/kkthnxui"
 SlashCmdList.KKTHNXUI = function(msg)
@@ -63,10 +80,21 @@ SlashCmdList.KKTHNXUI = function(msg)
 		return
 	end
 
+	if word == "help" or word == "?" then
+		-- The addon's name once, on the first line.
+		K.Print(L["Commands"])
+		for _, line in ipairs(HELP) do
+			print(K.ColorText("accent", line[1]) .. "  " .. line[2])
+		end
+		return
+	end
+
 	if word == "bank" then
 		local bags = K:GetModule("Bags", true)
 		if bags and bags.ToggleViewer and C.Bags.Enable then
 			bags:ToggleViewer()
+		else
+			K.Print(L["Turn on Enable Bags first."])
 		end
 		return
 	end
@@ -116,7 +144,7 @@ SlashCmdList.KKTHNXUI = function(msg)
 		end
 		return
 	elseif msg == "resetpos" then
-		K.ResetMovers()
+		K.Confirm(L["Put every frame back in its default place? This affects every character that uses this profile."], K.ResetMovers)
 		return
 	elseif msg == "install" then
 		if K.OpenInstaller then

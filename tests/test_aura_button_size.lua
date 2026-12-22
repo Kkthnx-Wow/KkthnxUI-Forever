@@ -108,3 +108,43 @@ end
 secret = true
 groups.debuffs.initializeFrame(calm)
 check(calmSize == 22, "a button made outside a fight is sized at once")
+
+-- The dispel highlight: art over the bar instead of an icon, tinted by the
+-- client, which is the only way to have it in a fight.
+env.Enum = env.Enum or {}
+env.Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 7, Icon = 1 }
+combat, secret = true, true
+local bar = sandbox.newFrame(sandbox, "StatusBar", nil, env.UIParent)
+bar.GetFrameLevel = function()
+	return 5
+end
+-- The levels asked for, in the order the two layers are made.
+local levels = {}
+local makeFrame = env.CreateFrame
+env.CreateFrame = function(...)
+	local frame = makeFrame(...)
+	rawset(frame, "SetFrameLevel", function(_, level)
+		levels[#levels + 1] = level
+	end)
+	return frame
+end
+sandbox:load("Core/AuraContainer.lua")
+check(K.CreateDispelOverlay(env.UIParent, bar) ~= nil, "a highlight is made")
+local dispel = groups.dispel
+check(dispel and dispel.maxFrameCount == 1, "it shows one debuff")
+local light, art = sandbox.newFrame(sandbox, "Button"), {}
+light.SetIcon = function()
+	light.hasIcon = true
+end
+light.AddDispelTypeTexture = function(_, texture, opts)
+	art[#art + 1] = { texture = texture, opts = opts }
+end
+dispel.initializeFrame(light)
+check(#art == 9 and not light.hasIcon, "a wash and eight border pieces, no icon (got " .. #art .. ")")
+check(levels[1] == 5, "the wash lies on the bar's level, under its texts")
+check(levels[2] == 7, "the border over the bar's own")
+for _, piece in ipairs(art) do
+	check(piece.opts.style == 7 and piece.opts.showWhenHarmful and piece.opts.showWithoutDispelType, "the client tints it, also without a school")
+end
+env.Enum.CustomAuraButtonDispelTypeTextureStyle = false
+check(K.CreateDispelOverlay(env.UIParent, bar) == nil, "a client without it is left to the old way")

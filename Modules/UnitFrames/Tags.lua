@@ -17,12 +17,14 @@ local oUF = K.oUF
 local IsSecret = K.IsSecret
 
 local UnitName = UnitName
-local UnitLevel = UnitLevel
+local UnitEffectiveLevel = UnitEffectiveLevel
 local UnitClass = UnitClass
 local UnitClassification = UnitClassification
 local UnitInPartyIsAI = UnitInPartyIsAI
 local UnitIsAFK = UnitIsAFK
+local UnitIsBattlePetCompanion = UnitIsBattlePetCompanion
 local UnitIsConnected = UnitIsConnected
+local UnitIsCorpse = UnitIsCorpse
 local UnitIsDND = UnitIsDND
 local UnitIsPlayer = UnitIsPlayer
 local UnitExists = UnitExists
@@ -224,7 +226,7 @@ oUF.Tags.Events["kkui:afkdnd"] = "PLAYER_FLAGS_CHANGED"
 oUF.Tags.Methods["kkui:level"] = function(unit)
 	-- Either can come back secret on a restricted unit, and a secret cannot be
 	-- compared, so those fall back the same way an unknown level does.
-	local level = UnitLevel(unit)
+	local level = UnitEffectiveLevel(unit)
 	if IsSecret(level) or not level or level <= 0 then
 		return "??"
 	end
@@ -253,6 +255,42 @@ oUF.Tags.Methods["kkui:difficulty"] = function(unit)
 	return color and K.RGBToHex(color.r, color.g, color.b) or ""
 end
 oUF.Tags.Events["kkui:difficulty"] = "UNIT_LEVEL PLAYER_LEVEL_UP UNIT_FACTION"
+
+-- The smart level, on every frame but your own. It speaks up only when the number
+-- tells you something:
+--   your own level        nothing, unless the unit is elite, rare or a boss
+--   any other level       the number, coloured by difficulty if you can attack
+--   too high or unknown   ??
+--   corpse, small pet     nothing, their level means nothing
+local MARKED = { worldboss = true, rareelite = true, elite = true, rare = true }
+
+local function HasNoLevel(unit)
+	local corpse, companion = UnitIsCorpse(unit), UnitIsBattlePetCompanion(unit)
+	return (not IsSecret(corpse) and corpse) or (not IsSecret(companion) and companion)
+end
+
+oUF.Tags.Methods["kkui:smartlevel"] = function(unit)
+	if HasNoLevel(unit) then
+		return ""
+	end
+	if K.IsSameLevel(unit) then
+		local class = UnitClassification(unit)
+		if IsSecret(class) or not MARKED[class] then
+			return ""
+		end
+	end
+	return oUF.Tags.Methods["kkui:difficulty"](unit) .. oUF.Tags.Methods["kkui:level"](unit) .. "|r"
+end
+oUF.Tags.Events["kkui:smartlevel"] = "UNIT_LEVEL PLAYER_LEVEL_UP UNIT_CLASSIFICATION_CHANGED UNIT_FACTION"
+
+-- Your own level on the player frame.
+oUF.Tags.Methods["kkui:playerlevel"] = function()
+	if C.Unitframe.Player.HideMaxLevel and K.IsAtLevelCap() then
+		return ""
+	end
+	return K.PlayerLevel()
+end
+oUF.Tags.Events["kkui:playerlevel"] = "UNIT_LEVEL PLAYER_LEVEL_UP"
 
 -- ---------------------------------------------------------------------------
 -- Threat

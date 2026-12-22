@@ -47,11 +47,19 @@ function Module:SetupAnchor()
 	--
 	-- The bag bar module is enabled after this one, so KKUI_BagBar does not exist
 	-- yet. PLAYER_ENTERING_WORLD fires after every module has been enabled, which
-	-- is the point where the frame is known to be there.
+	-- is the point where the frame is known to be there. After a /reload in combat
+	-- the bag bar waits for the fight to end, and so does the tooltip's place by it.
 	self:RegisterEventOnce("PLAYER_ENTERING_WORLD", function()
-		local bagbar = _G.KKUI_BagBar
-		local point = bagbar and { "BOTTOMRIGHT", bagbar, "BOTTOMLEFT", -6, 0 } or { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -220, 240 }
-		K.CreateMover(anchor, "GameTooltip", L["Tooltip"], point, 130, 34)
+		local function DefaultPoint()
+			local bagbar = _G.KKUI_BagBar
+			return bagbar and { "BOTTOMRIGHT", bagbar, "BOTTOMLEFT", -6, 0 } or { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -220, 240 }
+		end
+		local mover = K.CreateMover(anchor, "GameTooltip", L["Tooltip"], DefaultPoint(), 130, 34)
+		if not _G.KKUI_BagBar and InCombatLockdown() then
+			K.DeferCombat("TooltipAnchor", function()
+				K.SetMoverDefault(mover, DefaultPoint())
+			end)
+		end
 	end)
 
 	-- Reset the border on every tooltip show so a previous item's quality colour
