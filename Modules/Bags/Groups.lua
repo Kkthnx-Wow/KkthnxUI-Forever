@@ -25,6 +25,7 @@ local tsort = table.sort
 local tinsert = table.insert
 local strtrim = strtrim
 local MenuUtil = MenuUtil
+local format = string.format
 
 local GROUP_PREFIX = "group:"
 
@@ -335,16 +336,103 @@ end
 -- Header right-click menu
 -- ---------------------------------------------------------------------------
 
+local MOVE_LABELS = {
+	trade = L["Move %d to Trade"],
+	mail = L["Move %d to Mail"],
+	bank = L["Move %d to Bank"],
+	bags = L["Move %d to Bags"],
+	vendor = L["Sell %d"],
+}
+
+-- The section keys a header stands for, as key -> true. A group stands for all
+-- of its members, and Equipment for each of its shelves when gear is split.
+local function MenuSections(header)
+	local keys = {}
+	local function add(key)
+		keys[key] = true
+		if key == "Equipment" and C.Bags.GroupGearBySlot then
+			for _, slotName in ipairs(Module.GearSlotOrder or {}) do
+				keys["Equipment:" .. slotName] = true
+			end
+		end
+	end
+	if header.groupName then
+		for _, node in ipairs(Module:BuildTree()) do
+			if node.kind == "group" and node.name == header.groupName then
+				for _, child in ipairs(node.children) do
+					add(child.key)
+				end
+			end
+		end
+	elseif header.catKey and header.catKey:match("^Equipment") and header.catKey ~= "Equipment" then
+		-- One shelf, not the whole of the gear.
+		keys[header.catKey] = true
+	elseif header.catKey == "Equipment" and C.Bags.GroupGearBySlot then
+		-- The leftover shelf under the split ones holds only what has no slot.
+		keys.Equipment = true
+	elseif header.catKey then
+		add(header.catKey)
+	end
+	return keys
+end
+
+-- Take the new mark off everything in the bags, so it goes to its own section.
+function Module:MarkNewSeen()
+	if not (C_NewItems and C_NewItems.IsNewItem and C_NewItems.RemoveNewItem) then
+		return
+	end
+	for _, bag in ipairs(self.BagIDs) do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+			if C_NewItems.IsNewItem(bag, slot) then
+				C_NewItems.RemoveNewItem(bag, slot)
+			end
+		end
+	end
+	self:UpdateAll()
+end
+
 function Module:ShowGroupMenu(header)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) or K.MenuBlocked() then
 		return
 	end
 	local groupName = header.groupName
 	local catKey = header.catKey
+	local keys = MenuSections(header)
+	local list, where, value = {}, nil, nil
+	if Module.PlanSection then
+		list, where, value = Module:PlanSection(header:GetParent(), keys)
+	end
+	-- What the New section holds, read before the menu opens.
+	local fresh = keys.New and header:GetParent() == Module.BagFrame
+
+	-- The moves come first, right under the section's name.
+	local function AddMoves(root)
+		if #list > 0 then
+			root:CreateButton(format(MOVE_LABELS[where], #list), function()
+				if where ~= "vendor" then
+					Module:SendSection(list, where)
+					return
+				end
+				K.Confirm(format(L["Sell from this section: %d for %s?"], #list, K.CoinString(value)), function()
+					Module:SendSection(list, where)
+				end)
+			end)
+		end
+		if fresh then
+			root:CreateButton(L["Mark All as Seen"], function()
+				Module:MarkNewSeen()
+			end)
+		end
+		-- Miscellaneous without groups has nothing between here and the last line.
+		if (#list > 0 or fresh) and (groupName or catKey ~= "Miscellaneous" or #Module:GroupOrder() > 0) then
+			root:CreateDivider()
+		end
+	end
 
 	MenuUtil.CreateContextMenu(header, function(_, root)
 		if groupName then
 			root:CreateTitle(groupName)
+			AddMoves(root)
 			root:CreateButton(L["Rename Group"], function()
 				K.Prompt(L["Rename Group"], groupName, function(text)
 					Module:RenameGroup(groupName, text)
@@ -357,6 +445,7 @@ function Module:ShowGroupMenu(header)
 			-- A per-slot gear shelf answers to the Equipment section.
 			local section = catKey:match("^Equipment:") and "Equipment" or catKey
 			root:CreateTitle(header.Text and header.Text:GetText() or L["Category"])
+			AddMoves(root)
 			local groups = Module:GroupOrder()
 			if #groups > 0 then
 				local add = root:CreateButton(L["Add to Group"])

@@ -7,6 +7,9 @@
 		beside the search box moves every match there, the same way a right-click
 		on each would. Selling asks for a second click first.
 
+		A section's right-click menu does the same for everything under its header,
+		and takes a bank section back out to the bags (Groups.lua).
+
 		It also keeps track of which of those windows is open, for this button and
 		for the stack merger (Stack.lua), which stays away from trade, mail and the
 		auction house.
@@ -69,7 +72,7 @@ function Transfer.Eligible(where, item)
 		return not item.isBound and not item.isQuest
 	elseif where == "vendor" then
 		return not item.hasNoValue and not item.isQuest and not item.refundable and not item.inSet and not item.favourite and (item.price or 0) > 0
-	elseif where == "bank" then
+	elseif where == "bank" or where == "bags" then
 		return true
 	end
 	return false
@@ -114,10 +117,9 @@ local function MailRoom()
 	return maxItems - used
 end
 
--- General free slots across the bank's containers. Partial stacks it could top
--- up are not counted, so this can only undercount.
-local function BankRoom()
-	local bags = Module.GetBankBags and Module:GetBankBags() or {}
+-- General free slots across a list of containers. Partial stacks that could be
+-- topped up are not counted, so this can only undercount.
+local function FreeRoom(bags)
 	local free = 0
 	for _, bag in ipairs(bags) do
 		local slots, family = C_Container.GetContainerNumFreeSlots(bag)
@@ -126,6 +128,10 @@ local function BankRoom()
 		end
 	end
 	return free
+end
+
+local function BankRoom()
+	return FreeRoom(Module.GetBankBags and Module:GetBankBags() or {})
 end
 
 local function FrameShown(name)
@@ -184,6 +190,14 @@ function Module:SendTarget()
 	return where, room
 end
 
+-- Room in the bags for what is taken out of the bank, or nil while no bank is open.
+function Module:WithdrawRoom()
+	if self:SendTarget() ~= "bank" then
+		return nil
+	end
+	return FreeRoom(self.BagIDs)
+end
+
 -- The same answer from the tracked windows only.
 function Module:TrackedTarget()
 	if Windows.auction then
@@ -224,8 +238,53 @@ local function Refundable(bag, slot)
 	return C_Item.CanBeRefunded(refundLocation) and true or false
 end
 
--- The bag items the search picks out that may go where, in bag order, as
--- { bag, slot, link, value }.
+local QUEST_CLASS = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
+
+-- What Transfer.Eligible needs to know about the item in a slot.
+local function Describe(where, bag, slot, info)
+	local quest = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
+	local isQuest = type(quest) == "table" and (quest.isQuestItem or quest.questID) and true or false
+	local price, inSet, favourite = 0, false, false
+	if where == "vendor" then
+		price = (select(11, C_Item.GetItemInfo(info.hyperlink)) or 0) * (info.stackCount or 1)
+		inSet, favourite = IsKept(bag, slot, info)
+		-- The game's quest flag misses some items of the quest class.
+		isQuest = isQuest or select(6, C_Item.GetItemInfoInstant(info.hyperlink)) == QUEST_CLASS
+	end
+	return {
+		isBound = not IsSecret(info.isBound) and info.isBound,
+		isLocked = info.isLocked,
+		hasNoValue = info.hasNoValue,
+		price = price,
+		isQuest = isQuest,
+		refundable = where == "vendor" and Refundable(bag, slot),
+		inSet = inSet,
+		favourite = favourite,
+	}
+end
+
+-- The items of these bags that may go where and that picks answers true for, in
+-- bag order, as { bag, slot, link, value }.
+local function Collect(where, bags, picks)
+	local out = {}
+	for _, bag in ipairs(bags) do
+		if bag ~= Module.KeyringBag then
+			for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+				local info = C_Container.GetContainerItemInfo(bag, slot)
+				local link = info and info.hyperlink
+				if not IsSecret(link) and link and picks(bag, slot, info) then
+					local item = Describe(where, bag, slot, info)
+					if Transfer.Eligible(where, item) then
+						out[#out + 1] = { bag = bag, slot = slot, link = link, value = item.price }
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- The bag items the search picks out that may go where.
 function Module:GetSendMatches(where)
 	local f = self.BagFrame
 	local Search = self.Search
@@ -241,41 +300,13 @@ function Module:GetSendMatches(where)
 	if known and known.text ~= f.Search:GetText() then
 		known = nil
 	end
-	local out = {}
-	for _, bag in ipairs(f.bags or self.BagIDs) do
-		if bag ~= self.KeyringBag then
-			for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-				local info = C_Container.GetContainerItemInfo(bag, slot)
-				local link = info and info.hyperlink
-				local hit = known and known[bag * 1000 + slot]
-				if hit == nil and not IsSecret(link) and link then
-					hit = Search.Match(query, Search.CachedFacts(f.factsCache, bag, slot, info))
-				end
-				if not IsSecret(link) and link and hit then
-					local quest = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
-					local price, inSet, favourite = 0, false, false
-					if where == "vendor" then
-						price = (select(11, C_Item.GetItemInfo(link)) or 0) * (info.stackCount or 1)
-						inSet, favourite = IsKept(bag, slot, info)
-					end
-					local item = {
-						isBound = not IsSecret(info.isBound) and info.isBound,
-						isLocked = info.isLocked,
-						hasNoValue = info.hasNoValue,
-						price = price,
-						isQuest = type(quest) == "table" and (quest.isQuestItem or quest.questID) and true or false,
-						refundable = where == "vendor" and Refundable(bag, slot),
-						inSet = inSet,
-						favourite = favourite,
-					}
-					if Transfer.Eligible(where, item) then
-						out[#out + 1] = { bag = bag, slot = slot, link = link, value = price }
-					end
-				end
-			end
+	return Collect(where, f.bags or self.BagIDs, function(bag, slot, info)
+		local hit = known and known[bag * 1000 + slot]
+		if hit == nil then
+			hit = Search.Match(query, Search.CachedFacts(f.factsCache, bag, slot, info))
 		end
-	end
-	return out
+		return hit
+	end)
 end
 
 -- What one click would move now: the list cut to what fits, and where.
@@ -324,6 +355,9 @@ local function Step()
 		return Finish()
 	end
 	local where, room = Module:SendTarget()
+	if run.where == "bags" and where == "bank" then
+		where, room = "bags", Module:WithdrawRoom()
+	end
 	if where ~= run.where or (room and room <= 0) then
 		return Finish()
 	end
@@ -334,12 +368,9 @@ local function Step()
 	end
 	local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
 	if info and not info.isLocked and info.hyperlink == item.link then
-		-- The player may have starred it since the click, to save it.
-		local inSet, starred
-		if where == "vendor" then
-			inSet, starred = IsKept(item.bag, item.slot, info)
-		end
-		if not inSet and not starred then
+		-- Asked again: the player may have starred it since the click, or put another
+		-- copy in this slot that can still be refunded.
+		if Transfer.Eligible(where, Describe(where, item.bag, item.slot, info)) then
 			UseItem(where, item.bag, item.slot)
 		end
 	end
@@ -373,6 +404,46 @@ function Module:SendMatches()
 	armedUntil = 0
 	run = { where = where, list = list, index = 0 }
 	-- The first item goes inside the click itself.
+	Step()
+end
+
+-- ---------------------------------------------------------------------------
+-- A whole section
+-- ---------------------------------------------------------------------------
+
+-- What moving the sections in keys (section key -> true) of window f would do
+-- now: the items cut to what fits, where they go, and their sell value.
+function Module:PlanSection(f, keys)
+	if run or InCombatLockdown() or (self.IsStacking and self:IsStacking()) then
+		return {}
+	end
+	local where, room = self:SendTarget()
+	if f == self.BankFrame then
+		-- Only the way back to the bags makes sense for what is in the bank.
+		where, room = where == "bank" and "bags" or nil, self:WithdrawRoom()
+	elseif f ~= self.BagFrame then
+		where = nil
+	end
+	if not where then
+		return {}
+	end
+	local list = Transfer.Fit(Collect(where, f.bags or self.BagIDs, function(bag, slot, info)
+		return keys[self:GetCategory(bag, slot, info)]
+	end), room)
+	local value = 0
+	for _, item in ipairs(list) do
+		value = value + (item.value or 0)
+	end
+	return list, where, value
+end
+
+-- Move a planned section. Each item is checked again right before it goes.
+function Module:SendSection(list, where)
+	if run or InCombatLockdown() or #list == 0 then
+		return
+	end
+	armedUntil = 0
+	run = { where = where, list = list, index = 0 }
 	Step()
 end
 

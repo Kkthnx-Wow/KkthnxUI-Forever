@@ -12,6 +12,8 @@
 	<Script file="DeleteCheapest.lua" />
 	<Script file="Gold.lua" />
 	<Script file="Search.lua" />
+	<Script file="Storage.lua" />
+	<Script file="Viewer.lua" />
 	<Script file="QuestDone.lua" />
 	<Script file="Stack.lua" />
 	<Script file="Transfer.lua" />

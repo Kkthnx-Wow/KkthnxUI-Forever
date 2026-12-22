@@ -63,6 +63,14 @@ SlashCmdList.KKTHNXUI = function(msg)
 		return
 	end
 
+	if word == "bank" then
+		local bags = K:GetModule("Bags", true)
+		if bags and bags.ToggleViewer and C.Bags.Enable then
+			bags:ToggleViewer()
+		end
+		return
+	end
+
 	if word == "whispers" then
 		local qol = K:GetModule("QoL", true)
 		if qol and qol.ShowHiddenWhispers then

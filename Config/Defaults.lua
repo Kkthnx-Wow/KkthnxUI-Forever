@@ -826,6 +826,7 @@ K.ConfigDefaults = {
 		ShowIDs = true, -- spell / item / currency / mount ids
 		GatherSkill = true, -- the skill a herb or ore node needs, coloured by skill-up chance
 		ShowItemCount = true, -- how many of an item you hold in the bags and the bank
+		ShowAltItemCount = true, -- and how many your other characters on this realm hold
 		QuestItemInfo = true, -- name and status of the quest a bag item starts
 		ShowIcons = true, -- icon beside the tooltip title
 		ShortStats = true, -- green "Equip:" sentences as short stat text, e.g. "Equip: +1% Crit" (English clients)

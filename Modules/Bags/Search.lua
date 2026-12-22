@@ -395,7 +395,8 @@ local function StaticFacts(bag, slot, info, itemID)
 		end
 	end
 
-	local quest = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
+	-- A saved item (LinkFacts) has no slot to ask about.
+	local quest = bag and C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
 	if type(quest) == "table" and (quest.isQuestItem or quest.questID) then
 		flags.quest = true
 		if quest.questID and not quest.isActive then
@@ -405,11 +406,11 @@ local function StaticFacts(bag, slot, info, itemID)
 	if classID == 12 then
 		flags.quest = true
 	end
-	if Module.IsQuestItemDone and Module:IsQuestItemDone(bag, slot, info, quest) then
+	if bag and Module.IsQuestItemDone and Module:IsQuestItemDone(bag, slot, info, quest) then
 		flags.done = true
 	end
 
-	if C_Container.GetContainerItemEquipmentSetInfo then
+	if bag and C_Container.GetContainerItemEquipmentSetInfo then
 		local inSet, setList = C_Container.GetContainerItemEquipmentSetInfo(bag, slot)
 		if inSet then
 			flags.set = true
@@ -460,6 +461,14 @@ function Search.Facts(bag, slot, info)
 	local itemID = SlotItemID(info)
 	local facts, kept = ReadFacts(bag, slot, info, itemID)
 	VolatileFlags(facts, kept, bag, slot, info, itemID)
+	return facts
+end
+
+-- What a search can ask about an item that is only remembered (Viewer.lua): all
+-- but its quest, equipment set and new state, which belong to a bag slot.
+function Search.LinkFacts(info)
+	local facts = StaticFacts(nil, nil, info, info.itemID)
+	facts.flags.junk = facts.flags.junk or IsGreyJunk(info) or nil
 	return facts
 end
 

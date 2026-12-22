@@ -362,6 +362,11 @@ local function ForgetCharacter(button, line)
 		if tracker then
 			tracker.chars[key] = nil
 		end
+		-- The tooltip counts what a character holds too, which would list it still.
+		local bags = K:GetModule("Bags", true)
+		if bags and bags.ForgetStored then
+			bags:ForgetStored(key)
+		end
 	end)
 end
 

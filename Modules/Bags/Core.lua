@@ -64,7 +64,7 @@ local GRID_FOOT = 10
 local COLUMN_GAP = 16
 local SCREEN_ROOM = 148
 -- The narrowest item grid: the search box, 6, and the window's toolbar buttons.
-local MIN_ROW = { KKUI_BagFrame = 340, KKUI_KeyringFrame = 190 }
+local MIN_ROW = { KKUI_BagFrame = 370, KKUI_KeyringFrame = 190 }
 local MIN_ROW_DEFAULT = 252
 -- The bands of AzeriteUI and Steel reach 3 out of each button, so at the default
 -- spacing of 6 two borders touch. Every other style leaves a gap there.
@@ -79,6 +79,8 @@ local BUTTON_ROOM = 100
 local function BorderRoom()
 	return BORDER_ROOM[K.GetBorderStyle()] or 0
 end
+
+Module.BorderRoom = BorderRoom
 
 -- Between two windows, or a window and its strip.
 function Module.WindowGap()
@@ -1180,6 +1182,15 @@ function Module:CreateContainer(name, title, bags, perRow)
 			anchor = keyring
 		end
 
+		-- The bank from anywhere, and the other characters' items (Viewer.lua).
+		if Module.ToggleViewer then
+			local storage = IconButton("Storage", nil, nil, L["Bank and Characters"], function()
+				Module:ToggleViewer()
+			end, "INV_Box_01")
+			storage:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
+			anchor = storage
+		end
+
 		local manager = IconButton("Manager", nil, "Interface\\ICONS\\INV_Misc_Book_09", L["Bag Sections"], function()
 			if Module.ToggleManager then
 				Module:ToggleManager()
@@ -1548,6 +1559,10 @@ function Module:UpdateAll()
 	-- The sections panel shows live counts and the current tree.
 	if self.Manager and self.Manager:IsShown() then
 		self:RefreshManager()
+	end
+	-- The storage window shows this character's own bags too.
+	if self.RefreshViewer then
+		self:RefreshViewer()
 	end
 end
 
@@ -2056,6 +2071,10 @@ function Module:OnEnable()
 
 	if self.SetupBank then
 		self:SetupBank()
+	end
+	-- Remember what this character holds, after the bank so its list is current.
+	if self.SetupStorage then
+		self:SetupStorage()
 	end
 
 	-- Search matches to trade, mail, a merchant or the bank, partial stack merging,
