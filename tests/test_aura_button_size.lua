@@ -42,38 +42,36 @@ if not K.CreateAuraContainer then
 	sandbox:load("Core/AuraContainer.lua")
 end
 
--- The templates the load file defines, by name.
-local file = assert(getfenv(0).io.open("Core/AuraButtons.xml", "rb"))
-local xml = file:read("*a")
-file:close()
-local sizes = {}
-for name, x, y in xml:gmatch('<Frame name="([%w_]+)" virtual="true"><Size x="(%d+)" y="(%d+)"') do
-	check(x == y, name .. " is square")
-	sizes[name] = tonumber(x)
+-- The size comes from a template of the game's. One of the addon's would taint
+-- the rest of the button's creation, and the client then refuses to finish the
+-- row while auras are secret.
+local known = { GossipSpacerFrameTemplate = true }
+env.C_XMLUtil = {
+	GetTemplateInfo = function(name)
+		return known[name] and { type = "Frame", width = 5, height = 15 } or nil
+	end,
+}
+local function Build()
+	K.CreateAuraContainer(env.UIParent, {
+		size = 30,
+		spacing = 6,
+		slots = {
+			{ key = "debuffs", filter = "HARMFUL", size = 22 },
+			{ key = "buffs", filter = "HELPFUL", cancel = true },
+		},
+	})
 end
-local clickThrough = xml:match('<Frame name="([%w_]+)" enableMouseClicks="false" virtual="true"')
-
-local function SizeOf(group)
-	return sizes[(group.templateNames or {})[1] or ""]
+Build()
+for _, key in ipairs({ "debuffs", "buffs" }) do
+	local names = groups[key].templateNames or {}
+	check(#names == 1 and known[names[1]], key .. " are born with a size from the game's template")
+	check(not tostring(names[1]):find("Kkthnx"), key .. " use no template of the addon")
 end
 
-K.CreateAuraContainer(env.UIParent, {
-	size = 30,
-	spacing = 6,
-	slots = {
-		{ key = "debuffs", filter = "HARMFUL", size = 22 },
-		{ key = "buffs", filter = "HELPFUL", cancel = true },
-		{ key = "half", filter = "HARMFUL", size = 20.6 },
-		{ key = "tiny", filter = "HARMFUL", size = 2 },
-		{ key = "huge", filter = "HARMFUL", size = 500 },
-	},
-})
-check(SizeOf(groups.debuffs) == 22, "a button is born at its group's size")
-check(SizeOf(groups.buffs) == 30, "or at the container's")
-check(SizeOf(groups.half) == 21, "a fraction takes the nearest size")
-check(SizeOf(groups.tiny) and SizeOf(groups.huge), "a size past either end still gets one")
-check(clickThrough and groups.debuffs.templateNames[2] == clickThrough, "a debuff lets clicks through from the start")
-check(groups.buffs.templateNames[2] == nil, "a buff that can be cancelled does not")
+-- A client without that template still gets its rows.
+known.GossipSpacerFrameTemplate = nil
+Build()
+check(groups.buffs and groups.buffs.templateNames == nil, "a missing template is left out")
 
 -- A button made in a fight in a raid, where auras stay secret afterwards.
 local button = sandbox.newFrame(sandbox, "Button")

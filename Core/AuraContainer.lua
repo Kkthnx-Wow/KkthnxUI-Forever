@@ -54,7 +54,6 @@ local InCombatLockdown = InCombatLockdown
 local math_ceil = math.ceil
 local math_floor = math.floor
 local math_max = math.max
-local math_min = math.min
 
 -- Count and timer text on an icon. A fixed 12 covered most of a 16 px raid
 -- icon, and at a low UI scale the game draws anything under 14 at 14, so small
@@ -273,12 +272,16 @@ end
 -- nothing on it, the child frame that holds the art included. Ten are made with
 -- each group. The rest are made when an eleventh aura shows up, mostly in a raid
 -- fight, where ApplyLocked has to wait. So each button is born with a size from a
--- template in AuraButtons.xml, which has one for every whole number in this range.
-local SIZE_MIN, SIZE_MAX = 8, 64
+-- template. Any size will do, as the art has its own and hangs from the corner the
+-- row is laid out by. It has to be one of the game's templates: a template of ours
+-- would leave the rest of the button's creation running as addon code, which the
+-- client refuses while auras are secret, and the whole row would be missing. This
+-- one is a bare 5 by 15 frame, too small to catch clicks meant for a neighbour.
+local SIZE_TEMPLATE = "GossipSpacerFrameTemplate"
 
-local function ButtonTemplates(size, cancel)
-	size = math_min(SIZE_MAX, math_max(SIZE_MIN, math_floor(size + 0.5)))
-	return { "KkthnxUIAuraButtonSize" .. size, not cancel and "KkthnxUIAuraButtonClickThrough" or nil }
+local function ButtonTemplates()
+	local info = C_XMLUtil and C_XMLUtil.GetTemplateInfo
+	return info and info(SIZE_TEMPLATE) and { SIZE_TEMPLATE } or nil
 end
 
 -- Once a button's setup is over, the client also refuses addon code on it while
@@ -392,10 +395,9 @@ local function MakeInitializer(opts, look)
 	return function(button)
 		local size = look.size
 		-- The flow layout pins each button by its anchor corner and reserves a full
-		-- cell for it, but never sizes it. Its template gives it a size, which can be
-		-- an old one after the setting changed in combat (ApplyLocked). All art lives
-		-- on this child, which is sized here and pinned to the same corner, so it
-		-- fills the cell even then.
+		-- cell for it, but never sizes it. Until ApplyLocked may, it has the small size
+		-- of its template. All art lives on this child, which is sized here and
+		-- pinned to the same corner, so it fills the cell even then.
 		-- The nameplate profiler times each part of a button's setup while it runs.
 		local mark = K.ProfileAuraMark
 		if mark then
@@ -715,7 +717,7 @@ function K.CreateAuraContainer(parent, opts)
 			sortMethod = slot.sortMethod or AuraContainerSortMethod.Default,
 			sortDirection = slot.sortDirection or (AuraContainerSortDirection and AuraContainerSortDirection.Normal) or nil,
 			initializeFrame = slotInit,
-			templateNames = ButtonTemplates(slotSize, cancel),
+			templateNames = ButtonTemplates(),
 			candidateFilters = slot.candidateFilters,
 			layout = {
 				elementWidth = slotSize,

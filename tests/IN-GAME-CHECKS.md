@@ -323,7 +323,8 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - At 1440p turn Auto UI Scale off and reload: the size stays the same.
 - Rogue with a poison above your level and one you can use: the reminder offers the one you can use.
 
-### Holes in the aura rows (restart the game, there is a new XML file)
+### Holes in the aura rows
+- `/reload` in the middle of a fight, and log in inside a battleground: your buffs, your debuffs and the target's rows all show, with no "disallows tainted access" error.
 - Alterac Valley or a 40 player raid, more than ten buffs on you and more than ten debuffs on the target: no gaps in your buffs, the target's rows or the nameplate debuffs, in the fight and after it. Tanking a boss with a full debuff bar is the hardest case.
 - Same fight: a click on a nameplate's debuff icon still picks the mob, and out of combat a right click on one of your own buffs removes it.
 
