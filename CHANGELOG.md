@@ -1,3 +1,11 @@
+# KkthnxUI 1.1.23
+
+Restart the game after this update. A `/reload` is not enough when you come from 1.1.21 or older.
+
+## Fixed
+
+- Your buffs no longer go missing, with a "disallows tainted access" error, after you log in or reload during a fight. This came with the aura fix in 1.1.22 and could affect other aura rows too.
+
 # KkthnxUI 1.1.22
 
 Restart the game after this update. A `/reload` does not load the new files.
