@@ -211,3 +211,20 @@ C.Chat.GoldSpamFilter = true
 C.Chat.Enable = false
 check(Run("CHAT_MSG_CHANNEL", AD, "Gold Seller", "", STRANGER_GUID) == false, "nothing hidden with the chat module off")
 C.Chat.Enable = true
+
+-- ---------------------------------------------------------------------------
+-- Repeated lines: a line ID of 0 is no line ID
+-- ---------------------------------------------------------------------------
+env.GetTime = function()
+	return 1000
+end
+C.Chat.SpamFilter = true
+Chat:EnableFilter()
+local repeats = registered.CHAT_MSG_CHANNEL
+local function Line(text, id)
+	return repeats(nil, "CHAT_MSG_CHANNEL", text, "Some One", "", "", "", "", 0, 0, "", 0, id, STRANGER_GUID)
+end
+check(not Line("first text", 0), "a new line shows")
+check(Line("first text", 0), "its repeat is hidden")
+check(not Line("second text", 0), "another line with ID 0 is judged on its own")
+check(not Line("third text", 7) and not Line("third text", 7), "one line asked twice by two windows gets one answer")

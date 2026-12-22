@@ -22,6 +22,7 @@ local function reset()
 		enchants = {}, -- [slot] = { enchantType, ... }
 		bags = {}, -- [itemID] = count
 		known = {},
+		levels = {}, -- [itemID] = level it asks for, nothing while it has not loaded
 	}
 end
 reset()
@@ -33,6 +34,11 @@ end
 env.C_Item = {
 	GetItemCount = function(id)
 		return world.bags[id] or 0
+	end,
+	GetItemInfo = function(id)
+		if world.levels[id] then
+			return "Item", "item:" .. id, 1, 1, world.levels[id]
+		end
 	end,
 	GetItemInfoInstant = function(id)
 		-- Weapons are class 2; a sword is subclass 7, a mace 4 (blunt).
@@ -100,6 +106,20 @@ check(items() == "", "rogue: poisoned on both hands asks for nothing")
 world.enchants[MAIN], world.enchants[OFF] = {}, {}
 world.bags[WIZARD_OIL] = 3
 check(not items():find(tostring(WIZARD_OIL)), "rogue: never asked for an oil, as before")
+
+-- A higher rank bought ahead of time is passed over for one the level allows.
+local DEADLY_LOW = 2893
+reset()
+world.equipped[MAIN], world.equipped[OFF] = SWORD, SWORD
+world.enchants[MAIN] = { IMBUE }
+for id = 1, 30000 do
+	world.levels[id] = 61
+end
+world.levels[DEADLY_POISON] = 60
+world.bags[DEADLY_LOW], world.bags[DEADLY_POISON] = 5, 5
+check(items() == DEADLY_POISON .. "@17", "rogue: a poison above your level is not offered")
+world.bags[DEADLY_POISON] = 0
+check(items() == "", "rogue: with only a poison above your level nothing is asked for")
 
 -- Shaman: an oil does not hide a missing imbue.
 K.Class = "SHAMAN"

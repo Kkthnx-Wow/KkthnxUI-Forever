@@ -87,7 +87,7 @@ local function tab(name, parent)
 	return f
 end
 local skills = tab("SkillsFrame", character)
-local tabs = { PVPRankFrame = character }
+local tabs = { PVPRankFrame = character, StatisticsFrame = character }
 for name, parent in pairs({ InspectPVPFrame = "InspectFrame", InspectGuildFrame = "InspectFrame", LFGBrowseFrame = "LFGParentFrame", LFGListingFrame = "LFGParentFrame", LFGWhoListFrame = "LFGParentFrame" }) do
 	tabs[name] = rawget(env, parent .. "Placed") or placed(parent)
 	env[parent .. "Placed"] = tabs[name]

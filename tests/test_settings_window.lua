@@ -132,6 +132,10 @@ packed.settings.Bags = packed.settings.Bags or {}
 packed.settings.Bags.SortOrder = { Junk = "x", Equipment = 3 }
 packed.settings.Bags.CustomCategories = { one = "Mine", two = true }
 K:ImportProfile("KKUI1:QUJD", "Edited")
+local whole = packed
+packed = { v = 1 }
+check(K:CheckProfileString("KKUI1:QUJD") == false, "a string without settings is refused")
+packed = whole
 local edited = env.KkthnxUIDB.profiles.Edited
 check(edited ~= nil, "an edited profile is imported")
 if edited then

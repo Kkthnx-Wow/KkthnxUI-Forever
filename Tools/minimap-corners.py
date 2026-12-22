@@ -21,7 +21,7 @@ BORDER = Path(__file__).resolve().parent.parent / "Media/Border"
 CELL = 32
 ARM = 14.5  # length of an arm in game units
 # Border size of each style in Core/Border.lua.
-SIZES = {"KkthnxUI": 16, "KkthnxUI_Pixel": 12, "AzeriteUI": 16, "KkthnxUI_Blank": 16, "KkthnxUI_Rounded": 16, "ShestakUI": 16, "Blizzard": 16, "KkthnxUI_Filigree": 16, "KkthnxUI_Steel": 16}
+SIZES = {"KkthnxUI": 16, "KkthnxUI_Pixel": 12, "AzeriteUI": 16, "KkthnxUI_Blank": 16, "KkthnxUI_Rounded": 16, "ShestakUI": 16, "ShestakUI_Shadow": 16, "Blizzard": 16, "KkthnxUI_Filigree": 16, "KkthnxUI_Steel": 16}
 
 
 def quarters(sheet):
@@ -59,8 +59,9 @@ def corner(quarter, flip_x, flip_y, size):
 
 def main():
 	for style, size in SIZES.items():
-		# Blank has no line, so its piece has the default style's shape.
-		source = "KkthnxUI" if style == "KkthnxUI_Blank" else style
+		# Blank has no line, so its piece has the default style's shape. The line
+		# of ShestakUI_Shadow is ShestakUI's, so its shadow can never pass for one.
+		source = {"KkthnxUI_Blank": "KkthnxUI", "ShestakUI_Shadow": "ShestakUI"}.get(style, style)
 		sheet = np.asarray(Image.open(BORDER / source / "Border.tga").convert("RGBA"))
 		tl, tr, bl, br = quarters(sheet)
 		tl, tr = corner(tl, False, False, size), corner(tr, True, False, size)

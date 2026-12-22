@@ -1,3 +1,73 @@
+# KkthnxUI 1.1.22
+
+Restart the game after this update. A `/reload` does not load the new files.
+
+## New
+
+### Unit frames
+
+- The player, target and focus frames show a crown on a group leader. Your own frame also shows your answer to a ready check and, in a raid, the number of your group. Show Group Icons turns this off for each frame.
+- The time until your PvP flag drops counts down under the badge on your frame.
+- Your own frame and your pet's light up for a debuff you can dispel, the way party frames do.
+- Focus can show buffs and the PvP icon. Both are off until you turn them on.
+- Show Main Tanks lists the raid's main tanks and main assists with their targets. Show Pets adds the raid's pets. Both are off by default, on the Raid page, and have their own movers.
+- Show Big Defensives puts an icon on party and raid members while a strong defensive cooldown is on them. The game decides which spells count. Off by default.
+
+### Nameplates
+
+- A cast aimed at you has a red glow around its castbar. A cast the game marks as important has a purple one. Each has its own option.
+
+### Action bars
+
+- Pointing at a spell in the spellbook, the professions book or the talents lights every button that holds it.
+- A newly learned spell glows for a moment on the button it lands on.
+
+### Skins
+
+- Confirmation popups, ready checks, role checks, group invites that ask for a role and quest timers match the game menu. Popups, on the Skins page, turns it off.
+- A new border style, ShestakUI with Shadow: the thin ShestakUI line with a soft shadow around it.
+
+## Changed
+
+- Deleting a bag category or clearing your assigned items asks first, and a bag group name you already use is refused with a message.
+- Greyed buttons in Group Tools say why you cannot use them, and Convert to Raid is greyed once the group is a raid.
+- Clicking the text beside a checkbox works in setup, keybind mode, Move UI, the bug report and the world map.
+- Block Invites writes one line per player and minute, so someone who keeps asking cannot fill your chat.
+- With shared quests blocked, an escort quest started by a stranger waits for your answer.
+- The bind on pickup question that Fast Loot answers for you no longer shows for a frame.
+- The Show in Groups tooltip for combat text says that nothing shows on your target in a group while it is off.
+
+## Fixed
+
+### Auras
+
+- Buffs and debuffs past the tenth no longer leave empty gaps when they first appear in combat, most often in 40 player raids and Alterac Valley. This covers your buffs, the target's rows and the nameplates.
+
+### Unit frames and nameplates
+
+- The range fade of the target and focus frames works for warriors and for druids in bear form, and follows a party member you have targeted.
+
+### Action bars and windows
+
+- Keybind mode saves your changes when a fight interrupts it.
+- The Statistics tab of the character window can be dragged and scaled like the others.
+- Turning Auto UI Scale off keeps the interface at its current size.
+- The options side panel opens above other windows and no longer lets clicks through.
+
+### Bags and automation
+
+- Junk selling checks each item again right before it sells it. An item you star, put in an equipment set or take the junk mark off in the meantime is kept.
+- The poison and weapon reminder offers one your level can use.
+- Empty bag slots keep the game's slot art when its support for old addons is off.
+
+### Chat, map and the rest
+
+- Keywords of a single letter no longer break the color of a chat line.
+- The repeat filter no longer mixes up two different chat lines.
+- A death the game kept no recap for no longer offers the Death Log of an earlier one.
+- The away screen stays up for a group invite that is declined for you.
+- The spirit healers in Thunder Bluff and Darnassus no longer have a second pin.
+
 # KkthnxUI 1.1.21
 
 ## New

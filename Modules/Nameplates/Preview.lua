@@ -193,7 +193,11 @@ local function Decorate(plate, variant)
 		ArrangeRows(plate)
 	end
 
-	-- One plate aims its cast at you, the other at a party member.
+	-- One plate aims its cast at you, the other casts an important spell at a
+	-- party member.
+	if plate.Castbar then
+		Module.PreviewCastGlow(plate.Castbar, variant.target, variant.elite)
+	end
 	local castTarget = plate.Castbar and plate.Castbar.TargetText
 	if castTarget then
 		if variant.target then
@@ -270,6 +274,8 @@ function Module:RefreshPreview()
 	local shown = preview.holder:IsShown()
 	for i, plate in ipairs(preview.plates) do
 		plate:SetSize(db.Width, db.Height + 24)
+		-- The options pass turned some events back on, see Build.
+		plate:UnregisterAllEvents()
 		if shown then
 			Decorate(plate, VARIANTS[i])
 		end

@@ -32,7 +32,6 @@ local max = math.max
 
 local CreateFrame = CreateFrame
 local CheckInteractDistance = CheckInteractDistance
-local GetShapeshiftFormID = GetShapeshiftFormID
 local SetPortraitTexture = SetPortraitTexture
 local UnitCanAttack = UnitCanAttack
 local UnitCreatureType = UnitCreatureType
@@ -41,7 +40,6 @@ local UnitIsPlayer = UnitIsPlayer
 local UnitName = UnitName
 local C_NamePlate = C_NamePlate
 local C_Spell = C_Spell
-local C_SpellBook = C_SpellBook
 local C_Timer = C_Timer
 
 local IsSecret = K.IsSecret
@@ -55,81 +53,11 @@ local RANGE_POLL = 0.25
 -- (LibRangeKit's measurement). It still answers on enemies in combat.
 local DUEL = 3
 
--- Attacks asked per class, lowest rank. A plate is in range when any known one
--- reaches it. Attacks that go off on the next swing (Heroic Strike, Raptor
--- Strike, Maul, Cleave) are left out: the game calls them in range at any
--- distance. Melee is also caught by the duel distance check.
-local HARM = {
-	DRUID = { 5176, 8921 }, -- Wrath, Moonfire
-	HUNTER = { 75, 2974, 1495 }, -- Auto Shot, Wing Clip, Mongoose Bite
-	MAGE = { 133, 116, 5143 }, -- Fireball, Frostbolt, Arcane Missiles
-	PALADIN = { 20271, 853 }, -- Judgement, Hammer of Justice
-	PRIEST = { 585, 589 }, -- Smite, Shadow Word: Pain
-	ROGUE = { 1752, 2764, 3018 }, -- Sinister Strike, Throw, Shoot
-	SHAMAN = { 403, 8042 }, -- Lightning Bolt, Earth Shock
-	WARLOCK = { 686, 172 }, -- Shadow Bolt, Corruption
-	WARRIOR = { 772, 1715, 100, 2764, 3018 }, -- Rend, Hamstring, Charge, Throw, Shoot
-}
-
--- A druid in cat or bear form fights in melee, whatever caster spells it knows.
--- GetShapeshiftFormID: 1 cat, 5 bear, 8 dire bear.
-local FORM_HARM = {
-	[1] = { 1082 }, -- Claw
-	[5] = { 6795, 5211 }, -- Growl, Bash
-	[8] = { 6795, 5211 },
-}
-
-local probeCache = {}
-
--- The rank the player knows of a probe. Forever can teach a spell's ranks under
--- new IDs, so a lowest rank that is not known is looked up again by its name,
--- which finds the rank in the spellbook.
-local function KnownRank(id)
-	if C_SpellBook.IsSpellKnown(id) then
-		return id
-	end
-	local name = C_Spell.GetSpellName(id)
-	local info = name and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
-	local known = info and info.spellID
-	if known and known ~= id and C_SpellBook.IsSpellKnown(known) then
-		return known
-	end
-end
-Module.KnownRank = KnownRank
-
-local function KnownList(list)
-	local known = {}
-	for _, id in ipairs(list or {}) do
-		local rank = KnownRank(id)
-		if rank then
-			known[#known + 1] = rank
-		end
-	end
-	return known
-end
-
-local function ActiveProbes()
-	local form = K.Class == "DRUID" and GetShapeshiftFormID and GetShapeshiftFormID()
-	local key = (not IsSecret(form) and form and FORM_HARM[form]) and form or "class"
-	local list = probeCache[key]
-	if not list then
-		list = KnownList(key == "class" and HARM[K.Class] or FORM_HARM[key])
-		probeCache[key] = list
-	end
-	return list
-end
-
-local function ResetProbes()
-	for key in next, probeCache do
-		probeCache[key] = nil
-	end
-end
-
 -- Returns inRange (true, false, or nil when nothing could tell), then the first
 -- secret answer and a plain flag saying there was one. The secret is never
 -- tested here, only handed to SetAlphaFromBoolean.
 function Module.ProbeRange(unit, probes)
-	probes = probes or ActiveProbes()
+	probes = probes or K.HarmProbes()
 	local answered, hasSecret, secret = false, false, nil
 	for i = 1, #probes do
 		local inRange = C_Spell.IsSpellInRange(probes[i], unit)
@@ -229,7 +157,7 @@ end
 local function Tick()
 	RefreshTargetPlate()
 	-- The probe list depends only on class and form, so it is read once a tick.
-	local probes = ActiveProbes()
+	local probes = K.HarmProbes()
 	local any = false
 	for frame in next, activePlates do
 		if frame.unit and frame:IsVisible() and ApplyRange(frame, probes) then
@@ -580,7 +508,7 @@ end
 function Module:SetupExtras()
 	self:RegisterEvent("PLAYER_TARGET_CHANGED", OnTargetChanged)
 	-- New spells or a new form change which attacks are asked.
-	self:RegisterEvent("SPELLS_CHANGED", ResetProbes)
+	self:RegisterEvent("SPELLS_CHANGED", K.ResetHarmProbes)
 end
 
 -- The power bar and the badge, built with the plate by Module.Style.

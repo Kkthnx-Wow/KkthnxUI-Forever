@@ -138,6 +138,9 @@ local function SetTip(button, title, line)
 		if line then
 			GameTooltip:AddLine(line, K.Colors.info[1], K.Colors.info[2], K.Colors.info[3], true)
 		end
+		if self.KKUI_Why and not self:IsEnabled() then
+			GameTooltip:AddLine(self.KKUI_Why, K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3], true)
+		end
 		GameTooltip:Show()
 	end)
 	button:HookScript("OnLeave", function()
@@ -160,6 +163,8 @@ local function TextButton(parent, width, height, text, onClick)
 	-- and disabled like every other skinned button.
 	button:SetFontString(button.Text)
 	K.SkinButton(button)
+	-- A greyed button still shows its tooltip, which says why it is grey.
+	button:SetMotionScriptsWhileDisabled(true)
 	if onClick then
 		button:SetScript("OnClick", onClick)
 	end
@@ -368,7 +373,7 @@ function Module:BuildPanel(tab)
 	SetTip(disband, TEAM_DISBAND or L["Disband"], L["Remove everyone and leave the group."])
 	self.leaderButtons[#self.leaderButtons + 1] = convert
 	self.leaderButtons[#self.leaderButtons + 1] = disband
-	self.disbandButton = disband
+	self.convertButton, self.disbandButton = convert, disband
 	y = y - ROW - PAD
 
 	-- Role summary along the bottom of the panel too, so it stays visible while the
@@ -543,8 +548,17 @@ function Module:UpdateLeaderState()
 	end
 	local canLead, isLeader = CanLead(), IsLeader()
 	for _, button in ipairs(self.leaderButtons) do
-		-- An assistant cannot disband.
-		local on = canLead and (isLeader or button ~= self.disbandButton)
+		local why
+		if button == self.disbandButton then
+			-- An assistant cannot disband.
+			why = not isLeader and L["Only the group leader can do this."] or nil
+		elseif not canLead then
+			why = L["Only the group leader or an assistant can do this."]
+		elseif button == self.convertButton and IsInRaid() then
+			why = L["The group is already a raid."]
+		end
+		local on = not why
+		button.KKUI_Why = why
 		button:SetEnabled(on)
 		local c = on and K.Colors.text or K.Colors.disabled
 		button.Text:SetTextColor(c[1], c[2], c[3])
@@ -672,6 +686,7 @@ function Module:OnEnable()
 	-- Longer in other languages.
 	local tabWidth = math.max(120, math.ceil(tab.Text:GetStringWidth() or 0) + 16)
 	tab:SetWidth(tabWidth)
+	tab:SetFontString(tab.Text)
 	K.SkinButton(tab)
 	tab:Hide()
 	self.Tab = tab

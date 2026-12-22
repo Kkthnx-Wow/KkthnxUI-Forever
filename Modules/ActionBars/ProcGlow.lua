@@ -73,7 +73,7 @@ function Module:SetupProcGlow()
 	local choice = C.ActionBar.ProcGlow or "Auto"
 	if choice == "Auto" then
 		local border = K.GetBorderStyle()
-		choice = (border == "KkthnxUI_Pixel" or border == "KkthnxUI_Blank" or border == "ShestakUI") and "Pixel" or "Default"
+		choice = (border == "KkthnxUI_Pixel" or border == "KkthnxUI_Blank" or border == "ShestakUI" or border == "ShestakUI_Shadow") and "Pixel" or "Default"
 	end
 	local style = styles[choice] or styles.Default
 	self.procStyle = style

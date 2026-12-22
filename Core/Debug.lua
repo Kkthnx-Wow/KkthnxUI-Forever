@@ -439,7 +439,7 @@ end
 -- makes this useful the moment something misbehaves.
 local function WatchByName(frameName)
 	local frame = _G[frameName]
-	if not frame or type(frame.GetObjectType) ~= "function" then
+	if type(frame) ~= "table" or type(frame.GetObjectType) ~= "function" or type(frame.GetNumPoints) ~= "function" then
 		K.Print(L["No frame named '%s'."], frameName)
 		return
 	end

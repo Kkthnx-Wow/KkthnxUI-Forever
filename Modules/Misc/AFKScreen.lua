@@ -1224,9 +1224,13 @@ function Module:OnRestriction()
 	K.Coalesce("AFKScreen.Flag", 0, ReadFlag)
 end
 
-function Module:OnExitEvent(event)
+function Module:OnExitEvent(event, ...)
 	-- A duel the Automation module turns down needs no answer.
 	if (event == "DUEL_REQUESTED" or event == "DUEL_TO_THE_DEATH_REQUESTED") and C.Automation.Enable and C.Automation.DeclineDuels then
+		return
+	end
+	-- Nor does an invite from a stranger that is turned away.
+	if event == "PARTY_INVITE_REQUEST" and K.DeclinesInvite((...), (select(7, ...))) then
 		return
 	end
 	self:Close()

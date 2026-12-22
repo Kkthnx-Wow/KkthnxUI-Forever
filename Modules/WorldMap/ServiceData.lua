@@ -654,7 +654,6 @@ Module.ServiceData = {
 	[1456] = { -- Thunder Bluff
 		{ 0.458, 0.647, "inn", 6746, "H", "Innkeeper Pala" },
 		{ 0.564, 0.174, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.566, 0.19, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.22, 0.188, "trainer", 3032, "H", "Beram Skychaser", "SHAMAN" },
 		{ 0.225, 0.169, "trainer", 5957, "H", "Birgitte Cranston", "MAGE", "portal" },
 		{ 0.228, 0.145, "trainer", 3047, "H", "Archmage Shymm", "MAGE" },
@@ -698,7 +697,6 @@ Module.ServiceData = {
 	[1457] = { -- Darnassus
 		{ 0.674, 0.157, "inn", 6735, "A", "Innkeeper Saelienne" },
 		{ 0.768, 0.276, "spirit", 6491, "N", "Spirit Healer" },
-		{ 0.776, 0.26, "spirit", 6491, "N", "Spirit Healer" },
 		{ 0.335, 0.083, "trainer", 4219, "A", "Fylerian Nightwing", "DRUID" },
 		{ 0.345, 0.259, "trainer", 4214, "A", "Erion Shadewhisper", "ROGUE" },
 		{ 0.348, 0.074, "trainer", 4218, "A", "Denatharion", "DRUID" },

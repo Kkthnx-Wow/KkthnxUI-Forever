@@ -62,6 +62,7 @@ local UpdateQuest = Module.UpdateQuest
 local BuildCastbar = Module.BuildCastbar
 local ConfigureCastbar = Module.ConfigureCastbar
 local UpdateCastTarget = Module.UpdateCastTarget
+local UpdateAimedGlow = Module.UpdateAimedGlow
 local BuildCrowdControl = Module.BuildCrowdControl
 local BuildDebuffs = Module.BuildDebuffs
 local BuildEnemyBuffs = Module.BuildEnemyBuffs
@@ -1135,8 +1136,9 @@ local function OnUnitTarget(self, _, unit)
 		return
 	end
 	local cast = self.Castbar
-	if cast and cast.TargetText and cast:IsShown() and not cast.__failed then
+	if cast and cast:IsShown() and not cast.__failed then
 		UpdateCastTarget(cast, unit)
+		UpdateAimedGlow(cast, unit)
 	end
 	-- The off-tank colour follows who the mob is hitting.
 	if self.__repaintOnTarget and self.Health then
@@ -1148,7 +1150,8 @@ end
 -- dropping one that is not, does nothing.
 local function ConfigureEvents(self, db)
 	self.__repaintOnTarget = db.ThreatHealthColor or nil
-	if self.__repaintOnTarget or (self.Castbar and self.Castbar.TargetText) then
+	local cast = self.Castbar
+	if self.__repaintOnTarget or (cast and (cast.TargetText or cast.__aimedOn)) then
 		self:RegisterEvent("UNIT_TARGET", OnUnitTarget)
 	else
 		self:UnregisterEvent("UNIT_TARGET", OnUnitTarget)

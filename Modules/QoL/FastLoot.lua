@@ -198,15 +198,18 @@ local function OnLootReady(_, _, autoLoot)
 	toldFull = leftForSpace
 end
 
--- Bind on pickup, confirmed for you while solo. The game's own popup may still
--- open from the same event, so it is put away a moment later.
+-- Bind on pickup, confirmed for you while solo. The game opens its question from
+-- the same event, mostly before this runs, so it goes at once and never shows
+-- for a frame. The second look catches one that opened after. Both name the slot,
+-- so a question about another item stays.
 local function OnBindConfirm(_, _, slot)
 	if not C.QoL.ConfirmBoPSolo or IsInGroup() or not slot then
 		return
 	end
 	ConfirmLootSlot(slot)
+	_G.StaticPopup_Hide("LOOT_BIND", slot)
 	C_Timer.After(0, function()
-		_G.StaticPopup_Hide("LOOT_BIND")
+		_G.StaticPopup_Hide("LOOT_BIND", slot)
 	end)
 end
 

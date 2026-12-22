@@ -236,9 +236,17 @@ end
 -- Groups
 -- ---------------------------------------------------------------------------
 
+local function NameTaken(name)
+	if GroupsTable()[name] then
+		K.Print(L["A group with that name already exists."])
+		return true
+	end
+	return false
+end
+
 function Module:CreateGroup(name)
 	name = name and strtrim(name)
-	if not name or name == "" or GroupsTable()[name] then
+	if not name or name == "" or NameTaken(name) then
 		return
 	end
 	K:SetConfig({ "Bags", "Groups", name }, true)
@@ -302,7 +310,7 @@ end
 
 function Module:RenameGroup(old, new)
 	new = new and strtrim(new)
-	if not new or new == "" or GroupsTable()[new] then
+	if not new or new == "" or new == old or NameTaken(new) then
 		return
 	end
 	local order = C.Bags.SortOrder or {}
@@ -365,7 +373,7 @@ function Module:ShowGroupMenu(header)
 			end
 			if C.Bags.CustomCategories and C.Bags.CustomCategories[section] and Module.DeleteCustomCategory then
 				root:CreateButton(L["Delete Category"], function()
-					Module:DeleteCustomCategory(section)
+					Module:ConfirmDeleteCategory(section)
 				end)
 			end
 		end

@@ -15,6 +15,42 @@ local function Login(settings, class, movers)
 	local sb = Sandbox.new(sandbox.loadList)
 	local env = sb.env
 	WoWAPI.install(sb, { class = class or "WARRIOR" })
+	-- The PvP countdown and the raid roster, read through sb so a test can change them.
+	sb.pvp, sb.tickers = { left = 0 }, 0
+	env.IsPVPTimerRunning = function()
+		return sb.pvp.running or false
+	end
+	env.GetPVPTimer = function()
+		return sb.pvp.left
+	end
+	env.UnitIsPVPFreeForAll = function()
+		return sb.pvp.ffa or false
+	end
+	env.C_Timer.NewTicker = function(seconds, fn)
+		local ticker = { seconds = seconds, fn = fn }
+		sb.tickers = sb.tickers + 1
+		sb.lastTicker = ticker
+		ticker.Cancel = function()
+			sb.tickers = sb.tickers - 1
+		end
+		return ticker
+	end
+	env.GetReadyCheckStatus = function(unit)
+		if unit == "player" then
+			sb.readyUnit = unit
+			return sb.ready
+		end
+	end
+	env.IsInRaid = function()
+		return sb.raidIndex ~= nil
+	end
+	env.UnitInRaid = function()
+		return sb.raidIndex
+	end
+	env.GetRaidRosterInfo = function()
+		return "Me", 0, 6
+	end
+	env.GROUP_NUMBER = "Group %d"
 	local containers = {}
 	local create = env.CreateFrame
 	env.CreateFrame = function(kind, name, parent, template)
@@ -89,6 +125,9 @@ local function Login(settings, class, movers)
 	C.Unitframe.Party.ShowPets, C.Unitframe.Party.ShowTargets = true, true
 	C.Unitframe.Raid.BigRaid, C.Unitframe.Raid.BigRaidHeight = true, 24
 	C.Unitframe.Raid.ShowGroupNumber = true
+	C.Unitframe.Raid.ShowTanks, C.Unitframe.Raid.ShowPets = true, true
+	C.Unitframe.Raid.BigDefensive, C.Unitframe.Party.BigDefensive = true, true
+	C.Unitframe.Focus.Buffs, C.Unitframe.Focus.PvPIcon = true, true
 	for path, value in pairs(settings or {}) do
 		K:SetConfig({ env.strsplit(".", path) }, value)
 	end
@@ -117,7 +156,7 @@ end
 -- What the frames look like, as a flat list of facts
 -- ---------------------------------------------------------------------------
 
-local PARTS = { "Health", "Power", "PortraitHolder", "Name", "LevelText", "Castbar", "KKUI_Buffs", "KKUI_Debuffs" }
+local PARTS = { "Health", "Power", "PortraitHolder", "Name", "LevelText", "Castbar", "KKUI_Buffs", "KKUI_Debuffs", "KKUI_BigDefensive" }
 local CAST_PARTS = { "IconHolder", "Text", "Time", "Spark", "SafeZone", "Pushback", "Shield", "Holder" }
 
 local function Describe(sb)
@@ -181,7 +220,7 @@ local function Describe(sb)
 			AddFrame(key .. i, frame)
 		end
 	end
-	for _, key in ipairs({ "Party", "PartyPets", "PartyTargets" }) do
+	for _, key in ipairs({ "Party", "PartyPets", "PartyTargets", "RaidTanks", "RaidTankTargets", "RaidPets" }) do
 		if M[key] then
 			AddHeader(key, M[key])
 		end
@@ -192,7 +231,7 @@ local function Describe(sb)
 			AddHeader(key .. g .. "_", header)
 		end
 	end
-	for _, key in ipairs({ "PlayerFrame", "TargetFrame", "TargetOfTargetFrame", "PetFrame", "FocusFrame", "FocusTargetFrame", "BossFrames", "ArenaFrames", "PartyFrames", "PartyPetFrames", "PartyTargetFrames", "RaidFrames", "PlayerCastbar", "TargetCastbar", "FocusCastbar", "SwingMainHand" }) do
+	for _, key in ipairs({ "PlayerFrame", "TargetFrame", "TargetOfTargetFrame", "PetFrame", "FocusFrame", "FocusTargetFrame", "BossFrames", "ArenaFrames", "PartyFrames", "PartyPetFrames", "PartyTargetFrames", "RaidFrames", "RaidTankFrames", "RaidTankTargetFrames", "RaidPetFrames", "PlayerCastbar", "TargetCastbar", "FocusCastbar", "SwingMainHand" }) do
 		Add("Mover" .. key, env["KKUI_Mover_" .. key])
 	end
 
@@ -537,4 +576,80 @@ off.M:ApplySettings()
 check(not off.K.IsCoalescePending("UnitFrames.Settings"), "with unit frames off nothing runs")
 for _, each in ipairs({ sb, off }) do
 	check(#each.errors == 0, "no errors: " .. tostring(each.errors[1]))
+end
+
+-- ---------------------------------------------------------------------------
+-- Main tanks, raid pets, group icons, the PvP timer
+-- ---------------------------------------------------------------------------
+do
+	local raid = Login(nil, "ROGUE")
+	local U = raid.M
+	local function Children(header)
+		local n = 0
+		while header:GetAttribute("child" .. (n + 1)) do
+			n = n + 1
+		end
+		return n
+	end
+
+	local tanks, targets, pets = U.RaidTanks, U.RaidTankTargets, U.RaidPets
+	Is(tanks:GetAttribute("roleFilter"), "MAINTANK,MAINASSIST", "the tank list asks for the two raid roles")
+	Is(targets:GetAttribute("roleFilter"), tanks:GetAttribute("roleFilter"), "and the targets follow the same list")
+	check(targets:GetAttribute("oUF-initialConfigFunction"):find("unitsuffix", 1, true), "each target bar shows its tank's target")
+	local tank, bar = tanks:GetAttribute("child1"), targets:GetAttribute("child1")
+	Is(tank:GetHeight() - tanks:GetAttribute("yOffset"), bar:GetHeight() - targets:GetAttribute("yOffset"), "a target bar stays level with its tank")
+	Is(Children(tanks), 8, "every tank button is made before a fight")
+	Is(Children(pets), 40, "and every pet button")
+
+	U:ToggleTest("raid")
+	raid:runTimers()
+	check(tanks:GetAttribute("child1").__kkuiForced and pets:GetAttribute("child1").__kkuiForced, "the raid preview shows tanks and pets")
+	U:ToggleTest()
+	raid:runTimers()
+	check(not tanks:GetAttribute("child1").__kkuiForced and not pets:GetAttribute("child1").__kkuiForced, "and puts them back")
+
+	Is(U.RaidHeaders[1]:GetAttribute("child1").KKUI_BigDefensive.groups.bigdefensive.filter, "HELPFUL|BIG_DEFENSIVE", "the defensive icon uses the game's own filter")
+
+	local me, focus = U.frames.Player, U.frames.Focus
+	check(me.LeaderIndicator and U.frames.Target.LeaderIndicator and focus.LeaderIndicator, "player, target and focus have a leader icon")
+	local ready = me.ReadyCheckIndicator
+	check(me:IsElementEnabled("ReadyCheckIndicator"), "oUF drives the ready check on your own frame")
+	check(not rawget(focus, "ReadyCheckIndicator"), "and only there")
+	raid.ready = "waiting"
+	raid.Fire("READY_CHECK", "Bob", 30)
+	check(ready:IsShown(), "a ready check shows on your frame")
+	Is(raid.readyUnit, "player", "and asks about you")
+	raid.ready = nil
+	raid.Fire("READY_CHECK_CONFIRM", "player", true)
+	check(not ready:IsShown(), "and goes when there is none")
+	check(focus.PvPIndicator and focus.KKUI_Debuffs.groups.buffs, "focus can show the badge, and buffs above the frame")
+	check(me.DispelHighlight and U.frames.Pet.DispelHighlight, "player and pet light up for a dispel")
+
+	-- The timer runs only while the game counts down.
+	local badge, idle = me.PvPIndicator, raid.tickers
+	check(not badge.Timer:IsShown(), "no countdown, no text")
+	raid.pvp.running, raid.pvp.left = true, 245900
+	raid.Fire("PVP_TIMER_UPDATE", "player")
+	check(badge.Timer:IsShown(), "the countdown shows under the badge")
+	Is(badge.Timer:GetText(), "4:05", "in minutes and seconds")
+	Is(raid.tickers, idle + 1, "one ticker runs")
+	raid.pvp.left = 59000
+	raid.lastTicker.fn()
+	Is(badge.Timer:GetText(), "0:59", "and counts on")
+	raid.Fire("PVP_TIMER_UPDATE", "player")
+	Is(raid.tickers, idle + 1, "never a second one")
+	raid.pvp.ffa = true
+	raid.lastTicker.fn()
+	check(not badge.Timer:IsShown() and raid.tickers == idle, "free for all has no countdown")
+	raid.pvp.ffa = false
+	raid.Fire("PVP_TIMER_UPDATE", "player")
+	raid.pvp.running = false
+	raid.Fire("PVP_TIMER_UPDATE", "player")
+	check(not badge.Timer:IsShown() and raid.tickers == idle, "and the ticker ends with the flag")
+
+	-- Your own group's number, in a raid only.
+	local number = raid.K.oUF.Tags.Methods["kkui:raidgroup"]
+	Is(number("player"), "", "no group number outside a raid")
+	raid.raidIndex = 12
+	Is(number("player"), "Group 6", "the number comes from the raid roster")
 end

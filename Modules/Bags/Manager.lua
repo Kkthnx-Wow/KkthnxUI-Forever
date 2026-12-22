@@ -170,11 +170,13 @@ local function ShowRowMenu(owner, node)
 		end
 		root:CreateDivider()
 		root:CreateButton(L["Clear Assigned Items"], function()
-			Module:ClearCategoryItems(key)
+			K.Confirm(L["Send every item you put here back to its usual section?"], function()
+				Module:ClearCategoryItems(key)
+			end)
 		end)
 		if node.custom and Module.DeleteCustomCategory then
 			root:CreateButton(L["Delete Category"], function()
-				Module:DeleteCustomCategory(key)
+				Module:ConfirmDeleteCategory(key)
 			end)
 		end
 	end)

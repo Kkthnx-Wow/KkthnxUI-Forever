@@ -141,6 +141,9 @@ local function SpellWantsItem()
 	return bags and bags.SpellWantsItem and bags.SpellWantsItem() or false
 end
 
+-- Defined further down, with the rules for what counts as junk.
+local Classify, SellExcluded
+
 local function SellNext(done)
 	local entry = tremove(sellQueue, 1)
 	-- Stop if the merchant closes, combat starts or a spell waits for an item
@@ -156,11 +159,12 @@ local function SellNext(done)
 		Finish(done)
 		return
 	end
-	-- Re-read the slot, the bag may have changed since the queue was built, and the
-	-- player may have starred the item to save it.
-	local starred = C.Bags and C.Bags.Favorites and C.Bags.Favorites[entry.itemID]
+	-- Read the slot again and judge it afresh. The bag may have changed since the
+	-- queue was built, and the player may have saved the item with a star, an
+	-- equipment set, by taking its junk mark off or by excluding the bag.
 	local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
-	local same = not starred and info and not IsSecret(info.itemID) and info.itemID and info.itemID == entry.itemID and not info.hasNoValue
+	local kind = not SellExcluded(entry.bag) and Classify(entry.bag, entry.slot, info, entry.flagged)
+	local same = kind and kind ~= "kept" and info.itemID == entry.itemID
 	if same and info.isLocked then
 		-- Being moved right now, so it gets another turn at the end.
 		entry.tries = (entry.tries or 0) + 1
@@ -231,7 +235,7 @@ end
 
 -- A bag the player set to "Exclude from Sell All Junk" in the game's own bag
 -- menu (the backpack has its own switch) is never sold from.
-local function SellExcluded(bag)
+function SellExcluded(bag)
 	local api = C_Container
 	if bag == 0 then
 		return api.GetBackpackSellJunkDisabled and api.GetBackpackSellJunkDisabled() and true or false
@@ -250,7 +254,7 @@ end
 -- flagged item (with includeFlagged) or outgrown gear, nil for anything it
 -- leaves. A star wins over a junk flag. The caller has already checked that the
 -- bag is not excluded.
-local function Classify(bag, slot, info, includeFlagged)
+function Classify(bag, slot, info, includeFlagged)
 	local itemID = info and info.itemID
 	if not (info and info.hyperlink and not info.hasNoValue and not IsSecret(itemID) and itemID) then
 		return nil
@@ -300,7 +304,7 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 			if kind == "kept" then
 				keptSome = true
 			elseif kind then
-				local entry = { bag = bag, slot = slot, itemID = info.itemID, quality = quality }
+				local entry = { bag = bag, slot = slot, itemID = info.itemID, quality = quality, flagged = includeFlagged }
 				if kind == "grey" then
 					entry.stack = info.stackCount or 1
 					greys[#greys + 1] = entry

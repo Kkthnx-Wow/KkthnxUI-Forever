@@ -141,12 +141,19 @@ end
 
 -- Colour the keywords in one run of text. Handed to OutsideLinks, so item and
 -- player links are never reached into and their own colours stay intact.
+-- Two bytes stand in for the colour until every keyword is done, or the keyword
+-- "r" would match the |r of the one before it.
 local function HighlightRun(segment)
-	local hex = activeHex
+	local found = 0
 	for _, pattern in ipairs(keywords) do
-		segment = gsub(segment, pattern, hex .. "%1|r")
+		local count
+		segment, count = gsub(segment, pattern, "\001%1\002")
+		found = found + count
 	end
-	return segment
+	if found == 0 then
+		return segment
+	end
+	return (gsub(gsub(segment, "\001", activeHex), "\002", "|r"))
 end
 
 -- A raid icon is still written {skull} here, and the game draws it only while the

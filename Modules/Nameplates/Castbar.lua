@@ -3,7 +3,8 @@
 	File: Modules/Nameplates/Castbar.lua
 	Purpose:
 		The slim castbar under a nameplate: its icon, padlock, spell name and time,
-		who the cast is aimed at, and who interrupted it.
+		who the cast is aimed at, who interrupted it, and the glow around a cast
+		that is aimed at you or that the game calls important.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -19,6 +20,8 @@ local UnitClass = UnitClass
 local IsSecret = K.IsSecret
 local UnitNameFromGUID = UnitNameFromGUID
 local UnitClassFromGUID = UnitClassFromGUID
+local PlayerIsSpellTarget = PlayerIsSpellTarget
+local C_Spell = C_Spell
 
 -- Defined in Core.lua.
 local IsNameOnlyUnit = Module.IsNameOnlyUnit
@@ -100,11 +103,98 @@ local function UpdateCastTarget(cast, unit)
 	end
 end
 
-local function OnCastStart(cast, unit, _, notInterruptible)
+-- The glow around the bar: red for a cast aimed at you, purple for a spell the
+-- game calls important. Both answers can be secret, so they are never tested,
+-- only handed to SetAlphaFromBoolean. The purple ring sits in a holder that takes
+-- the opposite of "aimed at you", so red replaces it without reading either one.
+local IMPORTANT_COLOR = { 0.72, 0.42, 1 }
+local GLOW_FILE = K.MediaFolder .. "Textures\\AuraShadow.tga"
+local GLOW_SIZE = 4 -- also the slice margin of the art, the same width as K.CreateShadow
+
+-- One sliced texture instead of K.CreateShadow's backdrop, since these are made
+-- in the middle of a fight, on the first cast that needs them.
+local function CreateGlow(cast, color)
+	local glow = CreateFrame("Frame", nil, cast)
+	glow:SetPoint("TOPLEFT", cast, "TOPLEFT", -GLOW_SIZE, GLOW_SIZE)
+	glow:SetPoint("BOTTOMRIGHT", cast, "BOTTOMRIGHT", GLOW_SIZE, -GLOW_SIZE)
+	-- Over the bar's black shadow, under its text.
+	glow:SetFrameLevel(cast:GetFrameLevel())
+	local ring = glow:CreateTexture(nil, "BORDER")
+	ring:SetTexture(GLOW_FILE)
+	ring:SetTextureSliceMargins(GLOW_SIZE, GLOW_SIZE, GLOW_SIZE, GLOW_SIZE)
+	ring:SetVertexColor(color[1], color[2], color[3])
+	ring:SetAllPoints(glow)
+	glow.__ring = ring
+	return glow
+end
+
+local function SetImportantGlow(cast, important)
+	local glow = cast.__importantGlow
+	if not IsSecret(important) and not important then
+		if glow then
+			glow:Hide()
+		end
+		return
+	end
+	if not glow then
+		glow = CreateGlow(cast, IMPORTANT_COLOR)
+		cast.__importantGlow = glow
+	end
+	glow.__ring:SetAlphaFromBoolean(important, 1, 0)
+	glow:Show()
+end
+
+-- After SetImportantGlow, since it also decides whether that one may show.
+local function SetAimedGlow(cast, aimed)
+	local glow, importantGlow = cast.__aimedGlow, cast.__importantGlow
+	if not IsSecret(aimed) and not aimed then
+		if glow then
+			glow:Hide()
+		end
+		if importantGlow then
+			importantGlow:SetAlpha(1)
+		end
+		return
+	end
+	if not glow then
+		glow = CreateGlow(cast, YOU_COLOR)
+		cast.__aimedGlow = glow
+	end
+	glow.__ring:SetAlphaFromBoolean(aimed, 1, 0)
+	glow:Show()
+	if importantGlow then
+		importantGlow:SetAlphaFromBoolean(aimed, 0, 1)
+	end
+end
+
+local function UpdateAimedGlow(cast, unit)
+	if cast.__aimedOn then
+		SetAimedGlow(cast, PlayerIsSpellTarget(unit))
+	else
+		SetAimedGlow(cast, false)
+	end
+end
+
+local function UpdateImportantGlow(cast, spellID)
+	if cast.__importantOn and (IsSecret(spellID) or spellID) then
+		SetImportantGlow(cast, C_Spell.IsSpellImportant(spellID))
+	else
+		SetImportantGlow(cast, false)
+	end
+end
+
+local function ClearCastGlow(cast)
+	SetImportantGlow(cast, false)
+	SetAimedGlow(cast, false)
+end
+
+local function OnCastStart(cast, unit, spellID, notInterruptible)
 	-- An interrupt turns the duration binding off so the old cast stops counting
 	-- down, so bring it back for the new one.
 	cast.__failed = nil
 	UpdateCastTarget(cast, unit)
+	UpdateImportantGlow(cast, spellID)
+	UpdateAimedGlow(cast, unit)
 	-- Green while channelling, as Blizzard paints it.
 	cast.__channel = K.IsChanneling(unit)
 	if cast.Time and cast.Time.binding then
@@ -128,6 +218,7 @@ end
 local function OnCastFail(cast)
 	cast:SetStatusBarColor(FAIL_COLOR[1], FAIL_COLOR[2], FAIL_COLOR[3])
 	cast.__failed = true
+	ClearCastGlow(cast)
 	if cast.TargetText then
 		cast.TargetText:SetText("")
 	end
@@ -192,6 +283,13 @@ local function ConfigureCastbar(self, db)
 	end
 	cast.timeToHold = db.InterruptName and INTERRUPT_HOLD or nil
 	cast.PostCastInterrupted = db.InterruptName and OnCastInterrupted or OnCastFail
+
+	local changed = cast.__aimedOn ~= db.CastOnYou or cast.__importantOn ~= db.CastImportant
+	cast.__aimedOn, cast.__importantOn = db.CastOnYou, db.CastImportant
+	-- A cast already on screen is read again, so the glow comes or goes at once.
+	if changed and self.isNamePlate and cast.ForceUpdate and cast:IsVisible() and not cast.__failed then
+		cast:ForceUpdate()
+	end
 end
 
 local function BuildCastbar(self)
@@ -209,6 +307,7 @@ local function BuildCastbar(self)
 	cast.ShouldShow = CastShouldShow
 	cast.PostCastInterruptible = OnCastInterruptible
 	cast.PostCastFail = OnCastFail
+	cast.PostCastStop = ClearCastGlow
 
 	-- Square icon box to the left, matched to the castbar height.
 	local iconHolder = CreateFrame("Frame", nil, cast)
@@ -263,3 +362,10 @@ end
 Module.BuildCastbar = BuildCastbar
 Module.ConfigureCastbar = ConfigureCastbar
 Module.UpdateCastTarget = UpdateCastTarget
+Module.UpdateAimedGlow = UpdateAimedGlow
+
+-- For the test plates, which have no real cast to ask about.
+function Module.PreviewCastGlow(cast, aimed, important)
+	SetImportantGlow(cast, important and cast.__importantOn)
+	SetAimedGlow(cast, aimed and cast.__aimedOn)
+end

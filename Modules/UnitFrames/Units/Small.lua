@@ -43,6 +43,9 @@ Module.Styles.Small = function(self, unit)
 	Build.Range(self)
 	if unit == "pet" then
 		Build.PetHappiness(self)
+		if cfg.DispelHighlight then
+			Build.DispelHighlight(self)
+		end
 	end
 
 	-- Name first so it sits directly above health, then the debuffs on top.

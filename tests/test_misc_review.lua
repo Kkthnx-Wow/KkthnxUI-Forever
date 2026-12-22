@@ -30,6 +30,16 @@ env.C_Spell = {
 env.IsInGroup = function()
 	return true
 end
+local group = {}
+env.IsInRaid = function()
+	return group.raid or false
+end
+env.UnitIsGroupLeader = function()
+	return group.leader or false
+end
+env.UnitIsGroupAssistant = function()
+	return group.assistant or false
+end
 C.GroupTools.Enable = true
 sandbox:load("Modules/Misc/GroupTools.lua")
 local Tools = sandbox:module("GroupTools")
@@ -48,6 +58,31 @@ charges = { currentCharges = 1, maxCharges = 1, cooldownStartTime = 0, cooldownD
 local poolHeight, poolRow = BuildTools()
 check(poolRow ~= nil, "a charge pool builds the battle rez row")
 check(poolHeight > plainHeight, "the row's space is only reserved when it is built (" .. plainHeight .. " vs " .. poolHeight .. ")")
+
+-- ---------------------------------------------------------------------------
+-- Group Tools: greyed buttons say why
+-- ---------------------------------------------------------------------------
+local enabled = {}
+for _, button in ipairs(Tools.leaderButtons) do
+	rawset(button, "SetEnabled", function(self, on)
+		enabled[self] = on
+	end)
+end
+local function Reasons(raid, leads, assists)
+	group.raid, group.leader, group.assistant = raid, leads, assists
+	Tools:UpdateLeaderState()
+	local convert, disband = Tools.convertButton, Tools.disbandButton
+	check(enabled[convert] == (convert.KKUI_Why == nil) and enabled[disband] == (disband.KKUI_Why == nil), "a button is greyed exactly when it has a reason")
+	return convert.KKUI_Why, disband.KKUI_Why
+end
+local why, whyDisband = Reasons(false, true, false)
+check(why == nil and whyDisband == nil, "a party leader can convert and disband")
+why, whyDisband = Reasons(true, true, false)
+check(why == L["The group is already a raid."] and whyDisband == nil, "a raid cannot be converted again")
+why, whyDisband = Reasons(true, false, true)
+check(whyDisband == L["Only the group leader can do this."], "an assistant cannot disband")
+why, whyDisband = Reasons(false, false, false)
+check(why == L["Only the group leader or an assistant can do this."] and whyDisband, "a member can do neither")
 
 -- ---------------------------------------------------------------------------
 -- Death log: digit grouping

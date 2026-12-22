@@ -240,6 +240,40 @@ sandbox:runTimers()
 check(#used == 2, "both sell once each, the locked one after it is free, got " .. #used)
 check(not K.IsSellingJunk(), "and the run ends")
 
+-- What the player saves while the run goes on is kept: a star, an equipment set,
+-- a junk mark taken off.
+for what, save in pairs({
+	star = function()
+		C.Bags.Favorites[7778] = true
+	end,
+	set = function()
+		sets["0:2"] = "Raid"
+	end,
+	bag = function()
+		backpackExcluded = true
+	end,
+}) do
+	bags[0] = {}
+	put(0, 1, 7777, 4)
+	put(0, 2, 7778, 2)
+	used = {}
+	K.SellJunkItems(true)
+	save()
+	sandbox:runTimers()
+	backpackExcluded = false
+	check(#used == 1 and used[1] == "0:1", "saved mid-run is not sold: " .. what)
+	C.Bags.Favorites[7778], sets["0:2"] = nil, nil
+end
+bags[0] = {}
+put(0, 1, 7777, 4)
+put(0, 2, 2589, 5)
+used = {}
+K.SellJunkItems(true)
+C.Bags.JunkList[2589] = nil
+sandbox:runTimers()
+check(#used == 1, "nor is one whose junk mark was taken off")
+C.Bags.JunkList[2589] = true
+
 -- One that never unlocks is given up on.
 bags[0] = {}
 put(0, 1, 7777, 4)

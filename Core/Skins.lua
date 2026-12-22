@@ -363,6 +363,19 @@ function K.SkinButton(button, emphasize)
 	return button
 end
 
+-- The small framed square the options window and the installer draw icons in. The
+-- caller sets the texture on chip.Icon.
+function K.CreateIconChip(parent, size)
+	local chip = CreateFrame("Frame", nil, parent)
+	chip:SetSize(size, size)
+	K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
+	K.CreateBorder(chip)
+	chip.Icon = chip:CreateTexture(nil, "ARTWORK")
+	chip.Icon:SetPoint("TOPLEFT", 1, -1)
+	chip.Icon:SetPoint("BOTTOMRIGHT", -1, 1)
+	return chip
+end
+
 -- A plain skinned push button for our own windows.
 function K.CreateButton(parent, text, width)
 	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -376,6 +389,13 @@ end
 -- ---------------------------------------------------------------------------
 -- Checkbox
 -- ---------------------------------------------------------------------------
+
+-- Makes the label part of the box, so clicking either one works. Call it once the
+-- label has its text and font. left is for a label left of its box.
+function K.ClickableLabel(check, label, gap, left)
+	local reach = -(math.ceil(label:GetStringWidth() or 0) + gap)
+	check:SetHitRectInsets(left and reach or 0, left and 0 or reach, -4, -4)
+end
 
 function K.SkinCheckBox(check)
 	if check.__skinned then

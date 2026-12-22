@@ -14,6 +14,7 @@
 	<Script file="PossessBar.lua" />
 	<Script file="ProcGlow.lua" />
 	<Script file="CastVisuals.lua" />
+	<Script file="SpellHighlight.lua" />
 	<Script file="Extras.lua" />
 	<Script file="QuestButton.lua" />
 	<Script file="RankUpgrade.lua" />

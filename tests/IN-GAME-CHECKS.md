@@ -315,6 +315,41 @@ Skin Profession Bars is on by default (Skins page). `/reload` after turning it o
 - Change the style, size and color with a target up. Each shows without a reload. Off hides them.
 - Target a friendly name-only player and a totem badge: no arrows, only their own glow.
 
+## Improvement pass (2026-12-21)
+- Keybind mode, on a character with its own keys (back up the `bindings-cache.wtf` files under `WTF` first): `/kk bind`, bind a key, untick "This character only", pull a mob. The character's keys and the new one are still there.
+- Warrior, or a druid in bear form: target an enemy far away. The target frame dims, and is at full strength in melee.
+- In a party, run the `UnitInRange` line above. If it prints true, target that member and let them walk away and back: the target frame fades and returns. With a 3D portrait on, watch it for flicker.
+- Open the character window, pick Statistics, then drag it, Ctrl and wheel it, Shift and right click it. It answers like the Skills tab.
+- At 1440p turn Auto UI Scale off and reload: the size stays the same.
+- Rogue with a poison above your level and one you can use: the reminder offers the one you can use.
+
+### Holes in the aura rows (restart the game, there is a new XML file)
+- Alterac Valley or a 40 player raid, more than ten buffs on you and more than ten debuffs on the target: no gaps in your buffs, the target's rows or the nameplate debuffs, in the fight and after it. Tanking a boss with a full debuff bar is the hardest case.
+- Same fight: a click on a nameplate's debuff icon still picks the mob, and out of combat a right click on one of your own buffs removes it.
+
+### Unit frames
+- Lead a party, start a ready check, then make it a raid: crown on the portrait, the answer over your health bar, "Group 1" in the bar's lower right corner. Target and focus another leader: they have the crown too.
+- Flag for PvP in a friendly town, then turn it off: the time counts down under the badge from 5:00 and goes away with the flag.
+- Priest, paladin, mage, shaman or druid with a debuff you can remove: your own frame and your pet's light up as party frames do.
+- Focus with buffs and the PvP icon on: buffs sit above the frame and clear the castbar.
+- Raid with Show Main Tanks and Show Pets on: set a main tank and a main assist, also in combat. Both show, each with its target level beside it. `/kk test raid` shows and hides both blocks.
+- Show Big Defensives on, someone uses Shield Wall, Divine Shield or Ice Block: note which of them the game counts.
+
+### Nameplates and bars
+- A caster aims at you, then at someone else: red glow around the cast only when it is you. Note whether any spell gets the purple one.
+- Point at spells in the spellbook, professions and talents: every button with that spell pulses gold, also after a page change. Learn a spell with a free slot: its button glows once the icon has landed.
+
+### Windows
+- Die twice, the second time from a fall: no Death Log button that opens the first death.
+- Group Tools as a member, an assistant and the leader: greyed buttons say why.
+- Delete a bag category, name a group like one you have: the first asks, the second says why not.
+- Point at a herb and an ore node: the needed skill is in the line, in color.
+- Death popup, party invite, ready check, role check and a timed quest: the addon's look, buttons work, no "Interface action failed" line.
+
+## ShestakUI with Shadow border style (2026-12-19)
+- Restart the game first, the art is new. Pick ShestakUI with Shadow under Border Style and reload: the same thin line as ShestakUI, with a soft black shadow around the outside of windows, bars and buttons.
+- Look at action buttons and bag slots next to each other, then at a window over bright ground such as snow or sand: no hard end to the shadow, and no dark smear over the line of the next button.
+
 ## ShestakUI border style (2026-12-18)
 - Pick ShestakUI under Border Style and reload: every frame has one thin grey line with a black line on both sides, the same thickness on all four sides.
 - An uncommon or better item in the bags has its quality color at full strength. Forever Gold and a Border Color of your own replace the grey.

@@ -289,6 +289,7 @@ function Module:SetupReveal()
 	K.SetFont(label, 13, K.FontOutlineStyle())
 	label:SetPoint("RIGHT", check, "LEFT", -2, 0)
 	label:SetText(L["Map Reveal"])
+	K.ClickableLabel(check, label, 2, true)
 	local gold = K.Colors.highlight
 	label:SetTextColor(gold[1], gold[2], gold[3])
 

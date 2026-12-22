@@ -150,9 +150,8 @@ local function PlaceNote(note, button, used)
 	note:SetJustifyH("LEFT")
 end
 
-local function Check(parent, text, checked, size)
+local function Check(parent, text, checked)
 	local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	cb:SetSize(size or 24, size or 24)
 	cb:SetChecked(checked)
 	K.SkinCheckBox(cb)
 	local label = cb:CreateFontString(nil, "OVERLAY")
@@ -161,25 +160,20 @@ local function Check(parent, text, checked, size)
 	label:SetTextColor(silver[1], silver[2], silver[3])
 	label:SetText(text)
 	cb.label = label
+	K.ClickableLabel(cb, label, 4)
 	return cb
 end
 
 -- A game icon in a small framed square, the same chip the options window puts
 -- beside each page. A full path is drawn whole, a bare icon name is trimmed.
 local function IconChip(parent, icon)
-	local chip = CreateFrame("Frame", nil, parent)
-	chip:SetSize(24, 24)
-	K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
-	K.CreateBorder(chip)
-	local tex = chip:CreateTexture(nil, "ARTWORK")
-	tex:SetPoint("TOPLEFT", 1, -1)
-	tex:SetPoint("BOTTOMRIGHT", -1, 1)
+	local chip = K.CreateIconChip(parent, 24)
+	local tex = chip.Icon
 	if icon:find("\\") then
 		tex:SetTexture(icon)
 	else
 		K.SetGUIIcon(tex, icon)
 	end
-	chip.Icon = tex
 	return chip
 end
 
@@ -449,7 +443,7 @@ local STEPS = {
 			local BOX = 24
 			local top = -14
 			for i, tweak in ipairs(CVAR_TWEAKS) do
-				local cb = Check(panel, tweak.label, false, BOX)
+				local cb = Check(panel, tweak.label, false)
 				cb.tweak = tweak
 				panel.checks[i] = cb
 

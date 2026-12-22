@@ -125,13 +125,16 @@ function Module:SetupGatherSkill()
 	end
 	local lockedWith = _G.LOCKED_WITH_SPELL
 	local withSkill = _G.ITEM_MIN_SKILL
-	if not (lockedWith and withSkill and _G.HERBALISM and _G.MINING) then
+	if not (lockedWith and withSkill) then
 		return
 	end
+	-- The node names below are the English ones, so the English skill names stand
+	-- in when the client has no text of its own for them.
+	local herbalism, mining = _G.HERBALISM or "Herbalism", _G.MINING or "Mining"
 	-- The line as the game writes it, for each of the two skills.
 	local kinds = {
-		[format(lockedWith, _G.HERBALISM)] = { name = _G.HERBALISM, id = HERBALISM_ID, nodes = HERBS },
-		[format(lockedWith, _G.MINING)] = { name = _G.MINING, id = MINING_ID, nodes = ORES },
+		[format(lockedWith, herbalism)] = { name = herbalism, id = HERBALISM_ID, nodes = HERBS },
+		[format(lockedWith, mining)] = { name = mining, id = MINING_ID, nodes = ORES },
 	}
 
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Object, function(tt)

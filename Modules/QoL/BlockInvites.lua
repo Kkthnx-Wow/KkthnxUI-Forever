@@ -117,9 +117,34 @@ local function Whispered(name, guid)
 	return false
 end
 
+-- One line in chat for each player in a while, so someone who asks over and over
+-- cannot fill it. The last name of each kind is enough for that.
+local REPEAT_QUIET = 60
+local lastName, lastTime = {}, {}
+
+local function Tell(kind, name, text)
+	local now = time()
+	if lastName[kind] == name and now - lastTime[kind] < REPEAT_QUIET then
+		return
+	end
+	lastName[kind], lastTime[kind] = name, now
+	K.Print(text)
+end
+
+local blocking = false
+
+-- Whether an invite is turned away for you. The away screen asks as well, so it
+-- stays up for one you never see.
+function K.DeclinesInvite(name, guid)
+	if not blocking or IsSecret(guid) or not guid then
+		return false
+	end
+	return not (UsingGroupFinder() or K.IsKnownPlayer(guid) or Whispered(name, guid) or AskingForLayerSwap())
+end
+
 -- Someone invites you.
 local function OnInvite(_, _, name, _, _, _, _, _, guid)
-	if IsSecret(guid) or not guid or UsingGroupFinder() or K.IsKnownPlayer(guid) or Whispered(name, guid) or AskingForLayerSwap() then
+	if not K.DeclinesInvite(name, guid) then
 		return
 	end
 	DeclineGroup()
@@ -129,7 +154,8 @@ local function OnInvite(_, _, name, _, _, _, _, _, guid)
 	if rolePopup and _G.StaticPopupSpecial_Hide then
 		_G.StaticPopupSpecial_Hide(rolePopup)
 	end
-	K.Print(format(L["Declined a group invite from %s."], IsSecret(name) and UNKNOWN or name or UNKNOWN))
+	name = IsSecret(name) and UNKNOWN or name or UNKNOWN
+	Tell("group", name, format(L["Declined a group invite from %s."], name))
 end
 
 -- Someone asks to join you.
@@ -149,7 +175,7 @@ local function OnRequest()
 	end
 	RespondToInviteConfirmation(invite, false)
 	StaticPopup_Hide("GROUP_INVITE_CONFIRMATION")
-	K.Print(L["Declined a request to join your group."])
+	Tell("request", guid, L["Declined a request to join your group."])
 end
 
 -- A party member shares a quest. The sharer stands in as the quest giver, so
@@ -170,10 +196,12 @@ local function OnQuestDetail()
 	end
 	local name = UnitName("npc")
 	DeclineQuest()
-	K.Print(format(L["Declined a quest shared by %s."], (not IsSecret(name) and name) and name or UNKNOWN))
+	name = (not IsSecret(name) and name) and name or UNKNOWN
+	Tell("quest", name, format(L["Declined a quest shared by %s."], name))
 end
 
 function Module:SetupBlockInvites()
+	blocking = true
 	WatchOutgoing(self)
 	self:RegisterEvent("PARTY_INVITE_REQUEST", OnInvite)
 	self:RegisterEvent("GROUP_INVITE_CONFIRMATION", OnRequest)
@@ -260,7 +288,7 @@ local function OnGuildInvite(_, _, inviter, guildName)
 	if type(guildName) ~= "string" or IsSecret(guildName) or guildName == "" then
 		guildName = UNKNOWN
 	end
-	K.Print(format(L["Declined a guild invite from %s to %s."], Ambiguate(inviter, "none"), guildName))
+	Tell("guild", inviter, format(L["Declined a guild invite from %s to %s."], Ambiguate(inviter, "none"), guildName))
 end
 
 -- The server also posts "[Name] invites you to join Guild." as a system line.

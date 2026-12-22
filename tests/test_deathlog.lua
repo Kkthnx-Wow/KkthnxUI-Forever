@@ -86,6 +86,8 @@ for _, fn in ipairs({ "SkinButton", "SkinCloseButton", "SkinScrollBar", "CreateG
 	K[fn] = function() end
 end
 
+K.GUI = { SetupStateButton = function() end, HookStateButton = function() end, PaintStateButton = function() end }
+
 sandbox:load("Modules/Misc/DeathLog.lua")
 local DL = sandbox:module("DeathLog")
 check(DL ~= nil, "the DeathLog module exists")
@@ -254,6 +256,16 @@ hasRecap = true
 sandbox:runTimers()
 check(#DL.deaths == kept + 1 and not DL.deaths[1].partial and DL.deaths[1].killer.source == "Hogger", "the recap is asked for again and replaces the partial one")
 table.remove(DL.deaths, 1)
+
+-- A death the game kept no recap for must not offer the one before it.
+local older = #DL.deaths
+DL:HideDeathButton()
+hasRecap = false
+sandbox:fire("PLAYER_DEAD")
+sandbox:runTimers()
+check(#DL.deaths == older and not DL.deathButton:IsShown(), "no recap, no button that opens an older death")
+hasRecap = true
+DL:ShowDeathButton()
 
 -- Released and then back alive.
 sandbox:fire("PLAYER_ALIVE")

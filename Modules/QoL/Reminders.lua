@@ -76,6 +76,7 @@ local C_SpellBook = C_SpellBook
 local C_UnitAuras = C_UnitAuras
 local GetItemCount = C_Item.GetItemCount
 local GetItemIcon = C_Item.GetItemIconByID
+local GetItemInfo = C_Item.GetItemInfo
 local GetItemInfoInstant = C_Item.GetItemInfoInstant
 
 local MAIN_HAND, OFF_HAND = 16, 17
@@ -311,9 +312,12 @@ local function FirstKnown(list)
 	end
 end
 
+-- The first one in the bags that your level allows. An item that has not loaded
+-- yet has no level to compare and counts as allowed.
 local function FirstCarried(list)
+	local level = UnitLevel("player")
 	for _, id in ipairs(list) do
-		if (GetItemCount(id) or 0) > 0 then
+		if (GetItemCount(id) or 0) > 0 and (select(5, GetItemInfo(id)) or 0) <= level then
 			return id
 		end
 	end
@@ -988,10 +992,6 @@ local function CreateButton(index)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	button.Icon = icon
 
-	local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-	highlight:SetAllPoints(icon)
-	highlight:SetColorTexture(1, 1, 1, K.GradientAlpha.hover)
-
 	-- How many group members lack a group buff.
 	local count = button:CreateFontString(nil, "OVERLAY")
 	K.SetFont(count, 12, K.FontOutlineStyle())
@@ -1001,6 +1001,7 @@ local function CreateButton(index)
 	K.CreateBorder(button)
 	button:SetScript("OnEnter", OnEnter)
 	button:SetScript("OnLeave", OnLeave)
+	K.StyleButtonStates(button, 1)
 	buttons[index] = button
 	return button
 end

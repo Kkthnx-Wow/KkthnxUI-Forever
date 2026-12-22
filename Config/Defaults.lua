@@ -180,16 +180,16 @@ K.ConfigDefaults = {
 			[8] = { 0.25, 0.72, 0.30 },
 		},
 
-		Player = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = false, BuffsAbove = false, Debuffs = true, ClassPower = true, AdditionalPower = true, ShowName = false, ShowLevel = true, PowerTick = true, FiveSecondRule = true, CostPrediction = true, Totems = true, TotemIcons = true, PvPIcon = true },
-		Target = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = true, BuffsAbove = false, Debuffs = true, PvPIcon = true, Threat = false },
+		Player = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = false, BuffsAbove = false, Debuffs = true, ClassPower = true, AdditionalPower = true, ShowName = false, ShowLevel = true, PowerTick = true, FiveSecondRule = true, CostPrediction = true, Totems = true, TotemIcons = true, PvPIcon = true, GroupStatus = true, DispelHighlight = true },
+		Target = { Enable = true, Width = 218, Height = 40, PowerHeight = 16, ShowPower = true, Buffs = true, BuffsAbove = false, Debuffs = true, PvPIcon = true, Threat = false, GroupStatus = true },
 		TargetOfTarget = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true },
-		Pet = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true, Debuffs = false, Happiness = true, FeedMenu = true },
-		Focus = { Enable = true, Width = 204, Height = 34, PowerHeight = 14, ShowPower = true, Debuffs = true },
+		Pet = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true, Debuffs = false, Happiness = true, FeedMenu = true, DispelHighlight = true },
+		Focus = { Enable = true, Width = 204, Height = 34, PowerHeight = 14, ShowPower = true, Debuffs = true, Buffs = false, BuffsAbove = true, PvPIcon = false, GroupStatus = true },
 		FocusTarget = { Enable = true, Width = 100, Height = 18, PowerHeight = 10, ShowPower = true },
-		Party = { Enable = true, Width = 150, Height = 26, PowerHeight = 10, ShowPower = true, ShowSolo = false, ShowPlayer = true, SortByRole = false, Debuffs = true, DispelHighlight = true, Portrait = true, PortraitStyle = "Default", Castbar = true, RaidStyle = false, Spacing = 6, RoleIcon = true, HealthText = "Default", NameLength = 0, ShowPets = false, ShowTargets = false },
+		Party = { Enable = true, Width = 150, Height = 26, PowerHeight = 10, ShowPower = true, ShowSolo = false, ShowPlayer = true, SortByRole = false, Debuffs = true, DispelHighlight = true, Portrait = true, PortraitStyle = "Default", Castbar = true, RaidStyle = false, Spacing = 6, RoleIcon = true, HealthText = "Default", NameLength = 0, ShowPets = false, ShowTargets = false, BigDefensive = false },
 		-- Height is the health bar, the power bar (PowerHeight) sits below it with a
 		-- PowerGap so the two read as separate bars. PowerMode: All, Mana, Healer, or None.
-		Raid = { Enable = true, Width = 80, Height = 30, PowerHeight = 6, PowerGap = 6, PowerMode = "All", GroupsPerRow = 5, GroupBy = "GROUP", RaidWide = false, SortDirection = "ASC", Orientation = "DOWN_RIGHT", DispelHighlight = true, ShowGroupNumber = true, Debuffs = false, DebuffSize = 16, DebuffCount = 3, HealthText = "None", NameLength = 7, SortBy = "INDEX", Spacing = 6, RoleIcon = true, BigRaid = false, BigRaidHeight = 20 },
+		Raid = { Enable = true, Width = 80, Height = 30, PowerHeight = 6, PowerGap = 6, PowerMode = "All", GroupsPerRow = 5, GroupBy = "GROUP", RaidWide = false, SortDirection = "ASC", Orientation = "DOWN_RIGHT", DispelHighlight = true, ShowGroupNumber = true, Debuffs = false, DebuffSize = 16, DebuffCount = 3, HealthText = "None", NameLength = 7, SortBy = "INDEX", Spacing = 6, RoleIcon = true, BigRaid = false, BigRaidHeight = 20, BigDefensive = false, ShowTanks = false, ShowPets = false },
 		-- Spacing is the clear gap above each frame's name strip and castbar, the
 		-- layout adds their height itself.
 		Boss = { Enable = true, Width = 150, Height = 24, PowerHeight = 10, ShowPower = true, Spacing = 6, Debuffs = true, Castbar = true, Portrait = true },
@@ -368,6 +368,8 @@ K.ConfigDefaults = {
 		CastbarHeight = 14, -- matches the health bar so a cast does not outweigh it
 		InterruptName = true, -- "Interrupted: Name" on a kicked cast, held a moment so it can be read
 		CastTarget = true, -- who an enemy cast is aimed at, under the castbar
+		CastOnYou = true, -- red glow around a cast aimed at you
+		CastImportant = true, -- purple glow around a spell the game calls important
 		ShowDebuffs = true,
 		OnlyMyDebuffs = true,
 		HiddenDebuffs = PerClass(HiddenDebuffsFor), -- per class, spell IDs kept off the debuff row, enemy plates only
@@ -458,6 +460,7 @@ K.ConfigDefaults = {
 		LossOfControl = true, -- the stun, silence and fear alert in the middle of the screen
 		MirrorTimers = true, -- breath, fatigue and feign death bars and the start countdown bar in our style
 		GameMenu = true, -- skin the pause menu and add a KkthnxUI options button
+		Popups = true, -- confirmation popups, ready and role checks, quest timers in the game menu's look
 		ObjectiveTracker = false, -- tidy the quest tracker header/minimise and recolour its bars, off while the scenario tracker taint reports are open
 		ObjectiveTrackerClassColor = true, -- class colour the tracker bars instead of the accent
 		DamageMeter = true, -- the game's own damage meter in our bar, border, font and panel style

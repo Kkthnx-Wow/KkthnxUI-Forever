@@ -257,6 +257,51 @@ function Build.GroupDebuffs(self, count, size, side, slots)
 	return container
 end
 
+-- One icon in the middle of a group frame while the game counts one of its buffs as
+-- a big defensive cooldown. Which spells those are is the game's own list.
+local function BigDefensiveSize(barHeight)
+	return max(8, min(24, barHeight - 4))
+end
+
+local function PlaceBigDefensive(self, container, size)
+	container:ClearAllPoints()
+	container:SetPoint("TOPLEFT", self.Health, "CENTER", -size / 2, size / 2)
+end
+
+function Build.BigDefensive(self, barHeight)
+	local size = BigDefensiveSize(barHeight)
+	local container = K.CreateAuraContainer(self, {
+		size = size,
+		spacing = 0,
+		perRow = 1,
+		anchorPoint = "TOPLEFT",
+		growthH = "Right",
+		growthV = "Down",
+		resizable = true,
+		slots = { { key = "bigdefensive", filter = "HELPFUL|BIG_DEFENSIVE", max = 1 } },
+	})
+	if not container then
+		return
+	end
+	PlaceBigDefensive(self, container, size)
+	self.KKUI_BigDefensive = container
+	Track(self, container)
+end
+
+-- A new size for that icon. Returns false when it has to wait.
+function Module.ConfigureBigDefensive(self, barHeight)
+	local container = self.KKUI_BigDefensive
+	if not container then
+		return true
+	end
+	local size = BigDefensiveSize(barHeight)
+	local done = K.UpdateAuraContainer(container, nil, nil, { bigdefensive = { size = size } })
+	if done then
+		PlaceBigDefensive(self, container, size)
+	end
+	return done
+end
+
 -- A new icon size for that row. filter is for the frames on enemies.
 function Module.ConfigureGroupDebuffs(self, size, filter)
 	local container = self.KKUI_Debuffs

@@ -124,31 +124,11 @@ function Module:PreviewLowHealth()
 	K.Coalesce("CombatTextPreview", PREVIEW_TIME + 0.1, UpdateLowHealth)
 end
 
-local function IsKnown(id)
-	return C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id)
-end
-
--- The ID the player really knows for a listed one. A lower rank still tests as
--- known after a higher one is learnt (Range.lua's rank 1 probes rely on that), so
--- the lookup by name is for an ID the player never learnt: a rank above theirs,
--- or a wrong rank in the list.
-local function Resolve(id)
-	if IsKnown(id) then
-		return id
-	end
-	local name = C_Spell.GetSpellName and C_Spell.GetSpellName(id)
-	local info = name and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
-	local byName = info and info.spellID
-	if byName and byName ~= id and IsKnown(byName) then
-		return byName
-	end
-end
-
 -- Two listed ranks can resolve to the same spell, which is then watched once.
 local function ResolveList()
 	local taken = {}
 	for i = 1, watchedCount do
-		local id = Resolve(watched[i])
+		local id = K.KnownSpell(watched[i])
 		resolved[i] = id and not taken[id] and id or false
 		if id then
 			taken[id] = true

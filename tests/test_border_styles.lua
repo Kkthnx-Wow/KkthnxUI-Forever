@@ -30,7 +30,7 @@ for value in list:gmatch('value = "([%w_]+)"') do
 		end
 	end
 end
-check(count == 9, "all nine styles were looked at")
+check(count == 10, "all ten styles were looked at")
 
 -- The minimap button collector's corner piece: its art, its colour, and the place
 -- of the border's own corner cell, so it lies on the line in every corner.

@@ -17,10 +17,15 @@ local K, C = KkthnxUI[1], KkthnxUI[2]
 local Module = K:GetModule("Automation")
 
 local next = next
+local type = type
 local IsSecret = K.IsSecret
 local InCombatLockdown = InCombatLockdown
+local GetNumGroupMembers = GetNumGroupMembers
+local GetNumSubgroupMembers = GetNumSubgroupMembers
 local IsInGroup = IsInGroup
+local IsInRaid = IsInRaid
 local UnitGUID = UnitGUID
+local UnitName = UnitName
 local C_GossipInfo = C_GossipInfo
 local C_QuestLog = C_QuestLog
 
@@ -177,11 +182,40 @@ function Module:OnQuestRemoved(_, questID)
 	end
 end
 
+local function FirstName(name)
+	return type(name) == "string" and not IsSecret(name) and name:match("^[^%s%-]+") or nil
+end
+
+-- The event only names the player, so the name is looked up in the group. Every
+-- member it could be has to be known. Compared by first name, since the formats
+-- differ between events.
+local function StartedByFriend(name)
+	local first = FirstName(name)
+	local found = false
+	if first then
+		local raid = IsInRaid()
+		for i = 1, raid and GetNumGroupMembers() or GetNumSubgroupMembers() do
+			local unit = (raid and "raid" or "party") .. i
+			if FirstName(UnitName(unit)) == first then
+				if not K.IsKnownPlayer(UnitGUID(unit)) then
+					return false
+				end
+				found = true
+			end
+		end
+	end
+	return found
+end
+
 -- A party member starting an escort or similar asks everyone to confirm. The
 -- quest goes through the same tests as any other (log full, grey, repeatable),
 -- and Blizzard's own confirm popup is closed once it is answered.
-function Module:OnQuestAcceptConfirm(_, _, _, questID)
+function Module:OnQuestAcceptConfirm(_, name, _, questID)
 	if not (C.AutoQuest.Accept and C.AutoQuest.SharedQuests) or self:IsPaused() then
+		return
+	end
+	-- The shared quest block leaves one started by a stranger for you to answer.
+	if C.QoL.BlockInvites and C.QoL.BlockSharedQuests and not StartedByFriend(name) then
 		return
 	end
 	if questID and not self:ShouldAccept(questID) then

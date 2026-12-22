@@ -199,6 +199,7 @@ local function Build()
 	checkText:SetPoint("LEFT", check, "RIGHT", 6, 0)
 	Paint(checkText, K.Colors.text)
 	checkText:SetText(L["This character only"])
+	K.ClickableLabel(check, checkText, 6)
 	panel.Character = check
 
 	local cancel = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -518,9 +519,15 @@ end)
 
 capture:SetScript("OnEvent", function()
 	-- Bindings cannot be changed in combat. This event comes just before the
-	-- lockdown, so what was done so far can still be kept.
+	-- lockdown, so what was done so far can still be kept. Going back to account
+	-- keys drops the character's own, so that waits for the Save button and the
+	-- changes stay with the character.
 	if changes > 0 then
-		Commit()
+		if GetCurrentBindingSet() == CHARACTER_SET then
+			SaveBindings(CHARACTER_SET)
+		else
+			Commit()
+		end
 		K.Print(L["Keybind mode closed for combat. Your changes were saved."])
 	end
 	Leave()

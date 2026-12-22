@@ -122,6 +122,16 @@ sandbox:load("Modules/QoL/BlockInvites.lua")
 QoL:SetupBlockInvites()
 sandbox:fire("PARTY_INVITE_REQUEST", "Stranger", true, false, false, false, false, "stranger")
 check(declined == 1 and hidden.PARTY_INVITE and hidden[env.LFGInvitePopup], "a declined invite closes the popup and the role window")
+local realPrint, lines = K.Print, 0
+K.Print = function()
+	lines = lines + 1
+end
+sandbox:fire("PARTY_INVITE_REQUEST", "Stranger", true, false, false, false, false, "stranger")
+check(declined == 2 and lines == 0, "the same player again is declined without another line")
+sandbox:fire("PARTY_INVITE_REQUEST", "Other", true, false, false, false, false, "stranger2")
+check(declined == 3 and lines == 1, "someone else gets a line")
+K.Print = realPrint
+check(K.DeclinesInvite("Stranger", "stranger") and not K.DeclinesInvite("Friend", "friend"), "the away screen can ask who is turned away")
 
 waiting = { "stranger1" }
 env.UpdateInviteConfirmationDialogs()

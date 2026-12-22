@@ -82,9 +82,7 @@ spirit;6491;Spirit Healer;Silithus;47;38.4;N
 spirit;6491;Spirit Healer;Silithus;80.6;19.8;N
 spirit;6491;Spirit Healer;Undercity;67.4;14.2;N
 spirit;6491;Spirit Healer;Thunder Bluff;56.4;17.4;N
-spirit;6491;Spirit Healer;Thunder Bluff;56.6;19;N
 spirit;6491;Spirit Healer;Darnassus;76.8;27.6;N
-spirit;6491;Spirit Healer;Darnassus;77.6;26;N
 # Spawns from the WoW Forever Bots server's database that no line above has (2026-12-13).
 # Its 81 Eastern Kingdoms and Kalimdor spawns carry no source build; 72 match a line
 # above, which the player confirmed in game. Each zone is the area under the spawn in

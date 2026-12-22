@@ -194,7 +194,7 @@ local FEATURES = {
 	{ "QuickDelete", "SetupQuickDelete", true },
 	{ "TradeInfo", "SetupTradeInfo", "StopTradeInfo" },
 	{ "FastLoot", "SetupFastLoot" },
-	{ "ConfirmBoPSolo", "SetupBoPConfirm" },
+	{ "ConfirmBoPSolo", "SetupBoPConfirm", true },
 	{ "Reminders", "SetupReminders" },
 	{ "TrainAll", "SetupTrainAll" },
 	{ "QuestLevels", "SetupQuestLevels", true },

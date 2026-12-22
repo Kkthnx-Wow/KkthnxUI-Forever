@@ -123,6 +123,44 @@ local function RefreshTags(method)
 	end
 end
 
+local function RefreshTargetArrows()
+	local np = K:GetModule("Nameplates", true)
+	if np and np.RefreshTargetArrows then
+		np:RefreshTargetArrows()
+	end
+end
+
+local function RefreshRangeFade()
+	local np = K:GetModule("Nameplates", true)
+	if np and np.RefreshRangeFade then
+		np:RefreshRangeFade()
+	end
+end
+
+local function RefreshKeywords()
+	local m = K:GetModule("Chat", true)
+	if m and m.RefreshKeywords then
+		m:RefreshKeywords()
+	end
+end
+
+-- Auto UI Scale writes its scale to the live settings only. Turned off, the scale
+-- on screen becomes the player's own, unless they set one before: then the slider
+-- shows that one, since it is what the reload brings back. Turned on again, a kept
+-- one that is only the automatic scale is dropped, or it would come back on another
+-- screen as if the player had picked it.
+local function KeepUIScale(auto)
+	local general = K.ActiveProfile.General
+	if auto then
+		if general and general.UIScale == K.Pixel.BestScale() then
+			general.UIScale = nil
+		end
+		return
+	end
+	K:SetConfig({ "General", "UIScale" }, general and general.UIScale or C.General.UIScale)
+	GUI.RefreshControls()
+end
+
 -- Live on and off for the quality of life features that can stop without a reload.
 local function ToggleQoL(key)
 	return function()
@@ -227,6 +265,7 @@ local BORDER_STYLES = {
 	{ text = L["Filigree"], value = "KkthnxUI_Filigree" },
 	{ text = L["Steel"], value = "KkthnxUI_Steel" },
 	{ text = "ShestakUI", value = "ShestakUI" },
+	{ text = L["ShestakUI with Shadow"], value = "ShestakUI_Shadow" },
 	{ text = "Blizzard", value = "Blizzard" },
 }
 
@@ -640,7 +679,10 @@ local function UnitControls(key, opts)
 		Add({ kind = "check", label = L["Raid-Style Frames"], path = { "Unitframe", key, "RaidStyle" }, reload = true, dependsOn = dep, tooltip = L["Use compact raid frames for the party, five healing frames that match the raid look and use the raid settings."] })
 	end
 	if opts.pvp then
-		Add({ kind = "check", label = L["Show PvP Icon"], path = { "Unitframe", key, "PvPIcon" }, reload = true, dependsOn = dep, tooltip = L["The faction or free for all badge beside the portrait while the unit is flagged for PvP."] })
+		Add({ kind = "check", label = L["Show PvP Icon"], path = { "Unitframe", key, "PvPIcon" }, reload = true, dependsOn = dep, since = key == "Focus" and "1.1.22" or nil, tooltip = key == "Player" and L["The faction or free for all badge beside the portrait while you are flagged for PvP, with the time until the flag drops."] or L["The faction or free for all badge beside the portrait while the unit is flagged for PvP."] })
+	end
+	if opts.groupStatus then
+		Add({ kind = "check", label = L["Show Group Icons"], path = { "Unitframe", key, "GroupStatus" }, since = "1.1.22", reload = true, dependsOn = dep, tooltip = key == "Player" and L["The crown while you lead the group, your answer to a ready check, and your group's number in a raid."] or L["The crown while this player leads a group."] })
 	end
 	if opts.threat then
 		Add({ kind = "check", label = L["Show Threat"], path = { "Unitframe", key, "Threat" }, since = "1.1.0", reload = true, dependsOn = dep, tooltip = L["Your share of the target's threat at the left end of its health bar, colored by threat state. 100 means you have or are about to pull it. Shown in a group or with a pet. When the game hides the value, for example on a boss, nothing shows."] })
@@ -676,7 +718,14 @@ local function UnitControls(key, opts)
 		Add({ kind = "check", label = L["Sort by Role"], path = { "Unitframe", key, "SortByRole" }, reload = true, dependsOn = dep, tooltip = L["Order the party tanks, then healers, then damage. Members without an assigned role go last."] })
 	end
 	if opts.dispelHighlight then
-		Add({ kind = "check", label = L["Dispel Highlight"], path = { "Unitframe", key, "DispelHighlight" }, reload = true, dependsOn = dep, tooltip = L["Color the border of any member with a debuff you can dispel, and wash their health bar in the same color."] })
+		Add({ kind = "check", label = L["Dispel Highlight"], path = { "Unitframe", key, "DispelHighlight" }, reload = true, dependsOn = dep, since = opts.ownDispel and "1.1.22" or nil, tooltip = opts.ownDispel and L["Color the border of this frame while it has a debuff you can dispel, and wash its health bar in the same color."] or L["Color the border of any member with a debuff you can dispel, and wash their health bar in the same color."] })
+	end
+	if opts.bigDefensive then
+		Add({ kind = "check", label = L["Show Big Defensives"], path = { "Unitframe", key, "BigDefensive" }, reload = true, dependsOn = dep, since = "1.1.22", tooltip = L["An icon in the middle of a member's frame while a strong defensive cooldown is on them. The game decides which spells count."] })
+	end
+	if opts.raidExtras then
+		Add({ kind = "check", label = L["Show Main Tanks"], path = { "Unitframe", key, "ShowTanks" }, reload = true, dependsOn = dep, since = "1.1.22", tooltip = L["A separate list of the raid's main tanks and main assists, with what each has targeted beside them. Both have their own mover in Move UI."] })
+		Add({ kind = "check", label = L["Show Pets"], path = { "Unitframe", key, "ShowPets" }, reload = true, dependsOn = dep, since = "1.1.22", tooltip = L["Small frames for the raid's pets, including your own. They have their own mover in Move UI."] })
 	end
 	if opts.groupsPerRow then
 		Add({ kind = "slider", label = L["Groups per Row"], path = { "Unitframe", key, "GroupsPerRow" }, min = 1, max = 8, step = 1, reload = true, dependsOn = dep, tooltip = L["How many raid groups sit side by side before the next row starts. Each group keeps its own column of five, so a group with open slots leaves them open. When groups grow right or left as rows, it is how many rows stack before the next column starts. With raid-wide sorting it is the number of columns, or rows, the whole list spreads across."] })
@@ -746,7 +795,7 @@ GUI.schema = {
 		columns = 2,
 		controls = {
 			{ kind = "header", label = L["Interface"] },
-			{ kind = "check", label = L["Auto UI Scale"], path = { "General", "AutoScale" }, reload = true, tooltip = L["Pick the UI scale from your screen height so text and borders stay sharp: one screen pixel per point, or two on 4K and taller screens. Turn off to set the scale yourself."] },
+			{ kind = "check", label = L["Auto UI Scale"], path = { "General", "AutoScale" }, reload = true, apply = KeepUIScale, tooltip = L["Pick the UI scale from your screen height so text and borders stay sharp: one screen pixel per point, or two on 4K and taller screens. Turn off to set the scale yourself."] },
 			{ kind = "slider", label = L["UI Scale"], path = { "General", "UIScale" }, min = 0.4, max = 1.15, step = 0.01, reload = true, disabledWhen = { "General", "AutoScale" }, tooltip = L["The UI scale used when Auto UI Scale is off. Turn off Auto UI Scale to use it. Values other than the auto one can make thin lines and edges look slightly soft."] },
 			{ kind = "dropdown", label = L["Font"], path = { "General", "Font" }, media = "Fonts", options = MediaOptions(C.Media.Fonts), reload = true },
 			{ kind = "check", label = L["Use Font in Blizzard Windows"], path = { "General", "BlizzardFonts" }, since = "1.1.13", reload = true, tooltip = L["Blizzard's own windows, like the quest log, mail and tooltips, use the font above too. Only the typeface changes: sizes and outlines stay as Blizzard made them, and number and chat text keep their fonts. Does nothing while the font above is the game's own."] },
@@ -958,18 +1007,18 @@ GUI.schema = {
 			-- the group frames. Shared settings sit in their own block at the end
 			-- so they are not mistaken for one more unit.
 			{ kind = "header", label = L["Your Frames"], tab = L["Frames"] },
-			ExtraButton(L["Player"], "UF_Player", UnitControls("Player", { power = true, buffs = true, debuffs = true, classPower = true, name = true, pvp = true, powerTick = true, totems = true }), L["Your own frame, including combo points for rogues and druids."]),
-			ExtraButton(L["Pet"], "UF_Pet", UnitControls("Pet", { power = true, debuffs = true, happiness = true }), L["Your pet's frame, shown only while you have one out."]),
+			ExtraButton(L["Player"], "UF_Player", UnitControls("Player", { groupStatus = true, dispelHighlight = true, ownDispel = true, power = true, buffs = true, debuffs = true, classPower = true, name = true, pvp = true, powerTick = true, totems = true }), L["Your own frame, including combo points for rogues and druids."]),
+			ExtraButton(L["Pet"], "UF_Pet", UnitControls("Pet", { dispelHighlight = true, ownDispel = true, power = true, debuffs = true, happiness = true }), L["Your pet's frame, shown only while you have one out."]),
 
 			{ kind = "header", label = L["Target Frames"] },
-			ExtraButton(L["Target"], "UF_Target", UnitControls("Target", { power = true, buffs = true, debuffs = true, pvp = true, threat = true }), L["Whatever you currently have targeted."]),
+			ExtraButton(L["Target"], "UF_Target", UnitControls("Target", { groupStatus = true, power = true, buffs = true, debuffs = true, pvp = true, threat = true }), L["Whatever you currently have targeted."]),
 			ExtraButton(L["Target of Target"], "UF_ToT", UnitControls("TargetOfTarget", { power = true }), L["Who your target is targeting, which is how you spot what a boss is attacking."]),
-			ExtraButton(L["Focus Frame"], "UF_Focus", UnitControls("Focus", { power = true, debuffs = true }), L["Your focus target, set with the focus keybind or the unit menu."]),
+			ExtraButton(L["Focus Frame"], "UF_Focus", UnitControls("Focus", { groupStatus = true, buffs = true, pvp = true, power = true, debuffs = true }), L["Your focus target, set with the focus keybind or the unit menu."]),
 			ExtraButton(L["Focus Target"], "UF_FocusTarget", UnitControls("FocusTarget", { power = true }), L["Who your focus is targeting."]),
 
 			{ kind = "header", label = L["Group Frames"] },
-			ExtraButton(L["Party"], "UF_Party", UnitControls("Party", { power = true, debuffs = true, portrait = true, portraitStyle = true, showSolo = true, showPlayer = true, roleSort = true, dispelHighlight = true, castbar = true, raidStyle = true, partyText = true, groupSpacing = true, roleIcon = true, partyPets = true }), L["Frames for a five person party."]),
-			ExtraButton(L["Raid"], "UF_Raid", UnitControls("Raid", { powerHeight = true, powerMode = true, debuffs = true, debuffSize = true, raidText = true, groupsPerRow = true, groupBy = true, groupNumber = true, raidLayout = true, dispelHighlight = true, groupSpacing = true, roleIcon = true }), L["Frames for a raid group, with their own layout and grouping options."]),
+			ExtraButton(L["Party"], "UF_Party", UnitControls("Party", { bigDefensive = true, power = true, debuffs = true, portrait = true, portraitStyle = true, showSolo = true, showPlayer = true, roleSort = true, dispelHighlight = true, castbar = true, raidStyle = true, partyText = true, groupSpacing = true, roleIcon = true, partyPets = true }), L["Frames for a five person party."]),
+			ExtraButton(L["Raid"], "UF_Raid", UnitControls("Raid", { bigDefensive = true, raidExtras = true, powerHeight = true, powerMode = true, debuffs = true, debuffSize = true, raidText = true, groupsPerRow = true, groupBy = true, groupNumber = true, raidLayout = true, dispelHighlight = true, groupSpacing = true, roleIcon = true }), L["Frames for a raid group, with their own layout and grouping options."]),
 			ExtraButton(L["Boss"], "UF_Boss", UnitControls("Boss", { power = true, debuffs = true, spacing = true, castbar = true, portrait = true }), L["The boss frames that appear during an encounter."]),
 			ExtraButton(L["Arena"], "UF_Arena", UnitControls("Arena", { power = true, debuffs = true, spacing = true, castbar = true, portrait = true, pvp = true }), L["Enemy frames for battleground flag carriers and arena opponents. They replace the game's own."], "1.1.7"),
 
@@ -1274,18 +1323,8 @@ GUI.schema = {
 			{ kind = "list", entry = "word", name = "List_ChatBlockedWords", label = L["Blocked Words"], path = { "Chat", "BlockedWords" }, since = "1.1.13", dependsOn = { "Chat", "Enable" }, tooltip = L["Hide lines from strangers in public channels, say, yell and whispers that contain any of these words."], help = L["Each entry hides a line that contains it as a whole word, ignoring case. Friends, guild and group are never filtered."] },
 			{ kind = "header", label = L["Keywords"] },
 			{ kind = "check", label = L["Highlight Keywords"], path = { "Chat", "KeywordHighlight" }, dependsOn = { "Chat", "Enable" }, tooltip = L["Color your name and any keywords you set wherever they appear in chat."] },
-			{ kind = "check", label = L["Watch Your Name"], path = { "Chat", "KeywordOwnName" }, since = "1.1.19", dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Count your own first name as a keyword. Turn it off if your name is a common word."], apply = function()
-				local m = K:GetModule("Chat")
-				if m and m.RefreshKeywords then
-					m:RefreshKeywords()
-				end
-			end },
-			{ kind = "list", entry = "word", name = "List_ChatKeywords", label = L["Extra Keywords"], path = { "Chat", "KeywordList" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Words and phrases to watch for."], help = L["Each entry is matched anywhere in a chat line, ignoring case."], apply = function()
-				local m = K:GetModule("Chat")
-				if m and m.RefreshKeywords then
-					m:RefreshKeywords()
-				end
-			end },
+			{ kind = "check", label = L["Watch Your Name"], path = { "Chat", "KeywordOwnName" }, since = "1.1.19", dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Count your own first name as a keyword. Turn it off if your name is a common word."], apply = RefreshKeywords },
+			{ kind = "list", entry = "word", name = "List_ChatKeywords", label = L["Extra Keywords"], path = { "Chat", "KeywordList" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Words and phrases to watch for."], help = L["Each entry is matched anywhere in a chat line, ignoring case."], apply = RefreshKeywords },
 			{ kind = "color", label = L["Keyword Color"], path = { "Chat", "KeywordColor" }, dependsOn = { "Chat", "KeywordHighlight" } },
 			{ kind = "check", label = L["Keyword Sound"], path = { "Chat", "KeywordSound" }, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Play a short sound when a keyword is mentioned."] },
 			{ kind = "check", label = L["Keyword Count Badge"], path = { "Chat", "KeywordCount" }, reload = true, dependsOn = { "Chat", "KeywordHighlight" }, tooltip = L["Show a badge counting unread keyword mentions in the corner of the chat."] },
@@ -1363,49 +1402,26 @@ GUI.schema = {
 			end, whenReason = L["Set Execute Health Percent above zero first."] },
 			{ kind = "header", label = L["Target and Focus"], tab = L["General"] },
 			{ kind = "check", label = L["Target Highlight"], path = { "Nameplate", "TargetHighlight" }, apply = ApplyNameplates, tooltip = L["Light a glow around your target's nameplate."], dependsOn = { "Nameplate", "Enable" } },
-			{ kind = "dropdown", label = L["Target Arrows"], path = { "Nameplate", "TargetArrows" }, since = "1.1.19", dependsOn = { "Nameplate", "Enable" }, options = { { text = L["Chevrons"], value = "Chevrons" }, { text = L["Barbed"], value = "Barbed" }, { text = L["Arrowheads"], value = "Solid" }, { text = L["Spearheads"], value = "Spearheads" }, { text = L["Winged"], value = "Winged" }, { text = L["Daggers"], value = "Daggers" }, { text = L["Framed"], value = "Framed" }, { text = L["Off"], value = "Off" } }, apply = function()
-				local np = K:GetModule("Nameplates", true)
-				if np and np.RefreshTargetArrows then
-					np:RefreshTargetArrows()
-				end
-			end, tooltip = L["A pair of arrows pointing at the health bar of your target. They move out of the way of the elite icon and the quest marker."] },
+			{ kind = "dropdown", label = L["Target Arrows"], path = { "Nameplate", "TargetArrows" }, since = "1.1.19", dependsOn = { "Nameplate", "Enable" }, options = { { text = L["Chevrons"], value = "Chevrons" }, { text = L["Barbed"], value = "Barbed" }, { text = L["Arrowheads"], value = "Solid" }, { text = L["Spearheads"], value = "Spearheads" }, { text = L["Winged"], value = "Winged" }, { text = L["Daggers"], value = "Daggers" }, { text = L["Framed"], value = "Framed" }, { text = L["Off"], value = "Off" } }, apply = RefreshTargetArrows, tooltip = L["A pair of arrows pointing at the health bar of your target. They move out of the way of the elite icon and the quest marker."] },
 			{ kind = "slider", label = L["Target Arrow Size"], path = { "Nameplate", "TargetArrowSize" }, since = "1.1.19", min = 14, max = 28, step = 1, dependsOn = { "Nameplate", "Enable" }, enabledWhen = function()
 				return C.Nameplate.TargetArrows ~= "Off"
-			end, whenReason = L["Pick a Target Arrows style first."], apply = function()
-				local np = K:GetModule("Nameplates", true)
-				if np and np.RefreshTargetArrows then
-					np:RefreshTargetArrows()
-				end
-			end },
+			end, whenReason = L["Pick a Target Arrows style first."], apply = RefreshTargetArrows },
 			{ kind = "dropdown", label = L["Target Arrow Color"], path = { "Nameplate", "TargetArrowColor" }, since = "1.1.20", dependsOn = { "Nameplate", "Enable" }, options = { { text = L["Gold Glow"], value = "Gold" }, { text = L["White"], value = "White" }, { text = L["Class Color"], value = "Class" }, { text = L["Reaction"], value = "Reaction" } }, enabledWhen = function()
 				return C.Nameplate.TargetArrows ~= "Off"
-			end, whenReason = L["Pick a Target Arrows style first."], apply = function()
-				local np = K:GetModule("Nameplates", true)
-				if np and np.RefreshTargetArrows then
-					np:RefreshTargetArrows()
-				end
-			end, tooltip = L["Gold matches the glow around your target. Reaction uses your health bar colors for hostile, neutral and friendly targets."] },
+			end, whenReason = L["Pick a Target Arrows style first."], apply = RefreshTargetArrows, tooltip = L["Gold matches the glow around your target. Reaction uses your health bar colors for hostile, neutral and friendly targets."] },
 			{ kind = "check", label = L["Target Class Resource"], path = { "Nameplate", "TargetPower" }, reload = true, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Show your combo points over the target's nameplate while it holds at least one."] },
 			{ kind = "check", label = L["Focus Color"], path = { "Nameplate", "FocusHighlight" }, apply = ApplyNameplates, since = "1.0.0-beta6", dependsOn = { "Nameplate", "Enable" }, tooltip = L["Color your focus's health bar so a crowd control or interrupt target is easy to find. Your custom unit colors still come first."] },
 			{ kind = "color", label = L["Focus Bar Color"], path = { "Nameplate", "FocusColor" }, apply = ApplyNameplates, since = "1.0.0-beta6", dependsOn = { "Nameplate", "FocusHighlight" } },
 			{ kind = "slider", label = L["Non-Target Opacity"], path = { "Nameplate", "NonTargetAlpha" }, apply = ApplyNameplates, since = "1.0.0-beta6", min = 0.3, max = 1, step = 0.05, dependsOn = { "Nameplate", "Enable" }, tooltip = L["Fade every other plate while you have a target, so the target stands out. At 1 nothing fades."] },
-			{ kind = "check", label = L["Fade Out of Range"], path = { "Nameplate", "RangeFade" }, since = "1.1.13", dependsOn = { "Nameplate", "Enable" }, apply = function()
-				local np = K:GetModule("Nameplates", true)
-				if np and np.RefreshRangeFade then
-					np:RefreshRangeFade()
-				end
-			end, tooltip = L["Fade enemy plates you cannot reach with your attacks or spells. Your target never fades, and a plate the game gives no answer for stays as it is."] },
-			{ kind = "slider", label = L["Out of Range Opacity"], path = { "Nameplate", "RangeFadeAlpha" }, since = "1.1.13", min = 0.1, max = 0.9, step = 0.05, dependsOn = { "Nameplate", "RangeFade" }, apply = function()
-				local np = K:GetModule("Nameplates", true)
-				if np and np.RefreshRangeFade then
-					np:RefreshRangeFade()
-				end
-			end },
+			{ kind = "check", label = L["Fade Out of Range"], path = { "Nameplate", "RangeFade" }, since = "1.1.13", dependsOn = { "Nameplate", "Enable" }, apply = RefreshRangeFade, tooltip = L["Fade enemy plates you cannot reach with your attacks or spells. Your target never fades, and a plate the game gives no answer for stays as it is."] },
+			{ kind = "slider", label = L["Out of Range Opacity"], path = { "Nameplate", "RangeFadeAlpha" }, since = "1.1.13", min = 0.1, max = 0.9, step = 0.05, dependsOn = { "Nameplate", "RangeFade" }, apply = RefreshRangeFade },
 			{ kind = "header", label = L["Castbar"] },
 			{ kind = "check", label = L["Show Castbar"], path = { "Nameplate", "ShowCastbar" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "slider", label = L["Castbar Height"], path = { "Nameplate", "CastbarHeight" }, apply = ApplyNameplates, min = 8, max = 30, step = 1, dependsOn = { "Nameplate", "ShowCastbar" } },
 			{ kind = "check", label = L["Show Interrupter"], path = { "Nameplate", "InterruptName" }, apply = ApplyNameplates, since = "1.1.4", dependsOn = { "Nameplate", "ShowCastbar" }, tooltip = L["When a cast is interrupted, its bar shows who did it in their class color and stays up for a moment so you can read it. Shows plain Interrupted when the game does not give the name. A failed cast stays up the same way, as on the game's own castbar."] },
 			{ kind = "check", label = L["Show Cast Target"], path = { "Nameplate", "CastTarget" }, since = "1.1.7", reload = true, dependsOn = { "Nameplate", "ShowCastbar" }, tooltip = L["Show who a cast is aimed at under the castbar, in their class color. Reads You in red when it is aimed at you."] },
+			{ kind = "check", label = L["Highlight Casts at You"], path = { "Nameplate", "CastOnYou" }, since = "1.1.22", apply = ApplyNameplates, dependsOn = { "Nameplate", "ShowCastbar" }, tooltip = L["A red glow around the castbar when the cast is aimed at you. It works even when the game hides the target's name."] },
+			{ kind = "check", label = L["Highlight Important Casts"], path = { "Nameplate", "CastImportant" }, since = "1.1.22", apply = ApplyNameplates, dependsOn = { "Nameplate", "ShowCastbar" }, tooltip = L["A purple glow around the castbar when the game marks the spell as important, such as one that kills if nobody interrupts it. If the cast is aimed at you, the red glow shows instead."] },
 			{ kind = "header", label = L["Debuffs"], tab = L["Quests and Debuffs"] },
 			{ kind = "check", label = L["Show Debuffs"], path = { "Nameplate", "ShowDebuffs" }, reload = true, dependsOn = { "Nameplate", "Enable" } },
 			{ kind = "check", label = L["Only My Debuffs"], path = { "Nameplate", "OnlyMyDebuffs" }, reload = true, dependsOn = { "Nameplate", "ShowDebuffs" }, tooltip = L["Show only the debuffs you applied yourself, plus other players' crowd control and the shared debuffs below."] },
@@ -1553,7 +1569,7 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Looting"] },
 			{ kind = "check", label = L["Faster Auto Loot"], path = { "QoL", "FastLoot" }, since = "1.0.0-beta7", reload = true, tooltip = L["Take everything at once when you auto loot, instead of one item at a time. Follows the game's Auto Loot setting and its modifier key. Locked items, group rolls, items for the loot master and items that will not fit in your bags are left in the loot window."] },
-			{ kind = "check", label = L["Auto Confirm Bind on Pickup Solo"], path = { "QoL", "ConfirmBoPSolo" }, since = "1.1.2", reload = true, tooltip = L["Skip the bind on pickup question when you loot while not in a group. In a group the game always asks."] },
+			{ kind = "check", label = L["Auto Confirm Bind on Pickup Solo"], path = { "QoL", "ConfirmBoPSolo" }, since = "1.1.2", apply = ToggleQoL("ConfirmBoPSolo"), tooltip = L["Skip the bind on pickup question when you loot while not in a group. In a group the game always asks."] },
 
 			{ kind = "header", label = L["Loot Rolls"] },
 			{ kind = "check", label = L["Compact Loot Rolls"], path = { "Loot", "RollFrames" }, since = "1.0.0", reload = true, tooltip = L["Show group loot rolls as slim bars with Need, Greed and Pass on the right and the time left as the fill. Move them from Move UI."] },
@@ -1853,7 +1869,7 @@ GUI.schema = {
 
 			{ kind = "header", label = L["Outgoing"] },
 			{ kind = "check", label = L["Show Outgoing"], path = { "CombatText", "Outgoing" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show the damage and healing on your target. The game does not say whose it was, so your pet's and other players' hits show too."] },
-			{ kind = "check", label = L["Show in Groups"], path = { "CombatText", "OutgoingInGroup" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["The game does not say whose hit it was, so your pet's hits on your target show as yours. In a group, your groupmates' hits on your target show too."] },
+			{ kind = "check", label = L["Show in Groups"], path = { "CombatText", "OutgoingInGroup" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["The game does not say whose hit it was, so your pet's hits on your target show as yours. In a group, your groupmates' hits on your target show too. Turned off, no hits on your target show while you are in a group, and the game's own numbers stay off as well."] },
 
 			{ kind = "header", label = L["Alerts"] },
 			{ kind = "check", label = L["Combat Start and End"], path = { "CombatText", "CombatState" }, since = "1.1.18", apply = ApplyCombatText, dependsOn = { "CombatText", "Enable" }, tooltip = L["Show +Combat and -Combat when a fight starts and ends. The Combat Alert under Quality of Life takes precedence when it is on."] },
@@ -1965,6 +1981,7 @@ GUI.schema = {
 			{ kind = "check", label = L["Timer Bars"], path = { "Skins", "MirrorTimers" }, since = "1.0.0-beta7", reload = true, tooltip = L["Restyle the breath, fatigue and feign death bars to match the UI, with a color for each and the seconds left. Move them with the game's Edit Mode. The battleground and arena start countdown bar gets the same look."] },
 			{ kind = "check", label = L["Social Class Colors"], path = { "Skins", "SocialColors" }, reload = true, tooltip = L["Class colored names, and levels colored by difficulty, in the Friends and Who panels."] },
 			{ kind = "check", label = L["Skin Game Menu"], path = { "Skins", "GameMenu" }, reload = true, tooltip = L["Restyle the pause menu and add a KkthnxUI button that opens these options."] },
+			{ kind = "check", label = L["Popups"], path = { "Skins", "Popups" }, since = "1.1.22", reload = true, tooltip = L["Restyle the game's popups to match the game menu: confirmations, ready and role checks, group invites and quest timers."] },
 			{ kind = "check", label = L["Skin Damage Meter"], path = { "Skins", "DamageMeter" }, since = "1.1.2", reload = true, tooltip = L["Restyle the game's own damage meter to match the UI. Size, bar style and opacity still come from Edit Mode."] },
 			{ kind = "check", label = L["Skin Profession Bars"], path = { "Skins", "Professions" }, since = "1.1.18", reload = true, tooltip = L["Draw the skill bars in the professions window with the UI's bar texture, in a color for each profession."] },
 			{ kind = "check", label = L["Skin Spellbook Icons"], path = { "Skins", "SpellBook" }, since = "1.1.20", reload = true, tooltip = L["Put the UI's border on the icons in the spellbook and in spell flyouts, with matching hover and press effects. Spells that are not on your action bars pulse gold, and spells you can train pulse green."] },

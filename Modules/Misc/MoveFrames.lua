@@ -85,6 +85,7 @@ local FRAMES = {
 	TokenFrame = "parent",
 	SkillsFrame = "parent",
 	PVPRankFrame = "parent",
+	StatisticsFrame = "parent",
 	CurrencyTransferMenu = true,
 	DressUpFrame = true,
 	FriendsFrame = true,

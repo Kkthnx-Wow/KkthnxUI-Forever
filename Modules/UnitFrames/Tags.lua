@@ -29,7 +29,11 @@ local UnitExists = UnitExists
 local UnitDetailedThreatSituation = UnitDetailedThreatSituation
 local GetThreatStatusColor = GetThreatStatusColor
 local IsInGroup = IsInGroup
+local IsInRaid = IsInRaid
+local UnitInRaid = UnitInRaid
+local GetRaidRosterInfo = GetRaidRosterInfo
 local floor = math.floor
+local format = string.format
 
 -- Forever gives a player's surname as UnitName's second value, not a realm.
 -- Blizzard's own GetUnitName joins the two with this separator.
@@ -275,3 +279,17 @@ end
 -- The situation event and UNIT_PET name the player, so the tag is given
 -- "player" as an extra unit where it is built.
 oUF.Tags.Events["kkui:threat"] = "UNIT_THREAT_LIST_UPDATE UNIT_THREAT_SITUATION_UPDATE UNIT_PET GROUP_ROSTER_UPDATE"
+
+-- Your group's number in a raid, empty anywhere else.
+oUF.Tags.Methods["kkui:raidgroup"] = function()
+	local index = IsInRaid() and UnitInRaid("player")
+	if IsSecret(index) or not index then
+		return ""
+	end
+	local _, _, subgroup = GetRaidRosterInfo(index)
+	if IsSecret(subgroup) or not subgroup then
+		return ""
+	end
+	return format(GROUP_NUMBER, subgroup)
+end
+oUF.Tags.Events["kkui:raidgroup"] = "GROUP_ROSTER_UPDATE"

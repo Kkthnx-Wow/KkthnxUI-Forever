@@ -145,13 +145,8 @@ end
 -- A game icon in the framed chip the page list uses, or a cell of our own
 -- donation sheet.
 local function IconChip(parent, icon, size, donate)
-	local chip = CreateFrame("Frame", nil, parent)
-	chip:SetSize(size, size)
-	K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
-	K.CreateBorder(chip)
-	local texture = chip:CreateTexture(nil, "ARTWORK")
-	texture:SetPoint("TOPLEFT", 1, -1)
-	texture:SetPoint("BOTTOMRIGHT", -1, 1)
+	local chip = K.CreateIconChip(parent, size)
+	local texture = chip.Icon
 	if donate then
 		texture:SetTexture(DONATE_ICONS)
 		texture:SetTexCoord((donate - 1) / 4, donate / 4, 0, 1)

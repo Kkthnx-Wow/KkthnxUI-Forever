@@ -43,6 +43,12 @@ Module.Styles.Player = function(self)
 	Build.Indicators(self)
 	Build.PlayerIndicators(self)
 	Build.PvPIndicator(self, "left")
+	if cfg.GroupStatus then
+		Build.GroupStatus(self, "left")
+	end
+	if cfg.DispelHighlight then
+		Build.DispelHighlight(self)
+	end
 
 	-- Upward stack, in the order they leave the health bar. The class resource
 	-- builder does nothing for a class that has none.

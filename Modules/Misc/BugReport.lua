@@ -187,13 +187,13 @@ function Module:BuildReport()
 
 	-- Does it still happen on a clean KkthnxUI-only setup? A tick instead of typing.
 	local clean = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-	clean:SetSize(22, 22)
 	clean:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y)
 	K.SkinCheckBox(clean)
 	local cleanLabel = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(cleanLabel, 12, K.FontOutlineStyle())
 	cleanLabel:SetPoint("LEFT", clean, "RIGHT", 4, 0)
 	cleanLabel:SetText(L["Bug still happens with only KkthnxUI Forever enabled"])
+	K.ClickableLabel(clean, cleanLabel, 4)
 	y = y - 28
 
 	-- The generated report, selected and ready to copy.

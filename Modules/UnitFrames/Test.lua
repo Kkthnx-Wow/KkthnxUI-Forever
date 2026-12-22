@@ -662,14 +662,19 @@ local function UnforceHeader(header, visibility)
 end
 
 -- The group headers the preview forces on: the party and its pets and targets,
--- the raid, or the big raid set (the raid when that set is off).
+-- the raid, or the big raid set (the raid when that set is off) with its tanks
+-- and pets.
 local function PreviewedHeaders(self)
 	local group = self.testGroup
-	if group == "raid" or group == "bigraid" then
-		return (group == "bigraid" and self.BigRaidHeaders) or self.RaidHeaders or {}
-	end
 	local list = {}
-	for _, header in ipairs({ self.Party or false, self.PartyPets or false, self.PartyTargets or false }) do
+	local extras = { self.Party or false, self.PartyPets or false, self.PartyTargets or false }
+	if group == "raid" or group == "bigraid" then
+		for i, header in ipairs((group == "bigraid" and self.BigRaidHeaders) or self.RaidHeaders or {}) do
+			list[i] = header
+		end
+		extras = { self.RaidTanks or false, self.RaidTankTargets or false, self.RaidPets or false }
+	end
+	for _, header in ipairs(extras) do
 		if header then
 			list[#list + 1] = header
 		end

@@ -221,9 +221,37 @@ env.C_Spell.GetSpellInfo = function(name)
 		return { spellID = 99001 }
 	end
 end
-check(np.KnownRank(133) == 133, "a known lowest rank is used as is")
-check(np.KnownRank(116) == 99001, "a rank taught under a new ID is found by name")
-check(np.KnownRank(5143) == nil, "a spell not known at all is dropped")
+check(K.KnownSpell(133) == 133, "a known lowest rank is used as is")
+check(K.KnownSpell(116) == 99001, "a rank taught under a new ID is found by name")
+check(K.KnownSpell(5143) == nil, "a spell not known at all is dropped")
+
+-- Frames and plates ask the same attacks, and never one that goes off on the next
+-- swing, which the game calls in range at any distance.
+local realKnown, realClass, form = env.C_SpellBook.IsSpellKnown, K.Class, nil
+env.C_SpellBook.IsSpellKnown = function()
+	return true
+end
+env.GetShapeshiftFormID = function()
+	return form
+end
+local function Asks(class, id)
+	K.Class = class
+	K.ResetHarmProbes()
+	for _, probe in ipairs(K.HarmProbes()) do
+		if probe == id then
+			return true
+		end
+	end
+	return false
+end
+check(not Asks("WARRIOR", 78) and Asks("WARRIOR", 100), "a warrior is not asked for Heroic Strike")
+check(not Asks("HUNTER", 2973) and Asks("HUNTER", 2974), "nor a hunter for Raptor Strike")
+check(not Asks("DRUID", 6807) and Asks("DRUID", 5176), "nor a druid for Maul")
+form = 5
+check(Asks("DRUID", 6795) and not Asks("DRUID", 5176), "a bear is asked for its melee abilities only")
+form = nil
+env.C_SpellBook.IsSpellKnown, K.Class = realKnown, realClass
+K.ResetHarmProbes()
 
 -- ---------------------------------------------------------------------------
 -- Polling and the target plate

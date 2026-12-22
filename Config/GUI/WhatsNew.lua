@@ -29,15 +29,13 @@ function GUI.CustomPanels.WhatsNew(parent)
 	K.SetFont(intro, 12)
 	intro:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	intro:SetPoint("TOPLEFT", 12, -10)
-	intro:SetPoint("RIGHT", parent, "RIGHT", -150, 0)
 	intro:SetJustifyH("LEFT")
 	intro:SetText(L["Settings added in this version. New ones are marked until you open their page."])
 
-	local markAll = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	markAll:SetSize(130, 22)
+	local markAll = K.CreateButton(parent, L["Mark All as Seen"], 130)
 	markAll:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -6, -8)
-	markAll:SetText(L["Mark All as Seen"])
-	K.SkinButton(markAll)
+
+	intro:SetPoint("RIGHT", markAll, "LEFT", -14, 0)
 
 	local empty = parent:CreateFontString(nil, "OVERLAY")
 	K.SetFont(empty, 12)
@@ -59,21 +57,14 @@ function GUI.CustomPanels.WhatsNew(parent)
 
 		-- The page's icon in the same framed chip the page list uses, so a row
 		-- reads as belonging to that page at a glance.
-		local chip = CreateFrame("Frame", nil, row)
-		chip:SetSize(30, 30)
+		local chip = K.CreateIconChip(row, 30)
 		chip:SetPoint("LEFT", 10, 0)
-		K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
-		K.CreateBorder(chip)
-		row.icon = chip:CreateTexture(nil, "ARTWORK")
-		row.icon:SetPoint("TOPLEFT", 1, -1)
-		row.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+		row.icon = chip.Icon
 		row.chip = chip
 
-		row.go = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-		row.go:SetSize(50, 20)
+		row.go = K.CreateButton(row, L["Go"], 50)
+		row.go:SetHeight(20)
 		row.go:SetPoint("RIGHT", -8, 0)
-		row.go:SetText(L["Go"])
-		K.SkinButton(row.go)
 		row.go:SetScript("OnClick", function()
 			if row.entry then
 				GUI.JumpTo(row.entry)

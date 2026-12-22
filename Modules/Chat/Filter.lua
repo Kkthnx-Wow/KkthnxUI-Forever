@@ -14,8 +14,8 @@
 		options without a reload:
 		  - gold seller ads: a score built from a web address (also one spelled
 		    "dot com" or with spaced letters), real money, "cheap gold" and
-		    shop words. One trade word is never enough, a web address with a
-		    sales word or real money is. Only strangers are judged.
+		    shop words. One trade word is never enough, a web address with two
+		    sales words or real money is. Only strangers are judged.
 		  - blocked words: a line with any word from the player's list is hidden.
 
 		Blizzard skips every addon filter for a line carrying a secret value
@@ -79,6 +79,10 @@ function Module:EnableFilter()
 			return false
 		end
 
+		-- Some events carry 0, which would hand one line's answer to the next.
+		if lineID == 0 then
+			lineID = nil
+		end
 		if lineID and verdicts[lineID] ~= nil then
 			return verdicts[lineID]
 		end
@@ -145,7 +149,7 @@ local AD_EVENTS = {
 
 -- A line scoring this much or more is an ad. A web address alone (3) or real
 -- money alone (3) stays below it, so a raid site link or "I paid 15 USD for the
--- sub" is shown. Either of them with one sales word, or a disguised address, is
+-- sub" is shown. Either of them with two sales words, or a disguised address, is
 -- enough.
 local AD_THRESHOLD = 5
 

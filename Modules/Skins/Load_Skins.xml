@@ -7,6 +7,7 @@
 	<Script file="SocialColors.lua" />
 	<Script file="Battlenet.lua" />
 	<Script file="GameMenu.lua" />
+	<Script file="Popups.lua" />
 	<Script file="ObjectiveTracker.lua" />
 	<Script file="Details.lua" />
 	<Script file="MirrorTimers.lua" />

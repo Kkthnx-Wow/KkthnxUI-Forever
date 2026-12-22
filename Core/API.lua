@@ -595,6 +595,82 @@ function K.PlayerFullName()
 	return first
 end
 
+-- The rank the player knows of a spell, or nil. Forever can teach a spell's ranks
+-- under new IDs, so an ID that is not known is looked up again by its name, which
+-- finds the rank in the spellbook.
+function K.KnownSpell(id)
+	local isKnown = _G.C_SpellBook and _G.C_SpellBook.IsSpellKnown
+	if not isKnown then
+		return
+	end
+	if isKnown(id) then
+		return id
+	end
+	local spells = _G.C_Spell
+	local spellName = spells.GetSpellName and spells.GetSpellName(id)
+	local info = spellName and spells.GetSpellInfo and spells.GetSpellInfo(spellName)
+	local known = info and info.spellID
+	if known and known ~= id and isKnown(known) then
+		return known
+	end
+end
+
+function K.KnownSpells(list)
+	local known = {}
+	for _, id in ipairs(list or {}) do
+		local rank = K.KnownSpell(id)
+		if rank then
+			known[#known + 1] = rank
+		end
+	end
+	return known
+end
+
+-- Attacks asked per class for the range fade of unit frames and nameplates, lowest
+-- rank. An enemy is in range when any known one reaches it. Attacks that go off on
+-- the next swing (Heroic Strike, Raptor Strike, Maul, Cleave) are left out: the
+-- game calls them in range at any distance.
+local HARM_PROBES = {
+	DRUID = { 5176, 8921 }, -- Wrath, Moonfire
+	HUNTER = { 75, 2974, 1495 }, -- Auto Shot, Wing Clip, Mongoose Bite
+	MAGE = { 133, 116, 5143 }, -- Fireball, Frostbolt, Arcane Missiles
+	PALADIN = { 20271, 853 }, -- Judgement, Hammer of Justice
+	PRIEST = { 585, 589 }, -- Smite, Shadow Word: Pain
+	ROGUE = { 1752, 2764, 3018 }, -- Sinister Strike, Throw, Shoot
+	SHAMAN = { 403, 8042 }, -- Lightning Bolt, Earth Shock
+	WARLOCK = { 686, 172 }, -- Shadow Bolt, Corruption
+	WARRIOR = { 772, 1715, 100, 2764, 3018 }, -- Rend, Hamstring, Charge, Throw, Shoot
+}
+
+-- A druid in cat or bear form fights in melee, whatever caster spells it knows.
+-- GetShapeshiftFormID: 1 cat, 5 bear, 8 dire bear.
+local FORM_PROBES = {
+	[1] = { 1082 }, -- Claw
+	[5] = { 6795, 5211 }, -- Growl, Bash
+	[8] = { 6795, 5211 },
+}
+
+local harmProbes = {}
+
+-- The known ones for the class, or for the form a druid is in.
+function K.HarmProbes()
+	local form = K.Class == "DRUID" and _G.GetShapeshiftFormID and _G.GetShapeshiftFormID()
+	local key = (not K.IsSecret(form) and form and FORM_PROBES[form]) and form or "class"
+	local list = harmProbes[key]
+	if not list then
+		list = K.KnownSpells(key == "class" and HARM_PROBES[K.Class] or FORM_PROBES[key])
+		harmProbes[key] = list
+	end
+	return list
+end
+
+-- For SPELLS_CHANGED. The lists are read again when next asked for.
+function K.ResetHarmProbes()
+	for key in next, harmProbes do
+		harmProbes[key] = nil
+	end
+end
+
 -- A friend, a Battle.net friend or a guild member, going by GUID so a look-alike
 -- name cannot pass. False for a missing or secret GUID.
 function K.IsKnownPlayer(guid)

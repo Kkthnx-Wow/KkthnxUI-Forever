@@ -46,6 +46,7 @@ local CreateFrame = CreateFrame
 local CreateColor = CreateColor
 local pcall = pcall
 local ipairs = ipairs
+local next = next
 local pairs = pairs
 local unpack = unpack
 local hooksecurefunc = hooksecurefunc
@@ -53,6 +54,7 @@ local InCombatLockdown = InCombatLockdown
 local math_ceil = math.ceil
 local math_floor = math.floor
 local math_max = math.max
+local math_min = math.min
 
 -- Count and timer text on an icon. A fixed 12 covered most of a 16 px raid
 -- icon, and at a low UI scale the game draws anything under 14 at 14, so small
@@ -267,6 +269,61 @@ local function NoteDeferred(button)
 	end
 end
 
+-- A button the engine makes starts without a size, and one without a size draws
+-- nothing on it, the child frame that holds the art included. Ten are made with
+-- each group. The rest are made when an eleventh aura shows up, mostly in a raid
+-- fight, where ApplyLocked has to wait. So each button is born with a size from a
+-- template in AuraButtons.xml, which has one for every whole number in this range.
+local SIZE_MIN, SIZE_MAX = 8, 64
+
+local function ButtonTemplates(size, cancel)
+	size = math_min(SIZE_MAX, math_max(SIZE_MIN, math_floor(size + 0.5)))
+	return { "KkthnxUIAuraButtonSize" .. size, not cancel and "KkthnxUIAuraButtonClickThrough" or nil }
+end
+
+-- Once a button's setup is over, the client also refuses addon code on it while
+-- auras are secret, which in a raid or battleground can last past the fight. A
+-- refused call fails without a word, so jobs wait here until auras are readable.
+local finished = {}
+local waiting = {}
+local waitFrame = CreateFrame("Frame")
+
+local function RunWaiting()
+	if InCombatLockdown() or K.AurasSecret() then
+		return
+	end
+	waitFrame:UnregisterAllEvents()
+	local jobs = waiting
+	waiting = {}
+	for _, job in pairs(jobs) do
+		K.SafeCall(job)
+	end
+end
+
+-- A moment later, as the client lifts a restriction around these events.
+waitFrame:SetScript("OnEvent", function()
+	K.Coalesce("AuraButtonsWaiting", 0.5, RunWaiting)
+end)
+
+-- True when the button cannot be changed now. The job then runs once it can.
+local function PutOff(button, key, job)
+	if InCombatLockdown() then
+		NoteDeferred(button)
+		K.DeferCombat(key, job)
+		return true
+	end
+	if finished[button] and K.AurasSecret() then
+		if not next(waiting) then
+			waitFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+			waitFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+			waitFrame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+		end
+		waiting[key] = job
+		return true
+	end
+	return false
+end
+
 local ApplyClicks
 
 -- Resizing a button and changing what it answers clicks to are protected calls
@@ -277,11 +334,11 @@ local ApplyClicks
 -- and the job reads the live state when it runs. look holds the size the
 -- button's group has now.
 local function ApplyLocked(button, cancel, look)
-	if InCombatLockdown() then
-		NoteDeferred(button)
-		K.DeferCombat(button, function()
+	if
+		PutOff(button, button, function()
 			ApplyLocked(button, cancel, look)
 		end)
+	then
 		return
 	end
 	pcall(button.SetSize, button, look.size, look.size)
@@ -299,16 +356,14 @@ end
 local clickJobs = {}
 
 function ApplyClicks(button, cancel)
-	if InCombatLockdown() then
-		NoteDeferred(button)
-		local job = clickJobs[button]
-		if not job then
-			job = function()
-				ApplyClicks(button, cancel)
-			end
-			clickJobs[button] = job
+	local job = clickJobs[button]
+	if not job then
+		job = function()
+			ApplyClicks(button, cancel)
 		end
-		K.DeferCombat(job, job)
+		clickJobs[button] = job
+	end
+	if PutOff(button, job, job) then
 		return
 	end
 	pcall(button.SetMouseClickEnabled, button, cancel)
@@ -337,11 +392,10 @@ local function MakeInitializer(opts, look)
 	return function(button)
 		local size = look.size
 		-- The flow layout pins each button by its anchor corner and reserves a full
-		-- cell for it, but never sizes it. A button made in combat stays sizeless
-		-- until combat ends (ApplyLocked), so art drawn on the button itself was
-		-- invisible and left an empty gap in the row. All art lives on this child,
-		-- which is sized here and pinned to the same corner, so it fills the cell
-		-- whether or not the button has its size yet.
+		-- cell for it, but never sizes it. Its template gives it a size, which can be
+		-- an old one after the setting changed in combat (ApplyLocked). All art lives
+		-- on this child, which is sized here and pinned to the same corner, so it
+		-- fills the cell even then.
 		-- The nameplate profiler times each part of a button's setup while it runs.
 		local mark = K.ProfileAuraMark
 		if mark then
@@ -565,6 +619,7 @@ local function MakeInitializer(opts, look)
 				ApplyClicks(self, true)
 			end)
 		end
+		finished[button] = true
 	end
 end
 
@@ -660,6 +715,7 @@ function K.CreateAuraContainer(parent, opts)
 			sortMethod = slot.sortMethod or AuraContainerSortMethod.Default,
 			sortDirection = slot.sortDirection or (AuraContainerSortDirection and AuraContainerSortDirection.Normal) or nil,
 			initializeFrame = slotInit,
+			templateNames = ButtonTemplates(slotSize, cancel),
 			candidateFilters = slot.candidateFilters,
 			layout = {
 				elementWidth = slotSize,

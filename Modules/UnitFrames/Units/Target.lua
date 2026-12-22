@@ -27,11 +27,12 @@ local function BuildMirrored(self, cfg, nameSize, style)
 
 	Build.Indicators(self)
 	Build.QuestIndicator(self)
-	if style == "target" then
-		Build.PvPIndicator(self, "right")
-		if C.Unitframe.QuestieTargetIcon then
-			Build.QuestieIcon(self)
-		end
+	Build.PvPIndicator(self, "right")
+	if cfg.GroupStatus then
+		Build.GroupStatus(self, "right")
+	end
+	if style == "target" and C.Unitframe.QuestieTargetIcon then
+		Build.QuestieIcon(self)
 	end
 	Build.Range(self)
 

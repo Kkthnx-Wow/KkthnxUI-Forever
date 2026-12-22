@@ -19,8 +19,8 @@
 		together on one short ticker that only runs while at least one of them is
 		shown, and the alpha is only touched when the answer changes. A group
 		member is left to the game's range event (UNIT_IN_RANGE_UPDATE, which
-		oUF registers) once the group check answers for it, and one whose answer
-		comes back secret is left to that event until combat ends.
+		oUF registers) once the group check answers for it. With a secret answer
+		that lasts until combat ends.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -34,7 +34,6 @@ local next = next
 local CheckInteractDistance = CheckInteractDistance
 local InCombatLockdown = InCombatLockdown
 local IsSpellInRange = C_Spell.IsSpellInRange
-local IsSpellKnown = C_SpellBook.IsSpellKnown
 local UnitCanAssist = UnitCanAssist
 local UnitCanAttack = UnitCanAttack
 local UnitExists = UnitExists
@@ -53,25 +52,8 @@ local FOLLOW = 4
 -- Index 3 is duel distance, about 10 yards.
 local DUEL = 3
 
--- Spells used as range probes, lowest rank. A unit counts as in range when any
--- known probe reaches it, so a hunter in melee is caught by Wing Clip and a
--- warrior at range by Shoot. Unknown spells are dropped when the list is built.
-local HARM = {
-	DRUID = { 5176, 8921, 6807 }, -- Wrath, Moonfire, Maul
-	-- Auto Shot has a minimum range, so melee needs its own probe. Raptor Strike
-	-- cannot be it. It is an on-next-swing ability, and its range check answers
-	-- true at any distance on Forever, which kept every enemy at full alpha.
-	-- Wing Clip, from level 12, covers melee.
-	HUNTER = { 75, 2974 }, -- Auto Shot, Wing Clip
-	MAGE = { 133, 116, 5143 }, -- Fireball, Frostbolt, Arcane Missiles
-	PALADIN = { 20271, 853 }, -- Judgement, Hammer of Justice
-	PRIEST = { 585, 589 }, -- Smite, Shadow Word: Pain
-	ROGUE = { 1752, 2764, 3018 }, -- Sinister Strike, Throw, Shoot
-	SHAMAN = { 403, 8042 }, -- Lightning Bolt, Earth Shock
-	WARLOCK = { 686, 172 }, -- Shadow Bolt, Corruption
-	WARRIOR = { 78, 100, 2764, 3018 }, -- Heroic Strike, Charge, Throw, Shoot
-}
-
+-- Spells asked for friendly units, lowest rank. A unit counts as in range when any
+-- known one reaches it. Enemies use K.HarmProbes, which the nameplates share.
 local HELP = {
 	DRUID = { 5185, 774 }, -- Healing Touch, Rejuvenation
 	MAGE = { 1459 }, -- Arcane Intellect
@@ -81,7 +63,7 @@ local HELP = {
 	WARLOCK = { 5697 }, -- Unending Breath
 }
 
-local harm, help = {}, {}
+local help = {}
 
 -- Unit tokens the game sends UNIT_IN_RANGE_UPDATE for. Compound tokens such as
 -- party1target and the target or focus never get it, so those stay polled.
@@ -92,20 +74,9 @@ local function IsGroupToken(unit)
 	return base and GROUP_TOKEN[base] or false
 end
 
-local function Known(list, into)
-	for i = #into, 1, -1 do
-		into[i] = nil
-	end
-	for _, id in ipairs(list or {}) do
-		if IsSpellKnown(id) then
-			into[#into + 1] = id
-		end
-	end
-end
-
 local function RefreshProbes()
-	Known(HARM[K.Class], harm)
-	Known(HELP[K.Class], help)
+	K.ResetHarmProbes()
+	help = K.KnownSpells(HELP[K.Class])
 end
 
 -- true in range, false out of range, nil when the probes cannot tell.
@@ -141,7 +112,7 @@ local function UnitRange(unit)
 		-- Both returns can be secret, so either one being secret hands the
 		-- game's answer straight through instead of reading it here.
 		if IsSecret(inRange) or IsSecret(checked) then
-			return inRange, true
+			return inRange, true, IsGroupToken(unit)
 		end
 		if checked then
 			return inRange and true or false, false, IsGroupToken(unit)
@@ -154,7 +125,7 @@ local function UnitRange(unit)
 	local canAssist = not IsSecret(canAttack) and not canAttack and UnitCanAssist("player", unit)
 	local result
 	if not IsSecret(canAttack) and canAttack then
-		result = Probe(harm, unit)
+		result = Probe(K.HarmProbes(), unit)
 		-- A probe can miss a unit that is too close rather than too far, like Auto
 		-- Shot inside its minimum range for a hunter without Wing Clip yet. The
 		-- game still answers distance checks on enemies in combat (only friendly
@@ -197,10 +168,11 @@ local function Override(self)
 	-- so it is faded here alongside the frame.
 	local model = self.__kkuiOverlayAlpha and self.Portrait
 	if secret then
-		-- The game's own answer, and it sends UNIT_IN_RANGE_UPDATE when that
-		-- changes, so the poll leaves this frame to the event until combat ends.
+		-- The game's own answer. For a group token it sends UNIT_IN_RANGE_UPDATE
+		-- when that changes, so the poll leaves the frame to the event until
+		-- combat ends. A target or focus from the group gets no event and is polled.
 		element.__state = nil
-		element.__byEvent = true
+		element.__byEvent = byEvent or nil
 		self:SetAlphaFromBoolean(inRange, element.insideAlpha, element.outsideAlpha)
 		if model and model.SetAlphaFromBoolean then
 			local base = self.__kkuiOverlayAlpha

@@ -127,6 +127,30 @@ K:SetConfig({ "General", "UIScale" }, 0.64)
 GUI.ResetCategory(byName.General)
 check(C.General.UIScale == 0.64, "a page reset leaves the automatic scale alone")
 
+-- Turned off, the scale on screen is kept for the reload.
+local auto
+for _, control in ipairs(byName.General.controls) do
+	if control.path and control.path[2] == "AutoScale" then
+		auto = control
+	end
+end
+K.ActiveProfile.General.UIScale = nil
+C.General.UIScale = 0.5333
+GUI.ApplyChange(auto, false)
+check(K.ActiveProfile.General.UIScale == 0.5333, "turning Auto UI Scale off saves the scale on screen")
+K.ActiveProfile.General.UIScale = K.Pixel.BestScale()
+GUI.ApplyChange(auto, true)
+check(K.ActiveProfile.General.UIScale == nil, "turning it on again forgets a scale that was only the automatic one")
+GUI.ApplyChange(auto, true)
+K.ActiveProfile.General.UIScale = 0.9
+C.General.UIScale = 0.5333
+GUI.ApplyChange(auto, false)
+check(C.General.UIScale == 0.9 and K.ActiveProfile.General.UIScale == 0.9, "one set by hand before is shown and kept")
+GUI.ApplyChange(auto, true)
+while GUI.NextUndo() do
+	GUI.Undo()
+end
+
 -- ---------------------------------------------------------------------------
 -- The window, with the whole addon logged in
 -- ---------------------------------------------------------------------------

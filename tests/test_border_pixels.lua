@@ -34,7 +34,7 @@ local function Pixels(path)
 end
 
 -- style, how many pixels its line is wide
-for style, wide in pairs({ KkthnxUI = 1, AzeriteUI = 2, Blizzard = 1, KkthnxUI_Filigree = 1, KkthnxUI_Steel = 2 }) do
+for style, wide in pairs({ KkthnxUI = 1, AzeriteUI = 2, Blizzard = 1, KkthnxUI_Filigree = 1, KkthnxUI_Steel = 2, ShestakUI = 1, ShestakUI_Shadow = 1 }) do
 	local own = G.require("sandbox").new(sandbox.loadList)
 	G.require("wowapi").install(own, { class = "WARRIOR" })
 	for _, path in ipairs(own.loadList) do
@@ -56,7 +56,7 @@ for style, wide in pairs({ KkthnxUI = 1, AzeriteUI = 2, Blizzard = 1, KkthnxUI_F
 	-- On aura buttons the game tints the pieces itself, so colored art is grey there.
 	local base = own.ns[1].PrepareEngineTint(border)
 	check(Grey() == (style == "KkthnxUI_Filigree"), style .. " on a debuff")
-	check((base[1] == 1) == (style ~= "KkthnxUI_Filigree" and style ~= "KkthnxUI_Steel"), style .. " without a dispel school")
+	check((base[1] == 1) == (style ~= "KkthnxUI_Filigree" and style ~= "KkthnxUI_Steel" and not style:find("^ShestakUI")), style .. " without a dispel school")
 	own.ns[1].RefreshBorderColors()
 	check(Grey() == (style == "KkthnxUI_Filigree"), style .. " on a debuff, after a colour refresh")
 	local blue = select(3, border.TOP:GetVertexColor())
@@ -87,6 +87,35 @@ for style, wide in pairs({ KkthnxUI = 1, AzeriteUI = 2, Blizzard = 1, KkthnxUI_F
 		check(math.abs(last + 1 - (size + offset) * 2) <= 2, side .. " ends at the frame's edge, at " .. last)
 	end
 end
+
+-- ShestakUI with Shadow is the plain style with a shadow outside its line. It
+-- never lies on the frame, stays well apart from the black line, and next to
+-- nothing of it is left at the line of a button 6 away.
+local plain, shaded = Pixels("Media/Border/ShestakUI/Border.tga"), Pixels("Media/Border/ShestakUI_Shadow/Border.tga")
+local same, outside, dark, far = true, true, 0, 0
+for row = 0, 31 do
+	for x = 0, 255 do
+		local a, b = plain(x, row), shaded(x, row)
+		if a[4] > 0 then
+			same = same and a[1] == b[1] and a[4] == b[4]
+		elseif b[4] > 0 then
+			dark = math.max(dark, b[4])
+			local cell, across, down = math.floor(x / 32), x % 32, row
+			across = cell % 2 == 1 and 31 - across or across
+			down = cell < 4 and 31 or cell > 5 and 31 - down or down
+			local depth = math.min(across, down)
+			outside = outside and b[1] == 0 and depth >= 8 and depth < 18
+			-- The next button's line is the fourth unit out.
+			if depth < 12 then
+				far = math.max(far, b[4])
+			end
+		end
+	end
+end
+check(same, "the shadow leaves the line as it is")
+check(outside, "the shadow is black, outside the line and 5 units long")
+check(dark > 70 and dark < 128, "lighter than half black, so the line stands out, at most " .. dark)
+check(far < 16, "and hardly there at the next button's line, at most " .. far)
 
 -- 1440 lines at the matching scale: a unit is a pixel.
 K.Pixel.perfect = 768 / 1440

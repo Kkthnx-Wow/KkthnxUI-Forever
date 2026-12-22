@@ -46,6 +46,13 @@ function Module:DeleteCustomCategory(key)
 	self:UpdateAll()
 end
 
+-- Deleting takes every item out of the category for good, so ask first.
+function Module:ConfirmDeleteCategory(key)
+	K.Confirm(L["Delete this category? The items you put in it go back to their usual sections."], function()
+		Module:DeleteCustomCategory(key)
+	end)
+end
+
 function Module:AssignItem(itemID, catKey)
 	K:SetConfig({ "Bags", "ItemAssignments", itemID }, catKey)
 	self:UpdateAll()

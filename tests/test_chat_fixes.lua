@@ -218,6 +218,12 @@ local emote = Say(showing, "CHAT_MSG_TEXT_EMOTE", "Mary Hill waves at Mary.", "M
 check(emote:find("Mary Hill", 1, true) == 1, "the sender's name in an emote is left for the player link")
 check(emote:find("at |c", 1, true), "the rest of the emote is still colored")
 
+C.Chat.KeywordList = "alpha, r, c"
+Chat:SetupKeywords()
+local letters = Say(showing, "CHAT_MSG_PARTY", "alpha r c", "Bob Roe")
+local plain = letters:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[%w_]+:", ""):gsub("|r", "")
+check(plain == "alpha r c", "single letter keywords do not break the color codes: " .. tostring(plain))
+
 -- ---------------------------------------------------------------------------
 -- The chat skin off
 -- ---------------------------------------------------------------------------

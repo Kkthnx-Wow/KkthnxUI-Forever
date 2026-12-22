@@ -456,8 +456,10 @@ function Module:TryCapture(triesLeft, replaceLatest)
 		Module.secretPending = true
 		Module.storedPartial = self.deaths[1] ~= nil and self.deaths[1].partial == true and self.deaths[1].capturedAt == Module.deathCount
 	end
-	-- The last try can come after a very quick resurrection.
-	if #self.deaths > 0 and UnitIsDeadOrGhost("player") then
+	-- The last try can come after a very quick resurrection. A death the game kept
+	-- no recap for gets no button, or it would open the death before it.
+	local latest = self.deaths[1]
+	if latest and latest.capturedAt == self.deathCount and UnitIsDeadOrGhost("player") then
 		self:ShowDeathButton()
 	end
 end
@@ -747,10 +749,16 @@ function Module:BuildWindow()
 	-- One button per stored death, newest on the left.
 	frame.tabs = {}
 	for i = 1, MAX_DEATHS do
-		local tab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+		local tab = CreateFrame("Button", nil, frame)
 		tab:SetSize(82, 22)
 		tab:SetPoint("TOPLEFT", 14 + (i - 1) * 87, -36)
-		K.SkinButton(tab)
+		tab.Text = tab:CreateFontString(nil, "OVERLAY")
+		K.SetFont(tab.Text, 12, K.FontOutlineStyle())
+		tab.Text:SetPoint("CENTER")
+		tab:SetFontString(tab.Text)
+		-- The look of the tabs in the options, where the open one is pushed in.
+		K.GUI.SetupStateButton(tab)
+		K.GUI.HookStateButton(tab, K.GUI.PaintStateButton)
 		tab:SetScript("OnClick", function()
 			Module.selected = i
 			Module:Refresh()
@@ -824,7 +832,8 @@ function Module:Refresh()
 		if record then
 			tab:SetText(i == 1 and L["Last"] or (record.time and date("%H:%M", record.time) or tostring(i)))
 			tab:Show()
-			tab:SetAlpha(i == self.selected and 1 or 0.6)
+			tab.KKUI_Active = i == self.selected
+			K.GUI.PaintStateButton(tab)
 		else
 			tab:Hide()
 		end

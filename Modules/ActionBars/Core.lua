@@ -16,6 +16,7 @@
 			TotemBar.lua        a shaman's totem bar, the game's own buttons on our bar
 			PossessBar.lua      the possess bar
 			ProcGlow.lua        the proc glow on our buttons
+			SpellHighlight.lua  marks for a spell pointed at in a book and for a new one
 			Extras.lua          extra action, zone ability and leave vehicle buttons
 			RankUpgrade.lua     swap a newly learned spell rank into the bars
 			Debug.lua           cooldown readings for checking the library
@@ -149,6 +150,9 @@ function Module:OnEnable()
 	end
 	if self.SetupCastVisuals then
 		self:SetupCastVisuals()
+	end
+	if self.SetupSpellHighlight then
+		self:SetupSpellHighlight()
 	end
 
 	for _, def in ipairs(self.BarDefs) do

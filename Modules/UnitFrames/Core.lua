@@ -284,6 +284,11 @@ function Module:SpawnUnit(def)
 
 	local frame = oUF:Spawn(def.unit, "KKUI_" .. def.key)
 	frame:SetSize(cfg.Width, Module.TotalHeight(cfg))
+	-- oUF turns this one on for party and raid units only, but it reads the frame's
+	-- own unit from then on, so naming a group unit here is enough.
+	if def.unit == "player" and frame.ReadyCheckIndicator then
+		frame:EnableElement("ReadyCheckIndicator", "party")
+	end
 	-- oUF only polls these units twice a second, so a new target or focus would
 	-- show the old one's target for up to half a second. oUF ignores event
 	-- registrations on its polled frames, so a plain frame listens instead. It also
@@ -868,6 +873,7 @@ function Module:ResizeRaid()
 		-- Never taller than the normal set, whose box the mover is sized for.
 		Resize(self.bigRaidFrame, self.BigRaidHeaders, min(cfg.BigRaidHeight, cfg.Height))
 	end
+	self:ResizeRaidExtras(cfg)
 end
 
 function Module:SpawnRaid()
@@ -906,6 +912,125 @@ function Module:SpawnRaid()
 		bigFrame:SetPoint(corner, frame.KKUI_Mover, corner, 0, 0)
 		self.BigRaidHeaders, self.bigRaidFrame = bigHeaders, bigFrame
 		self:FinishRaidLayout(bigFrame, layout, bigHeaders, BIG_RAID_VISIBILITY, "big")
+	end
+
+	if cfg.ShowTanks then
+		self:SpawnRaidTanks(frame.KKUI_Mover)
+	end
+	if cfg.ShowPets then
+		self:SpawnRaidPets(frame.KKUI_Mover)
+	end
+end
+
+-- The main tanks and main assists, and what each has targeted. The game keeps
+-- those two roles in the raid roster, so the list follows the raid leader's picks.
+local MAX_TANKS = 8
+
+-- A tank frame's size, the gap between two, and the height of the target bar
+-- level with its health bar.
+local function RaidTankSizes(cfg)
+	local power, gap = Module.RaidPowerLayout(cfg)
+	return cfg.Width, cfg.Height + gap + power, cfg.Spacing or Module.GAP, cfg.Height
+end
+
+-- What the two tank headers share, so a tank and its target land in the same row.
+local function TankHeader(name, width, height, gap, extra)
+	local header = oUF:SpawnHeader(name, nil,
+		"showPlayer", true,
+		"showParty", false,
+		"showRaid", true,
+		"showSolo", false,
+		"roleFilter", "MAINTANK,MAINASSIST",
+		"groupBy", "ROLE",
+		"groupingOrder", "MAINTANK,MAINASSIST",
+		"sortMethod", "INDEX",
+		"xOffset", 0,
+		"yOffset", -gap,
+		"point", "TOP",
+		"maxColumns", 1,
+		"unitsPerColumn", MAX_TANKS,
+		"columnSpacing", gap,
+		"columnAnchorPoint", "LEFT",
+		"oUF-initialConfigFunction", InitialConfig(width, height) .. (extra or ""))
+	header.__initExtra = extra
+	header:SetSize(width, height * MAX_TANKS + gap * (MAX_TANKS - 1))
+	header.__testStart = 1 - MAX_TANKS
+	header.__visibility = RAID_VISIBILITY
+	return header
+end
+
+function Module:SpawnRaidTanks(raidMover)
+	local width, height, gap, bar = RaidTankSizes(Module.Config("Raid"))
+
+	oUF:SetActiveStyle("KkthnxUI_Raid")
+	local tanks = TankHeader("KKUI_RaidTanks", width, height, gap)
+	K.CreateMover(tanks, "RaidTankFrames", L["Main Tanks"], { "TOPLEFT", raidMover, "TOPRIGHT", 12, 0 }, width, tanks:GetHeight())
+
+	oUF:SetActiveStyle("KkthnxUI_PartyTarget")
+	local targets = TankHeader("KKUI_RaidTankTargets", width, bar, height + gap - bar, [[
+		self:SetAttribute("unitsuffix", "target")
+	]])
+	K.CreateMover(targets, "RaidTankTargetFrames", L["Main Tank Targets"], { "TOPLEFT", tanks.KKUI_Mover or tanks, "TOPRIGHT", Module.GAP, 0 }, width, targets:GetHeight())
+
+	self.RaidTanks, self.RaidTankTargets = tanks, targets
+	for _, header in ipairs({ tanks, targets }) do
+		RegisterStateDriver(header, "visibility", RAID_VISIBILITY)
+		Module.PrecreateButtons(header, MAX_TANKS)
+	end
+end
+
+-- Pets of the whole raid, in columns of five below it.
+local function RaidPetSizes(cfg)
+	local width, gap = max(60, floor(cfg.Width * 0.75)), Module.GAP
+	return width, gap, width * 8 + gap * 7, PET_HEIGHT * 5 + gap * 4
+end
+
+function Module:SpawnRaidPets(raidMover)
+	oUF:SetActiveStyle("KkthnxUI_PartyPet")
+
+	local width, gap, totalWidth, totalHeight = RaidPetSizes(Module.Config("Raid"))
+	local header = oUF:SpawnHeader("KKUI_RaidPets", "SecureRaidPetHeaderTemplate",
+		"showPlayer", true,
+		"showParty", false,
+		"showRaid", true,
+		"showSolo", false,
+		"xOffset", 0,
+		"yOffset", -gap,
+		"point", "TOP",
+		"sortMethod", "INDEX",
+		"maxColumns", 8,
+		"unitsPerColumn", 5,
+		"columnSpacing", gap,
+		"columnAnchorPoint", "LEFT",
+		"oUF-initialConfigFunction", InitialConfig(width, PET_HEIGHT))
+
+	header:SetSize(totalWidth, totalHeight)
+	K.CreateMover(header, "RaidPetFrames", L["Raid Pets"], { "TOPLEFT", raidMover, "BOTTOMLEFT", 0, -24 }, totalWidth, totalHeight)
+	header.__visibility = RAID_VISIBILITY
+	RegisterStateDriver(header, "visibility", RAID_VISIBILITY)
+
+	header.__testStart = -39
+	self.RaidPets = header
+	Module.PrecreateButtons(header, 40)
+end
+
+function Module:ResizeRaidExtras(cfg)
+	local tanks, targets, pets = self.RaidTanks, self.RaidTankTargets, self.RaidPets
+	if tanks then
+		local width, height, gap, bar = RaidTankSizes(cfg)
+		for header, own in pairs({ [tanks] = height, [targets] = bar }) do
+			local step = height + gap - own
+			local total = own * MAX_TANKS + step * (MAX_TANKS - 1)
+			header.KKUI_Mover:SetSize(width, total)
+			header:SetSize(width, total)
+			Module.ResizeHeader(header, width, own, 0, -step, step)
+		end
+	end
+	if pets then
+		local width, gap, totalWidth, totalHeight = RaidPetSizes(cfg)
+		pets.KKUI_Mover:SetSize(totalWidth, totalHeight)
+		pets:SetSize(totalWidth, totalHeight)
+		Module.ResizeHeader(pets, width, PET_HEIGHT, 0, -gap, gap)
 	end
 end
 

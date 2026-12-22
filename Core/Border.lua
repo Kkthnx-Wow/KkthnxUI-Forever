@@ -61,8 +61,9 @@ end
 -- the edge 2.8 in on purpose, so the ring sits mostly on the frame and packed
 -- buttons and bars keep room between them. ShestakUI's cells are made the same
 -- way, its three 1 px lines reaching from 1 inside the frame edge to 2 outside
--- (Tools/shestakui-border.py). Blizzard's has the line where
--- KkthnxUI has it, between soft shadows (Tools/blizzard-border.py).
+-- (Tools/shestakui-border.py), and the one with a shadow differs only outside
+-- them. Blizzard's has the line where KkthnxUI has it, between soft shadows
+-- (Tools/blizzard-border.py).
 --
 -- rest is the colour a style has while Border Color is left at its default
 -- white. ShestakUI's line and the Steel band are muted, but their art is light,
@@ -78,6 +79,7 @@ local STYLES = {
 	KkthnxUI_Blank = { size = 16, offset = -4, gold = { 0.586, 0.433, 0.234, 1 }, corner = { 1, 0.78, 0.35 } },
 	KkthnxUI_Rounded = { size = 16, offset = -5, gold = { 1, 0.738, 0.4, 1 }, corner = { 0.74, 0.58, 1 } }, -- band 0.31
 	ShestakUI = { size = 16, offset = -5, gold = { 0.51, 0.376, 0.204, 1 }, rest = { 0.37, 0.3, 0.3, 1 }, corner = { 1, 0.6, 0.22 } }, -- band 1
+	ShestakUI_Shadow = { size = 16, offset = -5, gold = { 0.51, 0.376, 0.204, 1 }, rest = { 0.37, 0.3, 0.3, 1 }, corner = { 1, 0.66, 0.3 } }, -- band 1
 	Blizzard = { size = 16, offset = -4, gold = { 0.714, 0.527, 0.286, 1 }, corner = { 0.8, 0.9, 1 } }, -- band 0.71
 	KkthnxUI_Filigree = { size = 16, offset = -5, gold = { 0.784, 0.579, 0.314, 1 }, corner = { 1, 0.72, 0.6 }, colored = true }, -- band 0.65
 	KkthnxUI_Steel = { size = 16, offset = -4, gold = { 0.65, 0.48, 0.26, 1 }, rest = { 0.675, 0.66, 0.62, 1 }, corner = { 1, 0.5, 0.45 } }, -- band 0.78

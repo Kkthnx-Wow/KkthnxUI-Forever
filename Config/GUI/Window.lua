@@ -1109,6 +1109,8 @@ local function BuildWindow()
 	if resetFont then
 		K.SetFont(resetFont, 11, "")
 	end
+	-- Longer in other languages.
+	resetSection:SetWidth(math.max(112, math.ceil(resetSection:GetTextWidth() or 0) + 12))
 
 	local buttons = {}
 	local currentName
@@ -1351,15 +1353,9 @@ local function BuildWindow()
 		if hasIcon then
 			-- Each icon sits in its own small chip, the same framed treatment the
 			-- close button uses, so the row reads as a set of buttons.
-			local chip = CreateFrame("Frame", nil, btn)
-			chip:SetSize(24, 24)
+			local chip = K.CreateIconChip(btn, 24)
 			chip:SetPoint("LEFT", 6, 0)
-			K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
-			K.CreateBorder(chip)
-
-			local icon = chip:CreateTexture(nil, "ARTWORK")
-			icon:SetPoint("TOPLEFT", 1, -1)
-			icon:SetPoint("BOTTOMRIGHT", -1, 1)
+			local icon = chip.Icon
 			if iconName and K.SetGUIIcon then
 				K.SetGUIIcon(icon, iconName)
 			else

@@ -41,7 +41,7 @@ env.UnitClass = function()
 	return "Warrior", "WARRIOR"
 end
 
-local inRangeCalls = 0
+local inRangeCalls, inRangeAnswer = 0, true
 env.UnitExists = function()
 	return true
 end
@@ -56,7 +56,7 @@ env.UnitPlayerOrPetInRaid = function()
 end
 env.UnitInRange = function()
 	inRangeCalls = inRangeCalls + 1
-	return true, true
+	return inRangeAnswer, true
 end
 env.UnitCanAttack = function()
 	return false
@@ -221,6 +221,16 @@ check(inRangeCalls == 1, "the poll only asks for the target, got " .. inRangeCal
 inRangeCalls = 0
 member.Range.Override(member)
 check(inRangeCalls == 1, "the range event still updates a group member")
+
+-- The same with an answer only the game can read.
+inRangeAnswer = SECRET
+member.Range.Override(member)
+target.Range.Override(target)
+check(member.Range.__byEvent == true and not target.Range.__byEvent, "a secret answer leaves the target to the poll as well")
+inRangeCalls = 0
+pollFn()
+check(inRangeCalls == 1, "which keeps asking for it, got " .. inRangeCalls)
+inRangeAnswer = true
 
 -- ---------------------------------------------------------------------------
 -- Power tick

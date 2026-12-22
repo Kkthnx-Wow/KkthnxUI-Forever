@@ -87,6 +87,10 @@ local function ConfigureFrame(self, textChanged)
 		Module.ConfigureTotems(self)
 	end
 	local done = ConfigureRows(self, key, cfg)
+	if self.KKUI_BigDefensive then
+		local barHeight = key == "Raid" and Module.RaidHealthHeight(self, cfg) or cfg.Height
+		done = Module.ConfigureBigDefensive(self, barHeight) and done
+	end
 
 	if self.__kkuiForced then
 		Module.RefreshPreview(self)

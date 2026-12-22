@@ -432,7 +432,7 @@ local function DecodeProfile(text)
 		local inflated = encoding.DecompressString(decoded, _G.Enum.CompressionMethod.Deflate)
 		return encoding.DeserializeCBOR(inflated)
 	end)
-	if not ok or type(payload) ~= "table" or payload.v ~= 1 then
+	if not ok or type(payload) ~= "table" or payload.v ~= 1 or type(payload.settings) ~= "table" then
 		return nil, "That profile string is damaged or from a newer version."
 	end
 	return payload

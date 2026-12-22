@@ -37,6 +37,10 @@ function GUI.CreateExtraGUI(name, title, build)
 	frame:SetPoint("TOPLEFT", GUI.window, "TOPRIGHT", 8, 0)
 	frame:SetPoint("BOTTOMLEFT", GUI.window, "BOTTOMRIGHT", 8, 0)
 	frame:SetFrameStrata("HIGH")
+	-- At a large UI scale the clamp below pushes this panel over the window. It then
+	-- has to cover the page's controls and take their clicks.
+	frame:SetFrameLevel(GUI.window:GetFrameLevel() + 30)
+	frame:EnableMouse(true)
 	-- The window can sit near the right edge, so keep the flyout on screen.
 	frame:SetClampedToScreen(true)
 	K.CreateBackground(frame, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.96)

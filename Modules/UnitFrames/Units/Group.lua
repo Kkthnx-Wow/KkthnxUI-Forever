@@ -111,15 +111,18 @@ function Module.PlaceRaidName(self, cfg)
 	self.Name:SetPoint("RIGHT", self.Health, "RIGHT", -3, y)
 end
 
--- The debuff icons fit the health bar alone, the power bar and its gap sit below
--- it. Read from the frame, which the header has sized by now, because the big
--- raid set is shorter than the Height setting says. The second value is the width
--- the row has, 2 in from each edge.
-function Module.RaidDebuffSize(self, cfg)
+-- The health bar's own height on a raid frame. Read from the frame, which the
+-- header has sized by now, because the big raid set is shorter than the setting.
+function Module.RaidHealthHeight(self, cfg)
 	local powerHeight, gap = Module.RaidPowerLayout(cfg)
 	local frameHeight = self:GetHeight() or 0
-	local healthHeight = frameHeight > 0 and (frameHeight - gap - powerHeight) or cfg.Height
-	return math_max(8, math_min(cfg.DebuffSize or 16, healthHeight - 4)), cfg.Width - 4
+	return frameHeight > 0 and (frameHeight - gap - powerHeight) or cfg.Height
+end
+
+-- The debuff icons fit the health bar alone, the power bar and its gap sit below
+-- it. The second value is the width the row has, 2 in from each edge.
+function Module.RaidDebuffSize(self, cfg)
+	return math_max(8, math_min(cfg.DebuffSize or 16, Module.RaidHealthHeight(self, cfg) - 4)), cfg.Width - 4
 end
 
 Module.Styles.Party = function(self)
@@ -157,6 +160,9 @@ Module.Styles.Party = function(self)
 	end
 	if cfg.DispelHighlight then
 		Build.DispelHighlight(self)
+	end
+	if cfg.BigDefensive then
+		Build.BigDefensive(self, cfg.Height)
 	end
 	-- Corner heal-over-time dots for the player's tracked auras.
 	Build.AuraWatch(self, 8)
@@ -209,6 +215,9 @@ Module.Styles.Raid = function(self)
 	Build.AuraWatch(self, 7)
 	if cfg.Debuffs then
 		Build.RaidDebuffs(self, cfg.DebuffCount or 3, Module.RaidDebuffSize(self, cfg))
+	end
+	if cfg.BigDefensive then
+		Build.BigDefensive(self, Module.RaidHealthHeight(self, cfg))
 	end
 end
 

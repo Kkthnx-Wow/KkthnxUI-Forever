@@ -68,6 +68,25 @@ sandbox:fire("ADDON_RESTRICTION_STATE_CHANGED")
 sandbox:runTimers()
 check(Away() == 150, "it is read again once it can be, got " .. tostring(Away()))
 
+-- An invite that is turned away leaves the screen up. Payload as in the game's
+-- docs: name, four role and realm flags, allowMultipleRoles, GUID, session flag.
+local closed, askedGUID = 0, nil
+local realClose = AFK.Close
+AFK.Close = function()
+	closed = closed + 1
+end
+K.DeclinesInvite = function(_, guid)
+	askedGUID = guid
+	return guid == "stranger"
+end
+AFK:OnExitEvent("PARTY_INVITE_REQUEST", "Bob", false, false, false, true, false, "stranger", false)
+check(closed == 0 and askedGUID == "stranger", "a stranger's declined invite does not close the away screen")
+AFK:OnExitEvent("PARTY_INVITE_REQUEST", "Ann", false, false, false, true, false, "friend", false)
+check(closed == 1, "a friend's does")
+AFK:OnExitEvent("READY_CHECK")
+check(closed == 2, "so does anything else")
+AFK.Close = realClose
+
 -- ---------------------------------------------------------------------------
 -- Auto repair and hooks on the game's function
 -- ---------------------------------------------------------------------------

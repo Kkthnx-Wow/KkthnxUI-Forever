@@ -26,6 +26,11 @@ local GetTotemDuration = GetTotemDuration
 local IsSecret = K.IsSecret
 local ipairs = ipairs
 local pcall = pcall
+local floor = math.floor
+local GetPVPTimer = GetPVPTimer
+local IsPVPTimerRunning = IsPVPTimerRunning
+local UnitIsPVPFreeForAll = UnitIsPVPFreeForAll
+local C_Timer_NewTicker = C_Timer.NewTicker
 
 local INTERPOLATION = Enum.StatusBarInterpolation.Immediate
 local REMAINING = Enum.StatusBarTimerDirection.RemainingTime
@@ -313,7 +318,35 @@ end
 -- ---------------------------------------------------------------------------
 
 -- Which settings block holds a frame's PvPIcon switch.
-local PVP_CONFIG = { player = "Player", target = "Target", arena = "Arena" }
+local PVP_CONFIG = { player = "Player", target = "Target", focus = "Focus", arena = "Arena" }
+
+-- The time until your own flag drops, under the badge. The game only counts once
+-- you have left the fight and hostile ground, so the ticker runs just then.
+local function UpdatePvPTimer(icon)
+	local left
+	if IsPVPTimerRunning() and not UnitIsPVPFreeForAll("player") then
+		left = floor(GetPVPTimer() / 1000)
+	end
+	if not left or left < 0 then
+		icon.Timer:Hide()
+		if icon.ticker then
+			icon.ticker:Cancel()
+			icon.ticker = nil
+		end
+		return
+	end
+	icon.Timer:SetFormattedText("%d:%02d", floor(left / 60), left % 60)
+	icon.Timer:Show()
+	if not icon.ticker then
+		icon.ticker = C_Timer_NewTicker(1, function()
+			UpdatePvPTimer(icon)
+		end)
+	end
+end
+
+local function OnPvPTimer(self)
+	UpdatePvPTimer(self.PvPIndicator)
+end
 
 -- The faction or free for all badge beside the portrait, on the outer side so it
 -- never covers the frame. oUF picks the art and shows it only while flagged.
@@ -343,6 +376,13 @@ function Build.PvPIndicator(self, side, height)
 	end
 
 	self.PvPIndicator = icon
+	if self.mystyle == "player" then
+		icon.Timer = Module.NewText(self, 10)
+		icon.Timer:SetPoint("TOP", icon, "BOTTOM", 0, -1)
+		icon.Timer:Hide()
+		icon.PostUpdate = UpdatePvPTimer
+		self:RegisterEvent("PVP_TIMER_UPDATE", OnPvPTimer, true)
+	end
 	return icon
 end
 

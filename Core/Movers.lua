@@ -1434,6 +1434,7 @@ local function MakeCheck(parent, text, onClick)
 	check.Text:ClearAllPoints()
 	check.Text:SetPoint("LEFT", check, "RIGHT", 4, 0)
 	K.SetFont(check.Text, 12)
+	K.ClickableLabel(check, check.Text, 4)
 	check:SetScript("OnClick", onClick)
 	return check
 end

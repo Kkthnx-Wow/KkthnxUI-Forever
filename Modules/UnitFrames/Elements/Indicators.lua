@@ -349,6 +349,30 @@ function Build.PlayerIndicators(self)
 	self.RestingIndicator = BuildRestingFlipbook(self, self.Portrait or health, 22)
 end
 
+-- Player, target and focus. The leader crown on the portrait's lower outer
+-- corner, since the corners of the health bar are taken. Your own frame also shows
+-- the ready check answer and, in a raid, the number of your group.
+function Build.GroupStatus(self, side)
+	local health = self.Health
+	-- A frame of its own, above the portrait model.
+	local holder = CreateFrame("Frame", nil, self)
+	holder:SetSize(14, 14)
+	holder:SetFrameLevel(self:GetFrameLevel() + 6)
+	local x = side == "left" and 3 or -3
+	holder:SetPoint("CENTER", self.Portrait or health, side == "left" and "BOTTOMLEFT" or "BOTTOMRIGHT", x, 3)
+	self.LeaderIndicator = Icon(holder, 14, "CENTER", holder, "CENTER", 0, 0)
+
+	if self.mystyle ~= "player" then
+		return
+	end
+	self.ReadyCheckIndicator = Icon(health, 20, "CENTER", health, "CENTER", 0, 0)
+	local group = Module.NewText(health, 9)
+	group:SetPoint("BOTTOMRIGHT", health, "BOTTOMRIGHT", -3, 2)
+	group:SetJustifyH("RIGHT")
+	self:Tag(group, "[kkui:raidgroup]")
+	self.KKUI_RaidGroup = group
+end
+
 -- Target and focus. The quest badge, so quest mobs stand out at a glance.
 function Build.QuestIndicator(self)
 	self.QuestIndicator = Icon(self.Health, 14, "TOPLEFT", self.Health, "TOPLEFT", 1, -1)
