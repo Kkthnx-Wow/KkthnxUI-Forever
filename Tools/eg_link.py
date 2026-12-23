@@ -42,6 +42,15 @@ class Data:
             yield self.load(f"{name}.{number}.json")
 
     @property
+    def build(self):
+        """The client build of the quest data. It goes into a Lua comment, so only a
+        plain version number will do."""
+        build = self.load("quests.enUS.json")["meta"]["clientBuild"]
+        if not re.fullmatch(r"[0-9]+(\.[0-9]+)*", str(build)):
+            raise SystemExit(f"bad build {build!r}")
+        return build
+
+    @property
     def creatures(self):
         """NPC ID to its English name and title."""
         if self._creatures is None:
@@ -60,8 +69,18 @@ def english(name):
     return all(ord(letter) < 0x250 or letter in "’‘–" for letter in name)
 
 
+def one_line(text):
+    """Text for one line of a Lua string. Stops at a line break, another control
+    character or the end of a long string, which could become code."""
+    if "]]" in text or not text.isprintable():
+        raise SystemExit(f"bad text {text!r}")
+    return text
+
+
 def zone_spots(record):
-    return [p for p in record["positions"] if p.get("uiMap") and p["uiMap"] not in CONTINENTS]
+    """The positions on a zone's map, as numbers and nothing else."""
+    spots = [{"uiMap": int(p["uiMap"]), "mapX": float(p["mapX"]), "mapY": float(p["mapY"])} for p in record["positions"] if p.get("uiMap")]
+    return [p for p in spots if p["uiMap"] not in CONTINENTS]
 
 
 def middle(positions):

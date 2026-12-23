@@ -16,7 +16,7 @@ import re
 import sys
 from collections import Counter
 
-from eg_link import SIDES, Data, english, middle, zone_spots
+from eg_link import SIDES, Data, english, middle, one_line, zone_spots
 
 OUT = os.path.join("Modules", "WorldMap", "ServiceData.lua")
 
@@ -78,7 +78,7 @@ local Module = K:GetModule("WorldMap")
 
 
 def lua_string(text):
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return '"' + one_line(text).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def from_title(title):
@@ -126,7 +126,7 @@ def main():
         sys.exit(__doc__)
     source = Data(sys.argv[1])
     creatures = source.creatures
-    build = source.load("quests.enUS.json")["meta"]["clientBuild"]
+    build = source.build
 
     people, graveyards, lists = {}, {}, {}
     for dataset in ("npcs", "trainers"):

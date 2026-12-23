@@ -9,7 +9,7 @@ The folder holds Efficient Games' EG Link output, eg_link.py says which files.
 import os
 import sys
 
-from eg_link import SIDES as NPC_SIDES, Data, english, middle, zone_spots
+from eg_link import SIDES as NPC_SIDES, Data, english, middle, one_line, zone_spots
 
 OUT = os.path.join("Modules", "WorldMap", "QuestPinData.lua")
 
@@ -75,9 +75,8 @@ def main():
     source = Data(sys.argv[1])
     load = source.load
 
-    data = load("quests.enUS.json")
-    build = data["meta"]["clientBuild"]
-    quests = {int(k): v for k, v in data["quests"].items()}
+    build = source.build
+    quests = {int(k): v for k, v in load("quests.enUS.json")["quests"].items()}
     opened = {int(k) for k in load("quest_scan.json")["described"]}
     before = {int(k): v for k, v in load("quest_prerequisites.json")["quests"].items()}
 
@@ -131,7 +130,7 @@ def main():
         category = quest.get("categoryId")
         need = CLASSES.get(category) or SKILLS.get(category) or "*"
         ids = lambda group: ",".join(str(q) for q in sorted(group)) or "-"
-        return f'{number} {quest["minLevel"]} {quest["level"]} {races(quest.get("raceMask"))} {need} {quest.get("nextQuestId") or 0} {ids(after)} {ids(maybe)}'
+        return f'{number} {int(quest["minLevel"])} {int(quest["level"])} {races(quest.get("raceMask"))} {need} {int(quest.get("nextQuestId") or 0)} {ids(after)} {ids(maybe)}'
 
     maps, placed = {}, set()
     for key, giver in givers.items():
@@ -159,9 +158,7 @@ def main():
         for home in sorted(maps):
             out.write(f"\t[{home}] = [[\n")
             for _, giver, lines in sorted(maps[home]):
-                if "]]" in giver:
-                    sys.exit(f"bad name {giver}")
-                out.write("\n".join([giver] + lines) + "\n")
+                out.write("\n".join(one_line(text) for text in [giver] + lines) + "\n")
             out.write("]],\n")
         out.write("}\n\nModule.OpenQuests = [[\n")
         for start in range(0, len(steps), 40):
