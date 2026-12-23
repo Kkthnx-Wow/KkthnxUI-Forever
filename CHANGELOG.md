@@ -103,6 +103,7 @@
 - The combo points on a nameplate appear when your target turns hostile, as in a duel, and go when it ends.
 - Meeting a pack of enemies for the first time should stutter less. Their buff and debuff rows are built one per frame, debuffs first.
 - Languages you do not play in are no longer built at login.
+- Show Debuffs for the party is grayed out while Raid-Style Frames is on, since the raid's own setting counts there.
 
 # KkthnxUI 1.1.24
 

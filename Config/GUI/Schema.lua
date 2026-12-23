@@ -633,12 +633,14 @@ local function UnitControls(key, opts)
 		Add({ kind = "check", label = L["Show Buffs"], path = { "Unitframe", key, "Buffs" }, reload = true, dependsOn = dep })
 		Add({ kind = "check", label = L["Buffs Above the Frame"], path = { "Unitframe", key, "BuffsAbove" }, since = "1.1.9", reload = true, dependsOn = { "Unitframe", key, "Buffs" }, tooltip = L["Put the buffs in the row above the frame, after the debuffs, so nothing hangs below it. Handy when the frame sits right above the action bars."] })
 	end
+	-- Party in the raid look takes what this grays out from the raid settings.
+	local raidLook = opts.raidStyle and { "Unitframe", key, "RaidStyle" } or nil
 	if opts.debuffs then
-		Add({ kind = "check", label = L["Show Debuffs"], path = { "Unitframe", key, "Debuffs" }, reload = true, dependsOn = dep })
+		Add({ kind = "check", label = L["Show Debuffs"], path = { "Unitframe", key, "Debuffs" }, reload = true, dependsOn = dep, disabledWhen = raidLook })
 	end
 	-- Which auras a row shows. The game does the sorting, see Elements/Auras.lua.
 	local function AddFilter(name, label, row, options, tooltip, reload)
-		Add({ kind = "dropdown", label = label, path = { "Unitframe", key, name }, options = options, since = "1.1.25", apply = not reload and ApplyUnitFrames or nil, reload = reload, dependsOn = { "Unitframe", key, row }, tooltip = tooltip })
+		Add({ kind = "dropdown", label = label, path = { "Unitframe", key, name }, options = options, since = "1.1.25", apply = not reload and ApplyUnitFrames or nil, reload = reload, dependsOn = { "Unitframe", key, row }, disabledWhen = raidLook, tooltip = tooltip })
 	end
 	local all, mine = { text = L["All"], value = "All" }, { text = L["Only Your Own"], value = "Mine" }
 	local dispel = { text = L["What Your Group Can Dispel"], value = "Dispel" }
@@ -651,9 +653,9 @@ local function UnitControls(key, opts)
 	end
 	if opts.debuffs and opts.reaction then
 		AddFilter("DebuffFilter", L["Debuffs on Friends"], "Debuffs", { all, dispel }, L["Which debuffs show while the unit is friendly."])
-		AddFilter("EnemyDebuffFilter", L["Debuffs on Enemies"], "Debuffs", { follow, all, mine }, L["Which debuffs show on an enemy. Follow General uses Only My Debuffs from the Auras settings."])
+		AddFilter("EnemyDebuffFilter", L["Debuffs on Enemies"], "Debuffs", { follow, all, mine }, L["Which debuffs show on an enemy. Follow General uses Only My Debuffs under Elements, Auras."])
 	elseif opts.debuffs and (key == "Boss" or key == "Arena") then
-		AddFilter("EnemyDebuffFilter", L["Debuffs Shown"], "Debuffs", { follow, all, mine }, L["Which debuffs show on an enemy. Follow General uses Only My Debuffs from the Auras settings."])
+		AddFilter("EnemyDebuffFilter", L["Debuffs Shown"], "Debuffs", { follow, all, mine }, L["Which debuffs show on an enemy. Follow General uses Only My Debuffs under Elements, Auras."])
 	elseif opts.debuffs and key == "Player" then
 		AddFilter("DebuffFilter", L["Debuffs Shown"], "Debuffs", { all, dispel }, L["Which of your debuffs show at this frame."])
 	elseif opts.debuffs then
@@ -801,8 +803,6 @@ local function UnitControls(key, opts)
 	if opts.spacing then
 		Add({ kind = "slider", label = L["Frame Spacing"], path = { "Unitframe", key, "Spacing" }, min = 0, max = 40, step = 1, apply = ApplyUnitFrames, dependsOn = dep, tooltip = L["The gap between frames, above the name and castbar of the frame below."] })
 	end
-	-- Party in the raid look takes these two from the raid settings instead.
-	local raidLook = opts.raidStyle and { "Unitframe", key, "RaidStyle" } or nil
 	if opts.groupSpacing then
 		Add({ kind = "slider", label = L["Frame Spacing"], path = { "Unitframe", key, "Spacing" }, min = 0, max = 40, step = 1, apply = ApplyUnitFrames, dependsOn = dep, disabledWhen = raidLook, since = "1.0.0-beta7", tooltip = L["The gap between frames. Party in the standard look keeps it above the name and castbar of the frame below."] })
 	end

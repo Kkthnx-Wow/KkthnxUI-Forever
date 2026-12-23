@@ -2798,7 +2798,7 @@ K:RegisterLocale("zhCN", {
 	["Which of your buffs show at this frame. The display by the minimap has its own list, Hidden Buffs."] = "此框体显示你的哪些增益。小地图旁的显示有自己的列表：隐藏的增益效果。",
 	["Which debuffs show while the unit is friendly."] = "单位为友方时显示哪些减益。",
 	["Which of your debuffs show at this frame."] = "此框体显示你的哪些减益。",
-	["Which debuffs show on an enemy. Follow General uses Only My Debuffs from the Auras settings."] = "敌人身上显示哪些减益。“跟随常规”使用光环设置中的“仅显示我的减益效果”。",
+	["Which debuffs show on an enemy. Follow General uses Only My Debuffs under Elements, Auras."] = "敌人身上显示哪些减益。“跟随常规”使用“组件 - 光环”中的“仅显示我的减益效果”。",
 	["Which debuffs show on these frames. Follow General uses Group Dispel Debuffs Only. What Your Group Can Dispel shows boss mechanics too."] = "这些框体显示哪些减益。“跟随常规”使用“队伍中仅显示可驱散减益”。“你的队伍能驱散的”也会显示首领机制。",
 	["This talent group uses the profile %s. Reload the UI now to switch?"] = "此天赋组使用配置文件 %s。现在重新加载界面以切换吗？",
 	["Profile per talent group"] = "每个天赋组的配置文件",

@@ -2798,7 +2798,7 @@ K:RegisterLocale("koKR", {
 	["Which of your buffs show at this frame. The display by the minimap has its own list, Hidden Buffs."] = "이 창에 표시할 내 강화 효과입니다. 미니맵 옆 표시는 '숨길 강화 효과' 목록을 따로 씁니다.",
 	["Which debuffs show while the unit is friendly."] = "유닛이 아군일 때 표시할 약화 효과입니다.",
 	["Which of your debuffs show at this frame."] = "이 창에 표시할 내 약화 효과입니다.",
-	["Which debuffs show on an enemy. Follow General uses Only My Debuffs from the Auras settings."] = "적에게 표시할 약화 효과입니다. '일반 설정 따르기'은(는) 오라 설정의 '내 약화 효과만'을(를) 따릅니다.",
+	["Which debuffs show on an enemy. Follow General uses Only My Debuffs under Elements, Auras."] = "적에게 표시할 약화 효과입니다. '일반 설정 따르기'은(는) 구성 요소 > 효과의 '내 약화 효과만'을(를) 따릅니다.",
 	["Which debuffs show on these frames. Follow General uses Group Dispel Debuffs Only. What Your Group Can Dispel shows boss mechanics too."] = "이 창에 표시할 약화 효과입니다. '일반 설정 따르기'은(는) '파티 해제 가능 약화 효과만' 설정을 따릅니다. '파티가 해제할 수 있는 것'은(는) 우두머리 기술도 표시합니다.",
 	["This talent group uses the profile %s. Reload the UI now to switch?"] = "이 특성 그룹은 %s 프로필을 사용합니다. 지금 UI를 다시 불러와 바꿀까요?",
 	["Profile per talent group"] = "특성 그룹별 프로필",

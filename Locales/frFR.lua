@@ -2798,7 +2798,7 @@ K:RegisterLocale("frFR", {
 	["Which of your buffs show at this frame. The display by the minimap has its own list, Hidden Buffs."] = "Lesquelles de vos améliorations apparaissent sur ce cadre. L'affichage près de la minicarte a sa propre liste, Améliorations masquées.",
 	["Which debuffs show while the unit is friendly."] = "Les affaiblissements affichés quand l'unité est amicale.",
 	["Which of your debuffs show at this frame."] = "Lesquels de vos affaiblissements apparaissent sur ce cadre.",
-	["Which debuffs show on an enemy. Follow General uses Only My Debuffs from the Auras settings."] = "Les affaiblissements affichés sur un ennemi. « Suivre Général » suit « Seulement mes affaiblissements » des réglages des auras.",
+	["Which debuffs show on an enemy. Follow General uses Only My Debuffs under Elements, Auras."] = "Les affaiblissements affichés sur un ennemi. « Suivre Général » suit « Seulement mes affaiblissements » dans Éléments, Auras.",
 	["Which debuffs show on these frames. Follow General uses Group Dispel Debuffs Only. What Your Group Can Dispel shows boss mechanics too."] = "Les affaiblissements affichés sur ces cadres. « Suivre Général » suit « Seulement les affaiblissements dissipables ». « Ce que votre groupe peut dissiper » montre aussi les mécaniques de boss.",
 	["This talent group uses the profile %s. Reload the UI now to switch?"] = "Ce groupe de talents utilise le profil %s. Recharger l'interface maintenant pour changer ?",
 	["Profile per talent group"] = "Profil par groupe de talents",

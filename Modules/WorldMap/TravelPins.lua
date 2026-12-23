@@ -926,11 +926,14 @@ local function AddFilterMenu()
 			end)
 			if kind == "quest" then
 				for _, filter in ipairs({ { L["New Quests Only"], "TravelQuestsNew" }, { L["Low-Level Quests"], "TravelQuestsLow" } }) do
-					root:CreateCheckbox(filter[1], function()
+					local entry = root:CreateCheckbox(filter[1], function()
 						return C.WorldMap[filter[2]]
 					end, function()
 						K:SetConfig({ "WorldMap", filter[2] }, not C.WorldMap[filter[2]])
 						Refresh()
+					end)
+					entry:SetEnabled(function()
+						return C.WorldMap.TravelQuests ~= false
 					end)
 				end
 			end

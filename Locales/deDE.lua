@@ -2798,7 +2798,7 @@ K:RegisterLocale("deDE", {
 	["Which of your buffs show at this frame. The display by the minimap has its own list, Hidden Buffs."] = "Welche deiner Buffs an diesem Fenster erscheinen. Die Anzeige an der Minikarte hat ihre eigene Liste, Ausgeblendete Stärkungszauber.",
 	["Which debuffs show while the unit is friendly."] = "Welche Debuffs bei einer freundlichen Einheit erscheinen.",
 	["Which of your debuffs show at this frame."] = "Welche deiner Debuffs an diesem Fenster erscheinen.",
-	["Which debuffs show on an enemy. Follow General uses Only My Debuffs from the Auras settings."] = "Welche Debuffs bei einem Gegner erscheinen. „Wie Allgemein“ richtet sich nach „Nur eigene Schwächungszauber“ in den Auren-Einstellungen.",
+	["Which debuffs show on an enemy. Follow General uses Only My Debuffs under Elements, Auras."] = "Welche Debuffs bei einem Gegner erscheinen. „Wie Allgemein“ richtet sich nach „Nur eigene Schwächungszauber“ unter Elemente, Auren.",
 	["Which debuffs show on these frames. Follow General uses Group Dispel Debuffs Only. What Your Group Can Dispel shows boss mechanics too."] = "Welche Debuffs an diesen Fenstern erscheinen. „Wie Allgemein“ richtet sich nach „Gruppe: nur bannbare Schwächungen“. „Was deine Gruppe bannen kann“ zeigt auch Bossmechaniken.",
 	["This talent group uses the profile %s. Reload the UI now to switch?"] = "Diese Talentgruppe nutzt das Profil %s. Oberfläche jetzt neu laden, um zu wechseln?",
 	["Profile per talent group"] = "Profil je Talentgruppe",

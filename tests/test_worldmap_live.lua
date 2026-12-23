@@ -109,6 +109,12 @@ end
 
 -- Travel pins
 
+local menus = {}
+env.Menu = {
+	ModifyMenu = function(tag, fn)
+		menus[tag] = fn
+	end,
+}
 M:ApplyTravelPins()
 local holders = framesUnder(canvas)
 check(#holders == 1, "one pin holder on the canvas")
@@ -126,6 +132,27 @@ check(M:IsFeatureRunning("TravelPins"), "travel pins start")
 check(M:IsHooked(map, "OnMapChanged") and M:IsHooked(map, "OnCanvasScaleChanged"), "map hooks are on")
 check(holder and holder:IsShown() and shownPins() > 0, "Elwynn pins are drawn")
 local mapChanged = map.OnMapChanged
+
+-- The two quest filters in the map's filter menu gray out with the quest pins.
+do
+	local entries = {}
+	local root = { CreateDivider = function() end, CreateTitle = function() end }
+	function root:CreateCheckbox(text)
+		local entry = {}
+		function entry:SetEnabled(fn)
+			self.enabled = fn
+		end
+		entries[text] = entry
+		return entry
+	end
+	menus.MENU_WORLD_MAP_TRACKING(nil, root)
+	local fresh, low = entries["New Quests Only"], entries["Low-Level Quests"]
+	check(fresh and low and fresh.enabled() and low.enabled(), "the quest filters are in the menu")
+	local was = C.WorldMap.TravelQuests
+	C.WorldMap.TravelQuests = false
+	check(not fresh.enabled() and not low.enabled(), "and gray out with the quest pins off")
+	C.WorldMap.TravelQuests = was
+end
 
 -- The campfire shows for its own faction, and its switch hides it.
 local function Campfire()

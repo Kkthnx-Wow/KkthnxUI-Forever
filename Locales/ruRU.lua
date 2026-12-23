@@ -2798,7 +2798,7 @@ K:RegisterLocale("ruRU", {
 	["Which of your buffs show at this frame. The display by the minimap has its own list, Hidden Buffs."] = "Какие ваши баффы видны у этой рамки. У баффов рядом с миникартой свой список, «Скрытые баффы».",
 	["Which debuffs show while the unit is friendly."] = "Какие дебаффы видны, когда цель дружественная.",
 	["Which of your debuffs show at this frame."] = "Какие ваши дебаффы видны у этой рамки.",
-	["Which debuffs show on an enemy. Follow General uses Only My Debuffs from the Auras settings."] = "Какие дебаффы видны на враге. «Как в общих» берёт «Только мои дебаффы» из настроек аур.",
+	["Which debuffs show on an enemy. Follow General uses Only My Debuffs under Elements, Auras."] = "Какие дебаффы видны на враге. «Как в общих» берёт «Только мои дебаффы» в разделе «Элементы», «Ауры».",
 	["Which debuffs show on these frames. Follow General uses Group Dispel Debuffs Only. What Your Group Can Dispel shows boss mechanics too."] = "Какие дебаффы видны на этих рамках. «Как в общих» берёт «Только рассеиваемые дебаффы». «Те, что может рассеять группа» показывает и механики боссов.",
 	["This talent group uses the profile %s. Reload the UI now to switch?"] = "Этой группе талантов назначен профиль %s. Перезагрузить интерфейс, чтобы переключиться?",
 	["Profile per talent group"] = "Профиль для каждой группы талантов",
