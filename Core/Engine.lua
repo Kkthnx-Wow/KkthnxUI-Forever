@@ -25,7 +25,7 @@ K.Version = C_AddOns.GetAddOnMetadata(AddOnName, "Version") or "dev"
 
 -- Raise this with every push, so a bug report can be pinned to an exact build.
 -- YYYY.MM.DD.N, N being the build number for that day.
-K.Build = "2026.12.21.3"
+K.Build = "2026.12.23.1"
 
 -- oUF embeds itself into the private table every file of the addon receives.
 K.oUF = Engine.oUF
