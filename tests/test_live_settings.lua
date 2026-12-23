@@ -1,8 +1,6 @@
--- Options that apply without a reload: Minimap, player auras, GCD bar, micro
--- menu, bag bar, loot window, loot rolls and chat. The whole addon is booted with
--- those features on, then each option is changed and the module's ApplySettings
--- is checked: sizes follow, movers keep their saved spot, frames are reused, a
--- burst of changes runs once, and nothing secure is touched in combat.
+-- Options that apply without a reload, on the whole addon: sizes follow, movers
+-- keep their saved spot, frames are reused, a burst of changes runs once, and
+-- nothing secure is touched in combat.
 
 local G = getfenv(0)
 local WoWAPI = G.require("wowapi")
@@ -128,9 +126,7 @@ K.SetFont = function(text, size, style)
 	return realSetFont(text, size, style)
 end
 
--- ---------------------------------------------------------------------------
 -- Minimap
--- ---------------------------------------------------------------------------
 
 local Map = sandbox:module("Minimap")
 local map = env.Minimap
@@ -173,9 +169,7 @@ InCombat(function()
 end)
 Is(Size(map), "180x180", "and takes it when combat ends")
 
--- ---------------------------------------------------------------------------
 -- Player auras
--- ---------------------------------------------------------------------------
 
 local Auras = sandbox:module("Auras")
 local buffs, debuffs = Auras.Buffs, Auras.Debuffs
@@ -196,7 +190,7 @@ if buffs and debuffs then
 	Is(buffs.sortDirection, env.AuraContainerSortDirection.Reverse, "sort direction")
 	Is(Mover("PlayerBuffs"):GetWidth(), 320, "the buff mover fits the new row")
 	local point, relative, _, _, y = Mover("PlayerDebuffs"):GetPoint(1)
-	check(point == "TOPRIGHT" and relative == env.KKUI_PlayerBuffsAnchor and y == -(10 + 42), "debuffs nobody moved keep their gap under the buffs")
+	check(point == "TOPRIGHT" and relative == env.KKUI_PlayerBuffsAnchor and y == -(10 + 30 + 10 + 6), "debuffs nobody moved leave room for a third row of buffs")
 	local _, _, _, x = Auras.EnchantButtons[2]:GetPoint(1)
 	Is(x, -10, "weapon enchants take the spacing")
 
@@ -222,9 +216,7 @@ if buffs and debuffs then
 	Auras:ToggleTest()
 end
 
--- ---------------------------------------------------------------------------
 -- GCD bar
--- ---------------------------------------------------------------------------
 
 local gcd = env.KKUI_GCDBar
 C.Misc.GCDBarWidth, C.Misc.GCDBarHeight, C.Misc.GCDBarIconSize = 300, 12, 40
@@ -236,9 +228,7 @@ Is(Size(Mover("GCDBar")), "346x40", "the GCD mover covers bar and icon")
 Is(gcd:GetAlpha(), 0.3, "resting opacity")
 Is(gcd.direction, env.Enum.StatusBarTimerDirection.ElapsedTime, "fill direction")
 
--- ---------------------------------------------------------------------------
 -- Micro menu and bag bar
--- ---------------------------------------------------------------------------
 
 local micro, bags = env.KKUI_MicroMenu, env.KKUI_BagBar
 C.MicroMenu.ButtonSize, C.MicroMenu.Orientation = 40, "VERTICAL"
@@ -269,9 +259,7 @@ InCombat(function()
 end)
 check(micro:GetWidth() == 16 and bags:GetHeight() == 20, "both follow when combat ends")
 
--- ---------------------------------------------------------------------------
 -- Loot window and rolls
--- ---------------------------------------------------------------------------
 
 Fire("LOOT_OPENED", false)
 local loot = env.KKUI_LootFrame
@@ -310,9 +298,7 @@ for _, row in ipairs(rollRows) do
 end
 Is(Size(Mover("LootRolls")), "400x36", "the roll mover follows")
 
--- ---------------------------------------------------------------------------
 -- Chat
--- ---------------------------------------------------------------------------
 
 local Chat = sandbox:module("Chat")
 local chat1 = env.ChatFrame1
@@ -380,9 +366,7 @@ setTo, cvars.showTimestamps = nil, "%I:%M "
 Chat:UpdateTimestamps()
 Is(setTo, nil, "a format picked in the game's settings is left alone")
 
--- ---------------------------------------------------------------------------
 -- Every module
--- ---------------------------------------------------------------------------
 
 for i, key in ipairs(SAVED) do
 	local entry = store[key]

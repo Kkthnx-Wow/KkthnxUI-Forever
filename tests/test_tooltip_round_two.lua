@@ -1,7 +1,6 @@
--- Tooltip and service fixes: a tooltip rebuilt with shift goes away with the
--- mouse, a late item level read leaves the next request alone, the last unit's
--- health does not stay on an object, shared media that loads after us is found,
--- and the chat debug hooks wait until they are asked for.
+-- Tooltips and services: a tooltip rebuilt with shift goes away with the mouse,
+-- a late item level read leaves the next request alone, an object shows no
+-- unit's health, late media is found, and chat debug hooks start on request.
 local env = sandbox.env
 local now = 100
 env.GetTime = function()
@@ -28,9 +27,8 @@ end
 local K, C = sandbox:loadCore()
 sandbox:setupConfig({})
 
--- ---------------------------------------------------------------------------
--- Shared media from an addon that loads after this one
--- ---------------------------------------------------------------------------
+-- Late shared media
+
 sandbox:fire("ADDON_LOADED", "Other")
 check(K.LibSharedMedia == nil, "nothing to find yet")
 local registered, callback = {}, nil
@@ -54,9 +52,8 @@ check(C.Media.Statusbars.TheirBar == "their\\bar", "and we get theirs")
 callback(nil, "statusbar", "LateBar")
 check(C.Media.Statusbars.LateBar == "path\\LateBar", "also what comes later")
 
--- ---------------------------------------------------------------------------
 -- The unit tooltip and shift
--- ---------------------------------------------------------------------------
+
 local tt = env.CreateFrame("Frame", "GameTooltip")
 env.GameTooltip = tt
 local info, worldCursor = nil, true
@@ -129,6 +126,15 @@ check(tt:IsShown(), "plain text a button put on it is left alone too")
 check(linePre(tt, { leftText = "Mage" }) == true, "a player's class line is folded in")
 isPlayer = false
 check(not linePre(tt, { leftText = "Mage" }), "an NPC titled Mage keeps its title")
+isPlayer = true
+local wasUnit = tt.GetUnit
+-- A secret unit is treated as none.
+tt.GetUnit = function()
+	return "Name", nil
+end
+check(not linePre(tt, { leftText = "Mage" }), "a class line the level line cannot replace stays")
+tt.GetUnit = wasUnit
+isPlayer = false
 
 Tip.tooltipUnit = "mouseover"
 for _, fn in ipairs(post[4] or {}) do
@@ -136,9 +142,8 @@ for _, fn in ipairs(post[4] or {}) do
 end
 check(Tip.tooltipUnit == nil, "an object forgets the unit before it")
 
--- ---------------------------------------------------------------------------
 -- Inspect
--- ---------------------------------------------------------------------------
+
 local cleared, guids = 0, { mouseover = "A" }
 env.UnitGUID = function(unit)
 	return guids[unit]
@@ -203,9 +208,8 @@ now = 400
 Tip:AddInspectInfo(tt, "mouseover")
 check(#sandbox.timers == 1, "a window that never got its answer does not block for good")
 
--- ---------------------------------------------------------------------------
 -- Chat debug hooks
--- ---------------------------------------------------------------------------
+
 env.ChatFrame1 = env.CreateFrame("Frame", "ChatFrame1")
 env.GeneralDockManager = env.CreateFrame("Frame", "GeneralDockManager")
 local stock = function() end

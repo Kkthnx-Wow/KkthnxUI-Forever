@@ -1,32 +1,55 @@
 -- Chat bubble speaker names (Chat/Bubbles.lua): each bubble takes its own
--- speaker even when two say the same words, NPCs never borrow a class colour,
+-- speaker even when two say the same words, NPCs never borrow a class color,
 -- and NPC names stay whole.
 
 local env = sandbox.env
 local now = 100
-env.GetTime = function() return now end
-env.Ambiguate = function(name) return (name:gsub("%-.*", "")) end
-env.GetPlayerInfoByGUID = function(guid)
-	if guid == "Player-1-A" then return "Mage", "MAGE" end
-	if guid == "Player-1-B" then return "Warrior", "WARRIOR" end
+env.GetTime = function()
+	return now
 end
-env.UnitTokenFromGUID = function() return nil end
+env.Ambiguate = function(name)
+	return (name:gsub("%-.*", ""))
+end
+env.GetPlayerInfoByGUID = function(guid)
+	if guid == "Player-1-A" then
+		return "Mage", "MAGE"
+	end
+	if guid == "Player-1-B" then
+		return "Warrior", "WARRIOR"
+	end
+end
+env.UnitTokenFromGUID = function()
+	return nil
+end
 -- Brakk has only a nameplate, which the game's GUID lookup does not find.
 local plates = {}
-env.UnitExists = function(unit) return plates[unit] ~= nil end
-env.UnitGUID = function(unit) return plates[unit] end
-env.UnitIsPlayer = function() return false end
-env.UnitLevel = function() return 12 end
+env.UnitExists = function(unit)
+	return plates[unit] ~= nil
+end
+env.UnitGUID = function(unit)
+	return plates[unit]
+end
+env.UnitIsPlayer = function()
+	return false
+end
+env.UnitLevel = function()
+	return 12
+end
 
 -- The frame path (SetupBubbles -> OnEvent -> OnUpdate -> Adopt -> Follow) reads
 -- these when the file loads, so they go in before it.
 local bubbleList = {}
-env.C_ChatBubbles = { GetAllChatBubbles = function() return bubbleList end }
-env.GetCVarBool = function() return true end
+env.C_ChatBubbles = {
+	GetAllChatBubbles = function()
+		return bubbleList
+	end,
+}
+env.GetCVarBool = function()
+	return true
+end
 
--- Every fake FontString keeps its colour and sizes; SetTextColor is as strict as
--- the game's, which threw "bad argument #1 to 'SetTextColor'" when a call in the
--- middle of an argument list passed only red and green became the prefix string.
+-- Every fake FontString keeps its color and sizes. SetTextColor throws on a bad
+-- argument, as the game's does.
 local textErrors = {}
 sandbox.frameIndexNil = {} -- a sentinel of our own, so a nil below means "not handled"
 sandbox.frameIndex = function(frame, k)
@@ -53,9 +76,13 @@ sandbox.frameIndex = function(frame, k)
 			return c[1], c[2], c[3], c[4] or 1
 		end
 	elseif k == "GetStringWidth" or k == "GetUnboundedStringWidth" then
-		return function(self) return #(self.__text or "") * 7 end
+		return function(self)
+			return #(self.__text or "") * 7
+		end
 	elseif k == "GetStringHeight" then
-		return function() return 14 end
+		return function()
+			return 14
+		end
 	end
 end
 
@@ -79,11 +106,15 @@ local SILVER = K.RGBToHex(K.Colors.silver[1], K.Colors.silver[2], K.Colors.silve
 check(npc == SILVER .. "Master Gadrin:|r ", "an NPC we cannot place reads in our silver, not the words' colour or a class colour")
 
 -- A quest giver with only a nameplate: found by walking the plates, so he takes
--- the friendly reaction colour and shows his level.
+-- the friendly reaction color and shows his level.
 C.Unitframe.ReactionColors = C.Unitframe.ReactionColors or {}
 C.Unitframe.ReactionColors[5] = { 0.2, 0.8, 0.2 }
-K.UnitReactionIndex = function() return 5 end
-K.UnitDifficultyColor = function() return { r = 1, g = 1, b = 0 } end
+K.UnitReactionIndex = function()
+	return 5
+end
+K.UnitDifficultyColor = function()
+	return { r = 1, g = 1, b = 0 }
+end
 plates.nameplate3 = "Creature-0-1-2-3-265809-0"
 Chat.BubbleStash("Have a seat.", "Brakk", "Creature-0-1-2-3-265809-0", true)
 local brakk = Chat.BubbleSpeaker("Have a seat.")
@@ -113,9 +144,15 @@ local function FakeBubble(words)
 	str.__text = words
 	str.__color = { 1, 0.82, 0 } -- NPC yellow
 	holder.String = str
-	holder.GetCenter = function() return 400, 300 end
-	holder.GetBottom = function() return 280 end
-	bubble.GetChildren = function() return holder end
+	holder.GetCenter = function()
+		return 400, 300
+	end
+	holder.GetBottom = function()
+		return 280
+	end
+	bubble.GetChildren = function()
+		return holder
+	end
 	return bubble, holder
 end
 
@@ -124,7 +161,7 @@ local function MirrorTexts(shown)
 	local found = {}
 	for _, frame in ipairs(sandbox.frames) do
 		local text = frame.__type == "FontString" and frame.__text
-		-- The speaker's name carries colour codes; compare the plain words.
+		-- The speaker's name carries color codes; compare the plain words.
 		text = text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 		if text == shown and not rawget(frame.__parent, "String") then
 			found[#found + 1] = frame

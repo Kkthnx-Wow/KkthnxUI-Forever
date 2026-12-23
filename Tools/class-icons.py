@@ -3,9 +3,9 @@ painted set into ClassIcons.tga, the crayon set into ClassIconsCrayon.tga.
 
 Each source is a 3 x 3 grid of unframed icons that touch each other, in the
 order of SOURCE_ORDER. Each icon is cut a few pixels inside its tile (the JPEG
-bleeds across the seams, and the crayon set has a rough black line there), scaled down to 64 x 64 and placed in a 256 x 256
-sheet, alphabetical by class, row by row.
-Modules/UnitFrames/Elements/Portrait.lua reads them in that order.
+bleeds across the seams, and the crayon set has a rough black line there), scaled
+down to 64 x 64 and placed in a 256 x 256 sheet, alphabetical by class, row by
+row. Modules/UnitFrames/Elements/Portrait.lua reads them in that order.
 
     python Tools/class-icons.py
 """
@@ -26,10 +26,8 @@ SPANS = [(0, 341), (341, 683), (683, 1024)]  # the tiles, edge to edge
 # Where each class sits in both sources, reading order.
 SOURCE_ORDER = ["WARRIOR", "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK"]
 SHEET_ORDER = sorted(SOURCE_ORDER)
-# The game draws UI textures with no mipmaps, so shrinking a big icon on screen
-# samples it unevenly and the painted detail turns jagged. Stored near the size
-# a portrait is drawn at (about 60 pixels), it is barely scaled at all. 128 was
-# tried and looked rougher in game.
+# Near the size a portrait is drawn at, about 60 pixels. The game draws UI textures
+# with no mipmaps, so a bigger icon turns jagged. 128 looked rougher in game.
 ICON = 64
 SHEET = 256
 

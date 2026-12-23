@@ -1,13 +1,15 @@
 -- Nameplate extras (Modules/Nameplates/Extras.lua): totem and minion
--- classification, totem element colours, and the range fade decision.
+-- classification, totem element colors, and the range fade decision.
 
 local env = sandbox.env
 
 -- A stand-in for a secret value. Set before the core loads, which keeps its
 -- own reference to issecretvalue.
-local SECRET = setmetatable({}, { __tostring = function()
-	return "<secret>"
-end })
+local SECRET = setmetatable({}, {
+	__tostring = function()
+		return "<secret>"
+	end,
+})
 env.issecretvalue = function(v)
 	return v == SECRET
 end
@@ -64,9 +66,11 @@ local live
 env.C_Timer = {
 	NewTicker = function()
 		tickers = tickers + 1
-		live = { Cancel = function(self)
-			self.cancelled = true
-		end }
+		live = {
+			Cancel = function(self)
+				self.cancelled = true
+			end,
+		}
 		return live
 	end,
 	After = function() end,
@@ -96,9 +100,7 @@ sandbox:load("Modules/Nameplates/Extras.lua")
 local np = sandbox:module("Nameplates")
 check(type(np.ClassifyMinion) == "function", "ClassifyMinion is on the module")
 
--- ---------------------------------------------------------------------------
--- Totem element from the name
--- ---------------------------------------------------------------------------
+-- Totem elements
 
 local element, spell = np.TotemElement("Searing Totem")
 check(element == "fire" and spell == 3599, "Searing Totem is fire, first rank 3599")
@@ -115,9 +117,7 @@ check(np.TotemElement("Kobold Vermin") == nil, "an ordinary mob has no element")
 check(np.TotemElement(SECRET) == nil, "a secret name gives no element")
 check(np.TotemElement(nil) == nil and np.TotemElement("") == nil, "no name gives no element")
 
--- ---------------------------------------------------------------------------
--- Element colours
--- ---------------------------------------------------------------------------
+-- Element colors
 
 local colors = np.TOTEM_ELEMENT_COLORS
 for _, key in ipairs({ "fire", "earth", "water", "air" }) do
@@ -130,15 +130,13 @@ for _, key in ipairs({ "fire", "earth", "water", "air" }) do
 end
 check(colors.fire[1] > colors.fire[3], "fire is warm (more red than blue)")
 check(colors.water[3] > colors.water[1], "water is cool (more blue than red)")
--- Every element a totem can map to has a colour.
+-- Every element a totem can map to has a color.
 for _, name in pairs(SPELL_NAMES) do
 	local el = np.TotemElement(name)
 	check(el and colors[el] ~= nil, name .. " maps to a coloured element")
 end
 
--- ---------------------------------------------------------------------------
 -- Classification
--- ---------------------------------------------------------------------------
 
 local db = { TotemBadges = true, MinionBadges = false }
 check(np.ClassifyMinion(11, nil, true, true, false, db) == "totem", "creature type 11 is a totem")
@@ -157,9 +155,7 @@ local none = { TotemBadges = false, MinionBadges = true }
 check(np.ClassifyMinion(11, "air", true, true, false, none) == "minion", "with totem badges off an enemy totem falls to the minion rule")
 check(np.ClassifyMinion(11, "air", true, false, false, none) == false, "with totem badges off a friendly totem keeps its plate")
 
--- ---------------------------------------------------------------------------
 -- Range fade decision
--- ---------------------------------------------------------------------------
 
 local RF = np.RangeFadeAlpha
 check(RF(false, true, false, 0.45) == 0.45, "enemy out of range fades")
@@ -172,9 +168,7 @@ check(RF(false, true, false, nil) == 1, "a missing alpha setting is no fade")
 check(RF(false, true, false, -0.2) == 0, "alpha is clamped at 0")
 check(RF(false, true, false, 3) == 1, "alpha is clamped at 1")
 
--- ---------------------------------------------------------------------------
 -- Range probe
--- ---------------------------------------------------------------------------
 
 local probes = { 133, 116 }
 rangeAnswers = { [133] = false, [116] = true }
@@ -207,9 +201,7 @@ check(yes == true and flag == false, "a readable yes wins over a secret answer")
 
 check(np.ProbeRange("nameplate1", {}) == nil, "no known probes is unknown")
 
--- ---------------------------------------------------------------------------
 -- Known ranks
--- ---------------------------------------------------------------------------
 
 local knownIDs = { [133] = true, [99001] = true }
 env.C_SpellBook.IsSpellKnown = function(id)
@@ -253,9 +245,7 @@ form = nil
 env.C_SpellBook.IsSpellKnown, K.Class = realKnown, realClass
 K.ResetHarmProbes()
 
--- ---------------------------------------------------------------------------
 -- Polling and the target plate
--- ---------------------------------------------------------------------------
 
 check(np.RangeNeedsPoll(true) == true, "an attackable plate keeps the poll")
 check(np.RangeNeedsPoll(nil) == true, "an unreadable plate keeps the poll")

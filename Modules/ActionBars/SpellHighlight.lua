@@ -5,14 +5,12 @@
 		Two marks the game draws on its own bars, drawn on ours.
 
 		Pointing at a spell or flyout in the spellbook, the professions book or
-		the talents pulses the border of every button that holds it. The game
-		works out the slots and keeps them in a table of its own, which is only
-		read here. Its pet buttons sit on our pet bar and still get the game's
-		mark. Stances are not action slots and have no mark in the game either.
+		the talents pulses every button that holds it. The game keeps the slots in
+		a table of its own, which is only read here. Its pet buttons on our pet
+		bar still get the game's mark. Stances have none in the game either.
 
-		A newly learned spell that the game puts on a bar glows for a moment on
-		its button. The game's own icon still flies to where the stock button is.
-		That flight stays, because the game fills the slot when it ends.
+		A newly learned spell that the game puts on a bar glows for a moment. The
+		game's flying icon stays, because the game fills the slot when it lands.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -34,13 +32,13 @@ local GLOW_IN, GLOW_HOLD, GLOW_OUT = 0.25, 3, 0.5
 -- flight that fills it takes about 1.6 seconds.
 local ARRIVAL_WINDOW = 5
 
--- button -> its glow, built the first time it is needed.
+-- The glows of each button, built the first time they are needed.
 local marks = setmetatable({}, { __mode = "k" })
 local glows = setmetatable({}, { __mode = "k" })
 
 -- The game's table of slots to mark, or nil while nothing is pointed at.
 local markedSlots
--- slot -> when a spell was announced for it, until the spell is there.
+-- When a spell was announced for a slot, until the spell is there.
 local arriving = {}
 
 -- The glow starts clear and only its animation gives it an alpha. A plain child

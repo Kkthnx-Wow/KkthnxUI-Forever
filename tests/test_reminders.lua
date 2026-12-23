@@ -3,9 +3,7 @@
 
 local env = sandbox.env
 
--- ---------------------------------------------------------------------------
 -- A fake world
--- ---------------------------------------------------------------------------
 
 local NAMES = {
 	[1459] = "Arcane Intellect",
@@ -37,6 +35,8 @@ local NAMES = {
 	[688] = "Summon Imp",
 	[713] = "Summon Incubus",
 	[2580] = "Find Minerals",
+	[18789] = "Burning Shadow",
+	[1299346] = "Trueshot Aura",
 	[24799] = "Well Fed",
 	[19711] = "Well Fed",
 	[25941] = "Well Fed",
@@ -218,7 +218,7 @@ if not R then
 	return
 end
 
--- Settings the Defaults file does not hold yet.
+-- Set here, so the tests do not depend on the defaults.
 C.QoL.ReminderGroupBuffs = true
 C.QoL.ReminderWorld = true
 C.QoL.ReminderDungeon = true
@@ -264,9 +264,7 @@ local function spellEntry(list, id)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Content
--- ---------------------------------------------------------------------------
 
 world.instance = "none"
 check(R.ContentKind() == "world", "outside an instance is the open world")
@@ -286,9 +284,7 @@ C.QoL.ReminderDungeon = nil
 check(R.ShownIn("dungeon") == true, "an unset content setting means shown")
 C.QoL.ReminderDungeon = true
 
--- ---------------------------------------------------------------------------
 -- Roster
--- ---------------------------------------------------------------------------
 
 reset()
 local units = {}
@@ -301,9 +297,7 @@ world.raid, world.group = true, 5
 R.GroupUnits(units)
 check(#units == 5 and units[1] == "raid1" and units[5] == "raid5", "a raid lists raid1..N, the player among them")
 
--- ---------------------------------------------------------------------------
 -- Reachable
--- ---------------------------------------------------------------------------
 
 reset()
 party(6)
@@ -339,9 +333,7 @@ check(R.Reachable("raid1", PROBE) == false, "a secret UnitIsUnit is not read as 
 check(R.Reachable("player", PROBE) == true, "the plain player token needs no comparison")
 world.unitCompareSecret = nil
 
--- ---------------------------------------------------------------------------
--- Counting a priest's Fortitude
--- ---------------------------------------------------------------------------
+-- Counting Fortitude
 
 reset()
 K.Class = "PRIEST"
@@ -375,9 +367,7 @@ missing, total, first, unreadable = R.CountMissing(stamina, units)
 check(missing == 0 and unreadable == 1, "a withheld aura under restrictions is not missing")
 world.restricted = false
 
--- ---------------------------------------------------------------------------
--- Collect: what a priest sees in a party
--- ---------------------------------------------------------------------------
+-- A priest in a party
 
 reset()
 K.Class = "PRIEST"
@@ -462,9 +452,7 @@ f = spellEntry(list, 1243)
 check(f and f.count == nil, "with group buffs off the self buff shows as before")
 C.QoL.ReminderGroupBuffs = true
 
--- ---------------------------------------------------------------------------
--- Paladin blessings: only your own counts
--- ---------------------------------------------------------------------------
+-- Paladin blessings
 
 reset()
 K.Class = "PALADIN"
@@ -491,9 +479,7 @@ check(R.PickCast(blessing) == 25894, "the Greater Blessing when known and usable
 R.SetLastBlessing(12345)
 check(R.PickCast(blessing) == 25894, "an unrelated cast keeps the last blessing")
 
--- ---------------------------------------------------------------------------
 -- Consumables
--- ---------------------------------------------------------------------------
 
 local function infoEntries(l)
 	local n = {}
@@ -534,9 +520,7 @@ world.withheld[19711] = true
 world.withheld[25941] = true
 check(#infoEntries(R.Collect()) == 0, "a withheld Well Fed is not reported missing")
 
--- ---------------------------------------------------------------------------
 -- Visibility
--- ---------------------------------------------------------------------------
 
 reset()
 K.Class = "PRIEST"
@@ -552,9 +536,7 @@ world.instance = "raid"
 check(#R.Collect() > 0, "raids still show")
 C.QoL.ReminderWorld, C.QoL.ReminderDungeon = true, true
 
--- ---------------------------------------------------------------------------
 -- Gathering tracking
--- ---------------------------------------------------------------------------
 
 local HERBS = { name = "Find Herbs", type = "spell", spellID = 2383, active = false }
 local ORE2 = { name = "Find Minerals", type = "spell", spellID = 8388, active = false }
@@ -593,9 +575,7 @@ C.QoL.ReminderTracking = false
 check(#R.Collect() == 0, "the tracking reminder can be turned off")
 C.QoL.ReminderTracking = true
 
--- ---------------------------------------------------------------------------
 -- Low ammo
--- ---------------------------------------------------------------------------
 
 reset()
 K.Class = "HUNTER"
@@ -619,9 +599,7 @@ C.QoL.ReminderAmmo = false
 check(#infoEntries(R.Collect()) == 0, "the ammo reminder can be turned off")
 C.QoL.ReminderAmmo = true
 
--- ---------------------------------------------------------------------------
--- Warlock demon: every demon but the Imp costs a Soul Shard
--- ---------------------------------------------------------------------------
+-- Warlock demons
 
 reset()
 K.Class = "WARLOCK"
@@ -637,9 +615,7 @@ world.usable = {}
 check(#R.Collect() == 1, "with nothing usable it still shows")
 C.QoL.ReminderPet = false
 
--- ---------------------------------------------------------------------------
--- Combat: the row hides unless the combat setting keeps it
--- ---------------------------------------------------------------------------
+-- The row in combat
 
 reset()
 QoL:SetupReminders()
@@ -656,9 +632,7 @@ if holder then
 	check(holder:IsShown(), "with the combat setting the row stays through the fight")
 end
 
--- ---------------------------------------------------------------------------
--- The Incubus is remembered like every other demon
--- ---------------------------------------------------------------------------
+-- Incubus
 
 reset()
 K.Class = "WARLOCK"
@@ -668,11 +642,16 @@ world.usable["Summon Voidwalker"], world.usable["Summon Incubus"] = true, true
 sandbox:fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 713)
 list = R.Collect()
 check(#list == 1 and list[1].spell == 713, "after an Incubus the icon offers the Incubus again")
+
+-- A sacrificed demon is not missing, unless another one can be out beside it.
+world.auras.player = { ["Burning Shadow"] = { mine = true } }
+check(#R.Collect() == 0, "after a Demonic Sacrifice no demon is asked for")
+world.known[425464] = true
+sandbox:fire("SPELLS_CHANGED")
+check(#R.Collect() == 1, "with Demonic Pact it still is")
 C.QoL.ReminderPet = false
 
--- ---------------------------------------------------------------------------
--- Group aura events: only while grouped and out of combat
--- ---------------------------------------------------------------------------
+-- Group aura events
 
 check(R.IsGroupListening() == false, "solo: no group aura events")
 K.Class = "PRIEST"

@@ -2,17 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Nameplates/Preview.lua
 	Purpose:
-		Test plates. Real nameplates only exist for units in view, so judging the
-		layout means standing next to mobs. This spawns four frames through the
-		real nameplate style (an enemy, a targeted enemy, a friendly name-only
-		plate and a totem badge) pointed at the player, and fills them with stand-in content: debuff
-		icons, a cast, a quest marker, an elite badge, a raid marker and private
-		aura boxes. Because they are built by the same style they follow every
-		nameplate setting, so spacing, overlap and clipping show up here first.
+		Test plates. Spawns four frames through the real nameplate style (an
+		enemy, a targeted enemy, a friendly name-only plate and a totem badge),
+		pointed at the player, and fills them with stand-in content, so the
+		settings can be judged with no units in view.
 
-		The frames are cosmetic. They sit under a plain holder that is hidden on
-		exit and whenever combat starts, since a secure frame cannot be hidden
-		directly in combat but its non-secure parent can.
+		The frames are secure and cannot be hidden in combat, but their plain
+		holder can. It is hidden on exit and when combat starts.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -29,8 +25,10 @@ local min = math.min
 local floor = math.floor
 
 local TARGET_ACCENT = { 1, 0.9, 0.2 }
+-- What one percent stands for in a sample health text.
+local SAMPLE_HEALTH = 42
 
--- x is the offset from screen centre. Wide enough apart that a full row of
+-- x is the offset from screen center. Wide enough apart that a full row of
 -- debuffs, the icons beside the bar and the target arrows never reach the next.
 local VARIANTS = {
 	{ x = -270, pct = 62, enemy = true, elite = true, quest = true },
@@ -61,9 +59,9 @@ local function ShowPrivateBoxes(frame, on)
 end
 
 -- The stand-in icons are placed once, when they are made. Spacing, count and
--- alignment can change while the plates are up, so the ones already made are put
--- where the live row would have them. Only a row that needs more icons than it
--- ever had makes a new set, so a drag back and forth makes none.
+-- alignment can change while the plates are up, so existing icons are put where
+-- the live row would have them. Only a row that needs more icons than it ever
+-- had makes a new set.
 local ROWS = { "KKUI_Debuffs", "KKUI_Buffs", "KKUI_CrowdControl" }
 
 local function FakeCount(opts)
@@ -100,7 +98,7 @@ local function ArrangeRows(plate)
 			for i, fake in ipairs(fakes) do
 				local column, line = (i - 1) % perRow, floor((i - 1) / perRow)
 				fake:ClearAllPoints()
-				if opts.centred then
+				if opts.centered then
 					fake:SetPoint("BOTTOM", row, "BOTTOM", (column - middle) * step, line * step)
 				else
 					fake:SetPoint(opts.anchorPoint, row, opts.anchorPoint, column * step * side, line * step)
@@ -148,7 +146,7 @@ local function Decorate(plate, variant)
 	local health = plate.Health
 	health:SetMinMaxValues(0, 100)
 	health:SetValue(variant.pct)
-	-- The live hostile colour, so the preview follows the reaction palette.
+	-- The live hostile color, so the preview follows the reaction palette.
 	local hostile = variant.enemy and oUF.colors.reaction[2]
 	if hostile then
 		health:SetStatusBarColor(hostile:GetRGB())
@@ -156,7 +154,9 @@ local function Decorate(plate, variant)
 	if plate.HealthText then
 		-- Tags update from one shared frame, so silencing the plate is not enough.
 		plate:Untag(plate.HealthText)
-		plate.HealthText:SetText(variant.pct .. "%")
+		plate.HealthText:SetText(Module.HealthValue(variant.pct * SAMPLE_HEALTH, variant.pct))
+		-- The plate was filled from you, whose full health hides the text.
+		plate.HealthText:SetAlpha(1)
 	end
 	-- The player is never attackable, so show the execute tick and tint by hand.
 	if plate.ExecuteMark then
@@ -183,7 +183,7 @@ local function Decorate(plate, variant)
 	end
 	if variant.target and C.Nameplate.TargetHighlight and plate.KKUI_Shadow then
 		plate.KKUI_Shadow:SetBackdropBorderColor(TARGET_ACCENT[1], TARGET_ACCENT[2], TARGET_ACCENT[3], 1)
-		-- Painted behind the style's back, so drop its remembered colour.
+		-- Painted behind the style's back, so drop its remembered color.
 		plate.KKUI_Shadow.__r = nil
 	end
 	Module.UpdateTargetArrows(plate)
@@ -221,7 +221,6 @@ local function Build()
 	holder:SetSize(1, 1)
 	holder:SetFrameStrata("MEDIUM")
 	holder:Hide()
-	-- A secure child cannot be hidden in combat, its plain parent can.
 	holder:RegisterEvent("PLAYER_REGEN_DISABLED")
 	holder:SetScript("OnEvent", function(self)
 		Module:HidePreview()
@@ -289,9 +288,8 @@ end
 -- How far the row reaches from its middle, icons and long names included.
 local REACH_LEFT, REACH_RIGHT, REACH_UP = 410, 360, 180
 
--- The middle of the screen is where the options window sits, and it hid the
--- plates its own button had just switched on. With the window open they go
--- beside it, or under it when neither side has the room.
+-- The options window sits in the middle of the screen. With it open the plates
+-- go beside it, or under it when neither side has the room.
 local function PlaceHolder(holder)
 	local window = K.GUI and K.GUI.window
 	holder:ClearAllPoints()

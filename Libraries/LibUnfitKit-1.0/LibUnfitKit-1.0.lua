@@ -1,40 +1,38 @@
 --[[-----------------------------------------------------------------------------
-	LibUnfitKit-1.0
+	Library: LibUnfitKit-1.0
+	File: LibUnfitKit-1.0.lua
+	Purpose:
+		Says whether the player can use a piece of gear.
 
-	Says whether the player can use a piece of gear.
+		Two sources, cheapest first:
+		  Class rules  Which armor and weapon types each class can ever use, and who
+		               can dual wield. Needs only the instant item info.
+		  The tooltip  Gear the rules allow can still be out of reach (level, mail
+		               before 40, an untrained weapon skill). The game marks that
+		               with a red line. The durability line is skipped, since a broken
+		               item shows it red.
 
-	Two sources, cheapest first:
-	  Class rules  Which armor and weapon types each class can ever use, and who
-	               can dual wield. Answers "never" for free, for any class, with
-	               no item data needed beyond the instant info.
-	  The tooltip  Gear the rules allow can still be out of reach right now (too
-	               low a level, mail before 40, a weapon skill not trained yet).
-	               The game marks that with a red line in the item's tooltip, so
-	               that line is the truth for everything the rules let through.
-	               The durability line is skipped, a broken item shows it red.
+		The rules are written for this client's nine classes and are checked.
+		The first time a rule says "never" for an item with a readable
+		tooltip, red confirms the rule for the session, and no red retires it
+		so the tooltip answers instead.
 
-	The rules are written for this client's nine classes and are checked rather
-	than trusted. The first time a rule says "never" for an item whose tooltip
-	can be read, the tooltip is read anyway. Red confirms the rule for the rest
-	of the session, no red retires it and the tooltip answers instead. So a rule
-	that does not match the server costs one tooltip read, not a wrong tint.
+		Verdicts are cached per item, up to a limit. A level up clears them
+		all. A skill change only clears the unusable ones, since a new skill
+		can lift a red line but never adds one. Both wait a moment for the
+		tooltip to catch up.
 
-	Verdicts are cached per item and the cache is bounded. A level up clears it.
-	A skill change only clears the unusable verdicts, since a new skill can lift
-	a red line but never adds one. Both wait a moment so the tooltip has caught
-	up, then tell anyone listening.
-
-	API
-	  Kit.IsUnusable(item, bag, slot) -> true, false, or nil when the item's data
-	      has not loaded yet (ask again later). item is an itemID or link. With
-	      bag and slot the tooltip comes from that bag slot, which also covers
-	      random suffixes and enchants. Non gear is never unusable.
-	  Kit.ClassCanUse(classFile, classID, subClassID, equipLoc) -> boolean
-	      The class rules alone, for any class, ignoring level.
-	  Kit.RegisterChange(owner, fn)  fn() runs after cached verdicts were
-	      cleared, so a bag can redraw. One fn per owner.
-	  Kit.UnregisterChange(owner)
-	  Kit.Wipe()  forget every cached verdict.
+		API
+		  Kit.IsUnusable(item, bag, slot) -> true, false, or nil when the item's data
+		      has not loaded yet (ask again later). item is an itemID or link. With
+		      bag and slot the tooltip comes from that bag slot, which also covers
+		      random suffixes and enchants. Non gear is never unusable.
+		  Kit.ClassCanUse(classFile, classID, subClassID, equipLoc) -> boolean
+		      The class rules alone, for any class, ignoring level.
+		  Kit.RegisterChange(owner, fn)  fn() runs after cached verdicts were
+		      cleared, so a bag can redraw. One fn per owner.
+		  Kit.UnregisterChange(owner)
+		  Kit.Wipe()  forget every cached verdict.
 -----------------------------------------------------------------------------]]
 
 local MAJOR, MINOR = "LibUnfitKit-1.0", 2
@@ -68,9 +66,7 @@ local W = Enum.ItemWeaponSubclass
 
 local CACHE_LIMIT = 400
 
--- ---------------------------------------------------------------------------
 -- Class rules
--- ---------------------------------------------------------------------------
 
 local function Set(...)
 	local set = {}
@@ -114,8 +110,8 @@ local RULES = {
 }
 local DUAL_WIELD = Set("WARRIOR", "HUNTER", "ROGUE")
 
--- Which rule decides, as a key for the per-session check, or nil when the
--- class may use it. Dual wield is its own rule.
+-- Which rule decides, as a key for the per-session check, or nil when the class
+-- may use it. Dual wield is its own rule.
 local function BrokenRule(classFile, classID, subClassID, equipLoc)
 	local byClass = RULES[classID]
 	local allowed = byClass and byClass[subClassID]
@@ -135,11 +131,8 @@ end
 -- rule key -> true once a tooltip confirmed it, false once one disproved it.
 local verified = {}
 
--- ---------------------------------------------------------------------------
 -- Tooltip
--- ---------------------------------------------------------------------------
 
--- "Durability %d / %d" as a pattern that matches the filled-in line.
 local DURABILITY_PATTERN
 do
 	local template = _G.DURABILITY_TEMPLATE
@@ -184,9 +177,7 @@ local function ReadTooltip(item, bag, slot)
 	return false
 end
 
--- ---------------------------------------------------------------------------
--- Cache and refresh
--- ---------------------------------------------------------------------------
+-- Cache
 
 local cache, count = {}, 0
 local listeners = {}
@@ -230,8 +221,8 @@ local function Flush()
 	end
 end
 
--- The new level or skill reaches item tooltips a moment after the event, so
--- the clear waits for it. Events in that moment share one pass.
+-- The new level or skill reaches item tooltips a moment after the event. Events
+-- in that moment share one pass.
 local function RefreshLater(all)
 	clearAll = clearAll or all
 	if not pending then
@@ -243,18 +234,15 @@ end
 local function Watch()
 	watcher = CreateFrame("Frame")
 	watcher:RegisterEvent("PLAYER_LEVEL_UP")
-	-- A weapon skill learned at a trainer, or a rank reached, can lift a red
-	-- line. Skill ranks change constantly while gathering, which is why this
-	-- clears only the unusable verdicts.
+	-- A weapon skill or a new rank can lift a red line. Skill ranks change
+	-- constantly while gathering, so this clears only the unusable verdicts.
 	watcher:RegisterEvent("SKILL_LINES_CHANGED")
 	watcher:SetScript("OnEvent", function(_, event)
 		RefreshLater(event == "PLAYER_LEVEL_UP")
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Answer
--- ---------------------------------------------------------------------------
 
 local function Store(key, value)
 	if count >= CACHE_LIMIT then
@@ -270,8 +258,8 @@ function Kit.IsUnusable(item, bag, slot)
 	if not item or IsSecret(item) then
 		return false
 	end
-	-- A link keys the cache by itself, so two copies with different suffixes
-	-- or enchants keep their own verdicts. An itemID keys by the ID.
+	-- A link keys the cache by itself, so two copies with different suffixes or
+	-- enchants keep their own verdicts.
 	local cached = cache[item]
 	if cached ~= nil then
 		return cached
@@ -294,15 +282,15 @@ function Kit.IsUnusable(item, bag, slot)
 		return true
 	end
 
-	-- A tooltip can be there before the item has loaded, and what it says then is
-	-- not about the item. So it is only read, and remembered, once the data is in.
+	-- A tooltip can be there before the item has loaded, and what it says then
+	-- is not about the item. So it is only read once the data is in.
 	local red
 	if not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(item) then
 		red = ReadTooltip(item, bag, slot)
 	end
 	if red == nil then
-		-- No tooltip yet. An unchecked rule is the best answer there is for
-		-- now, and is not cached so the tooltip gets its turn next time.
+		-- No tooltip yet. An unchecked rule is the best answer for now, and is
+		-- not cached so the tooltip gets its turn next time.
 		if rule and verified[rule] == nil then
 			return true
 		end

@@ -9,18 +9,16 @@
 		  hover and press   a light fill on the icon and a lit border
 		  not on your bars  a gold glow that pulses
 		  trainable         a green border and a green glow that pulses
-		  not learned yet   a grey border
+		  not learned yet   a gray border
 
-		Spells that open a flyout get the arrow our action bars use, and the flyout
-		itself gets the action bar button skin.
+		Spells that open a flyout get the arrow our action bars use, and the
+		flyout gets the action bar button skin. Passive spells have round art in
+		the stock book and are square here too.
 
-		Passive spells have round art in the stock book. They are square here too.
-		Blizzard writes "Passive" under the name of those with no rank or other line.
-
-		Blizzard decides every state. The skin only follows, through post-hooks on
-		the item mixins, and writes nothing into Blizzard's tables. The hooks have
-		to be in before the book builds its first icon, since a frame copies its
-		mixin's functions when it is made, so they go in as its addon loads.
+		Blizzard decides every state. The skin follows through post-hooks on the
+		item mixins and writes nothing into Blizzard's tables. A frame copies
+		its mixin's functions when it is made, so the hooks go in as the book's
+		addon loads, before it builds its first icon.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -45,7 +43,7 @@ local HIDDEN_ART = { "Border", "BorderShadow", "BorderSheen", "TrainableShadow",
 -- These are cut to the ornate frame's round corners by a mask.
 local MASKED = { "Icon", "LevelLinkIconCover", "ClickBindingIconCover" }
 
--- Our frames for each spellbook item, kept off Blizzard's own.
+-- Kept off Blizzard's own frames, by spellbook item.
 local skins = {}
 
 local function CreatePulse(button)
@@ -75,8 +73,8 @@ local function FitCooldown(skin, button)
 	cooldown:SetAllPoints(button.Icon)
 end
 
--- Where the arrow of a flyout spell sits, as on our action bars. The open flyout
--- would cover its tip, so it moves in while open.
+-- Where the arrow of a flyout spell sits, as on our action bars. The open
+-- flyout would cover its tip, so it moves in while open.
 local ARROW_EDGE = {
 	UP = { "TOP", 0, 1 },
 	DOWN = { "BOTTOM", 0, -1 },
@@ -92,7 +90,7 @@ local function CreateArrow(button)
 	end
 	local arrow = button:CreateTexture(nil, "OVERLAY", nil, 3)
 	kit.SetFlyoutArrowArt(arrow)
-	-- Blizzard swaps and turns its own arrow on every change. Ours follows it.
+	-- Blizzard swaps and turns its own arrow on every change, and ours follows it.
 	button.Arrow:SetAlpha(0)
 
 	local function Update()
@@ -101,8 +99,8 @@ local function CreateArrow(button)
 		local edge = ARROW_EDGE[button:GetPopupDirection()] or ARROW_EDGE.RIGHT
 		local inset = button:IsPopupOpen() and ARROW_OPEN_INSET or 0
 		arrow:SetPoint("CENTER", button, edge[1], -edge[2] * inset, -edge[3] * inset)
-		-- Blizzard's turn is clockwise from pointing up, and already flipped while
-		-- the flyout is open.
+		-- Blizzard's turn is clockwise from pointing up, and already flipped
+		-- while the flyout is open.
 		arrow:SetRotation(-rad(button:GetArrowRotation()) + (arrow.baseTurn or 0))
 		local shade = button:IsOver() and 1 or 0.8
 		arrow:SetVertexColor(shade, shade, shade)
@@ -127,8 +125,8 @@ local function Style(item)
 			button[key]:SetAlpha(0)
 		end
 	end
-	-- This one's alpha is animated, so it loses its texture instead. The animation
-	-- stays, it tells UpdatePulse when to glow.
+	-- Its alpha is animated, so it loses its texture instead. The animation
+	-- stays, since it tells UpdatePulse when to glow.
 	button.ActionBarHighlight:SetTexture(nil)
 
 	-- The stock icon is a little smaller than its button. Ours fills it, so the
@@ -149,8 +147,8 @@ local function Style(item)
 	button.IconHighlight:ClearAllPoints()
 	button.IconHighlight:SetAllPoints(icon)
 
-	-- Drawn on the button itself and not on a frame over it, so the flyout arrow
-	-- and the pet autocast corners stay in front.
+	-- Drawn on the button itself, so the flyout arrow and the pet autocast
+	-- corners stay in front.
 	skin = { border = K.CreateBorder(button, "OVERLAY", 1, true) }
 	local accent = K.Colors.accent
 	skin.hover = K.CreateHighlightBorder(button, accent[1], accent[2], accent[3], 0.8)
@@ -192,8 +190,8 @@ local function UpdatePulse(item)
 	end
 end
 
--- Blizzard puts its frame art on each time an item gets a spell, and for the
--- empty fillers too. The hover art is set just before that, so ours goes back here.
+-- Blizzard puts its frame art on each time an item gets a spell, and for the empty
+-- fillers too. The hover art is set right before that, so ours goes back here.
 local function AfterBorderArt(item)
 	local skin = Style(item)
 	FitCooldown(skin, item.Button)
@@ -236,8 +234,8 @@ local function SetupSpellBook()
 	end
 end
 
--- The flyout's buttons, made as they are needed and reused. They are protected,
--- so any first seen in combat are styled when it ends.
+-- The flyout's buttons are made as they are needed and reused. They are
+-- protected, so any first seen in combat are styled when it ends.
 local styledPopup = {}
 
 local function StyleFlyout()

@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Mentions.lua
 	Purpose:
-		Colour the names of your group's members by class where someone writes them
-		in a message, so "heal Anna" shows at a glance who is meant. A message
-		filter like the keyword highlighter, so links are never reached into.
+		Colors the names of group members by class where someone writes them in a
+		message. A message filter that leaves links alone.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -16,7 +15,7 @@ local next = next
 local type = type
 local find = string.find
 local gsub = string.gsub
-local lower = string.lower
+local lower = K.Lower
 local wipe = wipe
 local IsInRaid = IsInRaid
 local GetNumGroupMembers = GetNumGroupMembers
@@ -30,8 +29,8 @@ local MIN_LENGTH = 3
 -- What the game calls a member whose name has not arrived.
 local UNKNOWN = _G.UNKNOWNOBJECT
 
--- Lowercased first name -> class file, or false for one that two members of
--- different classes share.
+-- Lowercased first name -> class file, or false when members of different classes
+-- share it.
 local classByName = {}
 
 local function ReadNames()
@@ -75,7 +74,7 @@ local function Filter(_, _, message, ...)
 	if not C.Chat.ColorMentions or not next(classByName) or type(message) ~= "string" or IsSecret(message) then
 		return false
 	end
-	-- An icon's code holds a file path, and a name must not be coloured in there.
+	-- An icon's code holds a file path, and a name in it must not be colored.
 	if find(message, "|[TA]") then
 		return false
 	end

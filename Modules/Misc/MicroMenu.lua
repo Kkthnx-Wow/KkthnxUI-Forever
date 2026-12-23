@@ -10,10 +10,8 @@
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("MicroMenu")
--- The micro buttons cannot be reparented or moved in combat. A reload mid fight
--- ran Skin there, the pcall swallowed the SetParent error after the button was
--- already marked as ours, and Layout then threw outside it. Setup waits for
--- combat to end instead.
+-- The micro buttons cannot be reparented or moved in combat, and a reload can
+-- land in the middle of a fight.
 Module.enableAfterCombat = true
 
 local _G = _G
@@ -21,10 +19,9 @@ local pcall = pcall
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
 
--- Fallback names for the micro buttons, in display order, used only when the
--- client's own MicroMenu cannot be read. WoW Forever splits the spellbook and the
--- talents into two buttons and has no achievement button, so the list that is
--- really used comes from CollectButtons below.
+-- Display order, used only when the client's own MicroMenu cannot be read. WoW
+-- Forever splits the spellbook and the talents into two buttons and has no
+-- achievement button.
 local BUTTONS = {
 	"CharacterMicroButton",
 	"ProfessionMicroButton",
@@ -42,10 +39,9 @@ local BUTTONS = {
 	"MainMenuMicroButton",
 }
 
--- The buttons the game put in its own micro menu, in its order. The menu decides
--- which ones exist (a game rule can remove one), and a button the client defines
--- but never adds to it is not part of the interface, so taking it onto our bar
--- shows a dead icon.
+-- The buttons the game put in its own micro menu, in its order. A game rule can
+-- remove one, and a button the client defines but never adds to the menu would
+-- show as a dead icon on our bar.
 local buttonNames = BUTTONS
 -- Reused by every layout pass, which runs each time Blizzard refreshes the
 -- micro buttons.
@@ -77,10 +73,9 @@ end
 
 local bar
 
--- The game's micro button art is an atlas with transparent padding, so it sits
--- small inside our box. Every state texture is stretched to the button and cropped
--- to the same window. SetTexCoord on an atlas texture works inside the atlas
--- region, which the game's own SetNormalAtlas and SetHighlightAtlas calls keep.
+-- The game's micro button art is an atlas with transparent padding, so every
+-- state texture is cropped to the same window. SetTexCoord on an atlas texture
+-- works inside the atlas region, which SetNormalAtlas and SetHighlightAtlas keep.
 local CROP_LEFT, CROP_RIGHT, CROP_TOP, CROP_BOTTOM = 0.18, 0.82, 0.2, 0.8
 
 local function Fill(btn, tex)
@@ -316,10 +311,9 @@ function Module:Setup()
 	end
 
 	Layout()
-	K.CreateMover(bar, "MicroMenu", L["Micro Menu"], { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -4, 4 }, bar:GetWidth(), bar:GetHeight())
+	K.CreateMover(bar, "MicroMenu", L["Micro Menu"], { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -6, 6 }, bar:GetWidth(), bar:GetHeight())
 
-	-- Blizzard relays out the micro menu on many events. Reparenting takes the
-	-- buttons out of that flow, but re-apply on its update just in case.
+	-- Blizzard resets the icons on this update, and can show or hide a button.
 	if _G.UpdateMicroButtons then
 		hooksecurefunc("UpdateMicroButtons", Refresh)
 	end
@@ -337,12 +331,10 @@ end
 
 function Module:OnEnable()
 	if not C.MicroMenu.Enable then
-		-- With ours off, the stock micro menu is parked on the hidden parent when the
-		-- player asked for that, and left as the game made it otherwise. The menu
-		-- itself is untouched, so the game's own layout code keeps working, and
-		-- keybinds still open every panel.
-		-- enableAfterCombat holds this whole function until combat ends, so the
-		-- reparent is never blocked here.
+		-- With ours off, the stock micro menu goes to the hidden parent if the
+		-- player asked for that. The menu itself is untouched, so its layout code
+		-- and the keybinds keep working. enableAfterCombat keeps the reparent out
+		-- of combat.
 		local stock = C.MicroMenu.HideStock and _G.MicroMenuContainer
 		if stock then
 			stock:SetParent(K.HiddenParent)

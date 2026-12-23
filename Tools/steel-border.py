@@ -1,13 +1,13 @@
 """Draws the Steel border style (Media/Border/KkthnxUI_Steel).
 
-A flat warm grey band, two units wide, with corners cut at 45 degrees and an even
+A flat warm gray band, two units wide, with corners cut at 45 degrees and an even
 shadow on both sides, the longer one inside. Drawn here by formula.
 
 A cell is 16 units of art at two texels each and draws at size 16, offset -4. The
 band lies on whole units, its inner side on the frame's edge. The cut runs over
 the corner of the frame, so a square icon does not stick out of it. The art is
-light, so quality and class colours show well, and Core/Border.lua rests it at a
-darker grey.
+light, so quality and class colors show well, and Core/Border.lua rests it at a
+darker gray.
 
 Run Tools/minimap-corners.py afterwards, its piece is cut from this art.
 
@@ -22,7 +22,7 @@ from PIL import Image
 BORDER = Path(__file__).resolve().parent.parent / "Media/Border"
 N, BAND = 16, 10  # units in a cell, and where the band starts from its outside
 WIDE, CUT = 2, 4.75
-LIGHT = 200  # Core/Border.lua brings it down to the grey at rest
+LIGHT = 200  # Core/Border.lua brings it down to the gray at rest
 # How dark the shadow starts at the band, and how many units it takes to fade out.
 OUTSIDE, INSIDE = (205, 2.5), (180, 3.75)
 FINE = 8  # samples to a texel, each way

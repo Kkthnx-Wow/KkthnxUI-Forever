@@ -6,17 +6,14 @@
 
 		Each copy sends its version as a hidden addon message to the guild at
 		login and to the group when you join one. A copy that hears an older
-		version answers on the same channel, so the older copy learns about the
-		newer one too. Only one answer goes out per channel: answers wait a short
-		random moment, and one that hears an equal or newer version in the
-		meantime stays quiet.
+		version answers on the same channel after a short random wait, and stays
+		quiet if it hears an equal or newer version in the meantime.
 
-		Nothing is sent in combat or while the game locks addon messages, and
-		every channel is throttled. A send the game refuses is tried again later.
-		The notice is a single chat line, and only again for a version newer than
-		the one already announced. A version more than one major number ahead of
-		ours is ignored, so a made up "99.0.0" from someone in the guild does not
-		reach everyone.
+		Nothing is sent in combat or while the game locks addon messages. The
+		notice is a single chat line, and only again for a version newer than the
+		one already announced. A version more than one major number ahead is
+		ignored, so a made up "99.0.0" from someone in the guild does not reach
+		everyone.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -57,9 +54,7 @@ local replyTimers = {}
 local announced -- the newest version already announced, parsed
 local pending = {}
 
--- ---------------------------------------------------------------------------
 -- Version comparison
--- ---------------------------------------------------------------------------
 
 -- "1.1.2", "1.0.0-beta7" or "1.1.2-test1" into a comparable table. A build with
 -- a suffix is older than the same numbers without one, since it came before
@@ -103,9 +98,7 @@ local function Compare(a, b)
 	return a.tag < b.tag and -1 or 1
 end
 
--- ---------------------------------------------------------------------------
 -- Sending
--- ---------------------------------------------------------------------------
 
 local function CanSend()
 	if InCombatLockdown() then
@@ -140,10 +133,9 @@ local function Send(channel)
 		Queue(channel)
 		return
 	end
-	-- The game answers with a result code rather than an error. Success marks
-	-- the channel sent. A throttle or lockdown is tried again shortly, since the
-	-- login broadcast is sent only once. Anything else (not in a group or guild)
-	-- is dropped until the next natural chance.
+	-- The game answers with a result code rather than an error. A throttle or
+	-- lockdown is tried again shortly, since the login broadcast is sent only
+	-- once.
 	local result = C_ChatInfo.SendAddonMessage(PREFIX, FORMAT .. ":" .. K.Version, channel)
 	local codes = Enum.SendAddonMessageResult
 	if result == nil or result == (codes and codes.Success or 0) then
@@ -181,9 +173,7 @@ local function CancelReply(channel)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Receiving
--- ---------------------------------------------------------------------------
 
 local function Notify(version, parsed)
 	if announced and Compare(parsed, announced) <= 0 then
@@ -239,9 +229,7 @@ function Module:CHAT_MSG_ADDON(_, prefix, text, channel)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Lifecycle
--- ---------------------------------------------------------------------------
 
 -- Once per group. The roster changes all the time while in one.
 function Module:OnGroupChanged()

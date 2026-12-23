@@ -1,6 +1,6 @@
--- Review fixes in Modules/Misc: the battle rez row only where the game has a
--- charge pool, digit grouping through the client's own formatter, one max
--- level rule for the XP bar and the AFK screen, and the trimmed /kkroll.
+-- Modules/Misc: the battle rez row only where the game has a charge pool, digit
+-- grouping through the client's own formatter, one max level rule for the XP
+-- bar and the AFK screen, and the trimmed /kkroll.
 local K, C, L = sandbox:loadCore()
 sandbox:setupConfig({})
 local env = sandbox.env
@@ -15,9 +15,8 @@ for _, name in ipairs({ "SkinButton", "StyleButtonStates", "StyleCooldownSwipe",
 	K[name] = function() end
 end
 
--- ---------------------------------------------------------------------------
--- Group Tools: battle rez row
--- ---------------------------------------------------------------------------
+-- Battle rez row
+
 local charges
 env.C_Spell = {
 	GetSpellCharges = function()
@@ -59,9 +58,8 @@ local poolHeight, poolRow = BuildTools()
 check(poolRow ~= nil, "a charge pool builds the battle rez row")
 check(poolHeight > plainHeight, "the row's space is only reserved when it is built (" .. plainHeight .. " vs " .. poolHeight .. ")")
 
--- ---------------------------------------------------------------------------
--- Group Tools: greyed buttons say why
--- ---------------------------------------------------------------------------
+-- Grayed Group Tools buttons
+
 local enabled = {}
 for _, button in ipairs(Tools.leaderButtons) do
 	rawset(button, "SetEnabled", function(self, on)
@@ -84,9 +82,8 @@ check(whyDisband == L["Only the group leader can do this."], "an assistant canno
 why, whyDisband = Reasons(false, false, false)
 check(why == L["Only the group leader or an assistant can do this."] and whyDisband, "a member can do neither")
 
--- ---------------------------------------------------------------------------
--- Death log: digit grouping
--- ---------------------------------------------------------------------------
+-- Digit grouping
+
 sandbox:load("Modules/Misc/DeathLog.lua")
 local DL = sandbox:module("DeathLog")
 check(DL.FormatNumber(1234) == "1,234", "the fallback groups with a comma")
@@ -95,9 +92,8 @@ env.BreakUpLargeNumbers = function(value)
 end
 check(DL.FormatNumber(1234.4) == "<1234>", "the client's formatter does the grouping when it is there")
 
--- ---------------------------------------------------------------------------
--- Max level: one rule for the XP bar and the AFK screen
--- ---------------------------------------------------------------------------
+-- Max level
+
 env.UnitLevel = function()
 	return 59
 end
@@ -150,9 +146,8 @@ effectiveCap = false
 check(reads.level() ~= nil, "the levels-left fact shows while levelling")
 check(reads.rested() ~= nil, "the rested fact shows while levelling")
 
--- ---------------------------------------------------------------------------
--- /kkroll: test and clear only
--- ---------------------------------------------------------------------------
+-- /kkroll
+
 C.Loot.RollFrames = true
 env.C_LootHistory = nil
 sandbox:load("Modules/Misc/LootRoll.lua")

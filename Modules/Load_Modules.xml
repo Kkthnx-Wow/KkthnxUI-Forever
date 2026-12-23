@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-	<!-- One include per module folder. Each folder owns its own load order. -->
+	<!-- Each folder's own XML sets its load order. -->
 	<Include file="ActionBars\Load_ActionBars.xml" />
 	<Include file="Auras\Load_Auras.xml" />
 	<Include file="Chat\Load_Chat.xml" />
@@ -12,6 +12,7 @@
 	<Include file="Nameplates\Load_Nameplates.xml" />
 	<Include file="Tooltip\Load_Tooltip.xml" />
 	<Include file="Skins\Load_Skins.xml" />
+	<Include file="QuestTracker\Load_QuestTracker.xml" />
 	<Include file="Misc\Load_Misc.xml" />
 	<Include file="Bags\Load_Bags.xml" />
 	<Include file="Automation\Load_Automation.xml" />

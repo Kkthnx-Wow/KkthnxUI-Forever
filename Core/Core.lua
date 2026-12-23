@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Core/Core.lua
 	Purpose:
-		The Core module. Owns first login setup: applies the UI scale, refreshes
-		pixel math on resolution changes, prints the welcome line, and registers
-		the /kk slash command that opens the config GUI.
+		First login setup: applies the UI scale, refreshes the pixel math on
+		resolution changes, prints the welcome line, and registers the /kk
+		slash command.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -19,8 +19,7 @@ function Module:OnEnable()
 	K.RefreshBorderColors()
 	K.SetupBlizzardFonts(self)
 
-	-- Recompute pixel math when the screen scale or resolution changes. The
-	-- screen size is read (and a zero size ignored) inside SetupUIScale.
+	-- SetupUIScale reads the screen size and ignores a zero one.
 	local function Rescale()
 		K:SetupUIScale()
 	end
@@ -32,11 +31,9 @@ function Module:OnEnable()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Slash commands
--- ---------------------------------------------------------------------------
 
--- Typed out of habit to open the options, so they open the window rather than
+-- Typed out of habit to open the options, so they open the window and do not
 -- search it.
 local OPEN_WORDS = { config = true, options = true, gui = true, settings = true }
 
@@ -81,10 +78,9 @@ SlashCmdList.KKTHNXUI = function(msg)
 	end
 
 	if word == "help" or word == "?" then
-		-- The addon's name once, on the first line.
 		K.Print(L["Commands"])
 		for _, line in ipairs(HELP) do
-			print(K.ColorText("accent", line[1]) .. "  " .. line[2])
+			K.PrintRaw(K.ColorText("accent", line[1]) .. "  " .. line[2])
 		end
 		return
 	end
@@ -124,8 +120,7 @@ SlashCmdList.KKTHNXUI = function(msg)
 	msg = (msg or ""):lower():gsub("%s+", "")
 
 	if msg == "reset" then
-		-- One typed word would wipe the whole profile and its frame positions, so
-		-- ask first, then offer the reload that puts the defaults in place.
+		-- One typed word would wipe the whole profile and its frame positions.
 		K.Confirm(L["Put every setting of the active profile back to its default?"], function()
 			K:ResetProfile()
 			K.Confirm(L["Reload the UI now to apply this?"], ReloadUI)
@@ -239,12 +234,12 @@ SlashCmdList.KKTHNXUI = function(msg)
 		return
 	end
 
-	-- Anything else is a page name or a search, so /kk castbar opens on the
+	-- Anything else is a page name or a search: /kk castbar opens on the
 	-- castbar settings.
 	if word and not OPEN_WORDS[word] and K.GUI and K.GUI.OpenTo then
 		local text = word .. (rest ~= "" and " " .. rest or "")
 		if not K.GUI.OpenTo(text) then
-			K.Print(L["No options match \"%s\"."], text)
+			K.Print(L['No options match "%s".'], text)
 		end
 		return
 	end

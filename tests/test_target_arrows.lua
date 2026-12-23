@@ -26,9 +26,11 @@ plate.Health = sandbox.newFrame(sandbox, "StatusBar")
 plate.unit, plate.isNamePlate, plate.__nameOnly, plate.__isTarget = "nameplate1", true, false, false
 plate.Classification, plate.QuestIcon = Icon(18), Icon(20)
 local text = 0
-plate.QuestCount = { GetStringWidth = function()
-	return text
-end }
+plate.QuestCount = {
+	GetStringWidth = function()
+		return text
+	end,
+}
 -- A fake frame answers any unknown field, a real one has none yet.
 plate.TargetArrows = false
 

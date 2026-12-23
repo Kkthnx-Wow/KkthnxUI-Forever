@@ -2,16 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/PossessBar.lua
 	Purpose:
-		The possess bar: the small set of buttons shown while you control another
-		unit (mind control, some vehicles and cutscene mounts). We reuse Blizzard's
-		possess buttons, reparent them onto our own movable bar, skin them, and lay
-		them in a row. Blizzard still handles what a click does.
+		The possess bar, shown while you control another unit (mind control, some
+		vehicles and cutscene mounts): Blizzard's possess buttons on our own
+		movable bar. Blizzard still handles what a click does.
 
-		What Blizzard no longer does is fill the buttons in: that was the stock
-		controller's job, and it is switched off with the other stock bars. The
-		buttons are also created hidden, because the stock bar only reveals them
-		when it updates. So both are done here: the buttons are shown once, out of
-		combat, and the icons are set from the possess events.
+		Filling the buttons in was the stock controller's job, which is switched
+		off with the other stock bars, and the buttons are created hidden. So they
+		are shown once here, out of combat, and the icons are set from the possess
+		events.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -25,9 +23,9 @@ local GetPossessInfo = GetPossessInfo
 
 local NUM_POSSESS_SLOTS = _G.NUM_POSSESS_SLOTS or 2
 
--- The game switches the cancel button off once it has asked a taxi to land early,
--- and only its own bar, which no longer updates, switched it back on. Enable is
--- refused on these buttons in combat, so it waits for the end of a fight.
+-- The game switches the cancel button off once it has asked a taxi to land
+-- early, and only its own bar, which no longer updates, switches it back on.
+-- Enable is refused on these buttons in combat.
 local function EnableButtons()
 	local bar = Module.bars and Module.bars.PossessBar
 	if not bar then
@@ -44,9 +42,8 @@ local function EnableButtons()
 	end
 end
 
--- Icon for each possess slot (the second is always the cancel button). Plain
--- texture calls, so it can run in combat, which is when mind control tends to
--- begin.
+-- The second slot is always the cancel button. Plain texture calls, so it can
+-- run in combat, which is when mind control tends to begin.
 function Module:UpdatePossessState()
 	local bar = self.bars and self.bars.PossessBar
 	if not bar then
@@ -65,7 +62,6 @@ function Module:UpdatePossessState()
 	EnableButtons()
 end
 
--- Lay the possess buttons out from the current settings. Out of combat only.
 function Module:LayoutPossessBar()
 	local bar = self.bars and self.bars.PossessBar
 	if not bar then
@@ -106,9 +102,8 @@ function Module:CreatePossessBar()
 	self.bars.PossessBar = bar
 	self:LayoutPossessBar()
 
-	-- Show both buttons while it is safe to. Whether the bar itself is on screen is
-	-- the visibility driver's job, so the buttons can simply stay shown. If the UI
-	-- is loaded in combat, wait for the fight to end.
+	-- The visibility driver decides whether the bar is on screen, so both buttons
+	-- can stay shown. Showing them is refused in combat.
 	local function ShowButtons()
 		if InCombatLockdown() then
 			K.DeferCombat("PossessButtons", ShowButtons)
@@ -121,14 +116,11 @@ function Module:CreatePossessBar()
 	end
 	ShowButtons()
 
-	K.CreateMover(bar, "PossessBar", L["Possess Bar"], { "BOTTOM", UIParent, "BOTTOM", 0, 280 }, bar:GetWidth(), bar:GetHeight())
+	K.CreateMover(bar, "PossessBar", L["Possess Bar"], { "BOTTOM", UIParent, "BOTTOM", 0, 174 }, bar:GetWidth(), bar:GetHeight())
 
-	-- Only visible while possessing something, never in a pet battle, and never in
-	-- a vehicle UI. The last one mirrors Blizzard's own bar, which shows only when
-	-- the possess bar is visible and the player does not have the vehicle UI
-	-- (PossessActionBarMixin:Update). Without it ours stayed up in situations
-	-- where Blizzard's would have been hidden, leaving a stray pair of buttons.
-	--
+	-- Hidden in a vehicle UI like Blizzard's own bar, which shows only when the
+	-- possess bar is visible and the player has no vehicle UI
+	-- (PossessActionBarMixin:Update).
 	-- overridebar is left out on purpose. It is not established that mind control
 	-- never sets it, and hiding the bar there would hide the cancel button.
 	RegisterStateDriver(bar, "visibility", "[petbattle][vehicleui] hide; [possessbar] show; hide")
@@ -142,11 +134,12 @@ function Module:CreatePossessBar()
 	end
 	self:UpdatePossessState()
 
-	-- Record the states that decide visibility each time the bar shows, so a bad
-	-- case can be read instead of guessed at. Off until /kkdebug possess.
+	-- Records the states that decide visibility each time the bar shows. Off until
+	-- /kkdebug possess.
 	local stream = K.Debug and K.Debug.Register("possess", "Possess bar visibility and the states behind it")
 	if stream then
 		bar:HookScript("OnShow", function(self)
+			-- stylua: ignore
 			stream:Log(
 				"possess bar shown: IsPossessBarVisible=%s UnitHasVehicleUI=%s HasOverrideActionBar=%s HasVehicleActionBar=%s slot1=%s slot2=%s",
 				tostring(C_ActionBar.IsPossessBarVisible()),

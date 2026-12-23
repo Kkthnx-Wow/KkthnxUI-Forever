@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Minimap/Tracking.lua
 	Purpose:
-		The minimap right-click context menu: a Tracking submenu of live toggles
-		plus calendar and clock window shortcuts, built with the modern MenuUtil
-		descriptor API. Left-click still pings the map.
+		The minimap right-click menu, built with MenuUtil: a Tracking submenu, the
+		calendar and clock windows, and the addon compartment's addons. Left-click
+		still pings the map.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -21,15 +21,13 @@ local InCombatLockdown = _G.InCombatLockdown
 
 local Minimap = _G.Minimap
 
--- Toggle one tracking type by index using the verified C_Minimap API.
 local function IsTracking(index)
 	local info = C_Minimap and C_Minimap.GetTrackingInfo(index)
 	return info and info.active
 end
--- Toggle through MinimapUtil, the way Blizzard's own tracking menu does. Some
--- filters (a handful of gathering and quest trackings) are backed by a saved
--- setting, so a plain C_Minimap.SetTracking is re-asserted from that setting and
--- the toggle appears to revert (GitHub #135). MinimapUtil syncs the setting too.
+-- Through MinimapUtil, as Blizzard's own tracking menu does. Some filters are
+-- backed by a saved setting, and a plain C_Minimap.SetTracking is reverted from it
+-- (GitHub #135). MinimapUtil syncs the setting too.
 local function SetTracking(index)
 	local util = _G.MinimapUtil
 	if util and util.SetTrackingFilterByFilterIndex then
@@ -39,10 +37,10 @@ local function SetTracking(index)
 	end
 end
 
--- Offer the same filters Blizzard's own tracking menu does. Quest POIs and
--- completed account quests are meant to stay on and Target is set by the game,
--- so only the optional townsfolk filters and spell trackings are listed, unless
--- the minimapTrackingShowAll setting asks for everything.
+-- The filters Blizzard's own tracking menu offers. Quest POIs and completed account
+-- quests are meant to stay on and Target is set by the game, so only optional
+-- townsfolk filters and spell trackings are listed, unless the
+-- minimapTrackingShowAll setting asks for everything.
 local function CanShow(index, showAll)
 	if showAll then
 		return true
@@ -65,7 +63,6 @@ local function TrackingDisabled()
 	return rules and rules.IsGameRuleActive and rule and rules.IsGameRuleActive(rule) or false
 end
 
--- Build the right-click context menu.
 local function BuildMenu(_, root)
 	root:CreateTitle(_G.MINIMAP_LABEL or "Minimap")
 
@@ -91,9 +88,9 @@ local function BuildMenu(_, root)
 		end
 	end)
 
-	-- The addons that open from Blizzard's addon compartment, which the square
-	-- map hides. Each entry runs the compartment's own handler for that addon,
-	-- which loads it first if it is load on demand.
+	-- The addons from Blizzard's addon compartment, which the square map hides.
+	-- Each entry runs the compartment's own handler, which loads the addon first if
+	-- it is load on demand.
 	local compartment = _G.AddonCompartmentFrame
 	local list = compartment and compartment.registeredAddons
 	if type(list) == "table" and #list > 0 then
@@ -118,13 +115,11 @@ local function BuildMenu(_, root)
 	end
 end
 
--- Right-click opens our context menu. The click is caught by a see-through
--- frame laid over the map, so a right click never reaches Blizzard's own
--- mouse-up handler, which pings with the protected Minimap:PingLocation for any
--- button. Hooking that handler ran our menu in the same protected click and the
--- game answered "Interface action failed". Left and middle clicks pass through
--- the overlay untouched and still ping. Mouse motion passes through too, so the
--- map keeps its hover tooltips and fade.
+-- The right click is caught by a see-through frame over the map, so it never
+-- reaches Blizzard's mouse-up handler. That handler pings with the protected
+-- Minimap:PingLocation for any button, and hooking it runs our menu in the same
+-- protected click ("Interface action failed"). Left and middle clicks and mouse
+-- motion pass through, so pings, tooltips and the fade still work.
 local function OnMouseUp(_, button)
 	if button ~= "RightButton" or K.MenuBlocked() then
 		return
@@ -136,8 +131,8 @@ local function OnMouseUp(_, button)
 	end
 end
 
--- The overlay covers the whole square, so the wheel is handed to the map's own
--- zoom handler from here too, which also reaches the corners of a square map.
+-- The overlay covers the whole square, so it hands the wheel to the map's own zoom
+-- handler.
 local function OnMouseWheel(_, delta)
 	local zoom = Minimap:GetScript("OnMouseWheel")
 	if zoom then
@@ -170,10 +165,10 @@ function BuildClicker()
 	Module:RaiseOverClicker()
 end
 
--- Our clock, the queue eye, the mail and difficulty badges and any loose addon
--- button sit on the map at the overlay's level, and which of two frames on the
--- same level gets a click is not defined. Lift every clickable child above it so
--- their own right click still works. Run once the map's children are built.
+-- The clock, the queue eye, the mail and difficulty badges and any loose addon
+-- button share the overlay's level, and which of two frames on one level gets a
+-- click is not defined. Every clickable child is lifted above it, so run this once
+-- the map's children are built.
 function Module:RaiseOverClicker()
 	if not clicker then
 		return

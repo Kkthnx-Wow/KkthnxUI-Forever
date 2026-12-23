@@ -1,13 +1,13 @@
--- Tint Known Collectibles switches on and off without a reload. Off puts the
--- colours Blizzard gave back and leaves no hook running, including the Guild
--- Bank hook made when that addon loads; on again hooks nothing twice.
+-- Tint Known Collectibles switches on and off without a reload. Off puts back
+-- Blizzard's colors and leaves no hook running, including the Guild Bank hook
+-- made when that addon loads. On again hooks nothing twice.
 
 local K = sandbox:loadCore()
 sandbox:setupConfig({})
 local env = sandbox.env
 local C = env.KkthnxUI[2]
 
--- A texture that remembers its colour.
+-- A texture that remembers its color.
 local function newIcon()
 	local icon = { r = 1, g = 1, b = 1 }
 	function icon:SetVertexColor(r, g, b)
@@ -74,7 +74,7 @@ local merchant = sandbox:newFrame("Frame", "MerchantFrame")
 merchant.page = 1
 merchant.selectedTab = 1
 env.MerchantFrame = merchant
--- Blizzard's own paint: white, grey for the sold out one.
+-- Blizzard's own paint: white, gray for the sold out one.
 env.MerchantFrame_UpdateMerchantInfo = function()
 	buttons[1].Icon:SetVertexColor(1, 1, 1)
 	buttons[2].Icon:SetVertexColor(0.5, 0.5, 0.5)
@@ -120,7 +120,7 @@ env.MerchantFrame_UpdateMerchantInfo()
 check(near(buttons[1].Icon, jade[1], jade[2], jade[3]), "a known item is tinted")
 check(near(buttons[2].Icon, jade[1] * 0.5, jade[2] * 0.5, jade[3] * 0.5), "a sold out known item gets the darker tint")
 
--- Off with the vendor open: Blizzard's colours come back, nothing runs after.
+-- Off with the vendor open: Blizzard's colors come back, nothing runs after.
 set(false)
 check(not Module:IsFeatureRunning("AlreadyKnown"), "off stops the feature")
 check(not Module:IsHooked("MerchantFrame_UpdateMerchantInfo"), "off switches the vendor hook off")
@@ -141,7 +141,7 @@ check(tintCalls == 2, "on again, each item is tinted once per repaint: " .. tint
 set(false)
 check(near(buttons[2].Icon, 0.5, 0.5, 0.5), "off after the open-window paint restores Blizzard's grey")
 
--- A Blizzard repaint after the tint: that colour is left as it is.
+-- A Blizzard repaint after the tint: that color is left as it is.
 set(true)
 env.MerchantFrame_UpdateMerchantInfo()
 buttons[1].Icon:SetVertexColor(0.9, 0, 0)
@@ -187,11 +187,15 @@ for i = 1, 3 do
 end
 rows[2].cells = nil
 local view = false
-local scrollBox = { Update = function() end, HasView = function()
-	return view
-end, EnumerateFrames = function()
-	return ipairs(rows)
-end }
+local scrollBox = {
+	Update = function() end,
+	HasView = function()
+		return view
+	end,
+	EnumerateFrames = function()
+		return ipairs(rows)
+	end,
+}
 local auction = sandbox:newFrame("Frame", "AuctionHouseFrame")
 auction.BrowseResultsFrame = { ItemList = { ScrollBox = scrollBox } }
 env.AuctionHouseFrame = auction

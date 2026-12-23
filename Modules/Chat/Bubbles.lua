@@ -2,14 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Bubbles.lua
 	Purpose:
-		Replace the in-world chat bubbles with compact ones of our own. Blizzard's
-		bubble is kept, made invisible, and used only as a position: we draw our
-		own bubble in its place with the chat font, a width cap, the speaker's
-		name, emoji icons, the panel gradient and the nameplate shadow, and follow
-		it every frame while any bubble is on screen.
+		Replaces the in-world chat bubbles with compact ones. Blizzard's bubble
+		stays, invisible, and ours follows its position every frame while any
+		bubble is on screen.
 
-		Bubbles in instances are forbidden to addons and are left exactly as the
-		client draws them, as is any bubble whose text comes back secret.
+		Bubbles in instances are forbidden to addons and bubbles with secret text
+		cannot be read, so both keep the client's look.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -38,8 +36,7 @@ local GetMaxLevelForPlayerExpansion = GetMaxLevelForPlayerExpansion
 local IsSecret = K.IsSecret
 local GetAllChatBubbles = C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles
 
--- The events that spawn a bubble, paired with the cvar that has to be on for that
--- kind to appear.
+-- The events that spawn a bubble, with the cvar that turns each kind on.
 local SPAWN_EVENTS = {
 	CHAT_MSG_SAY = "chatBubbles",
 	CHAT_MSG_YELL = "chatBubbles",
@@ -56,17 +53,14 @@ local SPAWN_EVENTS = {
 local PADDING = 8
 -- Width cap in characters of chat font, so a bigger font gets a wider bubble.
 local WIDTH_PER_FONT_PX = 22
--- How long after a spawning event we keep looking for the new bubble. It is not
--- on the list on the frame the message arrives.
+-- How long to look for the new bubble after a chat event. It is not on the list
+-- yet on the frame the message arrives.
 local SCAN_WINDOW = 0.5
 local FADE_IN = 0.15
 
--- A bubble carries no reference to whoever spoke, only the words. The chat event
--- does know, so each speaker is queued against the text and taken off the queue
--- by the bubble that shows it. Two people saying "hi" at once each get their own
--- name, in the order they spoke, rather than both bubbles taking the last one.
--- Entries older than STASH_LIFE are dropped (a bubble that showed the same words
--- again never took one), the whole stash is capped, and a loading screen wipes it.
+-- Bubbles hold only the words, so speakers are queued under the text and each
+-- bubble showing it takes the oldest. A bubble that repeats its words leaves an
+-- entry over, hence STASH_LIFE and the cap.
 local speakers = {} -- message -> { { sender, guid, at }, ... } oldest first
 local stashed = 0
 local MAX_STASHED = 300
@@ -82,11 +76,9 @@ local function FontSize()
 	return C.Chat.FontSize or 13
 end
 
--- Finding the speaker. A bubble only carries a GUID. The game's own lookup
--- (UnitTokenFromGUID) misses NPCs that only have a nameplate, which is most
--- quest givers, so the visible plates are walked too. A speaker seen on a plate,
--- as your target or under the mouse in the last minute is remembered as well, so
--- one who just walked off screen still gets coloured.
+-- UnitTokenFromGUID misses NPCs that only have a nameplate, which is most quest
+-- givers, so the visible plates are walked too. NPCs seen in the last minute are
+-- remembered, so one that walked off screen still gets its color.
 local MAX_PLATES = 40
 local SEEN_LIFE = 60
 local MAX_SEEN = 200
@@ -113,7 +105,7 @@ local function UnitForGUID(guid)
 	end
 end
 
--- The speaker's level, difficulty coloured, when they are under the level cap.
+-- Empty at the level cap, for a secret level and for an unknown one.
 local function LevelText(unit)
 	local level = UnitLevel(unit)
 	local cap = GetMaxLevelForPlayerExpansion and GetMaxLevelForPlayerExpansion()
@@ -124,7 +116,7 @@ local function LevelText(unit)
 	if color then
 		return K.RGBToHex(color.r, color.g, color.b) .. level .. "|r "
 	end
-	-- White of its own, or it takes the chat colour of the text around it.
+	-- An explicit white, or it takes the chat color of the text around it.
 	return "|cffffffff" .. level .. "|r "
 end
 
@@ -133,7 +125,7 @@ local function ReactionIndex(unit)
 	return index and K.ReactionColorFrom and K.ReactionColorFrom[index] or index
 end
 
--- Remember what a unit looked like, for when it speaks after it is gone.
+-- Players are skipped: their class color comes from the GUID.
 local function Remember(unit)
 	if not C.Chat.BubbleName or not unit or not UnitExists(unit) or UnitIsPlayer(unit) then
 		return
@@ -152,7 +144,7 @@ local function Remember(unit)
 	seen[guid] = { ReactionIndex(unit), LevelText(unit), GetTime() }
 end
 
--- Reaction index and level text for a speaker, or nil when we cannot place them.
+-- Reaction index and level text, or nil and "" for an unknown speaker.
 local function DescribeSpeaker(guid)
 	local unit = UnitForGUID(guid)
 	if unit then
@@ -165,7 +157,7 @@ local function DescribeSpeaker(guid)
 	return nil, ""
 end
 
--- Take the oldest speaker still waiting for this text.
+-- The oldest speaker still waiting for this text.
 local function TakeSpeaker(text)
 	local queue = speakers[text]
 	if not queue then
@@ -186,8 +178,7 @@ local function TakeSpeaker(text)
 	return entry
 end
 
--- A name we cannot place: our silver, so it reads apart from the words after it
--- and is never a colour that would pass an NPC off as a player of some class.
+-- Silver is no class color, so an NPC we cannot place never passes for a player.
 local UNKNOWN_SPEAKER = K.Colors.silver
 
 local function SpeakerPrefix(entry)
@@ -201,8 +192,7 @@ local function SpeakerPrefix(entry)
 		if not IsSecret(class) and class then
 			color = K.ClassColors[class]
 		end
-		-- An NPC takes the reaction colour its nameplate and health bar use, so a
-		-- hostile speaker reads red and a quest giver green.
+		-- An NPC takes the reaction color of its nameplate and health bar.
 		local index
 		index, level = DescribeSpeaker(guid)
 		if not color and index then
@@ -218,7 +208,6 @@ end
 local function CreateMirror()
 	local frame = CreateFrame("Frame", nil, layer)
 	frame:Hide()
-	-- The same blue panel gradient as the config window, with the nameplate shadow.
 	K.CreateGradientBackground(frame, 0.85)
 	K.CreateShadow(frame)
 
@@ -226,7 +215,7 @@ local function CreateMirror()
 	text:SetPoint("TOPLEFT", PADDING, -PADDING)
 	text:SetJustifyH("LEFT")
 	text:SetWordWrap(true)
-	-- A link or a long word with no spaces wraps too, as in Blizzard's bubbles.
+	-- A link or a long word without spaces wraps too, as in Blizzard's bubbles.
 	if text.SetNonSpaceWrap then
 		text:SetNonSpaceWrap(true)
 	end
@@ -241,9 +230,9 @@ local function CreateMirror()
 	return frame
 end
 
--- The client colours a bubble's text by chat type (party blue, yell red, NPC
--- yellow), so the shadow borrows that colour, softly. Plain say is white text and
--- keeps the black shadow, since a white glow would only blur it.
+-- The client colors the text by chat type (party blue, yell red, NPC yellow) and
+-- the shadow borrows that color. White text keeps the black shadow, since a white
+-- glow would only blur it.
 local TINT_ALPHA = 0.6
 
 local function TintShadow(mirror, r, g, b)
@@ -254,7 +243,6 @@ local function TintShadow(mirror, r, g, b)
 	end
 end
 
--- New words in a bubble. Set the text, size the box around it, fade it in.
 -- prefix is the speaker part, worked out once when the words first show.
 local function SetMirrorText(mirror, message, r, g, b, prefix)
 	local fs = mirror.text
@@ -271,8 +259,7 @@ local function SetMirrorText(mirror, message, r, g, b, prefix)
 	local natural = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
 	local width = math_min(natural, size * WIDTH_PER_FONT_PX)
 	fs:SetWidth(width + 1)
-	-- Wrapped lines are often shorter than the cap, so the box hugs them rather
-	-- than leaving a strip on the right.
+	-- Wrapped lines are often shorter than the cap, so the box hugs them.
 	local wrapped = fs.GetWrappedWidth and fs:GetWrappedWidth()
 	if not IsSecret(wrapped) and wrapped and wrapped > 0 and wrapped < width then
 		width = wrapped
@@ -299,7 +286,7 @@ local function Release(bubble, holder)
 	end
 end
 
--- Keep one bubble's mirror in step with it. Returns true while it is on screen.
+-- Returns true while the bubble is on screen.
 local function Follow(bubble, mirror)
 	if bubble:IsForbidden() or not bubble:IsShown() then
 		mirror:Hide()
@@ -314,16 +301,16 @@ local function Follow(bubble, mirror)
 	end
 
 	local message = str:GetText()
-	-- The secret test comes first, since comparing a secret value is an error.
+	-- Test for secret first: comparing a secret value is an error.
 	if IsSecret(message) or not message or message == "" then
-		-- Nothing we may read, so hand the bubble back to the client.
+		-- Nothing we may read, so the client's own bubble shows again.
 		Release(bubble, holder)
 		return false
 	end
 	holder:SetAlpha(0)
 
-	-- Read into locals first: a call in the middle of an argument list passes
-	-- only its first value.
+	-- Colors go into locals first: a call in the middle of an argument list
+	-- passes only its first value.
 	if message ~= mirror.message then
 		-- New words, so a new speaker comes off the queue.
 		mirror.prefix = SpeakerPrefix(TakeSpeaker(message))
@@ -331,13 +318,13 @@ local function Follow(bubble, mirror)
 		local r, g, b = str:GetTextColor()
 		SetMirrorText(mirror, message, r, g, b, mirror.prefix)
 	elseif mirror.resize then
-		-- The same words after a scale change: resize, same speaker.
+		-- The same words after a scale change: resize, keep the speaker.
 		mirror.resize = nil
 		local r, g, b = str:GetTextColor()
 		SetMirrorText(mirror, message, r, g, b, mirror.prefix or "")
 	end
 
-	-- Centre over the bubble, bottom on its bottom, in our layer's coordinates.
+	-- Our bottom center on the bubble's, in our layer's coordinates.
 	local cx, bottom = holder:GetCenter(), holder:GetBottom()
 	if not cx or not bottom then
 		return true
@@ -361,9 +348,8 @@ local function Adopt(bubble)
 		return
 	end
 	mirrors[bubble] = CreateMirror()
-	-- The client reuses bubbles, and ours keeps it invisible. Wake the follow loop
-	-- whenever it comes back, whatever chat type brought it, so it is never left
-	-- hidden with nothing drawn over it.
+	-- The client reuses bubbles and ours keeps this one invisible, so the follow
+	-- loop has to wake whenever it shows again, whatever chat type brought it.
 	bubble:HookScript("OnShow", function()
 		driver:Show()
 	end)
@@ -387,8 +373,7 @@ local function OnUpdate(self)
 		end
 	end
 
-	-- Sleep once nothing is on screen and no new bubble is expected. A chat event
-	-- or a bubble's OnShow wakes us again.
+	-- A chat event or a bubble's OnShow wakes the loop again.
 	if not active and GetTime() >= scanUntil then
 		self:Hide()
 	end
@@ -422,8 +407,8 @@ local function OnEvent(self, event, message, sender, _, _, _, _, _, _, _, _, _, 
 			mirrors[bubble]:Hide()
 			mirrors[bubble].message = nil
 		end
-		-- A bubble still up after the load is kept invisible by us, so the follow
-		-- loop has to look at it again.
+		-- A bubble still up after the load is invisible, so the follow loop has
+		-- to look at it again.
 		self:Show()
 		return
 	end
@@ -461,8 +446,8 @@ function Module:SetupBubbles()
 		return
 	end
 
-	-- On the WorldFrame so bubbles stay with the UI hidden, as the client's do,
-	-- scaled so our shadow and font match the rest of the UI.
+	-- On the WorldFrame, so bubbles stay when the UI is hidden, as the client's
+	-- do. Scaled so the shadow and font match the rest of the UI.
 	layer = CreateFrame("Frame", nil, WorldFrame)
 	layer:SetAllPoints(WorldFrame)
 	layer:SetFrameStrata("BACKGROUND")
@@ -474,8 +459,8 @@ function Module:SetupBubbles()
 		driver:RegisterEvent(event)
 	end
 	driver:RegisterEvent("PLAYER_ENTERING_WORLD")
-	-- Registered either way so Bubble Speaker Name can be turned on without a
-	-- reload; Remember does nothing while it is off.
+	-- Registered even while Bubble Speaker Name is off, so it can be turned on
+	-- without a reload. Remember does nothing until then.
 	driver:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 	driver:RegisterEvent("PLAYER_TARGET_CHANGED")
 	driver:RegisterEvent("UPDATE_MOUSEOVER_UNIT")

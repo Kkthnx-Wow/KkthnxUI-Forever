@@ -2,21 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Strip.lua
 	Purpose:
-		A row of the character's equipped bag slots that lives on the bag window and
-		folds out from the toolbar toggle. Each slot shows the bag icon, its free
-		count, and a quality border, and takes a bag dropped onto it to swap it in,
-		or any other item to put it in that bag.
-		An empty bag slot shows the game's own empty slot art, and a quiver or ammo
-		pouch shows how much ammo it holds instead of how many slots are free (red
-		under one stack), a soul bag how many shards. A right click with nothing
-		on the cursor opens the game's own bag options for that bag.
+		A row of the character's equipped bag slots below the bag window, folded out
+		from the toolbar toggle. Each slot shows its bag and free count, takes a bag
+		dropped onto it to swap it in, or any other item to put it in that bag. A
+		quiver or ammo pouch counts its ammo and a soul bag its shards. A right click
+		opens the game's own bag options.
 
-		Where the game has one, the strip also carries the keyring (opens its own
-		window and takes a key dropped on it). The ammo slot is left to the
-		character frame, the strip is for bags.
-
-		Swapping goes through the cursor and is blocked in combat, so it stays clean
-		of the secure action path.
+		Where the game has a keyring, the strip carries it too. The ammo slot is left
+		to the character frame. Swapping goes through the cursor and is blocked in
+		combat.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -46,22 +40,20 @@ local IsSecret = K.IsSecret
 
 local SLOT = 28
 local PAD = 6
--- The stock keyring slot is narrower than a bag slot (33 against 45), so it keeps
--- that share here as well.
+-- The stock keyring slot is narrower than a bag slot (33 against 45).
 local KEYRING_WIDTH = math.floor(SLOT * 33 / 45 + 0.5)
--- The default pack icon, used for the backpack.
+-- Used for the backpack.
 local DEFAULT_ICON = 133633
 
--- The keyring art the game uses on its own bag bar, the key once the player has ever
--- held one (the showKeyring setting), the plain small slot frame before that. Both
--- are 27 by 40, so they are drawn at that shape and not stretched square.
+-- The keyring art of the game's own bag bar: the key once the player has held
+-- one (the showKeyring setting), the plain small slot frame before that. Both
+-- are 27 by 40.
 local KEYRING_ATLAS = "UI-HUD-ActionBar-Keyring-Small"
 local KEYRING_EMPTY_ATLAS = "UI-HUD-ActionBar-IconFrame-Slot-Small"
 local KEYRING_ASPECT = 27 / 40
 
--- The inventory slot name each carried bag id answers to, so the game can say what
--- an empty one looks like. GetInventorySlotInfo returns the slot id and the empty
--- slot texture the character frame uses.
+-- The inventory slot name of each carried bag id. GetInventorySlotInfo returns
+-- the empty slot texture the character frame uses for it.
 local BAG_SLOT_NAME = {
 	[1] = "Bag0Slot",
 	[2] = "Bag1Slot",
@@ -85,15 +77,13 @@ end
 -- Outer height of the attached strip panel.
 Module.BagStripHeight = SLOT + PAD * 2
 
--- Backpack, the four carried bags, and the reagent pouch, then the keyring.
--- Whether the keyring exists can change, so its button is always built and only
--- shown when it applies.
+-- Backpack, the four carried bags, the reagent pouch and the keyring. Whether
+-- the keyring exists can change, so its button is always built.
 local function StripBags()
 	return { 0, 1, 2, 3, 4, 5, Module.KeyringBag }
 end
 
--- A quiver or ammo pouch is told apart by item class, the same test the game's own
--- bag buttons use. Only the four ordinary bag slots can hold one.
+-- Told apart by item class, the same test the game's own bag buttons use.
 local function IsQuiverLink(link)
 	local classID = link and select(6, C_Item.GetItemInfoInstant(link))
 	return classID ~= nil and classID == Enum.ItemClass.Quiver
@@ -111,8 +101,7 @@ local function IsSoulBag(bag)
 	return not IsSecret(family) and family ~= nil and bit.band(family, SOUL_FAMILY) > 0
 end
 
--- Under one stack of arrows or bullets the quiver count turns red, so a hunter
--- sees it before a pull and not when Auto Shot stops.
+-- Under one stack of arrows or bullets the quiver count turns red.
 local LOW_AMMO = 200
 
 -- How many items a bag holds, summed over its slots: projectiles in a quiver,
@@ -129,9 +118,8 @@ local function CountAmmo(bag)
 	return total
 end
 
--- Seat the icon in its button. It sits one pixel down and right while the button is
--- held, which is the only pressed look a flat slot needs. The keyring art keeps its
--- own shape and is centred.
+-- The icon sits one pixel down and right while the button is held. The keyring
+-- art keeps its own shape and is centered.
 local function PlaceIcon(button, pressed)
 	local icon = button.Icon
 	local push = pressed and 1 or 0
@@ -174,8 +162,8 @@ local function PickupBag(self)
 	end
 end
 
--- A key goes into the keyring through the game's own helper, and a plain click
--- opens or closes the keyring window, the same as the toolbar button.
+-- A key goes into the keyring through the game's own helper. A plain click
+-- opens or closes the keyring window.
 local function KeyringClick()
 	if CursorHasItem() then
 		if not InCombatLockdown() and _G.PutKeyInKeyRing then
@@ -200,13 +188,11 @@ local function AddUsage(bag)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Bag options: the game's own per-bag flags, as its bag menu sets them
--- ---------------------------------------------------------------------------
--- "Assign to" picks which kinds of new loot a bag takes first, "Ignore" keeps
--- a bag out of cleanup or out of selling all junk. They are stored by the game,
--- so they work with its sort and sell too. Only C_Container is called, never
--- Blizzard's bag frames, which our bags replace.
+-- Bag options
+
+-- The game's own per-bag flags. "Assign to" picks which kinds of new loot a bag
+-- takes first, "Ignore" keeps a bag out of cleanup or out of selling all junk.
+-- The game stores them, so they work with its sort and sell too.
 local GEAR_FLAGS = { "ClassEquipment", "ClassConsumables", "ClassProfessionGoods", "ClassJunk", "ClassQuestItems", "ClassReagents" }
 
 local function Flags()
@@ -321,8 +307,8 @@ local function OnEnter(self)
 	else
 		local link = EquippedBagLink(bag)
 		local name = link and C_Item.GetItemInfo and C_Item.GetItemInfo(link)
-		-- An empty reagent slot takes only a reagent bag, so it says so, in the
-		-- game's own words as its bag bar does.
+		-- An empty reagent slot only takes a reagent bag, so it says so in the game's
+		-- own words.
 		local empty = (bag == 5 and _G.EQUIP_CONTAINER_REAGENT) or L["Empty Bag Slot"]
 		GameTooltip:SetText(name or empty, 1, 1, 1)
 		if IsQuiverLink(link) then
@@ -346,7 +332,6 @@ local function OnLeave(self)
 	GameTooltip:Hide()
 end
 
--- Place the buttons that apply right now left to right and size the panel to fit.
 -- The keyring drops out where the game has none, so it leaves no gap.
 local function LayoutStrip(strip)
 	local gap = C.Bags.Spacing
@@ -362,18 +347,13 @@ local function LayoutStrip(strip)
 			x = x + button:GetWidth() + gap
 		end
 	end
-	-- Panel wide enough for the buttons plus padding, right-aligned under the frame
-	-- and hanging just below its bottom edge.
 	strip:SetWidth(math.max(SLOT + PAD * 2, x - gap + PAD))
 end
 
--- Build the strip and its slot buttons once per container.
 function Module:CreateBagStrip(f)
 	if f.BagStrip then
 		return f.BagStrip
 	end
-	-- Its own panel below the frame, wearing the same gradient and border so it
-	-- reads as one piece flush against the bottom of the bags.
 	local strip = CreateFrame("Frame", nil, f)
 	strip:SetHeight(Module.BagStripHeight)
 	K.CreateGradientBackground(strip, 0.95)
@@ -417,8 +397,8 @@ function Module:CreateBagStrip(f)
 		else
 			button:SetScript("OnReceiveDrag", DropOnBag)
 			button:HookScript("OnClick", BagClick)
-			-- Dragging a carried bag off the strip picks it up, the same as the
-			-- game's own bag slot, so a bag can be taken off and not only swapped.
+			-- A carried bag can be dragged off the strip, as from the game's own bag
+			-- slot.
 			if bag ~= 0 then
 				button:RegisterForDrag("LeftButton")
 				button:SetScript("OnDragStart", PickupBag)
@@ -435,7 +415,6 @@ function Module:CreateBagStrip(f)
 	return strip
 end
 
--- Quality colour on a button's border, or the plain border when there is none.
 local function SetQualityBorder(button, quality)
 	if K.SetQualityBorder(button.KKUI_Border, quality) then
 		local r, g, b = K.ItemQualityColor(quality)
@@ -446,12 +425,12 @@ local function SetQualityBorder(button, quality)
 end
 
 local function UpdateKeyringButton(button)
-	-- Same rule as the game's bag bar, the key art once the player has held a key.
+	-- As on the game's bag bar, the key art once the player has held a key.
 	button.Icon:SetAtlas(GetCVarBool("showKeyring") and KEYRING_ATLAS or KEYRING_EMPTY_ATLAS)
 	button.Icon:SetAlpha(1)
 	button.__q = nil
 	K.ResetBorderColor(button.KKUI_Border)
-	-- Free keyring slots are noise on a button, the tooltip carries the usage.
+	-- The tooltip carries the keyring's usage.
 	button.Count:SetText("")
 end
 
@@ -474,8 +453,7 @@ local function UpdateBagButton(button, bag)
 		button.Icon:SetTexture(tex)
 		button.Icon:SetAlpha(1)
 		SetQualityBorder(button, GetInventoryItemQuality("player", inv))
-		-- A quiver is worth knowing the ammo of, a plain bag the room left.
-		-- A soul bag, the shards it holds.
+		-- Ammo for a quiver, shards for a soul bag, the room left for a plain bag.
 		if IsQuiverLink(EquippedBagLink(bag)) then
 			local ammo = CountAmmo(bag)
 			button.Count:SetText(K.ShortValue(ammo))
@@ -492,7 +470,6 @@ local function UpdateBagButton(button, bag)
 			button.Count:SetTextColor(1, 1, 1)
 		end
 	else
-		-- Nothing carried here, so show the empty slot and not another full bag.
 		button.Icon:SetTexture(EmptyArt(BAG_SLOT_NAME[bag]) or DEFAULT_ICON)
 		button.Icon:SetAlpha(0.75)
 		button.__q = nil
@@ -501,7 +478,6 @@ local function UpdateBagButton(button, bag)
 	end
 end
 
--- Refresh every slot's icon, free count, and quality border.
 function Module:UpdateBagStrip(f)
 	local strip = f.BagStrip
 	if not strip or not strip:IsShown() then
@@ -521,9 +497,8 @@ function Module:UpdateBagStrip(f)
 	end
 end
 
--- Fold the strip in or out and relayout so the grid makes room for it. Handles the
--- carried-bag strip on the bags and the tab bar on the bank, whichever this window
--- carries.
+-- Folds the carried-bag strip on the bags or the tab bar on the bank, whichever
+-- this window has.
 function Module:ToggleBagStrip(f, show)
 	local strip = f and (f.BagStrip or f.BankBar)
 	if not strip then

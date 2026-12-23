@@ -2,12 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/GroupTools.lua
 	Purpose:
-		A group tools panel, shown only while you are in a party or raid. A movable
-		tab folds out a panel with a ready check, a role check, a pull timer, a world
-		marker bar, a target icon bar, and a live tank/healer/damage count. The pull
-		timer and the world markers run through the game's own countdown and secure
-		marker macros, so nothing here does a protected action from tainted code, and
-		the leader-only tools grey out when you cannot use them.
+		A group tools panel, shown only in a party or raid. A movable tab folds
+		out a ready check, a role check, a pull timer, world marker and target
+		icon bars, and a live tank, healer and damage count.
+
+		The pull timer is the game's own countdown and the markers are secure
+		attribute buttons, so nothing here does a protected action from tainted
+		code. The leader-only tools gray out when you cannot use them.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -60,10 +61,9 @@ end
 
 local NAME_SEPARATORS = Constants and Constants.CharacterNameSeparatorConsts
 
--- The name the uninvite needs, built the way the game's own Uninvite menu entry
--- builds it. First names are not unique on Forever, so with unique names on the
--- surname is joined on and the match is exact, or a first name alone could hit
--- a different player. nil when the name can not be read.
+-- Built the way the game's own Uninvite menu entry builds it. First names are not
+-- unique on Forever, so with unique names on the surname is joined on, or a first
+-- name alone could hit a different player. nil when the name cannot be read.
 local function UninviteName(unit)
 	local name, surname = UnitName(unit)
 	if IsSecret(name) or not name or IsSecret(surname) then
@@ -109,21 +109,22 @@ local function DisbandGroup()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Tooltips
--- ---------------------------------------------------------------------------
 
 local MARK_NAME = {
-	L["Star"], L["Circle"], L["Diamond"], L["Triangle"],
-	L["Moon"], L["Square"], L["Cross"], L["Skull"],
+	L["Star"],
+	L["Circle"],
+	L["Diamond"],
+	L["Triangle"],
+	L["Moon"],
+	L["Square"],
+	L["Cross"],
+	L["Skull"],
 }
 
--- Raid target icon (1 Star through 8 Skull) to the ground flare that matches it.
--- The two are numbered differently, so a button showing Star has to place flare 8.
--- Blizzard keeps the translation in WORLD_RAID_MARKER_ORDER and reads it the same
--- way in its own raid manager (CRFManagerRaidIconButtonMixin runs the displayed
--- marker through it before calling PlaceRaidMarker). The local copy is only a
--- fallback for a client that has not loaded the raid frame manager yet.
+-- Raid target icon (1 Star through 8 Skull) to the ground marker that matches it,
+-- since the two are numbered differently. Blizzard's raid manager reads the same
+-- translation from WORLD_RAID_MARKER_ORDER. This copy is the fallback.
 local FLARE_FOR_ICON = { 8, 4, 1, 7, 2, 3, 6, 5 }
 
 local function WorldMarkerFor(icon)
@@ -148,9 +149,7 @@ local function SetTip(button, title, line)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Button builders
--- ---------------------------------------------------------------------------
 
 local function TextButton(parent, width, height, text, onClick)
 	local button = CreateFrame("Button", nil, parent)
@@ -159,11 +158,11 @@ local function TextButton(parent, width, height, text, onClick)
 	K.SetFont(button.Text, 12, K.FontOutlineStyle())
 	button.Text:SetPoint("CENTER")
 	button.Text:SetText(text)
-	-- Handed to the button so the skin finds it and colours it for rest, hover
+	-- Handed to the button so the skin finds it and colors it for rest, hover
 	-- and disabled like every other skinned button.
 	button:SetFontString(button.Text)
 	K.SkinButton(button)
-	-- A greyed button still shows its tooltip, which says why it is grey.
+	-- A grayed button still shows its tooltip, which says why it is gray.
 	button:SetMotionScriptsWhileDisabled(true)
 	if onClick then
 		button:SetScript("OnClick", onClick)
@@ -193,9 +192,8 @@ local function IconButton(parent, size, index, secure)
 	icon:SetPoint("TOPLEFT", 1, -1)
 	icon:SetPoint("BOTTOMRIGHT", -1, 1)
 	if index and index > 0 then
-		-- The eight raid marks share one 4x4 sheet. SetRaidTargetIconTexture only sets
-		-- the sprite cell now, so the texture has to be set here, and cropping it by
-		-- hand keeps it independent of that helper.
+		-- The eight raid marks share one 4x4 sheet. SetRaidTargetIconTexture only
+		-- sets the sprite cell, so the texture is set and cropped here.
 		icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
 		local col = (index - 1) % 4
 		local row = floor((index - 1) / 4)
@@ -207,14 +205,12 @@ local function IconButton(parent, size, index, secure)
 	return button
 end
 
--- ---------------------------------------------------------------------------
 -- Panel
--- ---------------------------------------------------------------------------
 
 local PAD = 8
 local ROW = 22
 local ICON = 24
--- Space between bordered neighbours, the UI's gap rule.
+-- Space between bordered neighbors, the UI's gap rule.
 local GAP = 6
 
 local function PullText()
@@ -230,7 +226,7 @@ end
 function Module:BuildPanel(tab)
 	local panel = CreateFrame("Frame", "KKUI_GroupToolsPanel", tab)
 	-- Open below the role bar (which sits under the tab), or the tab if there is none.
-	panel:SetPoint("TOP", self.RoleBar or tab, "BOTTOM", 0, -4)
+	panel:SetPoint("TOP", self.RoleBar or tab, "BOTTOM", 0, -6)
 	-- Wide enough for the marker rows, eight marks plus a clear button, evenly spaced.
 	panel:SetWidth(9 * ICON + 8 * GAP + PAD * 2)
 	K.CreateGradientBackground(panel, 0.95)
@@ -297,13 +293,12 @@ function Module:BuildPanel(tab)
 	end
 	y = y - ROW - PAD
 
-	-- Battle rez charges, the one raid number worth having in front of you, on a
-	-- client that has the shared charge pool at all.
+	-- Battle rez charges, on a client that has the shared charge pool at all.
 	if self:BuildCombatRes(panel, y) then
 		y = y - ICON - PAD
 	end
 
-	-- World marker bar. Secure worldmarker action, left places, right clears.
+	-- World marker bar. Left toggles the ground marker, right clears it.
 	local wmLabel = panel:CreateFontString(nil, "OVERLAY")
 	K.SetFont(wmLabel, 11, K.FontOutlineStyle())
 	wmLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, y)
@@ -318,11 +313,8 @@ function Module:BuildPanel(tab)
 		-- Both edges, because the secure handler acts on the down edge when the
 		-- ActionButtonUseKeyDown cvar is on and on the up edge when it is off.
 		button:RegisterForClicks("AnyUp", "AnyDown")
-		-- Secure worldmarker action. Left toggles the ground marker, right clears it.
-		-- The ground flare is NOT numbered the same way as the raid target icon, so
-		-- placing marker i under icon i drops a different colour than the button
-		-- shows. Blizzard keeps the translation in WORLD_RAID_MARKER_ORDER and its
-		-- own raid manager runs every click through it, so use that same table.
+		-- The ground marker is not numbered like the raid target icon, so marker
+		-- i would drop a different color than the button shows.
 		button:SetAttribute("marker", WorldMarkerFor(i))
 		button:SetAttribute("type1", "worldmarker")
 		button:SetAttribute("action1", "toggle")
@@ -401,19 +393,12 @@ function Module:BuildPanel(tab)
 	return panel
 end
 
--- Battle rez charges. Every class that can combat res draws from one shared pool,
--- and Rebirth is the spell the game exposes it through, so its charges are the
--- group's charges whatever you play.
---
--- Midnight note. GetSpellCharges is flagged secret when cooldowns are restricted,
--- and only maxCharges and isActive are never secret. So the count goes out through
--- SetFormattedText, which is a C call that accepts a secret, the colour is only
--- applied when the value can actually be compared, and the recharge time is drawn
--- by a real Cooldown frame rather than by us subtracting timestamps.
---
--- On Forever, Rebirth is a plain 30 minute cooldown with no charges, so
--- GetSpellCharges gives nothing and the row would only ever be an empty band in
--- the panel. It is built, and its events heard, only when the pool is there.
+-- Battle rez charges, one pool for the whole group that the game exposes through
+-- Rebirth. On Forever, Rebirth is a plain 30 minute cooldown with no charges, so
+-- the row and its events only exist when the pool is there. GetSpellCharges is
+-- secret while cooldowns are restricted, except maxCharges and isActive.
+-- SetFormattedText accepts a secret count, and a Cooldown frame draws the
+-- recharge time.
 local BATTLE_REZ = 20484
 
 function Module:BuildCombatRes(panel, y)
@@ -469,8 +454,7 @@ function Module:UpdateCombatRes()
 
 	local info = C_Spell and C_Spell.GetSpellCharges and C_Spell.GetSpellCharges(BATTLE_REZ)
 	if not info then
-		-- No charge pool here, so there is nothing to report. Outside a raid this is
-		-- the normal case.
+		-- No charge pool here, which is the normal case outside a raid.
 		row:Hide()
 		return
 	end
@@ -486,9 +470,9 @@ function Module:UpdateCombatRes()
 		row.Count:SetTextColor(K.Colors.crimson[1], K.Colors.crimson[2], K.Colors.crimson[3])
 	end
 
-	-- SetCooldown refuses secret arguments from addon code (its API doc says
-	-- AllowedWhenUntainted), and the charge times can be secret in combat. Then
-	-- the countdown is left off and only the charge count shows.
+	-- SetCooldown refuses secret arguments from addon code (AllowedWhenUntainted
+	-- in its API doc), and the charge times can be secret in combat. Then only
+	-- the charge count shows.
 	local start, duration = info.cooldownStartTime, info.cooldownDuration
 	if IsSecret(start) or IsSecret(duration) then
 		row.Cooldown:Clear()
@@ -497,8 +481,8 @@ function Module:UpdateCombatRes()
 	end
 end
 
--- A centred row of the three role icons with a live tally, in any parent. Each
--- count has a fixed width so the whole group centres cleanly.
+-- A centered row of the three role icons with a live tally, in any parent. Each
+-- count has a fixed width so the whole group centers cleanly.
 function Module:BuildRoleWidgets(parent)
 	local group = CreateFrame("Frame", nil, parent)
 	group:SetHeight(18)
@@ -529,14 +513,13 @@ function Module:BuildRoleWidgets(parent)
 	return widgets
 end
 
--- The always-on role summary under the tab, on the same gradient strip the unit
--- frame names use, no border so it reads as a name plate.
+-- The role summary under the tab, on the same gradient strip as the unit frame names.
 function Module:BuildRoleBar(tab)
 	local bar = CreateFrame("Frame", "KKUI_GroupToolsRoleBar", tab)
 	bar:SetSize(tab:GetWidth(), 22)
-	bar:SetPoint("TOP", tab, "BOTTOM", 0, -4)
-	-- Our own gradient rather than the AftLevelup-ToastBG atlas, so this strip and
-	-- the unit frame name strips are the same colour and alpha, set in one place.
+	bar:SetPoint("TOP", tab, "BOTTOM", 0, -6)
+	-- Our own gradient rather than the AftLevelup-ToastBG atlas, so this strip
+	-- and the unit frame name strips share one color and alpha.
 	local shade = K.CreateTextShade(bar, "BACKGROUND")
 	shade.Holder:SetAllPoints(bar)
 	shade:SetColor(K.StripColor[1], K.StripColor[2], K.StripColor[3], K.GradientAlpha.strip)
@@ -548,11 +531,9 @@ function Module:BuildRoleBar(tab)
 	return bar
 end
 
--- ---------------------------------------------------------------------------
 -- State
--- ---------------------------------------------------------------------------
 
--- Grey the leader-only tools when the player cannot use them.
+-- Gray the leader-only tools when the player cannot use them.
 function Module:UpdateLeaderState()
 	if not self.leaderButtons then
 		return
@@ -576,7 +557,6 @@ function Module:UpdateLeaderState()
 	end
 end
 
--- Count the assigned roles across the group, including the player.
 function Module:UpdateRoleCount()
 	if not self.RoleWidgets then
 		return
@@ -590,9 +570,8 @@ function Module:UpdateRoleCount()
 	local last = raid and GetNumGroupMembers() or math.max(GetNumGroupMembers() - 1, 0)
 	for i = first, last do
 		local unit = i == 0 and "player" or (prefix .. i)
-		-- UnitGroupRolesAssigned is secret when that member's identity is
-		-- restricted, and a secret cannot be compared, so an unreadable member is
-		-- left out of the tally rather than throwing.
+		-- Secret when that member's identity is restricted, and a secret cannot
+		-- be compared, so an unreadable member is left out of the tally.
 		local role = UnitGroupRolesAssigned(unit)
 		if IsSecret(role) then
 			role = nil
@@ -642,7 +621,7 @@ function Module:UpdateVisibility()
 
 	local inGroup = IsInGroup()
 
-	-- The leader greying and the role counts touch plain buttons and font strings,
+	-- The leader graying and the role counts touch plain buttons and font strings,
 	-- so they stay live during a fight.
 	if inGroup then
 		self:UpdateLeaderState()
@@ -650,11 +629,9 @@ function Module:UpdateVisibility()
 		self:UpdateCombatRes()
 	end
 
-	-- The panel carries secure world marker buttons, and that makes showing or
-	-- hiding anything above them protected too, the tab included. GROUP_ROSTER_UPDATE
-	-- fires plenty mid fight (someone joining, leaving, or being replaced), so any
-	-- visibility change has to wait for combat to drop or the client blocks it
-	-- (GitHub #148).
+	-- The secure marker buttons make showing or hiding anything above them
+	-- protected too, the tab included. GROUP_ROSTER_UPDATE fires mid-fight, so a
+	-- visibility change has to wait for combat to end (GitHub #148).
 	if InCombatLockdown() then
 		K.DeferCombat("GroupToolsVisibility", function()
 			Module:UpdateVisibility()
@@ -677,17 +654,12 @@ function Module:UpdateVisibility()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Enable
--- ---------------------------------------------------------------------------
-
 function Module:OnEnable()
 	if not C.GroupTools.Enable then
 		return
 	end
 
-	-- The tab. A small labelled button that folds the panel out. Movable, and shown
-	-- only in a group.
+	-- The tab that folds the panel out.
 	local tab = CreateFrame("Button", "KKUI_GroupToolsTab", UIParent)
 	tab:SetSize(120, 24)
 	tab.Text = tab:CreateFontString(nil, "OVERLAY")
@@ -715,8 +687,7 @@ function Module:OnEnable()
 			end
 			return
 		end
-		-- The role summary and the full panel swap, opening the panel hides the role
-		-- bar, closing it brings the role bar back.
+		-- The role bar and the full panel swap places.
 		local openPanel = not self.Panel:IsShown()
 		if self:SetPanelShown(openPanel) and self.RoleBar then
 			self.RoleBar:SetShown(not openPanel)

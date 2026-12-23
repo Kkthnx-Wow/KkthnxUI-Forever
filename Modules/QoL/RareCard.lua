@@ -2,19 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/RareCard.lua
 	Purpose:
-		The rare alert card: the rare's icon and name, its level and kind with the
-		zone, how far it is, and how often you have met it. Set Waypoint puts the
-		game's waypoint on it, Target targets it. The card counts down along its
-		bottom edge, holds while the cursor is on it, and closes itself after the
-		chosen time. A newer alert replaces it. It has its own mover.
+		The rare alert card: icon, name, level, kind, zone, distance and how
+		often you have met the rare, with Set Waypoint and Target buttons. It
+		closes itself after the chosen time and holds while the cursor is on it.
 
-		Targeting is a protected action, so the card's own button cannot do it. A
-		secure button on UIParent lies over the Target button and runs
-		/targetexact with the rare's name. Its macro is set, and it is placed over
-		the card, only out of combat, when the card appears. It is hidden as combat
-		starts (PLAYER_REGEN_DISABLED comes just before the lockdown, so the hide
-		is still allowed), since a protected frame anchored to the card would stop
-		the card closing in a fight. The card itself stays a plain frame.
+		Targeting is a protected action, so a secure button on UIParent lies over
+		the Target button and runs /targetexact with the rare's name. It is set up
+		and placed only out of combat, when the card appears. It is hidden at
+		PLAYER_REGEN_DISABLED, the last moment before the lockdown, since a
+		protected frame anchored to the card would stop the card closing in a fight.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -51,9 +47,7 @@ local card, targetButton
 local shownFor -- the sighting on the card
 local remaining, sinceTick = 0, 0
 
--- ---------------------------------------------------------------------------
 -- Reading the sighting
--- ---------------------------------------------------------------------------
 
 local function KindText(s)
 	if s.kind == "treasure" then
@@ -71,8 +65,8 @@ local function ZoneName(mapID)
 	return info and info.name
 end
 
--- The rare's position now. A vignette moves with its creature, so it is read
--- again. Otherwise where it was seen.
+-- A vignette moves with its creature, so its position is read again. Otherwise
+-- the rare is where it was seen.
 local function LivePosition(s)
 	if s.vignetteGUID and s.mapID then
 		local pos = C_VignetteInfo.GetVignettePosition(s.vignetteGUID, s.mapID)
@@ -86,7 +80,7 @@ local function LivePosition(s)
 	return s.mapID, s.x, s.y
 end
 
--- Yards between the player and the rare, through the map's world positions.
+-- In yards, through the map's world positions.
 local function Distance(s)
 	local mapID, x, y = LivePosition(s)
 	if not (mapID and x) then
@@ -119,11 +113,7 @@ local function UpdateDistance()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Target button
--- ---------------------------------------------------------------------------
-
--- Out of combat only: set the macro and lay the secure button over Target.
+-- The overlay is secure, so out of combat only.
 local function ArmTarget(s)
 	if not targetButton or InCombatLockdown() then
 		return
@@ -145,13 +135,10 @@ local function DisarmTarget()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Card
--- ---------------------------------------------------------------------------
 
--- The creature's portrait while its unit is still the same creature, as from a
--- nameplate, target or mouseover. A minimap sighting has no unit, and gets the
--- game's rare elite badge.
+-- The creature's portrait while its unit still shows the same creature. A
+-- minimap sighting has no unit and gets the game's rare elite badge.
 local function SetCardIcon(s)
 	local icon = card.Icon
 	if s.kind ~= "rare" then
@@ -210,7 +197,7 @@ local function NewButton(parent, text, width)
 	return b
 end
 
--- The shown buttons share the bottom row in equal widths, one alone takes it all.
+-- The shown buttons share the bottom row in equal widths.
 local function LayoutButtons()
 	local shown = {}
 	if card.Target:IsShown() then
@@ -233,7 +220,7 @@ local function LayoutButtons()
 	return true
 end
 
--- The card fits its rows, so an empty seen line or button row leaves no hole.
+-- An empty seen line or button row leaves no hole.
 local function FitHeight()
 	local h = PAD + ICON + GAP + card.Zone:GetStringHeight()
 	local seen = card.Seen:GetText()
@@ -246,8 +233,8 @@ local function FitHeight()
 	card:SetHeight(h + PAD)
 end
 
--- The secure overlay. Out of combat only: the option can be switched on in a
--- fight, and a secure button cannot be set up there.
+-- Out of combat only. The option can be switched on in a fight, and a secure
+-- button cannot be set up there.
 local function CreateTargetButton()
 	local target = card.Target
 	targetButton = CreateFrame("Button", "KKUI_RareCardTarget", UIParent, "SecureActionButtonTemplate")
@@ -294,7 +281,7 @@ function Module:CreateRareCard()
 	close:ClearAllPoints()
 	close:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -PAD)
 
-	-- Header: name on the icon's top edge, level and kind on its bottom edge.
+	-- Name on the icon's top edge, level and kind on its bottom edge.
 	local name = card:CreateFontString(nil, "OVERLAY")
 	K.SetFont(name, 16, K.FontOutlineStyle())
 	name:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", GAP, -1)
@@ -313,13 +300,13 @@ function Module:CreateRareCard()
 	kind:SetTextColor(soft[1], soft[2], soft[3])
 	card.Kind = kind
 
-	-- Body rows run the full width from the icon's left edge. The zone gives way
-	-- to the distance, which keeps the right edge.
+	-- Body rows run the full width from the icon's left edge. The zone gives
+	-- way to the distance, which keeps the right edge.
 	local distance = card:CreateFontString(nil, "OVERLAY")
 	K.SetFont(distance, 12, K.FontOutlineStyle())
 	distance:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -(PAD + ICON + GAP))
 	distance:SetJustifyH("RIGHT")
-	distance:SetTextColor(1, 0.82, 0)
+	distance:SetTextColor(K.Colors.highlight[1], K.Colors.highlight[2], K.Colors.highlight[3])
 	card.Distance = distance
 
 	local zone = card:CreateFontString(nil, "OVERLAY")
@@ -351,7 +338,7 @@ function Module:CreateRareCard()
 	end)
 	card.Waypoint = waypoint
 
-	-- The look of the Target button. The click goes to the secure overlay.
+	-- Only the look. The click goes to the secure overlay.
 	local target = NewButton(card, L["Target"], 1)
 	card.Target = target
 
@@ -366,7 +353,8 @@ function Module:CreateRareCard()
 
 	card:SetScript("OnUpdate", OnUpdate)
 
-	-- Right-click turns this rare's alerts off for good, /kk rares unignore undoes it.
+	-- Right-click turns this rare's alerts off for good. /kk rares unignore
+	-- undoes it.
 	card:SetScript("OnMouseUp", function(_, button)
 		if button == "RightButton" and shownFor then
 			Module:IgnoreRare(shownFor)
@@ -392,8 +380,7 @@ function Module:CreateRareCard()
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 	watcher:SetScript("OnEvent", function(_, event)
 		if event == "PLAYER_REGEN_DISABLED" then
-			-- Just before the lockdown, so the secure overlay can still hide and let
-			-- go of the card, which then stays free to close in the fight.
+			-- Hidden so the card stays free to close in the fight.
 			if targetButton then
 				targetButton:Hide()
 				targetButton:ClearAllPoints()
@@ -414,8 +401,8 @@ function Module:CreateRareCard()
 	return card
 end
 
--- Show the card for a sighting, replacing any card already up. entry is the
--- rare's history, for how often it has been met.
+-- Replaces any card already up. entry is the rare's history, for how often it
+-- has been met.
 function Module:ShowRareCard(s, entry)
 	if not card then
 		self:CreateRareCard()

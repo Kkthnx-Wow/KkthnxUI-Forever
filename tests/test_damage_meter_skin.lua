@@ -1,9 +1,6 @@
--- The damage meter skin (Skins/DamageMeter.lua). In a fight the game hands back
--- the session timer's text as a secret, so a layout that read it to decide
--- where the title button goes left the button over the timer (seen in game on
--- 1.1.15). The timer now sits at the right of the header and nothing reads its
--- text. The breakdown window keeps a gap from the list, and each bar's trough
--- takes a dark shade of its colour like the unit frame bars.
+-- The damage meter skin (Skins/DamageMeter.lua). In a fight the session timer's
+-- text is secret, so nothing reads it to place the title button. Also the
+-- breakdown window's gap and the bar troughs.
 
 local env = sandbox.env
 sandbox:loadCore()
@@ -100,7 +97,7 @@ source:AnchorToSessionWindow(window)
 local _, _, _, x = PointTo(source, window)
 check(x == 6, "the breakdown window opens one gap away from the list")
 
--- A bar's trough takes a dark shade of the bar's colour.
+-- A bar's trough takes a dark shade of the bar's color.
 local entry = Frame("Button")
 entry.StatusBar = Frame("StatusBar", entry)
 entry.StatusBar.Name = entry.StatusBar:CreateFontString()

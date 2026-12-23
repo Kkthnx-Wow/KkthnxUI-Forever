@@ -1,17 +1,16 @@
 --[[-----------------------------------------------------------------------------
-	LibActionButtonKit-1.0
+	Library: LibActionButtonKit-1.0
 	File: Button.lua
+	Purpose:
+		Creates the buttons and their regions.
 
-	Creates the buttons and their regions.
+		The button inherits SecureActionButtonTemplate and nothing else.
+		Blizzard's ActionButtonTemplate carries a mixin and an
+		OnAttributeChanged script that run Blizzard's flyout code on the
+		frame, so its regions are built here.
 
-	The button inherits SecureActionButtonTemplate and nothing else. The regions
-	Blizzard's ActionButtonTemplate would add are built here instead, because
-	that template carries a mixin and an OnAttributeChanged script that run
-	Blizzard's flyout code on the frame. Building them also makes the button the
-	same on every client.
-
-	Regions are exposed as fields so the host can style them. Secure code never
-	reads these fields. The library's own state is kept in Kit.data.
+		Regions are exposed as fields so the host can style them. Secure code
+		never reads these fields. The library's own state is kept in Kit.data.
 -----------------------------------------------------------------------------]]
 
 local Kit = LibStub("LibActionButtonKit-1.0")
@@ -24,9 +23,7 @@ local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local GameTooltip = GameTooltip
 -- GameTooltip_SetDefaultAnchor is not cached. Hosts hook it to move the
--- tooltip, and a hook replaces the global after this file has loaded, so a
--- local copy would skip the host's anchor and leave button tooltips in
--- Blizzard's corner.
+-- tooltip, which replaces the global after this file has loaded.
 local C_Texture = C_Texture
 
 local Button = {}
@@ -36,7 +33,7 @@ local DEFAULT_SIZE = 36
 local FLYOUT_ARROW_ATLAS = "UI-Journeys-Delve-Arrow-Big-Left"
 local LEVEL_LINK_LOCK_ATLAS = "QuestSharing-Padlock"
 
--- Option defaults. A host passes only what it changes.
+-- A host passes only what it changes.
 Kit.defaults = {
 	showGrid = false,
 	rangeTint = "icon",
@@ -55,7 +52,7 @@ Kit.defaults = {
 	},
 }
 
--- Copy defaults under the host's options without touching either table.
+-- Touches neither table.
 local function MergeOptions(options)
 	local merged = {}
 	for key, value in pairs(Kit.defaults) do
@@ -80,9 +77,7 @@ local function MergeOptions(options)
 end
 Kit.MergeOptions = MergeOptions
 
--- ---------------------------------------------------------------------------
 -- Regions
--- ---------------------------------------------------------------------------
 
 local function NewCooldown(button, drawEdge)
 	local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
@@ -92,8 +87,8 @@ local function NewCooldown(button, drawEdge)
 end
 
 -- The flyout arrow art, for the library's buttons and for any host arrow that
--- should match them. baseTurn is the turn that makes the art point up, since
--- the art sets differ, so a caller adds it to the turn it wants.
+-- should match them. baseTurn makes the art point up, since the art sets
+-- differ, and a caller adds it to the turn it wants.
 function Kit.SetFlyoutArrowArt(arrow)
 	local hasAtlas = C_Texture and C_Texture.GetAtlasInfo
 	if hasAtlas and C_Texture.GetAtlasInfo(FLYOUT_ARROW_ATLAS) then
@@ -134,13 +129,13 @@ local function BuildRegions(button)
 	button.chargeCooldown = NewCooldown(button, true)
 	button.chargeCooldown:SetDrawSwipe(false)
 	button.lossOfControlCooldown = NewCooldown(button, false)
-	-- Only the main cooldown shows countdown numbers (Update.CountdownNumbers). The
-	-- game's ActionButtonTemplate hides them on these two, so a recharge or a stun
-	-- never stacks a second number over the first.
+	-- Only the main cooldown shows countdown numbers (Update.CountdownNumbers),
+	-- as with the game's ActionButtonTemplate, so a recharge or a stun never
+	-- stacks a second number over the first.
 	button.chargeCooldown:SetHideCountdownNumbers(true)
 	button.lossOfControlCooldown:SetHideCountdownNumbers(true)
 
-	-- Text sits on its own frame above the cooldowns so a swipe never covers it.
+	-- Above the cooldowns, so a swipe never covers the text.
 	local text = CreateFrame("Frame", nil, button)
 	text:SetAllPoints()
 	text:SetFrameLevel(button.cooldown:GetFrameLevel() + 2)
@@ -168,8 +163,8 @@ local function BuildRegions(button)
 	arrow:Hide()
 	button.FlyoutArrow = arrow
 
-	-- A padlock over an action that level link has locked, the game's own art.
-	-- Left empty on a client without that atlas, the grey icon still shows it.
+	-- A padlock over an action that level link has locked. Left empty on a
+	-- client without that atlas, where the gray icon still shows it.
 	local lock = text:CreateTexture(nil, "OVERLAY")
 	lock:SetPoint("CENTER")
 	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(LEVEL_LINK_LOCK_ATLAS) then
@@ -185,15 +180,13 @@ local function BuildRegions(button)
 	button:GetCheckedTexture():SetBlendMode("ADD")
 end
 
--- ---------------------------------------------------------------------------
 -- Scripts
--- ---------------------------------------------------------------------------
 
 local function SetTooltip(self)
 	local data = Kit.data[self]
 	local slot = data and data.slot
-	-- An empty slot is drawn invisible but still takes the mouse, and SetAction
-	-- on it leaves an empty tooltip box showing.
+	-- An empty slot is invisible but still takes the mouse, and SetAction on it
+	-- leaves an empty tooltip box showing.
 	if not slot or not Kit.api.HasAction(slot) or GameTooltip:IsForbidden() then
 		return false
 	end
@@ -203,11 +196,9 @@ local function SetTooltip(self)
 	return true
 end
 
--- The tooltip is set again on a short timer while it stays on a button, as the
--- game's own buttons do, so a cooldown counting down, a page change or a stun
--- shows without moving the pointer. The game's buttons do this through an
--- UpdateTooltip field that the tooltip calls. That field would be a library
--- value called from Blizzard code, so this library runs its own timer instead.
+-- Set again on a short timer, so a cooldown, a page change or a stun shows
+-- without moving the pointer. The UpdateTooltip field the game's buttons use
+-- would be a library value called from Blizzard code.
 local TOOLTIP_UPDATE_TIME = _G.TOOLTIP_UPDATE_TIME or 0.2
 local tooltipTimer = CreateFrame("Frame")
 tooltipTimer:Hide()
@@ -225,8 +216,8 @@ tooltipTimer:SetScript("OnUpdate", function(_, elapsed)
 		return
 	end
 	tooltipElapsed = 0
-	-- Stop once the tooltip is gone or belongs to something else, so a host that
-	-- hides or takes over the tooltip is never overruled.
+	-- Stop once the tooltip is gone or belongs to something else, so a host
+	-- that hides or takes over the tooltip is never overruled.
 	if GameTooltip:IsForbidden() or not GameTooltip:IsShown() or GameTooltip:GetOwner() ~= tooltipOwner then
 		StopTooltipTimer()
 		return
@@ -253,38 +244,31 @@ local function OnLeave(self)
 	end
 end
 
--- A check button flips its own checked mark on every click. A bound key is one
--- click per press, so the mark stayed on until the next bar state event, while
--- a mouse press and release flipped it twice and hid the fault. The game's own
--- buttons read the real state back after each click, and so do these.
+-- A check button flips its own checked mark on every click, and a bound key is
+-- one click per press. So the real state is read back after each click, as on
+-- the game's own buttons.
 local function OnPostClick(self)
 	Kit.Update.Checked(self)
 end
 
--- ---------------------------------------------------------------------------
 -- Public
--- ---------------------------------------------------------------------------
 
--- Create a button on a bar. The bar must be a protected frame that inherits
--- SecureHandlerStateTemplate. index is the button's place on a page, 1 to 12,
--- and becomes its ID, which Blizzard's CalculateAction pairs with the bar's
--- actionpage attribute. name is the button's global name and is required.
--- Out of combat only.
+-- The bar must be a protected frame that inherits SecureHandlerStateTemplate.
+-- index, 1 to 12, becomes the button's ID, which Blizzard's CalculateAction
+-- pairs with the bar's actionpage attribute. name is required. Out of combat
+-- only.
 function Kit:CreateButton(bar, index, name, options)
 	assert(not InCombatLockdown(), "LibActionButtonKit: CreateButton is not allowed in combat")
 	assert(bar and bar.IsProtected and bar:IsProtected(), "LibActionButtonKit: the bar must be a protected frame")
-	assert(
-		type(index) == "number" and index >= 1 and index <= Kit.SLOTS_PER_PAGE,
-		"LibActionButtonKit: index must be 1 to " .. Kit.SLOTS_PER_PAGE
-	)
-	-- The flyout's restricted code knows which button opened it only by name.
+	assert(type(index) == "number" and index >= 1 and index <= Kit.SLOTS_PER_PAGE, "LibActionButtonKit: index must be 1 to " .. Kit.SLOTS_PER_PAGE)
+	-- The flyout's restricted code knows its opener only by name.
 	assert(type(name) == "string" and name ~= "", "LibActionButtonKit: a button needs a global name")
 
 	local button = CreateFrame("CheckButton", name, bar, "SecureActionButtonTemplate")
 	button:SetSize(DEFAULT_SIZE, DEFAULT_SIZE)
 	button:SetID(index)
 
-	-- The same attributes Blizzard's ActionBarActionButtonMixin:OnLoad sets.
+	-- As in Blizzard's ActionBarActionButtonMixin:OnLoad.
 	button:SetAttribute("type", "action")
 	button:SetAttribute("typerelease", "actionrelease")
 	button:SetAttribute("useparent-actionpage", true)
@@ -304,7 +288,7 @@ function Kit:CreateButton(bar, index, name, options)
 		bar = bar,
 		index = index,
 		options = MergeOptions(options),
-		-- Starts known as not glowing, so only real changes fire a callback.
+		-- Known as not glowing, so only real changes fire a callback.
 		glowing = false,
 	}
 
@@ -324,8 +308,7 @@ function Kit:CreateButton(bar, index, name, options)
 	return button
 end
 
--- Replace a button's options and redraw it. Safe in combat: options only change
--- what is drawn, never an attribute.
+-- Safe in combat: options only change what is drawn, never an attribute.
 function Kit:SetOptions(button, options)
 	local data = Kit.data[button]
 	if not data then
@@ -335,14 +318,13 @@ function Kit:SetOptions(button, options)
 	Kit.Update.Refresh(button)
 end
 
--- The action slot a button shows right now, or nil when its bar has no page yet.
+-- Nil when the button's bar has no page yet.
 function Kit:GetSlot(button)
 	local data = Kit.data[button]
 	return data and data.slot
 end
 
--- Every button the library made, for hosts that iterate them. Yields buttons
--- only, never the library's own data.
+-- Yields buttons only, never the library's own data.
 function Kit:IterateButtons()
 	local button
 	return function()

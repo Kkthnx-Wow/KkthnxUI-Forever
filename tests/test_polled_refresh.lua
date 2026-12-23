@@ -1,7 +1,6 @@
 -- Target of target and focus target (UnitFrames/Core.lua). oUF only polls them,
--- and in a dungeon the poll cannot tell that the unit changed, as the GUID is
--- secret. So they refresh when you change your target or focus, and when that
--- unit turns to somebody else.
+-- and in a dungeon the GUID is secret, so the poll misses a change. They also
+-- refresh with your target or focus, and when that unit turns to somebody else.
 local env = sandbox.env
 local K = sandbox:loadCore()
 sandbox:setupConfig({})

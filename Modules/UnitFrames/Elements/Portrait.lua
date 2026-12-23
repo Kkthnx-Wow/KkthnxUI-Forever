@@ -2,19 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Elements/Portrait.lua
 	Purpose:
-		The detached portrait box. It sits beside the unit and spans the whole
-		frame height (health, gap, power), squared by the spawn pass.
+		The portrait box beside the unit, as tall as the whole frame. Styles: a 3D
+		model, the 2D face, the game's class icon, or our class icons, painted
+		(Media/Textures/ClassIcons.tga) or in crayon (ClassIconsCrayon.tga).
 
-		Five styles: a 3D model, the flat 2D face texture, the game's class icon,
-		or our own class icons, painted (Media/Textures/ClassIcons.tga) or in
-		crayon (ClassIconsCrayon.tga). The three class styles show a class for
-		players only, and NPCs and mobs get their 2D face, unless Class Icons for
-		Players Only is turned off.
-
-		Portrait Position Overlay puts the 3D model on the health bar instead,
-		faded, so the frame loses the box. Only the model goes over the bar. A
-		flat face or class icon stretched across a wide bar reads as nothing, so
-		those keep the box whatever the position says.
+		Portrait Position Overlay puts the 3D model on the health bar, faded, and
+		drops the box. The flat styles keep the box, as a face stretched across a wide
+		bar reads as nothing.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -35,11 +29,10 @@ local hooksecurefunc = hooksecurefunc
 local IsSecret = K.IsSecret
 local math_floor = math.floor
 
--- Our class icons, one sheet per style: a 3 x 3 grid of 64 pixel icons on a
--- 256 sheet, alphabetical, made by Tools/class-icons.py. They are stored at
--- about the size a portrait is drawn, because UI textures get no mipmaps and a
--- big icon shrunk on screen turns jagged. Each square stops half a texel short
--- of its cell edge, so filtering never picks up the next icon.
+-- One sheet per style, made by Tools/class-icons.py: a 3 x 3 grid of 64 pixel
+-- icons on a 256 sheet, in alphabetical order. UI textures get no mipmaps, so
+-- they are stored at about the size they are drawn. Each square stops half a
+-- texel short of its cell edge, so filtering never picks up the next icon.
 local CLASS_ART_FILES = {
 	ClassArt = K.MediaFolder .. "Textures\\ClassIcons.tga",
 	ClassCrayon = K.MediaFolder .. "Textures\\ClassIconsCrayon.tga",
@@ -59,9 +52,9 @@ do
 	end
 end
 
--- SetPortraitTexture resets texcoords on every update, so the crop that trims
--- the transparent frame baked into the face art has to be reapplied afterwards.
--- Class atlases are already tight, so those are left alone.
+-- SetPortraitTexture resets the texcoords on every update, so the crop that
+-- trims the transparent frame in the face art is applied again. Class atlases
+-- are already tight.
 local function CropPortrait(element)
 	if element:GetAtlas() then
 		return
@@ -69,11 +62,9 @@ local function CropPortrait(element)
 	element:SetTexCoord(0.15, 0.85, 0.15, 0.85)
 end
 
--- NPCs have a class too (a paladin guard, a warrior mob), and oUF shows the
--- icon for any unit with one. A class icon only tells you something about a
--- player, so the class styles turn oUF's class path on per unit, before each
--- update. A secret answer counts as not a player and shows the face. Class
--- Icons for Players Only off gives every unit with a class its icon again.
+-- NPCs have a class too, and oUF shows the icon for any unit with one. With
+-- Class Icons for Players Only its class path is on for players only, and a
+-- secret answer shows the face.
 local function ShowClassForPlayers(element, unit)
 	if C.Unitframe.ClassIconPlayersOnly == false then
 		element.showClass = true
@@ -83,11 +74,9 @@ local function ShowClassForPlayers(element, unit)
 	element.showClass = not IsSecret(player) and player and true or false
 end
 
--- The painted and crayon styles run oUF's class icon path, then swap the game's
--- class atlas for the icon from their own sheet. oUF only sets the texture when
--- the unit changes, so that is when the swap happens too. A class the sheet has
--- no icon for keeps the game's, and a unit with no class, or not a player, keeps
--- its face, cropped as usual.
+-- Runs after oUF's class icon path and swaps the game's class atlas for the
+-- icon from our sheet. oUF only sets the texture when the unit changes. A class
+-- the sheet lacks keeps the game's icon, and a unit without one keeps its face.
 local function PaintClassIcon(element, unit, hasStateChanged)
 	if hasStateChanged then
 		local _, class
@@ -106,28 +95,17 @@ local function PaintClassIcon(element, unit, hasStateChanged)
 	end
 end
 
--- oUF reloads a 3D model (ClearModel, then SetUnit) on every model or portrait
--- event, and the box is blank until the model is back. Some units fire these
--- events constantly: a bot in a raid sent about 31 of each a second (seen in
--- game, 2026-12-13), so a portrait on it flickered and paid for a model load
--- each time. Any reload blanks the box for a frame or two, SetUnit without
--- ClearModel as well (both tried in game), so the model is reloaded as rarely
--- as possible:
+-- oUF reloads a 3D model on every model or portrait event, and any reload
+-- blanks the box for a frame or two, SetUnit without ClearModel as well. Some
+-- units fire these events constantly (a bot in a raid sent about 31 of each a
+-- second), so reloads are held back:
 --   * a different unit, or one going offline or out of sight, loads at once
---     (a target change, oUF's timer on eventless units, a connection change);
---   * the first model event within MODEL_READY seconds of a load reloads at
---     once, because a model that was not ready when SetUnit ran stays blank
---     until it is loaded again, and that event is the sign it is ready;
---   * after that, a burst of model events reloads once it has been quiet for
---     MODEL_SETTLE seconds, or after MODEL_MAX_WAIT at most, so a unit that
---     never goes quiet still shows a real change (a shapeshift, a mount) and
---     a blank model still recovers.
--- A model event never means a different unit, so it is throttled even when the
--- GUID is secret and cannot be compared.
--- Target of target and focus target have no events of their own and hear the
--- model events of every unit. Those of somebody else are dropped. Where the game
--- will not say whose an event is, it counts only within MODEL_READY seconds of a
--- load, when it may be the sign that our model is ready.
+--   * the first model event within MODEL_READY seconds of a load reloads too,
+--     because a model that was not ready when SetUnit ran stays blank
+--   * after that, a burst of events reloads once it has been quiet for
+--     MODEL_SETTLE seconds, or after MODEL_MAX_WAIT at most, so a real change
+--     (a shapeshift, a mount) still shows
+-- A model event never means a different unit, so a secret GUID does not matter.
 local MODEL_EVENTS = { UNIT_MODEL_CHANGED = true, UNIT_PORTRAIT_UPDATE = true, PORTRAITS_UPDATED = true }
 local MODEL_READY = 2
 local MODEL_SETTLE = 0.5
@@ -156,9 +134,8 @@ local function LoadModel(element, unit, isAvailable, fresh)
 	end
 end
 
--- One timer per portrait at a time. A new event in the burst only moves the
--- due time, and the timer checks it when it runs, so a storm of events does not
--- make a timer each.
+-- One timer per portrait. A new event in the burst only moves the due time,
+-- which the timer checks when it runs.
 local function SettleModel(self)
 	local element = self.Portrait
 	element.__kkuiSettle = nil
@@ -169,7 +146,7 @@ local function SettleModel(self)
 	end
 	local now = GetTime()
 	local left = element.__kkuiDue - now
-	-- A sliver of time left counts as due, rather than a timer for almost nothing.
+	-- A sliver of time left counts as due.
 	if left > 0.05 and now - start < MODEL_MAX_WAIT then
 		element.__kkuiSettle = C_Timer.NewTimer(left, function()
 			SettleModel(self)
@@ -184,9 +161,8 @@ local function SettleModel(self)
 	LoadModel(element, unit, UnitIsConnected(unit) and UnitIsVisible(unit), false)
 end
 
--- Whether two unit tokens are the same unit, nil when that cannot be known. The
--- game returns nothing for pairs it does not compare (a nameplate and a focus
--- target) and a secret in dungeons and raids.
+-- nil when it cannot be known. The game returns nothing for pairs it does not
+-- compare (a nameplate and a focus target) and a secret in dungeons and raids.
 local function IsSameUnit(unit, other)
 	if unit == other then
 		return true
@@ -209,6 +185,9 @@ local function UpdateModel(self, event, eventUnit)
 		return
 	end
 	local element = self.Portrait
+	-- Target of target and focus target hear the model events of every unit. Those
+	-- of somebody else are dropped. One that cannot be told counts only within
+	-- MODEL_READY seconds of a load, when it may be the sign our model is ready.
 	if MODEL_EVENTS[event] and eventUnit and self:IsEventless() then
 		local same = IsSameUnit(unit, eventUnit)
 		if same == false then
@@ -222,8 +201,7 @@ local function UpdateModel(self, event, eventUnit)
 	local sameAvailable = element.__kkuiAvailable == isAvailable
 
 	if event == "OnUpdate" then
-		-- As oUF: reload on a change of visibility or of GUID, and a secret GUID,
-		-- which cannot be compared, counts as no change.
+		-- As oUF: a secret GUID cannot be compared and counts as no change.
 		local guid = UnitGUID(unit)
 		local comparable = not IsSecret(guid) and not IsSecret(element.__kkuiGuid)
 		if sameAvailable and (not comparable or element.__kkuiGuid == guid) then
@@ -266,8 +244,8 @@ local function SetOverlayAlpha(self)
 	self.__kkuiOverlayAlpha = alpha
 end
 
--- The faded model on the health bar. A model is a frame, so it draws over the
--- bar's own text, which FinishOverlayPortrait moves back on top once the frame is built.
+-- A model is a frame, so it draws over the bar's own text, which
+-- FinishOverlayPortrait moves back on top.
 local function BuildOverlay(self)
 	local health = self.Health
 	-- Clipped to the bar so a tall model cannot spill over the border.
@@ -284,8 +262,7 @@ local function BuildOverlay(self)
 	return portrait
 end
 
--- The strip behind a level goes with the text, so a level that is left out
--- leaves no empty bar above the portrait.
+-- A level that is left out leaves no empty strip above the portrait.
 local function ShadeFollowsText(level)
 	local text = level:GetText()
 	level.Shade:SetShown(IsSecret(text) or (text ~= nil and text ~= ""))
@@ -301,9 +278,8 @@ local function LevelStrip(self, anchor)
 end
 
 -- Run after a style has built the whole frame. Everything the health bar draws
--- on its OVERLAY layer (values, role, leader and marker icons, the hover tint
--- and dispel wash) moves to a layer above the model, so it stays sharp over the
--- face. The fill and background stay below it.
+-- on its OVERLAY layer moves above the model. The fill and background stay
+-- below it.
 function Module.FinishOverlayPortrait(self)
 	local clip = self.KKUI_PortraitOverlay
 	local health = self.Health
@@ -322,8 +298,8 @@ function Module.FinishOverlayPortrait(self)
 	end
 	-- Where a value made later goes, see Module.ConfigureHealthText.
 	self.__kkuiTextLayer = lift
-	-- A frame with no name strip, such as the player with its name off, still
-	-- needs its level somewhere. It takes the strip the name would have used.
+	-- A frame with no name strip, such as the player with its name off, shows its
+	-- level on the strip the name would have used.
 	if self.__kkuiLevelInName and not self.Name then
 		LevelStrip(self, health)
 	end
@@ -337,17 +313,15 @@ function Module.UnitPortraitStyle(cfg)
 	end
 end
 
--- Whether a portrait of this style goes over the health bar. style is a unit's
--- own Portrait Style, nil for the shared one.
+-- style is a unit's own Portrait Style, nil for the shared one.
 function Module.PortraitOverlay(style)
 	style = style or C.Unitframe.PortraitStyle
 	return C.Unitframe.Portrait and C.Unitframe.PortraitPosition == "Overlay" and style == "3D"
 end
 
--- side is "left" or "right", relative to the unit frame. Standalone units get
--- their square width set later from the real frame height, header children (party)
--- have no such pass, so they pass an explicit width here. style overrides the
--- shared Portrait Style for one unit (party has its own), nil follows it.
+-- side is "left" or "right" of the unit frame. The spawn pass sets the width of
+-- standalone units from the real frame height. Header children (party) have no
+-- such pass and give a width here. style is as in Module.PortraitOverlay.
 function Build.Portrait(self, side, width, style)
 	if not C.Unitframe.Portrait then
 		return
@@ -379,8 +353,8 @@ function Build.Portrait(self, side, width, style)
 		portrait:SetPoint("TOPLEFT", holder, "TOPLEFT", 1, -1)
 		portrait:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -1, 1)
 
-		-- A 3D model draws over textures on the same frame, so the border has to
-		-- live on an overlay frame stacked above the model.
+		-- A 3D model draws over textures on the same frame, so the border sits on a
+		-- frame above it.
 		local overlay = CreateFrame("Frame", nil, holder)
 		overlay:SetAllPoints()
 		overlay:SetFrameLevel(portrait:GetFrameLevel() + 2)
@@ -405,8 +379,8 @@ function Build.Portrait(self, side, width, style)
 	return holder
 end
 
--- Live change of the two portrait options that need no new portrait. Run before
--- Module.ConfigureRange, which fades the model again for a unit out of range.
+-- Run before Module.ConfigureRange, which fades the model again for a unit out
+-- of range.
 function Module.ConfigurePortrait(self)
 	local portrait = self.Portrait
 	if not portrait then
@@ -427,7 +401,6 @@ function Module.ConfigurePortrait(self)
 	end
 end
 
--- Level text on the portrait, so the name above the health bar stays clean.
 function Build.PortraitLevel(self)
 	-- The player may hide their own level. Every other frame keeps it.
 	if self.mystyle == "player" and C.Unitframe.Player.ShowLevel == false then
@@ -442,7 +415,6 @@ function Build.PortraitLevel(self)
 		return
 	end
 
-	-- Centered level on the gradient strip above the portrait, using the exact
-	-- same helper as the name over the health bar so they match.
+	-- The same strip as the name over the health bar, so the two match.
 	return LevelStrip(self, holder)
 end

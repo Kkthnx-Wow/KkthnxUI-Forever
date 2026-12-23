@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/AchievementShot.lua
 	Purpose:
-		Take a screenshot a moment after an achievement is earned, once the toast
-		and the sound have settled, so the moment is kept without a keypress.
-		Achievements already earned on another character of the account are skipped.
+		Take a screenshot a moment after an achievement is earned, once the
+		toast and the sound have settled. Achievements already earned on another
+		character of the account are skipped.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -18,7 +18,7 @@ local function OnAchievement(_, _, _, alreadyEarned)
 		return
 	end
 	K.Coalesce("AchievementShot", DELAY, function()
-		-- Turned off live during the delay, so no picture.
+		-- The feature can be switched off during the delay.
 		if Module:IsFeatureRunning("AchievementShot") then
 			Screenshot()
 		end

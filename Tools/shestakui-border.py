@@ -1,10 +1,10 @@
 """Draws the ShestakUI border style and the one with a shadow
 (Media/Border/ShestakUI and Media/Border/ShestakUI_Shadow).
 
-Modelled on the look of ShestakUI's frames: a one pixel line between two black
-ones, with square corners. Drawn here from scratch. The line is
-white so quality and class colours show at full strength, and Core/Border.lua
-rests it at ShestakUI's grey.
+Modeled on the look of ShestakUI's frames: a one pixel line between two black
+ones, with square corners. Drawn here from scratch. The line is white so quality
+and class colors show at full strength, and Core/Border.lua rests it at
+ShestakUI's gray.
 
 A cell is 16 px of art, written at two texels each, and draws at size 16,
 offset -5: one unit to one art pixel. The frame's own edge is 11 px in, so the

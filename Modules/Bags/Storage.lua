@@ -2,14 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Storage.lua
 	Purpose:
-		Remember what each character carries, wears, keeps in the bank and has in
-		the mailbox, so the item tooltip can count it on your other characters and
-		the storage window (Viewer.lua) can show it anywhere.
+		Remembers what each character carries, wears, keeps in the bank and has in the
+		mailbox, for the item tooltip and the storage window (Viewer.lua).
 
 		Saved account wide in KkthnxUIDB.itemStorage.chars, keyed by the character
-		key. Each place is one string of "item=count" pairs with equal stacks
-		added up, which keeps a character at a few kilobytes. Gear keeps its full
-		item string for its suffix and enchant, everything else only its item ID.
+		key. Each place is one string of "item=count" pairs with equal stacks added
+		up, a few kilobytes per character. Gear keeps its full item string for its
+		suffix and enchant, everything else only its item ID.
 
 		The bags are read a moment after they settle and never in a fight. The bank
 		and the mailbox can only be read while they are open.
@@ -50,7 +49,7 @@ Module.Storage = Storage
 -- The places a character keeps items, in the order they are listed.
 Storage.PLACES = { "bags", "bank", "worn", "mail" }
 
--- How long each place is left to settle before it is read.
+-- Seconds each place is left to settle before it is read.
 local BAG_DELAY = 2
 local BANK_DELAY = 0.5
 local MAIL_DELAY = 0.3
@@ -58,13 +57,10 @@ local MAIL_DELAY = 0.3
 local FIRST_WORN, LAST_WORN = 1, 19
 local WEAPON, ARMOR = 2, 4
 
--- Every character has one, so counting it would put a list on its tooltip that
--- says nothing.
+-- Every character has one, so a count of it says nothing.
 local HEARTHSTONE = 6948
 
--- ---------------------------------------------------------------------------
 -- The store
--- ---------------------------------------------------------------------------
 
 local function Chars()
 	local root = _G.KkthnxUIDB
@@ -101,9 +97,7 @@ local function Own()
 	return entry
 end
 
--- ---------------------------------------------------------------------------
 -- Packing
--- ---------------------------------------------------------------------------
 
 -- What tells one item from another: the item string for gear, the ID for the rest.
 local function ItemKey(link, itemID)
@@ -151,9 +145,7 @@ local function Each(text)
 end
 Storage.Each = Each
 
--- ---------------------------------------------------------------------------
 -- Reading the game
--- ---------------------------------------------------------------------------
 
 -- Everything in a list of containers, with their size and free slots. Nil when
 -- they cannot be read now, so a bad read never replaces a good one.
@@ -212,7 +204,7 @@ local function CanReadBank()
 	return Module.GetBankBags and C_Bank and C_Bank.CanViewBank and character and C_Bank.CanViewBank(character) and true or false
 end
 
--- Which of the two are open, from their own events.
+-- Whether the bank and the mailbox are open, from their own events.
 local isOpen = { bank = false, mail = false }
 
 local function CaptureBank()
@@ -233,7 +225,7 @@ end
 -- Attachments in the inbox. Ones that cost money on delivery are not yours yet.
 local function CaptureMail()
 	local pack, mails = NewPack(), GetInboxNumItems() or 0
-	-- The same for an empty inbox.
+	-- An empty inbox read as it closes is as doubtful as an empty bank.
 	if mails == 0 and not isOpen.mail then
 		return
 	end
@@ -265,11 +257,11 @@ local function CaptureMail()
 	end
 end
 
--- Read now what is waiting to be read.
+-- The places waiting to be read.
 local waiting = {}
 local READERS = { bags = CaptureBags, bank = CaptureBank, mail = CaptureMail }
 
--- Never in a fight. What is waiting then is read after it, the bank and the
+-- What had to wait for the end of a fight is read here, the bank and the
 -- mailbox only if they are still open.
 local function AfterFight()
 	for _, place in ipairs({ "bags", "bank", "mail" }) do
@@ -291,7 +283,7 @@ local function Flush(place)
 	end
 end
 
--- A read on its own time, with the storage window drawn again when it is open.
+-- Draws the storage window again when it is open.
 function Module:ReadStored(place)
 	if Flush(place) and self.RefreshViewer then
 		self:RefreshViewer()
@@ -313,9 +305,7 @@ local function Queue(place, delay, run)
 	K.Coalesce("Bags.Store." .. place, delay, run)
 end
 
--- ---------------------------------------------------------------------------
--- What the tooltip and the window ask
--- ---------------------------------------------------------------------------
+-- Lookups
 
 -- The counts per place of every other character on this realm, unpacked once.
 -- Nothing changes them while this character is played.
@@ -422,12 +412,9 @@ function Module:ForgetStored(key)
 	others, lastID, lastList = nil, nil, nil
 end
 
--- The name of a place, for the tooltip and the window's tabs.
 Storage.NAMES = { bags = L["Bags"], bank = L["Bank"], worn = L["Equipped"], mail = L["Mail"] }
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 function Module:SetupStorage()
 	local function BagsChanged()
@@ -450,8 +437,8 @@ function Module:SetupStorage()
 	self:RegisterEvent("BANKFRAME_CLOSED", function()
 		isOpen.bank = false
 		self:ReadStored("bank")
-		-- With it the bags, or what went between the two would be missing or
-		-- counted twice after a quick logout.
+		-- Without the bags too, what went between the two would be missing or counted
+		-- twice after a quick logout.
 		self:ReadStored("bags")
 	end)
 	self:RegisterEvent("MAIL_SHOW", function()

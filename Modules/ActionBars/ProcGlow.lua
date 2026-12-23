@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/ProcGlow.lua
 	Purpose:
-		Draw the spell activation (proc) glow on our action buttons.
-		LibActionButtonKit tracks which buttons should glow and reports it through
-		its GlowShown and GlowHidden callbacks. We draw the glow with LibGlowKit in
+		Draws the spell activation (proc) glow on our action buttons.
+		LibActionButtonKit reports which buttons should glow, and LibGlowKit draws
 		the chosen style: a pixel ring or an autocast sparkle in the palette gold,
 		or the client's own spell alert for "Default".
 -----------------------------------------------------------------------------]]
@@ -23,9 +22,8 @@ local GLOW_KEY = "KKUI_Proc"
 -- draws its solid line from about 1.6px outside the button edge to 0.6px inside
 -- it, and the 2px ring runs from this offset inward, so 1 lays it on the line.
 local PIXEL_OFFSET = 1
--- Frame levels above the button for the glow. The border is drawn on the
--- button itself and the hover highlight sits 3 above it, so the glow goes
--- above both.
+-- Frame levels above the button for the glow. The border is drawn on the button
+-- itself and the hover highlight sits 3 above it.
 local GLOW_LEVEL = 4
 
 -- The saved style names stay as they were, so existing settings keep working.
@@ -33,8 +31,7 @@ local function Styles(color)
 	local options = {
 		Default = { key = GLOW_KEY, level = GLOW_LEVEL },
 		Autocast = { key = GLOW_KEY, level = GLOW_LEVEL, color = color },
-		-- A ring of moving segments around the button, pushed PIXEL_OFFSET out
-		-- from the edge so it runs on our border band rather than over the icon.
+		-- Moving segments that run on our border band rather than over the icon.
 		Pixel = { key = GLOW_KEY, level = GLOW_LEVEL, color = color, lines = 8, thickness = 2, period = 4, offset = PIXEL_OFFSET },
 	}
 	local kit = { Default = "Proc", Autocast = "Sparkle", Pixel = "Pixel" }
@@ -66,10 +63,9 @@ function Module:SetupProcGlow()
 	end
 	local color = { K.Colors.gold[1], K.Colors.gold[2], K.Colors.gold[3], 1 }
 	local styles = Styles(color)
-	-- Auto matches the border. The Pixel ring is drawn to sit on the thin pixel
-	-- border line, so it goes with the thin line styles. The thicker KkthnxUI and
-	-- AzeriteUI borders take the game's own alert, which is made for a framed
-	-- button.
+	-- Auto matches the border. The Pixel ring sits on the thin border line, so it
+	-- goes with the thin line styles. The thicker KkthnxUI and AzeriteUI borders
+	-- take the game's own alert, which is made for a framed button.
 	local choice = C.ActionBar.ProcGlow or "Auto"
 	if choice == "Auto" then
 		local border = K.GetBorderStyle()
@@ -91,9 +87,9 @@ function Module:SetupProcGlow()
 	end)
 end
 
--- /kk proctest. Lights the first few shown bar 1 buttons with the chosen glow
--- style, so it can be checked without waiting for a proc. Run it again to stop.
--- The glow is drawn on its own frames, so this is safe in combat.
+-- /kk proctest lights the first few shown bar 1 buttons, so the glow can be
+-- checked without waiting for a proc. It is drawn on its own frames, so this is
+-- safe in combat.
 function Module:ToggleProcTest()
 	local style = self.procStyle
 	local bar = self.bars and self.bars.Bar1

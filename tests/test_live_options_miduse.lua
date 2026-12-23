@@ -88,9 +88,8 @@ for _, file in ipairs({ "AutoRepair", "SellJunk", "AutoAccept", "Quest", "TurnIn
 end
 local Auto = sandbox:module("Automation")
 
--- ---------------------------------------------------------------------------
 -- A repair waiting for gold
--- ---------------------------------------------------------------------------
+
 C.Automation.Enable, C.Automation.AutoRepair, C.Automation.SellJunk, C.Automation.Restock = true, true, false, false
 Auto:ApplyAutomation()
 sandbox:fire("MERCHANT_SHOW")
@@ -108,9 +107,8 @@ money = 500
 sandbox:fire("PLAYER_MONEY")
 check(repairs == 0, "switched off while waiting, it never spends the gold")
 
--- ---------------------------------------------------------------------------
 -- A reward page
--- ---------------------------------------------------------------------------
+
 C.AutoQuest.Enable, C.AutoQuest.TurnIn, C.AutoQuest.RewardMode, C.AutoQuest.PreferUpgrades = true, true, "TAKE", false
 Auto.FreeBagSlots = function()
 	return 10
@@ -178,9 +176,8 @@ C.AutoQuest.Enable = false
 Auto:SetupQuests()
 check(marker and not marker:IsShown() and marker:GetParent() == nil, "switched off, the marker leaves the button")
 
--- ---------------------------------------------------------------------------
--- The rare card, first switched on in a fight
--- ---------------------------------------------------------------------------
+-- Rare card in a fight
+
 sandbox:load("Modules/QoL/Core.lua")
 sandbox:load("Modules/QoL/RareCard.lua")
 sandbox:load("Modules/QoL/RareAlert.lua")

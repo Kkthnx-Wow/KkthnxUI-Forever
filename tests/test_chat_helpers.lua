@@ -1,4 +1,4 @@
--- The new message button, names coloured inside messages, repeated away replies
+-- The new message button, names colored inside messages, repeated away replies
 -- and /gr.
 local env = sandbox.env
 
@@ -61,9 +61,8 @@ for _, file in ipairs({ "Filter", "Mentions", "Reminder", "Extras" }) do
 end
 local Chat = K:GetModule("Chat")
 
--- ---------------------------------------------------------------------------
 -- Names in messages
--- ---------------------------------------------------------------------------
+
 Chat:SetupMentions()
 sandbox:runTimers()
 local function Say(text)
@@ -96,9 +95,8 @@ check(filters.CHAT_MSG_PARTY(nil, "CHAT_MSG_PARTY", { secret = true }) == false,
 C.Chat.ColorMentions = false
 check(Say("heal anna") == "heal anna", "off is off, at once")
 
--- ---------------------------------------------------------------------------
 -- Away replies
--- ---------------------------------------------------------------------------
+
 Chat:EnableAwayFilter()
 local now = 1000
 env.GetTime = function()
@@ -121,9 +119,8 @@ check(Away("Away") == false, "it shows again after five minutes")
 C.Chat.HideRepeatedAway = false
 check(Away("Away") == false, "off is off, at once")
 
--- ---------------------------------------------------------------------------
 -- New message button
--- ---------------------------------------------------------------------------
+
 for _, name in ipairs({ "SkinButton", "SetFont" }) do
 	K[name] = function() end
 end
@@ -168,9 +165,8 @@ C.Chat.ScrollReminder = false
 Chat:UpdateScrollReminder()
 check(not made:IsShown(), "turning the option off takes the button away")
 
--- ---------------------------------------------------------------------------
 -- /gr
--- ---------------------------------------------------------------------------
+
 env.ChatFrameUtil.OpenChat = function(text)
 	opened = text
 end

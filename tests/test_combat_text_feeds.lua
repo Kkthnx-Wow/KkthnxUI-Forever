@@ -1,7 +1,6 @@
 -- Combat text feeds (CombatText/Feeds.lua): UNIT_COMBAT for the player goes to
--- Incoming, for the target to Outgoing. Pins secret values passing through,
--- the option gates, the group rule, no doubling on a self target and the
--- last-cast icon window.
+-- Incoming, for the target to Outgoing. Covers secret values, the option gates,
+-- the group rule, a self target and the last-cast icon window.
 
 local env = sandbox.env
 env.GetCVar = function()

@@ -2,28 +2,24 @@
 	Addon: KkthnxUI
 	File: Core/Skins.lua
 	Purpose:
-		Reusable skinning helpers so every widget in the addon shares one look.
-		Each strips the Blizzard art from a standard template and applies our
-		background plus border. Written defensively: missing regions are skipped
-		so the same call works across game flavors.
+		Skinning helpers, so every widget in the addon shares one look. Each
+		strips the Blizzard art from a standard template and applies our
+		background and border. Missing regions are skipped, since templates
+		differ in what they have.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
 
 local _G = _G
 
--- The palette lives in Core/Palette.lua, loaded before this file.
 local accent = K.Colors.accent
 local gold = K.Colors.highlight
 
--- ---------------------------------------------------------------------------
--- Shared gradient recipes
--- ---------------------------------------------------------------------------
--- Every gradient in the UI is drawn by tinting a plain texture, so there is no
--- gradient art to ship. The recipes live here rather than as loose numbers at
--- each call site, so retuning the theme is one edit and no two surfaces drift
--- apart. Each entry is { orientation, r1, g1, b1, r2, g2, b2, alpha }, with the
--- same alpha on both stops.
+-- Gradients
+
+-- Every gradient is drawn by tinting a plain texture. Each entry is
+-- { orientation, r1, g1, b1, r2, g2, b2, alpha }, with the same alpha on both
+-- stops.
 K.Gradients = {
 	panel = { "VERTICAL", 0.050, 0.062, 0.080, 0.090, 0.114, 0.149, 0.95 },
 	buttonRest = { "VERTICAL", 0.090, 0.114, 0.149, 0.050, 0.065, 0.085, 0.9 },
@@ -34,8 +30,7 @@ K.Gradients = {
 	closeHover = { "VERTICAL", 0.600, 0.200, 0.200, 0.898, 0.325, 0.325, 1 },
 }
 
--- Alpha steps the horizontal fades use, named so the chat washes and hairlines
--- stay in step with each other.
+-- Alpha steps of the horizontal fades.
 K.GradientAlpha = {
 	wash = 0.6, -- the dark wash behind chat and its bars
 	washSoft = 0.45, -- the lighter wash on the side buttons
@@ -46,17 +41,13 @@ K.GradientAlpha = {
 	hover = 0.15, -- the cursor is over this frame
 }
 
--- The tint those name strips wear. Deliberately dark and only faintly blue, the
--- text sitting on it is class coloured, so a bright strip fights it. Kept here so
--- both the unit frames and the group tools bar read the same value.
+-- The tint of those name strips. Dark and only faintly blue, since the text on
+-- it is class colored and a bright strip fights it.
 K.StripColor = { 0.075, 0.094, 0.129 }
 
--- The panel gradient is the backdrop of nearly every window, and its colour is
--- the player's (General > Backdrop Color). The picked colour is the lighter
--- bottom stop, and the top stop keeps the recipe's darker share of each
--- channel, so any colour still fades the same way. Only the colour changes:
--- every panel keeps the alpha it was painted with. The textures are kept,
--- weakly, so a new colour repaints them all at once.
+-- The player's color (General > Backdrop Color) is the lighter bottom stop, and
+-- the top stop keeps the recipe's darker share of each channel. The textures
+-- are kept, weakly, with their alpha, so a new color repaints them all.
 local panelTextures = setmetatable({}, { __mode = "k" })
 
 local function PanelStops()
@@ -68,8 +59,7 @@ local function PanelStops()
 	return c[1] * g[2] / g[5], c[2] * g[3] / g[6], c[3] * g[4] / g[7], c[1], c[2], c[3]
 end
 
--- Paint a texture with one of the named recipes. Pass an alpha to override the
--- recipe's own.
+-- Paints a texture with one of the recipes. alpha overrides the recipe's own.
 function K.ApplyGradient(texture, name, alpha)
 	local g = K.Gradients[name]
 	if not (texture and g) then
@@ -93,8 +83,8 @@ function K.RefreshBackdropColor()
 	end
 end
 
--- A horizontal fade from a colour out to nothing, which is what every chat wash
--- and hairline is. endAlpha lets a fade stop short of fully transparent.
+-- A horizontal fade from a color out to nothing. endAlpha lets it stop short of
+-- fully transparent.
 function K.FadeGradient(texture, r, g, b, alpha, endAlpha)
 	if not texture then
 		return
@@ -102,23 +92,40 @@ function K.FadeGradient(texture, r, g, b, alpha, endAlpha)
 	texture:SetGradient("HORIZONTAL", CreateColor(r, g, b, alpha or 1), CreateColor(r, g, b, endAlpha or 0))
 end
 
+-- A divider line with round ends and a dark edge that matches the icons. The
+-- line lies against the top of the texture, or the left when it stands, and
+-- LINE_SPARE below it is empty. Color it with SetVertexColor.
+K.LINE_SIZE = 5
+K.LINE_SPARE = 3
+local LINE_END = 4 -- how much of each end keeps its shape
+
+function K.StyleLine(texture, r, g, b, alpha, standing)
+	texture:SetTexture(standing and C.Media.Textures.LineVertical or C.Media.Textures.Line)
+	if standing then
+		texture:SetTextureSliceMargins(0, LINE_END, 0, LINE_END)
+		texture:SetWidth(K.LINE_SIZE + K.LINE_SPARE)
+	else
+		texture:SetTextureSliceMargins(LINE_END, 0, LINE_END, 0)
+		texture:SetHeight(K.LINE_SIZE + K.LINE_SPARE)
+	end
+	texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
+	texture:SetVertexColor(r, g, b, alpha or 1)
+end
+
 -- The dark wash, the most common fade of all.
 function K.ShadeGradient(texture, alpha)
 	K.FadeGradient(texture, 0, 0, 0, alpha or K.GradientAlpha.wash)
 end
 
--- A soft shade behind a piece of text, strongest in the middle, fading out to
--- both edges. A texture gradient only runs one way, so this is two mirrored
--- halves that share one switch. Built from our own colours rather than a game
--- atlas, so every one of these matches the rest of the UI and the colour and
--- alpha are ours to set.
+-- A soft shade behind a piece of text, strongest in the middle and fading out
+-- to both edges. A texture gradient only runs one way, so this is two mirrored
+-- halves that share one switch.
 function K.CreateTextShade(parent, layer, subLevel)
 	local shade = {}
 
-	-- An invisible holder gives the pair one rectangle, the halves follow it, and
-	-- anything that needs to stack above the shade has a real frame to anchor to.
-	-- The textures stay on the parent so sitting on a child frame does not change
-	-- the draw layer they were asked for.
+	-- An invisible holder gives the pair one rectangle, and a real frame to
+	-- anchor to. The textures stay on the parent, so they keep the draw layer
+	-- they were asked for.
 	local holder = CreateFrame("Frame", nil, parent)
 	shade.Holder = holder
 
@@ -133,7 +140,7 @@ function K.CreateTextShade(parent, layer, subLevel)
 	right:SetPoint("TOPLEFT", holder, "TOP", 0, 0)
 	right:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
 
-	-- Frame the given region, padded out by padX and padY.
+	-- Covers the given region, padded by padX and padY.
 	function shade:SetRegion(region, padX, padY)
 		padX, padY = padX or 8, padY or 4
 		holder:ClearAllPoints()
@@ -141,7 +148,7 @@ function K.CreateTextShade(parent, layer, subLevel)
 		holder:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", padX, -padY)
 	end
 
-	-- Transparent at the outer edges, full in the middle where the text sits.
+	-- Transparent at the outer edges, full in the middle.
 	function shade:SetColor(r, g, b, alpha)
 		K.FadeGradient(left, r, g, b, 0, alpha or 1)
 		K.FadeGradient(right, r, g, b, alpha or 1, 0)
@@ -166,9 +173,9 @@ function K.CreateTextShade(parent, layer, subLevel)
 	return shade
 end
 
--- Shared vertical gradient background, inset one pixel so our border stays clean.
--- Returns the texture so the caller can shift it on hover. Called without colours
--- it leaves the fill untinted, for a caller that follows up with K.ApplyGradient.
+-- Inset one pixel so the border stays clean. Returns the texture so the caller
+-- can shift it on hover. Without colors the fill stays untinted, for a caller
+-- that follows up with K.ApplyGradient.
 local function GradientBG(frame, r1, g1, b1, a1, r2, g2, b2, a2)
 	local bg = frame:CreateTexture(nil, "BACKGROUND")
 	bg:SetPoint("TOPLEFT", 1, -1)
@@ -182,12 +189,9 @@ local function GradientBG(frame, r1, g1, b1, a1, r2, g2, b2, a2)
 end
 K.GradientBG = GradientBG
 
--- Cooldown swipe. On Midnight the default radial swipe texture does not render, so
--- every cooldown frame we skin needs a real blank texture with our tint or it shows
--- no wipe at all, just the number. Colour defaults to a dark 80% swipe. Pass a
--- red-ish tint for loss-of-control cooldowns. Idempotent and safe to call once per
--- frame. Numbers stay Blizzard's native ones (the only ones that can read a secret
--- cooldown duration on Midnight), so this never touches SetHideCountdownNumbers.
+-- On Midnight the default radial swipe texture does not render, so every
+-- cooldown we skin needs a blank texture with a tint. Numbers stay Blizzard's
+-- native ones, the only ones that can read a secret cooldown duration.
 local COOLDOWN_SWIPE_TEX = "Interface\\BUTTONS\\WHITE8X8"
 function K.StyleCooldownSwipe(cooldown, r, g, b, a)
 	if not (cooldown and cooldown.SetSwipeTexture) then
@@ -201,9 +205,8 @@ function K.StyleCooldownSwipe(cooldown, r, g, b, a)
 	end
 end
 
--- Panel backdrop. A subtle top-lit vertical gradient with a faint accent line at
--- the top edge, so large frames read with depth instead of a flat black slab.
--- Pair with K.CreateBorder. Returns the background texture.
+-- A vertical gradient with a faint accent line at the top edge. Pair it with
+-- K.CreateBorder. Returns the background texture.
 function K.CreateGradientBackground(frame, alpha, keepOffFrame)
 	local a = alpha or 0.95
 	local bg = frame:CreateTexture(nil, "BACKGROUND")
@@ -223,14 +226,11 @@ function K.CreateGradientBackground(frame, alpha, keepOffFrame)
 end
 local white = "Interface\\BUTTONS\\WHITE8X8"
 
--- ---------------------------------------------------------------------------
--- Button (UIPanelButtonTemplate and friends)
--- ---------------------------------------------------------------------------
+-- Buttons
 
--- The Gamepad UI shows its cursor by locking a button's highlight texture, and
--- the skins below clear that texture. With the Gamepad UI on, a faint fill goes
--- back in its place so the focused button can be seen. Off, the mouse hover the
--- skins draw themselves stays the only one.
+-- The Gamepad UI shows its cursor by locking a button's highlight texture,
+-- which the skins below clear. With the Gamepad UI on, a faint fill goes back
+-- in its place so the focused button can be seen.
 local function GamepadFocus(button, color)
 	if not (button.SetHighlightTexture and K.IsGamepadUI()) then
 		return
@@ -245,7 +245,7 @@ local function GamepadFocus(button, color)
 	end
 end
 
--- Hide every existing texture region on a frame (state textures included).
+-- State textures included.
 local function StripTextures(frame)
 	if frame.SetNormalTexture then
 		frame:SetNormalTexture(0)
@@ -266,7 +266,7 @@ local function StripTextures(frame)
 end
 K.StripTextures = StripTextures
 
--- emphasize: gold text + gold hover border, for important actions (Reload, etc.).
+-- emphasize gives gold text and a gold hover border, for important actions.
 function K.SkinButton(button, emphasize)
 	if button.__skinned then
 		return button
@@ -286,13 +286,11 @@ function K.SkinButton(button, emphasize)
 
 	local fs = button:GetFontString()
 	local dim = K.Colors.disabled
-	-- The border lights up on hover, in the same colour the border takes.
 	local glow = K.CreateHighlightBorder(button, hoverBorder[1], hoverBorder[2], hoverBorder[3], 0.45)
 	-- Marked as this button's hover glow, so K.AddBorderHover (from the square
 	-- button states) does not add a second one.
 	button.KKUI_HoverGlow = glow
 
-	-- A disabled button reads as grey and does not react to the mouse.
 	local function RestText(self)
 		if fs then
 			local c = self:IsEnabled() and restColor or dim
@@ -301,11 +299,9 @@ function K.SkinButton(button, emphasize)
 	end
 	RestText(button)
 
-	-- Hover. Lift the fill toward the accent and light the border, so every control
-	-- reacts the same and the hover reads at a glance.
-	-- Kept as a function so a caller can put the hover back, a frame that has its
-	-- OnEnter or OnLeave replaced with SetScript loses these hooks, which the game
-	-- menu does to its pooled buttons every time it rebuilds.
+	-- A function, so a caller can put the hover back: a frame whose OnEnter or
+	-- OnLeave is replaced with SetScript loses these hooks, which the game menu
+	-- does to its pooled buttons on every rebuild.
 	local function HookHover()
 		button:HookScript("OnEnter", function(self)
 			if not self:IsEnabled() then
@@ -354,7 +350,8 @@ function K.SkinButton(button, emphasize)
 			glow:Hide()
 		end
 		K.ApplyGradient(bg, "buttonRest")
-		-- A disabled button gets no OnLeave, so the hover border is put back here.
+		-- A disabled button gets no OnLeave, so the hover border is put back
+		-- here.
 		if self.KKUI_Border then
 			K.ResetBorderColor(self.KKUI_Border)
 		end
@@ -363,12 +360,13 @@ function K.SkinButton(button, emphasize)
 	return button
 end
 
--- The small framed square the options window and the installer draw icons in. The
--- caller sets the texture on chip.Icon.
+-- The small framed square the options window and the installer draw icons in.
+-- The caller sets the texture on chip.Icon.
 function K.CreateIconChip(parent, size)
 	local chip = CreateFrame("Frame", nil, parent)
 	chip:SetSize(size, size)
-	K.GradientBG(chip, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
+	local top, bottom = K.Colors.raised, K.Colors.panel
+	K.GradientBG(chip, top[1], top[2], top[3], 0.9, bottom[1], bottom[2], bottom[3], 0.9)
 	K.CreateBorder(chip)
 	chip.Icon = chip:CreateTexture(nil, "ARTWORK")
 	chip.Icon:SetPoint("TOPLEFT", 1, -1)
@@ -376,7 +374,6 @@ function K.CreateIconChip(parent, size)
 	return chip
 end
 
--- A plain skinned push button for our own windows.
 function K.CreateButton(parent, text, width)
 	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	button:SetSize(width or 90, 22)
@@ -386,12 +383,10 @@ function K.CreateButton(parent, text, width)
 	return K.SkinButton(button)
 end
 
--- ---------------------------------------------------------------------------
 -- Checkbox
--- ---------------------------------------------------------------------------
 
--- Makes the label part of the box, so clicking either one works. Call it once the
--- label has its text and font. left is for a label left of its box.
+-- Makes the label part of the box, so clicking either one works. Call it once
+-- the label has its text and font. left is for a label left of its box.
 function K.ClickableLabel(check, label, gap, left)
 	local reach = -(math.ceil(label:GetStringWidth() or 0) + gap)
 	check:SetHitRectInsets(left and reach or 0, left and 0 or reach, -4, -4)
@@ -411,13 +406,11 @@ function K.SkinCheckBox(check)
 		check:SetDisabledTexture(0)
 	end
 
-	-- One flat fill, no two-tone gradient, so the box does not read as a panel
-	-- nested inside the frame.
+	-- One flat fill, so the box does not read as a panel inside the frame.
 	K.CreateBackground(check, 0.09, 0.114, 0.149, 0.9)
 	K.CreateBorder(check)
 	K.AddBorderHover(check, accent[1], accent[2], accent[3], 0.6)
 
-	-- Highlight fills the whole box so hover reads clearly.
 	local hl = check:GetHighlightTexture()
 	if hl then
 		hl:SetColorTexture(accent[1], accent[2], accent[3], 0.25)
@@ -426,8 +419,7 @@ function K.SkinCheckBox(check)
 		hl:SetPoint("BOTTOMRIGHT", check, "BOTTOMRIGHT", -1, 1)
 	end
 
-	-- A single crisp green checkmark, centred and drawn a little larger than the
-	-- box so it reads boldly and slightly overhangs the frame.
+	-- Drawn a little larger than the box, so it slightly overhangs the frame.
 	local checked = check:GetCheckedTexture()
 	if checked then
 		checked:SetAtlas("common-icon-checkmark", true)
@@ -438,8 +430,8 @@ function K.SkinCheckBox(check)
 		checked:SetSize(22, 22)
 	end
 
-	-- Checked but disabled: the game's grey minimal mark, as its own windows use,
-	-- covering the same spot as the green mark. Without the atlas, the green mark greyed out.
+	-- Checked but disabled: the game's gray minimal mark over the same spot as
+	-- the green one. Without the atlas, the green mark grayed out.
 	local disabled = check.GetDisabledCheckedTexture and check:GetDisabledCheckedTexture()
 	if not disabled and check.SetDisabledCheckedTexture then
 		disabled = check:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -450,8 +442,9 @@ function K.SkinCheckBox(check)
 		disabled:SetDrawLayer("OVERLAY", 7)
 		disabled:ClearAllPoints()
 		if hasAtlas then
-			-- The minimal atlas has more padding and sits up and right in it, so
-			-- it is drawn 1.3 times larger and offset to cover the green mark.
+			-- The minimal atlas has more padding and its mark sits up and right
+			-- in it, so it is drawn 1.3 times larger and offset to cover the
+			-- green mark.
 			disabled:SetAtlas("checkmark-minimal-disabled", true)
 			disabled:SetVertexColor(1, 1, 1, 1)
 			disabled:SetPoint("CENTER", check, "CENTER", -0.5, -0.5)
@@ -468,13 +461,11 @@ function K.SkinCheckBox(check)
 	return check
 end
 
--- ---------------------------------------------------------------------------
--- Close button (UIPanelCloseButton)
--- ---------------------------------------------------------------------------
+-- Close button
 
--- The glyphs drawn from bars on the close and fold buttons, kept in one place so
--- the two always match. Each glyph fills a GLYPH_BOX square: the X's bars run
--- its diagonal, the plus and minus its width.
+-- The glyphs drawn from bars on the close and fold buttons. Each fills a
+-- GLYPH_BOX square: the X's bars run its diagonal, the plus and minus its
+-- width.
 local GLYPH_STROKE = 2.75
 local GLYPH_BOX = 11
 local GLYPH_DIAGONAL = GLYPH_BOX * math.sqrt(2)
@@ -495,18 +486,18 @@ function K.SkinCloseButton(button)
 
 	GamepadFocus(button, gold)
 
-	-- Red gradient background so the close button reads as a distinct action.
+	-- Red, so the close button reads as a distinct action.
 	local bg = GradientBG(button)
 	K.ApplyGradient(bg, "close")
 	K.CreateBorder(button)
 
-	-- Yellow X drawn from two rotated bars, so it stays crisp at any size.
+	-- A yellow X from two rotated bars, so it stays crisp at any size.
 	local function XBar(rotation)
 		local t = button:CreateTexture(nil, "OVERLAY")
 		t:SetColorTexture(gold[1], gold[2], gold[3])
 		t:SetSize(GLYPH_DIAGONAL, GLYPH_STROKE)
-		-- Snapped to the pixel grid, a fractional stroke rounds to a whole pixel,
-		-- so 2.5 and 2.75 drew the same. Unsnapped it draws at its real weight.
+		-- Snapped to the pixel grid, a fractional stroke rounds to a whole
+		-- pixel, and 2.5 and 2.75 draw the same.
 		K.DisablePixelSnap(t)
 		t:SetPoint("CENTER")
 		t:SetRotation(rotation)
@@ -528,14 +519,11 @@ function K.SkinCloseButton(button)
 	return button
 end
 
--- ---------------------------------------------------------------------------
--- Fold toggle (minimize buttons)
--- ---------------------------------------------------------------------------
+-- Fold button
 
--- A button that folds another frame away and brings it back. Same square as the
--- close button, but with the plain button gradient, since folding a frame away
--- loses nothing. The gold glyph is a minus while the frame is open and a plus
--- while it is folded. Returns a function the caller uses to set that state.
+-- Folds another frame away and brings it back. The glyph is a minus while the
+-- frame is open and a plus while it is folded. Returns a function that sets
+-- that state.
 function K.SkinFoldButton(button)
 	if button.__skinned then
 		return button.KKUI_SetOpen
@@ -559,7 +547,6 @@ function K.SkinFoldButton(button)
 	K.ApplyGradient(bg, "buttonRest")
 	K.CreateBorder(button)
 
-	-- Drawn from bars like the close button's X, so it stays crisp at any size.
 	local function Bar(width, height)
 		local t = button:CreateTexture(nil, "OVERLAY")
 		t:SetColorTexture(gold[1], gold[2], gold[3])
@@ -589,9 +576,7 @@ function K.SkinFoldButton(button)
 	return SetOpen
 end
 
--- ---------------------------------------------------------------------------
 -- Edit box
--- ---------------------------------------------------------------------------
 
 function K.SkinEditBox(edit)
 	if edit.__skinned then
@@ -599,8 +584,8 @@ function K.SkinEditBox(edit)
 	end
 	edit.__skinned = true
 
-	-- InputBoxTemplate art lives in named regions (when named) or the region
-	-- list (when not). Hide both ways so it works either way.
+	-- InputBoxTemplate art is in named regions, or in the region list when the
+	-- box has no name.
 	local name = edit:GetName()
 	for _, suffix in ipairs({ "Left", "Middle", "Right" }) do
 		local region = name and _G[name .. suffix]
@@ -622,7 +607,8 @@ function K.SkinEditBox(edit)
 		glow:Show()
 	end)
 	edit:HookScript("OnEditFocusLost", function(self)
-		-- Closing the window takes the focus away too, with the mouse still over it.
+		-- Closing the window takes the focus away too, with the mouse still
+		-- over it.
 		glow:SetShown(self:IsVisible() and self:IsMouseOver())
 	end)
 	edit:HookScript("OnLeave", function(self)
@@ -631,9 +617,7 @@ function K.SkinEditBox(edit)
 	return edit
 end
 
--- ---------------------------------------------------------------------------
--- Scroll bar (UIPanelScrollFrameTemplate's child scroll bar)
--- ---------------------------------------------------------------------------
+-- Scroll bar
 
 -- The handle of the sliders and scroll bars. Any smaller than 12 by 22 and the
 -- grip's three lines blur into one.
@@ -643,7 +627,7 @@ function K.SetGripThumb(thumb, scale)
 	scale = scale or 1
 	K.Icon(thumb, "grip-tall")
 	local cell = K.IconCoords["grip-tall"]
-	-- The cell is square, so its empty sides are cut off instead of squeezing it.
+	-- The cell is square, so its empty sides are cut off to avoid squeezing it.
 	local cut = (cell[2] - cell[1]) * (1 - GRIP_W / GRIP_H) / 2
 	thumb:SetTexCoord(cell[1] + cut, cell[2] - cut, cell[3], cell[4])
 	thumb:SetSize(GRIP_W * scale, GRIP_H * scale)

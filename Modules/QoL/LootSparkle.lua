@@ -2,22 +2,17 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/LootSparkle.lua
 	Purpose:
-		Keep the game's sparkle on lootable quest items switched on. The game has
-		a console setting for it, but every graphics preset turns it back off, so
-		it is set again at login and after any graphics quality change.
+		Keep the game's sparkle on lootable quest items switched on. Every
+		graphics preset turns its console setting off, so it is set again at
+		login and after a graphics quality change. The value from before is kept
+		account wide and put back when the option is turned off. A sparkle that
+		was on only goes away after a restart, which is said in chat.
 
-		The value the game had before we first set it is kept, account wide like
-		the setting itself, and put back when the option is turned off. Only that
-		one setting is ever written. The game also needs a restart before a
-		sparkle that was on goes away, which is said in chat.
+		Stands aside when another addon that keeps this setting is loaded.
 
-		Stands aside when another addon that keeps this same setting is loaded,
-		so the two never fight over it.
-
-		Herbs, ore and other objects get the game's own interact icons instead of
-		a sparkle. A sparkle there would need a nameplate forced onto whatever the
-		interact key picks, which in other addons made spells cast without a target
-		land on nearby players, so only the game's own option is switched.
+		Herbs, ore and other objects get the game's own interact icons instead. A
+		sparkle there would need a nameplate forced onto whatever the interact key
+		picks, and then spells cast without a target can land on nearby players.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -37,7 +32,7 @@ local type = type
 
 local CVAR = "outlineModeShowLootEffectWhenDisabled"
 
--- Settings whose change can reset the sparkle, lower case as CVAR_UPDATE may
+-- Settings whose change can reset the sparkle. Lower case, as CVAR_UPDATE may
 -- name them in any case.
 local WATCHED = {
 	[strlower(CVAR)] = true,
@@ -45,7 +40,6 @@ local WATCHED = {
 	raidgraphicsquality = true,
 }
 
--- Other addons that keep the same setting.
 local OTHER_KEEPERS = { "ForeverLootSparkles" }
 
 local watcher
@@ -74,7 +68,6 @@ local function Write(value)
 	writing = false
 end
 
--- Turn the sparkle on, remembering the game's own value the first time.
 local function Apply()
 	if not C.QoL.LootSparkle or OtherKeeperLoaded() then
 		return
@@ -122,7 +115,7 @@ function Module:UpdateLootSparkle()
 		watcher:UnregisterAllEvents()
 	end
 
-	-- Put back what the game had, once. Left alone when another addon owns it.
+	-- Left alone when another addon owns it.
 	local db = K.DB
 	local restore = db and db.lootSparkleRestore
 	if restore == nil or OtherKeeperLoaded() then
@@ -144,16 +137,12 @@ function Module:UpdateLootSparkle()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Interact icons on herbs, ore and objects
--- ---------------------------------------------------------------------------
 
--- The game marks the herb, ore node, chest or NPC the interact key would use
--- with its own icon (a leaf, a pickaxe, a gear). By default it skips game
--- objects. This switches the game's own Interact Key Icons option to Show All,
--- the same four settings its Accessibility page writes, and puts back what you
--- had when turned off. The interact key itself and how targeting works are left
--- alone: those are yours to set in the game's Controls page.
+-- The game marks what the interact key would use with an icon, but skips game
+-- objects by default. This switches its Interact Key Icons option to Show All,
+-- the same four settings the Accessibility page writes. The interact key and
+-- targeting are left alone.
 local ICON_CVARS = {
 	SoftTargetIconEnemy = "1",
 	SoftTargetIconInteract = "1",
@@ -184,8 +173,8 @@ local function ApplyInteractIcons()
 				pcall(SetCVar, cvar, value)
 			end
 		end
-		-- Mouse and keyboard only get the icons once the interact key is on for them.
-		-- Said once, not on every login and reload.
+		-- Mouse and keyboard only get the icons once the interact key is on for
+		-- them. Said once, not on every login.
 		local mode = tonumber(GetCVar(INTERACT_CVAR)) or 0
 		if not db.interactHintShown and band(mode, KBM_FLAG) == 0 then
 			db.interactHintShown = true
@@ -201,7 +190,6 @@ local function ApplyInteractIcons()
 	end
 end
 
--- Runs at enable and whenever the option is toggled in the config.
 function Module:UpdateInteractIcons()
 	ApplyInteractIcons()
 end

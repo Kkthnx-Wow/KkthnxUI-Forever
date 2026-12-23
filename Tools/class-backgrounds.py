@@ -19,13 +19,13 @@ SHIFT = 0.035
 CALM_MIDDLE = 0.36
 FOCUS = 0.0014
 CONTRAST, COLOUR, VIGNETTE = 0.72, 0.78, 0.5
-# The window is dark brown and grey with gold trim, so every painting is pulled
-# this far to those colours, and keeps the rest of its own.
+# The window is dark brown and gray with gold trim, so every painting is pulled
+# this far to those colors, and keeps the rest of its own.
 TINT = 0.45
 TINT_LIGHT = [0, 22, 48, 90, 160, 255]
 TINT_COLOURS = [[0, 0, 0], [31, 21, 13], [62, 46, 31], [118, 87, 54], [205, 157, 92], [255, 255, 235]]
 # Brightness around the body, the same for every class: between dark and medium
-# armour, so neither melts into it.
+# armor, so neither melts into it.
 BODY_LIGHT = 62
 FLOOR_LIGHT = 8
 KNEE, GLARE = 140, 0.78  # light above KNEE behind the head keeps this share
@@ -67,7 +67,7 @@ def move_in(a):
     part = (source - left)[None, :, None]
     return a[:, left] * (1 - part) + a[:, left + 1] * part
 
-# Behind the slot columns: less detail, less colour, no bright spots.
+# Behind the slot columns: less detail, less color, no bright spots.
 def calm_sides(a):
     h, w, _ = a.shape
     x = (np.arange(w) + 0.5) / w
@@ -89,9 +89,8 @@ def calm_glare(a):
     held = np.where(light > KNEE, (KNEE + (light - KNEE) * GLARE) / np.maximum(light, 1), 1)
     return a * (1 + (held - 1) * amount)
 
-# The scenery is a backdrop, so it steps back: softer focus, less colour, less
-# contrast, darker away from the character. The light that is left sits behind the
-# body and on the floor under it.
+# Softer focus, less color and contrast, darker away from the character. The light
+# that is left sits behind the body and on the floor under it.
 def step_back(a):
     h, w, _ = a.shape
     x = (np.arange(w) + 0.5) / w - 0.5

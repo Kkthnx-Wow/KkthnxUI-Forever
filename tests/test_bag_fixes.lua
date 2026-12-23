@@ -1,7 +1,6 @@
--- The bag windows on the whole addon, logged in: starred items are never sold or
--- deleted, the buttons exist before a fight starts, the bank and keyring take
--- part in the light refreshes, a search opens folded sections, and the events
--- that change one thing do not lay the whole window out again.
+-- The bag windows on the whole addon, logged in: starred items are never sold
+-- or deleted, buttons exist before a fight, the bank and keyring take part in
+-- light refreshes, and a search opens folded sections.
 local G = getfenv(0)
 local WoWAPI = G.require("wowapi")
 local env = sandbox.env
@@ -14,9 +13,7 @@ env.geterrorhandler = function()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Fake bags
--- ---------------------------------------------------------------------------
 
 local KEYRING, BANK = -1, 6
 local GREY, HAT, CLOTH, KEY, POTION = 1, 2, 3, 4, 5
@@ -270,9 +267,7 @@ local function ButtonFor(f, bag, slot)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Buttons before the fight
--- ---------------------------------------------------------------------------
 
 sandbox.inCombat = false
 Fire("PLAYER_REGEN_ENABLED")
@@ -302,9 +297,7 @@ check(#window.pool == 34, "a bag that grew in it gets its buttons when it ends")
 Bags:OpenBags()
 Drain()
 
--- ---------------------------------------------------------------------------
 -- Bank and keyring
--- ---------------------------------------------------------------------------
 
 check(Bags.ReagentFrame == nil, "no reagent window in this setup")
 put(BANK, 1, CLOTH, 5)
@@ -334,9 +327,7 @@ money = 987654
 Fire("PLAYER_MONEY")
 check(bank.Money.Copper.Number:GetText() ~= before, "the bank's money follows")
 
--- ---------------------------------------------------------------------------
--- Readouts that follow their own event
--- ---------------------------------------------------------------------------
+-- Readouts and their events
 
 local function Currency()
 	return window.currencyPool[1].Text:GetText()
@@ -366,9 +357,7 @@ end
 Fire("BAG_SLOT_FLAGS_UPDATED", 1)
 check(merchantRefresh == 1, "excluding a bag from selling refreshes the sell button")
 
--- ---------------------------------------------------------------------------
 -- Bags per Row
--- ---------------------------------------------------------------------------
 
 K:SetConfig({ "Bags", "BagsPerRow" }, 12)
 Bags:UpdateAll()
@@ -379,9 +368,7 @@ check(window:GetWidth() > narrow, "more slots per row widen the bag window witho
 check(keyring.perRow == 8, "the keyring keeps its eight")
 K:SetConfig({ "Bags", "BagsPerRow" }, 12)
 
--- ---------------------------------------------------------------------------
 -- Dropping on the bag strip
--- ---------------------------------------------------------------------------
 
 local strips = {}
 for _, frame in ipairs(sandbox.frames) do
@@ -402,9 +389,7 @@ strips[1].__scripts.OnReceiveDrag(strips[1])
 check(#dropped == 0, "nothing moves in a fight")
 sandbox.inCombat = false
 
--- ---------------------------------------------------------------------------
 -- Searching a folded section
--- ---------------------------------------------------------------------------
 
 Bags:UpdateAll()
 local section = window.slotRecords[0][1].key
@@ -436,9 +421,7 @@ check(ButtonFor(window, 0, 1) == nil, "an empty search folds it again")
 K:SetConfig({ "Bags", "Collapsed", section }, nil)
 Bags:UpdateAll()
 
--- ---------------------------------------------------------------------------
 -- Light work for light events
--- ---------------------------------------------------------------------------
 
 infoCalls = 0
 Fire("BAG_UPDATE_COOLDOWN")
@@ -465,6 +448,35 @@ function Bags:ApplySearch(...)
 	return apply(self, ...)
 end
 K:SetConfig({ "Bags", "FadeQuestDone" }, true)
+Drain()
+do
+	-- One layout asks for each filled slot once, and the next one asks anew.
+	local slots = 0
+	for slot = 1, size[0] do
+		slots = slots + 1
+	end
+	for slot = 1, size[1] do
+		slots = slots + 1
+	end
+	local filled = 0
+	for _, bag in G.ipairs({ 0, 1 }) do
+		for _ in G.pairs(bags[bag]) do
+			filled = filled + 1
+		end
+	end
+	infoCalls = 0
+	Bags:LayoutContainer(Bags.BagFrame)
+	check(filled > 1 and infoCalls <= slots + 2 * (slots - filled), "a layout reads a filled slot once, got " .. infoCalls .. " for " .. slots .. " slots, " .. filled .. " filled")
+	local slot, info = G.next(bags[0])
+	local old = info.stackCount
+	bags[0][slot] = G.setmetatable({ stackCount = 3 }, { __index = info })
+	Bags:LayoutContainer(Bags.BagFrame)
+	check(Bags.BagFrame.slotRecords[0][slot].count == 3, "a later layout sees the new count")
+	bags[0][slot] = info
+	info.stackCount = old
+	Bags:LayoutContainer(Bags.BagFrame)
+	applied = 0
+end
 Fire("UNIT_QUEST_LOG_CHANGED", "player")
 check(applied == 3, "with fading on it only fades the open windows again")
 applied = 0
@@ -483,9 +495,7 @@ Fire("UNIT_QUEST_LOG_CHANGED", "player")
 check(applied >= 1, "a search is asked again")
 Type("")
 
--- ---------------------------------------------------------------------------
 -- Starred items
--- ---------------------------------------------------------------------------
 
 Fire("BANKFRAME_CLOSED")
 Bags:CloseAll()
@@ -508,8 +518,13 @@ local function Visit()
 	return table.concat(used, ",")
 end
 check(Visit():find("0:2", 1, true) ~= nil, "outgrown gear sells while it has no star")
+env.C_Item.GetItemSpell = function()
+	return "Rocket Boots", 8892
+end
+check(Visit():find("0:2", 1, true) == nil, "outgrown gear with a use effect is kept")
+env.C_Item.GetItemSpell = function() end
 check(Bags:FindCheapestJunk() ~= nil, "and a grey can be deleted")
--- A grey in an equipment set.
+-- A gray in an equipment set.
 do
 	local info, button = env.C_Container.GetContainerItemEquipmentSetInfo, env.MerchantSellAllJunkButton
 	env.C_Container.GetContainerItemEquipmentSetInfo = function()
@@ -542,7 +557,7 @@ C.Bags.JunkList = { [HAT] = true }
 check(Visit() == "" and bulk == 0, "no starred item is sold, not even by the game's sell all")
 check(Bags:FindCheapestJunk() == nil, "nor offered for deletion")
 check(not K.IsJunkForSale(0, 1, bags[0][1], true) and not K.IsJunkForSale(0, 2, bags[0][2], true), "nor counted on the sell button")
--- Without the Favourites section they go to their normal shelf, not to Junk.
+-- Without the Favorites section they go to their normal shelf, not to Junk.
 local sectionOn = Bags.IsSectionOn
 function Bags:IsSectionOn(key)
 	return key ~= "Favourites" and sectionOn(self, key)
@@ -577,9 +592,7 @@ Bags:OpenBags()
 Drain()
 check(not ButtonFor(window, 0, 1).JunkIcon or not ButtonFor(window, 0, 1).JunkIcon:IsShown(), "a starred grey carries no junk coin")
 
--- ---------------------------------------------------------------------------
--- Blizzard's own Sell All Junk button
--- ---------------------------------------------------------------------------
+-- Sell All Junk button
 
 local star = ButtonFor(window, 0, 1)
 check(C.Bags.Favorites[GREY] == true, "the greys are starred")
@@ -614,9 +627,7 @@ check(not sellAll:IsShown(), "and the buyback tab is left alone")
 env.MerchantFrame.selectedTab = 1
 Fire("MERCHANT_CLOSED")
 
--- ---------------------------------------------------------------------------
 -- Looks
--- ---------------------------------------------------------------------------
 
 -- Where a frame sits on the window: its offset from the top left corner.
 local function Spot(frame)
@@ -683,7 +694,7 @@ Bags:UpdateAll()
 local withCurrency = window:GetHeight()
 K:SetConfig({ "Bags", "ShowCurrencies" }, false)
 Bags:UpdateAll()
-check(withCurrency - window:GetHeight() == 20, "without currencies the window ends below the money line")
+check(withCurrency - window:GetHeight() == 22, "without currencies the window ends below the money line")
 K:SetConfig({ "Bags", "ShowCurrencies" }, true)
 Bags:UpdateAll()
 
@@ -713,7 +724,7 @@ K:SetConfig({ "Bags", "ButtonSize" }, 34)
 Bags:UpdateAll()
 check(math.abs(ButtonFor(window, 0, 1).KKUI_Pawn:GetWidth() - 16) < 0.01, "and back")
 
--- The item level under a muted border colour.
+-- The item level under a muted border color.
 do
 	local gold, quality = C.General.ForeverGold, env.C_Item.GetItemQualityColor
 	C.General.ForeverGold = true

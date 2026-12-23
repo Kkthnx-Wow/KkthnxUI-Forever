@@ -2,18 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/TotemBar.lua
 	Purpose:
-		The shaman totem bar. Forever has the game's own totem bar
-		(MultiCastActionBarFrame): a Call of the Elements button, one slot per
-		element holding the totem picked for it, a recall button, and a flyout
-		to pick totems and pages. Like the stance and pet bars, its buttons move
-		onto our own bar and take our skin, while the game keeps deciding what a
-		click does and which buttons show.
+		The shaman totem bar. The buttons of the game's own totem bar
+		(MultiCastActionBarFrame) move onto our bar and take our skin, while the
+		game keeps deciding what a click does and which buttons show.
 
-		The stock frame itself goes to the hidden parent and keeps running its
-		updates there. Each update re-anchors the first slot and the recall
-		button, so our layout runs again after it, out of combat. Its buttons
-		also need the stock action button broadcasters, which DisableBlizzard.lua
-		keeps alive for a shaman (see CanUseTotemBar).
+		The stock frame goes to the hidden parent and keeps running its updates
+		there. Each update re-anchors the first slot and the recall button, so our
+		layout runs again after it, out of combat. The buttons also need the stock
+		action button broadcasters, see CanUseTotemBar.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -43,11 +39,11 @@ local GAP = 6
 -- The buttons that take a place on the bar, rebuilt on each layout.
 local shown = {}
 
--- Right click dismisses a slot's totem through the secure destroytotem action
--- (a script call to DestroyTotem is blocked), on a secure overlay of ours:
--- touching the stock button taints its action for the session. The overlay
--- takes only the right button; left clicks and the pointer pass through, so
--- the tooltip and flyout still work. Made and set out of combat only.
+-- Right click dismisses a slot's totem through the secure destroytotem action,
+-- since a script call to DestroyTotem is blocked. It sits on an overlay of ours,
+-- because touching the stock button taints its action for the session. Left
+-- clicks and the pointer pass through, so the tooltip and flyout still work.
+-- Made and set out of combat only.
 local destroyOf = setmetatable({}, { __mode = "k" })
 
 local function DestroyButton(button)
@@ -61,17 +57,16 @@ local function DestroyButton(button)
 	overlay:SetPassThroughButtons("LeftButton")
 	overlay:SetPropagateMouseMotion(true)
 	overlay:SetAttribute("type", "destroytotem")
-	-- Registered for the release, so it must act on the release whatever the
-	-- game's "cast on key down" setting says.
+	-- Registered for the release, so it must act on it whatever the game's "cast
+	-- on key down" setting says.
 	overlay:SetAttribute("useOnKeyDown", false)
 	destroyOf[button] = overlay
 	return overlay
 end
 
--- Whether this character gets the game's totem bar at all. DisableBlizzard asks
--- before our bar exists, because the stock broadcasters have to stay registered
--- for the totem buttons from the start: nothing of ours can register them again
--- without tainting every update they carry.
+-- DisableBlizzard asks this before our bar exists. The stock broadcasters have
+-- to stay registered for the totem buttons from the start, since nothing of ours
+-- can register them again without tainting every update they carry.
 function Module:CanUseTotemBar()
 	return K.Class == "SHAMAN" and _G.MultiCastActionBarFrame ~= nil
 end
@@ -101,8 +96,8 @@ end
 -- secure button.
 local totemGlow = setmetatable({}, { __mode = "k" })
 
--- A slot glows in its element's colour while its totem is down, and only then.
--- Its ID is the totem slot it shows, which can change, so colour is set each time.
+-- A slot glows in its element's color while its totem is down. Its ID is the
+-- totem slot it shows, which can change, so the color is set each time.
 function Module:UpdateTotemLights()
 	for i = 1, NUM_SLOTS do
 		local button = SlotButton(i)
@@ -134,8 +129,9 @@ function Module:UpdateTotemLights()
 	end
 end
 
--- The stock art drawn around each button is a ring sized for 30px buttons, so it
--- goes, along with the textures the game sized at load and never again.
+-- The stock art around each button is a ring sized for 30px buttons, so it goes.
+-- The game sizes the other textures only at load, so they are fitted to the
+-- button here.
 local function StripTotemArt(button)
 	if button.overlayTex then
 		button.overlayTex:SetAlpha(0)
@@ -154,15 +150,12 @@ local function StripTotemArt(button)
 	end
 end
 
--- Lay the shown buttons in a grid. The first slot is anchored BOTTOMLEFT and the
--- recall button LEFT, the same points the stock update uses for them. If that
--- update runs in combat, when ours has to wait, its SetPoint replaces our anchor
--- instead of adding a second one that would stretch the button. The action
--- buttons cover their slot button, which draws the slot, border and element art
--- underneath. Moves protected buttons, so out of combat only.
--- The stock update still places the first slot and recall its own way, a few
--- pixels off our grid and recall straight after the last slot. Picking a page
--- in combat runs it, so those two sit off the grid until the fight ends.
+-- The first slot is anchored BOTTOMLEFT and the recall button LEFT, the same
+-- points the stock update uses. When that update runs in combat its SetPoint
+-- then replaces our anchor instead of adding a second one that would stretch the
+-- button.
+-- Picking a page in combat runs it, so those two sit a few pixels off the grid
+-- until the fight ends. Moves protected buttons, so out of combat only.
 function Module:LayoutTotemBar()
 	local bar = self.bars and self.bars.TotemBar
 	if not bar or InCombatLockdown() then
@@ -212,10 +205,10 @@ function Module:LayoutTotemBar()
 		SlotButton(i):SetSize(size, size)
 	end
 
-	-- Action button N belongs to slot position N on its page, as the stock update
-	-- pairs them. The game sets each button's ID to its page offset plus the
-	-- element slot, so the slot for its right click comes from the ID, and an ID
-	-- of 0 (element not learned) gets no overlay to click.
+	-- Action button N belongs to slot position N on its page. The game sets each
+	-- button's ID to its page offset plus the element slot, so the slot for the
+	-- right click comes from the ID. An ID of 0 (element not learned) gets no
+	-- overlay.
 	for i = 1, NUM_ACTION_BUTTONS do
 		local button = ActionButton(i)
 		button:SetSize(size, size)
@@ -237,8 +230,8 @@ function Module:LayoutTotemBar()
 	end
 end
 
--- Show the bar while the game says there is a totem bar, never over a pet
--- battle, vehicle or override bar. A change in combat waits for the fight to end.
+-- Never over a pet battle, vehicle or override bar. The state driver is
+-- protected, so a change in combat waits for the fight to end.
 function Module:UpdateTotemVisibility()
 	local bar = self.bars and self.bars.TotemBar
 	if not bar then
@@ -260,10 +253,9 @@ function Module:UpdateTotemVisibility()
 	end
 end
 
--- The flyout lists totems for a slot, or the pages for Call of the Elements. Its
--- buttons are plain buttons the game makes as it needs them, so each is skinned
--- the first time it shows. The stock spacing is 2px, which puts bordered buttons
--- on top of each other, so they are stacked again with our gap. None of this is
+-- The flyout lists totems for a slot, or the pages for Call of the Elements. The
+-- game makes its buttons as it needs them, so each is skinned the first time it
+-- shows. The stock spacing of 2px would overlap our borders. None of this is
 -- protected, so it also runs in combat.
 local flyoutStyled = setmetatable({}, { __mode = "k" })
 
@@ -320,9 +312,9 @@ local function LayoutFlyout(flyout)
 	flyout:SetPoint("BOTTOM", flyout.parent, "TOP", 0, GAP)
 end
 
--- The open and close buttons draw the stock bar art, coloured per element. They
--- take the same arrow as our own flyout buttons instead. The stock art is faded
--- rather than replaced, because the game sets its crop each time it shows.
+-- The open and close buttons take the arrow of our own flyout buttons. The stock
+-- art is faded rather than replaced, because the game sets its crop each time it
+-- shows.
 local arrowOf = setmetatable({}, { __mode = "k" })
 
 local function SkinArrowButton(button, turn, lift)
@@ -353,8 +345,8 @@ end
 
 -- The arrow that opens the flyout sits on the hovered button's top edge. The
 -- game hides it when the pointer leaves the slot unless the pointer is already
--- on it, so it has to touch the slot with no gap or it vanishes on the way up.
--- Only the drawn arrow is lifted clear of our border (see SetupFlyout).
+-- on it, so it has to touch the slot. Only the drawn arrow is lifted clear of
+-- our border (see SetupFlyout).
 local function PlaceOpenButton(button, _, parent)
 	if not parent or not Module.bars.TotemBar then
 		return
@@ -378,17 +370,16 @@ local function SetupFlyout(bar)
 		flyout.middle:SetAlpha(0)
 	end
 	SkinArrowButton(_G.MultiCastFlyoutFrameOpenButton, 0, 2)
-	-- The open button is a thin strip, and the game hides it the moment the
-	-- pointer leaves, so going a little past its top made it vanish before the
-	-- click. Its pointer area reaches higher than it draws. The game's own check
-	-- on leaving the slot reads the drawn edges, which still touch the slot.
+	-- The open button is a thin strip that the game hides the moment the pointer
+	-- leaves, so its pointer area reaches higher than it draws. The game's own
+	-- check on leaving the slot reads the drawn edges, which still touch the slot.
 	if _G.MultiCastFlyoutFrameOpenButton then
 		_G.MultiCastFlyoutFrameOpenButton:SetHitRectInsets(0, 0, -12, 0)
 	end
 	SkinArrowButton(_G.MultiCastFlyoutFrameCloseButton, pi)
 
-	-- The flyout and its open arrow both sit above the bar, so a mouseover bar
-	-- stays up while the pointer is on either.
+	-- Both sit above the bar, so a mouseover bar stays up while the pointer is on
+	-- either.
 	local opener = _G.MultiCastFlyoutFrameOpenButton
 	bar.hoverExtra = { flyout, opener }
 	local function Recheck()
@@ -439,8 +430,8 @@ function Module:CreateTotemBar()
 		end
 	end
 	-- The action buttons stay on their page frames, which the game shows one at a
-	-- time. Only the pages move. The buttons sit on their slot, so they skip the
-	-- slot art and border that would hide the element art under them.
+	-- time. They sit on their slot, so they skip the slot art and border that
+	-- would hide the element art under them.
 	for page = 1, NUM_PAGES do
 		local frame = _G["MultiCastActionPage" .. page]
 		if frame then

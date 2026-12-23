@@ -2,19 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/WorldMap/Reveal.lua
 	Purpose:
-		Map Reveal: draw the parts of a zone map the player has not explored yet, so
-		the whole map is visible instead of fogged. The overlay tiles come from the
-		raw data in RawMapData.lua (Blizzard's own map art, collected from a fully
-		explored account), rendered the way the client tiles its exploration
-		overlays. A labelled checkbox on the world map's title bar quick-toggles it
-		on and off, and the choice is saved.
+		Draw the parts of a zone map the player has not explored yet. The
+		overlay tiles come from RawMapData.lua (Blizzard's own map art) and are
+		laid out the way the client tiles its exploration overlays. A checkbox
+		on the world map's title bar toggles it.
 
-		The drawing is a post hook on each MapExplorationPin's RefreshOverlays, so
-		it runs whenever the map redraws its exploration layer. It draws only into
-		textures it created itself on the pin. Blizzard's overlay pool, texture
-		load group and pin fields are never touched, and no Blizzard map method is
-		called from here, since writing that state from addon code taints the map
-		refresh that reads it.
+		The drawing is a post hook on each MapExplorationPin's RefreshOverlays, into
+		textures of our own on the pin. Blizzard's overlay pool, texture load group
+		and pin fields are never touched, and no Blizzard map method is called, since
+		writing that state from addon code taints the map refresh that reads it.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -38,15 +34,14 @@ local C_MapExplorationInfo = C_MapExplorationInfo
 local WorldMapFrame = _G.WorldMapFrame
 local GameTooltip = _G.GameTooltip
 
--- Scratch table reused across refreshes so a redraw never churns garbage.
+-- Reused across refreshes, so a redraw makes no garbage.
 local exploredKeys = {}
 
--- Our own tile textures, per pin, kept here rather than as a field on the pin.
--- A redraw reuses them from the start and hides whatever is left over.
+-- Our own tiles, kept here rather than as a field on the pin. A redraw reuses
+-- them from the start and hides whatever is left over.
 local tilesByPin = {}
 
--- The overlay data keys a region as "W<w>H<h>X<x>Y<y>". These turn a live explored
--- texture into that key, and a key back into its numbers.
+-- The overlay data keys a region as "W<w>H<h>X<x>Y<y>".
 local function KeyFromInfo(info)
 	return format("W%dH%dX%dY%d", info.textureWidth, info.textureHeight, info.offsetX, info.offsetY)
 end
@@ -65,8 +60,7 @@ local function FileIDsFromString(str)
 end
 
 -- The overlay data never changes in a session, so each map art's regions are
--- parsed once, the first time that map is drawn, and kept with their keys for
--- the explored check.
+-- parsed once and kept with their keys for the explored check.
 local parsedByArt = {}
 local function ParsedRegions(artID, data)
 	local regions = parsedByArt[artID]
@@ -81,8 +75,8 @@ local function ParsedRegions(artID, data)
 	return regions
 end
 
--- Smallest power of two at or above n, for the ragged edge tiles whose file is
--- padded up to a power of two even though the drawn pixels are not.
+-- For the ragged edge tiles, whose file is padded up to a power of two even
+-- though the drawn pixels are not.
 local function NextPow2(n)
 	local size = 16
 	while size < n do
@@ -91,7 +85,6 @@ local function NextPow2(n)
 	return size
 end
 
--- Hide every tile from index first onwards.
 local function HideFrom(tiles, first)
 	for i = first, #tiles do
 		tiles[i]:Hide()
@@ -101,8 +94,8 @@ end
 local function AcquireTile(pin, tiles, index)
 	local texture = tiles[index]
 	if not texture then
-		-- A region on the pin, drawn just under Blizzard's own explored overlays,
-		-- so it scales and fades with the map like they do.
+		-- Under Blizzard's own explored overlays, on the pin, so it scales and
+		-- fades with the map like they do.
 		texture = pin:CreateTexture(nil, "ARTWORK", nil, -1)
 		tiles[index] = texture
 	end
@@ -110,9 +103,7 @@ local function AcquireTile(pin, tiles, index)
 	return texture
 end
 
--- Draws every region of the current map the player has not explored, tiled
--- exactly the way the client tiles its own exploration overlays. Runs after
--- Blizzard's RefreshOverlays, and straight from the checkbox.
+-- Runs after Blizzard's RefreshOverlays, and straight from the checkbox.
 local function DrawReveal(pin)
 	local tiles = tilesByPin[pin]
 	if not tiles then
@@ -125,8 +116,8 @@ local function DrawReveal(pin)
 		return
 	end
 
-	-- The scroll container builds its zoom levels when a map first loads into it.
-	-- Before that, at login, asking for the current layer reads a nil table.
+	-- The scroll container builds its zoom levels when a map first loads into
+	-- it. Before that, at login, asking for the current layer reads a nil table.
 	local scroll = WorldMapFrame.ScrollContainer
 	if not (scroll and scroll.zoomLevels) then
 		HideFrom(tiles, 1)
@@ -144,8 +135,7 @@ local function DrawReveal(pin)
 	end
 	local tileW, tileH = layer.tileWidth, layer.tileHeight
 
-	-- Regions the player already explored are drawn by the client, so skip ours for
-	-- those or they would double up.
+	-- The client draws the explored regions, so ours would double them up.
 	wipe(exploredKeys)
 	local explored = C_MapExplorationInfo.GetExploredMapTextures(mapID)
 	if explored then
@@ -194,32 +184,27 @@ local function DrawReveal(pin)
 	HideFrom(tiles, used + 1)
 end
 
--- The map's own title bar checkbox, once built.
 local revealCheck
 
 -- The pins are created when the map first draws, so hooking may need a retry on
--- the first show. Runs once successfully.
---
--- No reset function is assigned onto the pin's texture pool. In 12.1 those pools
--- are secure variants reached through a proxy and their reset hook is a private
--- field called resetFunc, so such an assignment writes a key nothing reads.
+-- the first show.
+-- No reset function is assigned onto the pin's texture pool. In 12.1 those
+-- pools are secure variants behind a proxy with a private resetFunc, so the
+-- assignment would do nothing.
 local hooked
 local function HookPins()
-	-- Only take the hook while reveal is on, so an off setting leaves the map
-	-- completely alone.
+	-- With reveal off the map is left completely alone.
 	if not C.WorldMap.Reveal or hooked or not WorldMapFrame.EnumeratePinsByTemplate then
 		return
 	end
 	for pin in WorldMapFrame:EnumeratePinsByTemplate("MapExplorationPinTemplate") do
 		hooked = true
 		hooksecurefunc(pin, "RefreshOverlays", DrawReveal)
-		-- The map's own refresh for this showing has already run, so draw once now
-		-- instead of waiting for the next one.
+		-- The map's own refresh for this showing has already run.
 		DrawReveal(pin)
 	end
 end
 
--- Draw or clear our own tiles for the current settings, Reveal and RevealDim.
 -- Takes the hook the first time reveal goes on. Blizzard's refresh is not called.
 local function ApplyReveal()
 	local on = C.WorldMap.Reveal and true or false
@@ -241,8 +226,8 @@ local function ApplyReveal()
 	end
 end
 
--- For the options window, after it changed Reveal or RevealDim. Does nothing
--- until SetupReveal has run, which needs the map tweaks on.
+-- For the options window. Does nothing until SetupReveal has run, which needs
+-- the map tweaks on.
 function Module:ApplyReveal()
 	if revealCheck then
 		ApplyReveal()
@@ -258,10 +243,8 @@ function Module:SetupReveal()
 	local check = CreateFrame("CheckButton", "KKUI_MapRevealCheck", border or WorldMapFrame, "UICheckButtonTemplate")
 	check:SetSize(24, 24)
 	check:SetHitRectInsets(-4, -4, -4, -4)
-	-- The border frame draws its title bar from child frames that sit hundreds of
-	-- levels above it (the nine slice and the title container), so a fixed bump
-	-- left the box and its label hidden behind the map header. Go one above the
-	-- highest child instead.
+	-- The border frame draws its title bar from child frames hundreds of levels above
+	-- it (the nine slice and the title container), so go one above the highest child.
 	local level = border and border:GetFrameLevel() or 1
 	if border then
 		for _, child in ipairs({ border:GetChildren() }) do
@@ -272,10 +255,9 @@ function Module:SetupReveal()
 	end
 	check:SetFrameLevel(level + 1)
 
-	-- Sit to the left of the map's maximize/minimize button, where the title bar
-	-- has open room, with a clear gap so the box does not read as one of the
-	-- window buttons. The label reads inward, to the left of the box.
-	-- Forever names it MaximizeMinimizeFrame. The other key is the Retail one.
+	-- Left of the map's maximize button, with a clear gap so the box does not
+	-- read as one of the window buttons. Forever names it
+	-- MaximizeMinimizeFrame. The other key is the Retail one.
 	local maxMin = border and (border.MaximizeMinimizeFrame or border.MaximizeMinimizeButton)
 	if maxMin then
 		check:SetPoint("RIGHT", maxMin, "LEFT", -12, 0)
@@ -293,11 +275,10 @@ function Module:SetupReveal()
 	local gold = K.Colors.highlight
 	label:SetTextColor(gold[1], gold[2], gold[3])
 
-	-- Quick toggle. Flip the saved setting and show or hide what is already drawn,
-	-- so it applies instantly without waiting for the next map redraw.
+	-- Applies at once, without waiting for the next map redraw.
 	check:SetScript("OnClick", function(self)
-		-- Through SetConfig so the choice lands in the saved profile, not only the
-		-- live table, which is rebuilt from the profile on every reload.
+		-- Through SetConfig so the choice lands in the saved profile. The live
+		-- table is rebuilt from the profile on every reload.
 		K:SetConfig({ "WorldMap", "Reveal" }, self:GetChecked() and true or false)
 		ApplyReveal()
 	end)

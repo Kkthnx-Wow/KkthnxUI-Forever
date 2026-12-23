@@ -1,17 +1,18 @@
 --[[-----------------------------------------------------------------------------
-	LibActionButtonKit-1.0
+	Library: LibActionButtonKit-1.0
 	File: Events.lua
+	Purpose:
+		One event frame for every button, and an index from action slot to the
+		buttons showing it, so a slot event only touches the buttons it
+		concerns.
 
-	One event frame for every button, and an index from action slot to the
-	buttons showing it, so a slot event only touches the buttons it concerns.
+		Range checks are switched on per slot with
+		C_ActionBar.EnableActionRangeCheck. Buttons can share a slot, so each
+		slot keeps a count and the check is only switched off when no button
+		shows the slot any more.
 
-	Range checks are switched on per slot with C_ActionBar.EnableActionRangeCheck.
-	Blizzard's own range watcher does not count how many buttons share a slot, so
-	one button can switch the check off for another. Here each slot keeps a count
-	and the check is only switched off when no button shows the slot any more.
-
-	Style: a handler with its own body is written `function handlers.EVENT()`.
-	`handlers.A = handlers.B` only ever means event A reuses B's handler.
+		handlers.A = handlers.B means event A reuses B's handler. A handler
+		with a body of its own is written as function handlers.EVENT().
 -----------------------------------------------------------------------------]]
 
 local Kit = LibStub("LibActionButtonKit-1.0")
@@ -38,9 +39,7 @@ local bySlot = {}
 -- slot -> number of buttons that asked for range checks on it
 local rangeRefs = {}
 
--- ---------------------------------------------------------------------------
 -- Slot index
--- ---------------------------------------------------------------------------
 
 local function AddRange(slot)
 	local count = (rangeRefs[slot] or 0) + 1
@@ -86,8 +85,8 @@ local function Unindex(button, slot)
 	RemoveRange(slot)
 end
 
--- The slot a button shows, worked out the way Blizzard's CalculateAction does
--- for the click: ID + (actionpage - 1) * 12, with actionpage read from the bar.
+-- Worked out as Blizzard's CalculateAction does for the click: ID + (actionpage
+-- - 1) * 12, with actionpage read from the bar.
 local function SlotFor(buttonData)
 	local page = tonumber(buttonData.bar:GetAttribute("actionpage"))
 	if not page then
@@ -96,7 +95,7 @@ local function SlotFor(buttonData)
 	return buttonData.index + (page - 1) * Kit.SLOTS_PER_PAGE
 end
 
--- Recompute a button's slot, move it in the index and redraw it.
+-- Works out a button's slot again, moves it in the index and redraws it.
 function Events.Resolve(button)
 	local buttonData = data[button]
 	if not buttonData then
@@ -111,10 +110,9 @@ function Events.Resolve(button)
 		buttonData.inRange = nil
 		if slot then
 			Index(button, slot)
-			-- The range event only reports changes, so a button that takes over a
-			-- slot already being watched (a bar paging onto another bar's slots)
-			-- would wait for the next crossing. Ask once now. A secret answer is
-			-- left as unknown, like the event handler does.
+			-- The range event only reports changes, so a button that takes over
+			-- a slot already being watched would wait for the next crossing. A
+			-- secret answer is left as unknown.
 			if features.rangeEvent and api.IsActionInRange then
 				local answer = api.IsActionInRange(slot)
 				if answer ~= nil and not issecretvalue(answer) then
@@ -136,9 +134,7 @@ function Events.ResolveBar(bar)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Dispatch
--- ---------------------------------------------------------------------------
 
 local function ForSlot(slot, fn, ...)
 	local set = bySlot[slot]
@@ -155,9 +151,7 @@ local function ForAll(fn, ...)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Handlers
--- ---------------------------------------------------------------------------
 
 local handlers = {}
 
@@ -166,7 +160,7 @@ function handlers.PLAYER_ENTERING_WORLD()
 end
 
 -- The range event only reports crossings, so a new action dropped on a slot
--- that read out of range kept that answer. It is asked again here.
+-- that is out of range would keep that answer.
 local function SeedRange(button)
 	local buttonData = data[button]
 	local slot = buttonData and buttonData.slot
@@ -230,8 +224,7 @@ function handlers.STOP_AUTOREPEAT_SPELL()
 	Kit.repeatOn = false
 	handlers.ACTIONBAR_UPDATE_STATE()
 end
--- Entering or leaving a vehicle and mounting change what reads as checked, as on
--- the game's own buttons. The vehicle events are registered for the player only.
+-- Entering or leaving a vehicle and mounting change what reads as checked.
 handlers.UNIT_ENTERED_VEHICLE = handlers.ACTIONBAR_UPDATE_STATE
 handlers.UNIT_EXITED_VEHICLE = handlers.ACTIONBAR_UPDATE_STATE
 function handlers.COMPANION_UPDATE(kind)
@@ -252,7 +245,6 @@ end)
 function handlers.PET_BAR_UPDATE()
 	petFrame:Show()
 end
--- Registered for the pet only, below.
 handlers.UNIT_FLAGS = handlers.PET_BAR_UPDATE
 handlers.UNIT_AURA = handlers.PET_BAR_UPDATE
 
@@ -274,7 +266,7 @@ function handlers.SPELL_UPDATE_CHARGES()
 	ForAll(Update.Count)
 end
 
--- Payload: a list of { slot, usable, noMana }. Values may be secret, they are
+-- Payload: a list of { slot, usable, noMana }. Values may be secret and are
 -- passed through untouched.
 function handlers.ACTION_USABLE_CHANGED(changes)
 	if type(changes) ~= "table" then
@@ -292,8 +284,8 @@ function handlers.ACTIONBAR_UPDATE_USABLE()
 end
 handlers.PLAYER_MOUNT_DISPLAY_CHANGED = handlers.ACTIONBAR_UPDATE_USABLE
 
--- Payload: slot, isInRange, checksRange. A secret answer cannot be tested, so it
--- counts as no range information rather than risk an error.
+-- Payload: slot, isInRange, checksRange. A secret answer cannot be tested, so
+-- it counts as no range information.
 function handlers.ACTION_RANGE_CHECK_UPDATE(slot, isInRange, checksRange)
 	local inRange
 	if checksRange and not issecretvalue(checksRange) and not issecretvalue(isInRange) then
@@ -306,7 +298,6 @@ function handlers.BAG_UPDATE_DELAYED()
 	ForAll(Update.Count)
 end
 
--- Registered for the player only, below.
 function handlers.UNIT_INVENTORY_CHANGED()
 	ForAll(Update.Count)
 	ForAll(Update.Equipped)
@@ -330,7 +321,6 @@ function handlers.ACTIONBAR_HIDEGRID()
 	Update.SetDragging(false)
 end
 
--- The game's "show numbers for cooldowns" setting.
 function handlers.CVAR_UPDATE(name)
 	if name == "countdownForCooldowns" then
 		ForAll(Update.CountdownNumbers)
@@ -345,8 +335,7 @@ function handlers.SPELL_ACTIVATION_OVERLAY_GLOW_HIDE(spellID)
 	ForAll(Update.Glow, spellID, false)
 end
 
--- The player's casts, for the cast visuals. Registered for the player only,
--- below. Payload: unit, castGUID, spellID.
+-- The player's casts, for the cast visuals. Payload: unit, castGUID, spellID.
 function handlers.UNIT_SPELLCAST_START(_, _, spellID)
 	ForAll(Update.CastEvent, "start", spellID)
 end
@@ -380,15 +369,12 @@ function handlers.UNIT_SPELLCAST_RETICLE_CLEAR(_, _, spellID)
 end
 handlers.UNIT_SPELLCAST_FAILED = handlers.UNIT_SPELLCAST_RETICLE_CLEAR
 
--- This one carries the target name first. Payload: unit, target, castGUID,
--- spellID.
+-- Payload: unit, target, castGUID, spellID.
 function handlers.UNIT_SPELLCAST_SENT(_, _, _, spellID)
 	ForAll(Update.CastEvent, "reticleclear", spellID)
 end
 
--- ---------------------------------------------------------------------------
 -- Frame
--- ---------------------------------------------------------------------------
 
 local UNIT_EVENTS = {
 	UNIT_INVENTORY_CHANGED = "player",
@@ -415,8 +401,8 @@ local frame = CreateFrame("Frame")
 Events.frame = frame
 
 for event in pairs(handlers) do
-	-- A client without an event refuses to register it, and that event is simply
-	-- skipped. This is how the usable path picks itself per client.
+	-- A client without an event refuses to register it, and that event is
+	-- skipped. The usable path picks itself per client this way.
 	local unit = UNIT_EVENTS[event]
 	if unit then
 		pcall(frame.RegisterUnitEvent, frame, event, unit)
@@ -432,9 +418,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	handlers[event](...)
 end)
 
--- ---------------------------------------------------------------------------
--- Range polling, only on clients without ACTION_RANGE_CHECK_UPDATE
--- ---------------------------------------------------------------------------
+-- Range polling
 
 if not features.rangeEvent and api.IsActionInRange then
 	local POLL_SECONDS = 0.2

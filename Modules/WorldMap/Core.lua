@@ -2,17 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/WorldMap/Core.lua
 	Purpose:
-		Two world map quality-of-life features:
-			Smaller map   shrink the maximized world map so it no longer swallows
-			              the whole screen, keeping it out of the way while questing.
-			Coordinates   player and cursor coordinates in a corner of the map, read
-			              from C_Map and the scroll container's normalized cursor.
+		A smaller maximized world map, and player and cursor coordinates in a
+		corner of the map. This file also starts the module's other parts.
 
 		The coordinates are a font string on the map and touch nothing of
-		Blizzard's. The smaller map resizes WorldMapFrame from hooks on
-		Maximize and UpdateMaximizedSize. That taints the map's pin
-		layout and can stop pins from taking clicks, so it is off by default and
-		the option calls it experimental.
+		Blizzard's. The smaller map resizes WorldMapFrame from hooks on Maximize and
+		UpdateMaximizedSize. That taints the map's pin layout and can stop pins from
+		taking clicks, so it is off by default and the option calls it experimental.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -24,12 +20,12 @@ local next = next
 local hooksecurefunc = hooksecurefunc
 local CreateFrame = CreateFrame
 
--- Strip the icon markup off the stock "Mouse" label, and the player label.
+-- The stock "Mouse" label comes with icon markup.
 local MOUSE_LABEL = (_G.MOUSE_LABEL or "Mouse"):gsub("|[TA].-|[ta]", "")
 local PLAYER_LABEL = _G.PLAYER or "Player"
 
--- Where the mouse line sits relative to the player line, the opposite vertical
--- edge, so the two stack cleanly from whichever corner they anchor to.
+-- The mouse line sits on the opposite vertical edge of the player line, so the
+-- two stack from whichever corner they anchor to.
 local INVERTED = {
 	TOPLEFT = "BOTTOMLEFT",
 	TOPRIGHT = "BOTTOMRIGHT",
@@ -42,34 +38,26 @@ local INVERTED = {
 local scale = 0.9
 local coords
 
--- ---------------------------------------------------------------------------
 -- Smaller map
--- ---------------------------------------------------------------------------
 
 -- Only frame setters here. Calling Blizzard's own methods (OnFrameSizeChanged,
--- the nav bar refresh) from these hooks runs them, and the pin layout they drive,
--- under our taint, and a later pin acquire then hits a protected call
--- (Button:SetPassThroughButtons) and is blocked. Blizzard fits the
--- canvas to the new size at the next map change.
---
--- The canvas inside the scroll container is left alone. Blizzard keeps its scale
--- in ScrollContainer.currentScale and reads that back for cursor positions,
--- clicks and scroll extents, so a scale set from here put the cursor and clicks
--- in the wrong spot until the next zoom set it back. The map is made smaller
--- through its size alone, in UpdateMaximizedSize, and Blizzard fits the canvas
--- to that.
+-- the nav bar refresh) runs the pin layout under our taint, and a later pin
+-- acquire is blocked on Button:SetPassThroughButtons. Blizzard fits the canvas
+-- to the new size at the next map change.
+-- The canvas scale is left alone. Blizzard reads ScrollContainer.currentScale
+-- back for cursor positions, clicks and scroll extents, so a scale set from
+-- here would put them in the wrong spot until the next zoom.
 function Module:SetLargeWorldMap()
 	_G.WorldMapFrame:SetScale(1)
 end
 
--- The size last set here, so a second call on a frame that is already shrunk
--- does not shrink it again.
+-- The size last set here, so a frame that is already shrunk is not shrunk again.
 local shrunkWidth, shrunkHeight
 
 function Module:UpdateMaximizedSize()
 	local map = _G.WorldMapFrame
 	local width, height = map:GetSize()
-	-- The size comes back a little rounded, so it is never exactly what was set.
+	-- The size comes back a little rounded.
 	if shrunkWidth and math.abs(width - shrunkWidth) < 0.5 and math.abs(height - shrunkHeight) < 0.5 then
 		return
 	end
@@ -86,8 +74,7 @@ function Module:SynchronizeDisplayState()
 	end
 end
 
--- Apply the right state once the map first shows, then stop caring. The windowed
--- map is the game's to place.
+-- Only on the first show. The windowed map is the game's to place.
 function Module:FirstShow()
 	local map = _G.WorldMapFrame
 	if map.IsMaximized and map:IsMaximized() then
@@ -96,16 +83,13 @@ function Module:FirstShow()
 	end
 end
 
--- Whether a map is a whole continent rather than a zone. Travel pins and zone
--- levels both draw differently there.
+-- Travel pins and zone levels both draw differently on a continent.
 function Module.IsContinent(mapID)
 	local info = mapID and _G.C_Map.GetMapInfo(mapID)
 	return info and _G.Enum.UIMapType and info.mapType == _G.Enum.UIMapType.Continent or false
 end
 
--- ---------------------------------------------------------------------------
 -- Coordinates
--- ---------------------------------------------------------------------------
 
 function Module:UpdateCoords()
 	local map = _G.WorldMapFrame
@@ -114,7 +98,7 @@ function Module:UpdateCoords()
 	end
 
 	-- The cursor position is clamped to 0..1, so off the map art it would read
-	-- as the nearest edge. Only the canvas under the mouse gives a real spot.
+	-- as the nearest edge.
 	local sc = map.ScrollContainer
 	local canvas = sc and sc.Child
 	if sc and sc:IsMouseOver() and canvas and canvas:IsMouseOver() then
@@ -162,8 +146,7 @@ function Module:CreateCoords()
 	mouse:ClearAllPoints()
 	mouse:SetPoint(pos, player, INVERTED[pos] or "TOP", 0, y)
 
-	-- Throttled while the map is up. The holder is parented to the map, so the
-	-- OnUpdate stops on its own the moment the map hides.
+	-- The holder is parented to the map, so the OnUpdate stops when the map hides.
 	coords.elapsed = 0
 	coords:SetScript("OnUpdate", function(self, elapsed)
 		self.elapsed = self.elapsed + elapsed
@@ -174,10 +157,6 @@ function Module:CreateCoords()
 	end)
 end
 
--- ---------------------------------------------------------------------------
--- Lifecycle
--- ---------------------------------------------------------------------------
-
 function Module:OnEnable()
 	-- Waypoints (Waypoint.lua) are a command as much as a map tweak, so they
 	-- have their own switch and run even with the map tweaks off.
@@ -185,8 +164,8 @@ function Module:OnEnable()
 		self:SetupWaypoints()
 	end
 
-	-- Arrival time (Navigation.lua) is for any tracked target, tracked quests
-	-- included, so it does not wait on the map tweaks either.
+	-- Arrival time (Navigation.lua) is for any tracked target, so it does not
+	-- wait on the map tweaks either.
 	if self.SetupNavigation then
 		self:SetupNavigation()
 	end
@@ -226,7 +205,6 @@ function Module:OnEnable()
 			Module:UpdateMaximizedSize()
 		end)
 
-		-- Apply the right state on the first open only.
 		local applied
 		map:HookScript("OnShow", function()
 			if not applied then
@@ -237,7 +215,7 @@ function Module:OnEnable()
 	end
 
 	if C.WorldMap.Coordinates then
-		-- Drop Blizzard's own coords panel so we do not double up.
+		-- Blizzard's own coordinates panel would double ours.
 		if map.overlayFrames then
 			for _, frame in next, map.overlayFrames do
 				if frame.PlayerCoords and frame.CursorCoords then
@@ -249,7 +227,7 @@ function Module:OnEnable()
 		Module:CreateCoords()
 	end
 
-	-- Map reveal (Reveal.lua), the unexplored-overlay drawing and its on-map toggle.
+	-- Map reveal (Reveal.lua).
 	if self.SetupReveal then
 		self:SetupReveal()
 	end

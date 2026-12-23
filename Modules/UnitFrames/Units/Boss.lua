@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Units/Boss.lua
 	Purpose:
-		Boss and arena style frames. Narrow bars stacked down the right side of
-		the screen with the name on the bar, debuffs fanning out to the left, and
-		an attached castbar so you can tell which of five casters is the problem.
+		Boss frames, a column on the right side of the screen. The name stands above
+		the health bar, debuffs fan out to the left, and each has an attached castbar.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -21,15 +20,12 @@ Module.Styles.Boss = function(self)
 	Build.Health(self, cfg.Height)
 	Build.Power(self, Module.PowerHeight(cfg))
 
-	-- Portrait hangs off the right, clear of the debuffs that fan out to the left.
+	-- On the right, clear of the debuffs that fan out to the left.
 	if cfg.Portrait then
 		Build.Portrait(self, "right", Module.TotalHeight(cfg))
 		Build.PortraitLevel(self)
 	end
 
-	-- Name on the gradient strip above health, health value on the health bar, and
-	-- numbers on the power bar. Five of these stacked up is already busy, so nothing
-	-- shares a bar with anything else.
 	Build.Name(self, 11)
 	Build.HealthText(self, 11)
 	Build.PowerText(self, 9)
@@ -39,14 +35,13 @@ Module.Styles.Boss = function(self)
 	Build.Range(self)
 
 	if cfg.Debuffs then
-		-- A boss is an enemy, so the group row's dispellable and raid-flagged
-		-- filters would leave it empty. It follows the target frame's filter.
+		-- A boss is an enemy, so the group row's dispellable and raid-flagged filters
+		-- would leave it empty. It follows the target frame's filter.
 		Build.GroupDebuffs(self, 4, cfg.Height - 2, nil, {
-			{ key = "bdebuffs", filter = Module.EnemyDebuffFilter(), max = 4 },
+			{ key = "bdebuffs", filter = Module.EnemyDebuffFilter(cfg), max = 4 },
 		})
 	end
 
-	-- The same top castbar the party uses, with its icon slot on the portrait side.
 	if cfg.Castbar then
 		Build.TopCastbar(self, 18, "right")
 	end

@@ -2,24 +2,19 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/FishingBar.lua
 	Purpose:
-		Two buttons that show while a fishing pole is in your main hand: Fish,
-		which casts Fishing, and Lure, which puts the best lure in your bags on
-		the pole and shows the minutes the current lure has left. Fish has its own
-		key binding (Key Bindings, AddOns, KkthnxUI) and the pair has its own mover.
+		Two buttons that show while a fishing pole is in your main hand. Fish
+		casts Fishing and has its own key binding. Lure puts the best lure in
+		your bags on the pole and shows the minutes the current one has left.
 
-		The bar shows through a state driver on [equipped:<Fishing Poles>], so it
-		follows a pole swap even in combat. What the buttons cast can only change
-		out of combat, so a change found in a fight waits for it to end.
-
-		Lures are the items whose use puts a Fishing Lure enchant on the pole, from
-		the Forever 1.60.1.71309 item tables. The best one you can use (some need
-		Fishing skill) comes first. The lure is applied by a macro that uses the
-		item and then the main hand slot, as the game asks for a target slot.
+		The bar shows through a state driver on [equipped:<Fishing Poles>], so
+		it follows a pole swap even in combat. What the buttons cast can only
+		change out of combat. The lure macro uses the item and then the main
+		hand slot, as the game asks for a target slot. Lures come from the
+		Forever 1.60.1.71309 item tables.
 
 		Fishing Sounds (its own option) turns effects to full and music and
-		ambience off while you fish, so the bite splash is easy to hear, and puts
-		them back when you stop or a fight starts. The old values are kept in
-		saved data, so a reload or crash mid cast still puts them back next login.
+		ambience off while you fish. The old values are kept in saved data, so a
+		reload or crash mid cast still puts them back next login.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -57,10 +52,10 @@ local PLAYER_BANK = Enum.SpellBookSpellBank.Player
 local SIZE = 40
 local SPACING = 6
 
--- Names for the Key Bindings window, set at load so the entry has a label.
+-- Set at load so the entry in the Key Bindings window has a label.
 _G["BINDING_NAME_CLICK " .. FISH_NAME .. ":LeftButton"] = L["Cast Fishing"]
 
--- item ID, lure bonus. Best first.
+-- Item ID and lure bonus, best first.
 local LURES = {
 	{ 6533, 100 }, -- Aquadynamic Fish Attractor, 5 min
 	{ 6532, 75 }, -- Bright Baubles
@@ -71,10 +66,9 @@ local LURES = {
 	{ 6529, 25 }, -- Shiny Bauble
 }
 
--- Enchant ID of each Fishing Lure enchant, to tell a lure from a weapon buff.
+-- Tells a lure from a weapon buff.
 local LURE_ENCHANTS = { [263] = true, [264] = true, [265] = true, [266] = true, [8773] = true }
 
--- Sound settings turned up while fishing.
 local SOUND_CVARS = {
 	Sound_EnableSFX = "1",
 	Sound_SFXVolume = "1",
@@ -88,9 +82,7 @@ local holder, fishButton, lureButton, barWatcher, soundWatcher
 local barRunning = false
 local lureItem -- the lure the Lure button uses, nil when there is none
 
--- ---------------------------------------------------------------------------
 -- Reading
--- ---------------------------------------------------------------------------
 
 local function FishingSkill()
 	local _, _, _, fishing = GetProfessions()
@@ -101,10 +93,9 @@ local function FishingSkill()
 	return name, rank, maxRank
 end
 
--- The Fishing cast from the spell book. nil when not known. On Forever the
--- first entry of the skill line is "Bait and Tackle", which only opens the
--- profession window, so take the entry named after the profession and fall
--- back to the last active one.
+-- On Forever the first entry of the skill line is "Bait and Tackle", which only
+-- opens the profession window. Take the entry named after the profession and
+-- fall back to the last active one.
 local function FishingSpellID()
 	local _, _, _, fishing = GetProfessions()
 	if not fishing then
@@ -127,7 +118,7 @@ local function FishingSpellID()
 	return fallback
 end
 
--- The best lure in your bags that you can use now.
+-- Some lures need Fishing skill, so ask whether it can be used.
 local function BestLure()
 	for _, lure in ipairs(LURES) do
 		local id = lure[1]
@@ -137,7 +128,7 @@ local function BestLure()
 	end
 end
 
--- Seconds left on a lure on the main hand, nil when it has none.
+-- In seconds, nil with no lure on the main hand.
 local function LureTimeLeft()
 	local info = C_PaperDollInfo.GetTemporaryEnchantmentInfo(MAIN_HAND)
 	if not info then
@@ -149,9 +140,7 @@ local function LureTimeLeft()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Buttons
--- ---------------------------------------------------------------------------
 
 local function UpdateLureText()
 	local left = LureTimeLeft()
@@ -166,7 +155,6 @@ local function UpdateLureText()
 	lureButton.Count:SetText(count > 1 and count or "")
 end
 
--- Whether a fishing pole is in the main hand, the only time the bar shows.
 local function PoleEquipped()
 	local itemID = GetInventoryItemID("player", MAIN_HAND)
 	if not itemID then
@@ -176,13 +164,12 @@ local function PoleEquipped()
 	return classID == Enum.ItemClass.Weapon and subclassID == Enum.ItemWeaponSubclass.Fishingpole
 end
 
--- What the buttons were last given, so an unchanged value is not written again.
--- False until the first write, which nil (no spell, no lure) must still trigger.
+-- What the buttons were last given. False until the first write, which nil (no
+-- spell, no lure) must still trigger.
 local appliedSpell, appliedLure = false, false
 
--- The spell and the lure macro, out of combat only. Bags change all the time
--- while questing, so nothing is read or written while no pole is in hand; the
--- bar is hidden then, and equipping one runs this again.
+-- Out of combat only. Bags change all the time while questing, so nothing is
+-- read or written while no pole is in hand. Equipping one runs this again.
 local function Apply()
 	if not barRunning or not PoleEquipped() then
 		return
@@ -260,7 +247,7 @@ local function NewButton(name, kind)
 	local time = text:CreateFontString(nil, "OVERLAY")
 	time:SetFont(font, C.ActionBar.FontSize, flag)
 	time:SetPoint("TOPLEFT", 2, -3)
-	time:SetTextColor(0.5, 1, 0.5)
+	time:SetTextColor(K.Colors.positive[1], K.Colors.positive[2], K.Colors.positive[3])
 	button.Time = time
 
 	local hotkey = text:CreateFontString(nil, "OVERLAY")
@@ -287,7 +274,7 @@ end
 local function Build()
 	holder = CreateFrame("Frame", "KKUI_FishingBar", UIParent)
 	holder:SetSize(SIZE * 2 + SPACING, SIZE)
-	K.CreateMover(holder, "FishingBar", L["Fishing Bar"], { "BOTTOM", UIParent, "BOTTOM", 0, 260 }, SIZE * 2 + SPACING, SIZE)
+	K.CreateMover(holder, "FishingBar", L["Fishing Bar"], { "BOTTOM", UIParent, "BOTTOM", 0, 250 }, SIZE * 2 + SPACING, SIZE)
 
 	fishButton = NewButton(FISH_NAME, "spell")
 	fishButton:SetPoint("LEFT", holder, "LEFT", 0, 0)
@@ -301,9 +288,7 @@ local function Build()
 	K.NewTicker(CreateFrame("Frame", nil, lureButton), 1, UpdateLureText)
 end
 
--- ---------------------------------------------------------------------------
 -- Fishing sounds
--- ---------------------------------------------------------------------------
 
 local soundTimer
 
@@ -356,9 +341,7 @@ local function OnChannelStart(_, _, unit, _, spellID)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 local function OnBarEvent(_, event)
 	if event == "UPDATE_BINDINGS" then
@@ -368,8 +351,8 @@ local function OnBarEvent(_, event)
 	end
 end
 
--- Put the bar in line with its option. The buttons are secure, so in a fight
--- this waits for the end of it and reads the option again then.
+-- The buttons are secure, so in a fight this waits for the end of it and reads
+-- the option again then.
 local function SyncBar()
 	if InCombatLockdown() then
 		K.DeferCombat("FishingBar.Sync", SyncBar)

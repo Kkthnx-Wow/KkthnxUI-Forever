@@ -1,8 +1,6 @@
--- Fixes from the bags and automation review: the junk seller stops while a
--- spell waits for an item target, the Sell button's value matches what a click
--- sells, cached search facts read the same as fresh ones, Delete Cheapest Junk
--- checks the stack it priced, and selling search matches keeps set pieces and
--- favourites.
+-- The junk seller while a spell waits for an item target, the Sell button's
+-- value, cached search facts, and what Delete Cheapest Junk and selling search
+-- matches may take.
 
 local env = sandbox.env
 
@@ -161,9 +159,7 @@ sandbox:load("Modules/Automation/Core.lua")
 sandbox:load("Modules/Automation/SellJunk.lua")
 local Search, Transfer = Bags.Search, Bags.Transfer
 
--- ---------------------------------------------------------------------------
--- One shared "a spell wants an item" test
--- ---------------------------------------------------------------------------
+-- Spell waiting for an item
 
 check(Bags.SpellWantsItem() == false, "no spell is waiting")
 targeting = true
@@ -179,9 +175,7 @@ env.SpellCanTargetItemID = function()
 	return false
 end
 
--- ---------------------------------------------------------------------------
--- The junk seller stops while a spell waits for an item target
--- ---------------------------------------------------------------------------
+-- Junk seller and targeting
 
 put(0, 1, 7777, 4)
 put(0, 2, 7778, 2)
@@ -208,7 +202,7 @@ K.SellJunkItems(true)
 sandbox:runTimers()
 check(#used == 3, "with the spell gone everything sells again")
 
--- The bulk sell of greys is held back too.
+-- The bulk sell of gray items is held back too.
 C.Automation.SellSafe = false
 used = {}
 targeting = true
@@ -220,9 +214,7 @@ K.SellJunkItems(true)
 sandbox:runTimers()
 check(sellAllCalls == 1, "the bulk grey sell runs once nothing is targeting")
 
--- ---------------------------------------------------------------------------
 -- Locked slots and second clicks
--- ---------------------------------------------------------------------------
 
 C.Automation.SellSafe = true
 bags[0] = {}
@@ -284,9 +276,7 @@ sandbox:runTimers()
 check(#used == 0 and not K.IsSellingJunk(), "an item locked for good is left alone")
 C.Automation.SellSafe = false
 
--- ---------------------------------------------------------------------------
--- The Sell button counts what a click sells
--- ---------------------------------------------------------------------------
+-- Sell button value
 
 bags[0] = {}
 put(0, 1, 7777, 4) -- 28 copper, in the backpack
@@ -345,9 +335,7 @@ Bags:UpdateMerchantButtons()
 check(sellUpdates == 1, "without the send button the sell button updates itself")
 Bags.UpdateSendButton, Bags.UpdateSellButton, Bags.GetJunkValue = realSend, realSell, realValue
 
--- ---------------------------------------------------------------------------
--- Cached search facts read the same as fresh ones
--- ---------------------------------------------------------------------------
+-- Cached search facts
 
 local function same(a, b, path)
 	if type(a) ~= "table" or type(b) ~= "table" then
@@ -430,9 +418,7 @@ check(itemInfoCalls == 0, "the next keystroke reads no item info")
 Bags:DropSearchFacts()
 check(frame.factsCache ~= nil, "a window keeps its cache table")
 
--- ---------------------------------------------------------------------------
--- Delete Cheapest Junk deletes only the stack it priced
--- ---------------------------------------------------------------------------
+-- Delete Cheapest Junk
 
 local confirmFn
 K.Confirm = function(_, fn)
@@ -463,9 +449,7 @@ Bags:DeleteCheapestJunk()
 confirmFn()
 check(picked == 1, "the confirmed stack is picked up")
 
--- ---------------------------------------------------------------------------
--- Selling search matches keeps set pieces and favourites
--- ---------------------------------------------------------------------------
+-- Selling search matches
 
 local sellable = { price = 10 }
 check(Transfer.Eligible("vendor", sellable) == true, "a priced item may be sold")

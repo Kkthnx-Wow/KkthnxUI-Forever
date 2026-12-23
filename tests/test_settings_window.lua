@@ -64,9 +64,7 @@ local function Offers(key, value)
 	return count == 1
 end
 
--- ---------------------------------------------------------------------------
--- Media that comes after the options were read
--- ---------------------------------------------------------------------------
+-- Late media
 
 local FONTS = { "General.Font", "ActionBar.Font", "Chat.Font" }
 K.LibSharedMedia:Register("font", "LateFont", "Fonts\\Late.ttf")
@@ -83,9 +81,7 @@ for _, option in ipairs(controls["Unitframe.Texture"].options) do
 	check(option.bar ~= nil, option.text .. " can be drawn in the list")
 end
 
--- ---------------------------------------------------------------------------
 -- Import
--- ---------------------------------------------------------------------------
 
 -- The game's own packing, replaced by a copy.
 local packed
@@ -145,9 +141,7 @@ if edited then
 	check(bags.CustomCategories.one == "Mine" and bags.CustomCategories.two == nil, "and without a section name that is no text")
 end
 
--- ---------------------------------------------------------------------------
--- A page that was opened before
--- ---------------------------------------------------------------------------
+-- A page opened before
 
 for _, key in ipairs({ "WorldMap.Reveal", "General.ForeverGold" }) do
 	local control = controls[key]

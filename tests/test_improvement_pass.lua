@@ -1,16 +1,14 @@
--- Fixes that cross modules: labels that set the least width of a button, the lit
--- border of a box with the keyboard, a second Restock press while the first is
--- still on its way, vehicle rides and Skip Cinematics, and the way out of a
--- vehicle with Extra Buttons off.
+-- Fixes that cross modules: the least width of a labeled button, the lit border
+-- of a focused edit box, a second Restock press while the first is on its way,
+-- and vehicles with Skip Cinematics and with Extra Buttons off.
 
 local env = sandbox.env
 sandbox:loadCore()
 sandbox:setupConfig()
 local K, C = env.KkthnxUI[1], env.KkthnxUI[2]
 
--- ---------------------------------------------------------------------------
 -- Buttons and edit boxes (Core/Skins.lua)
--- ---------------------------------------------------------------------------
+
 local textWidth, focused, over = 40, false, false
 local realCreate = env.CreateFrame
 env.CreateFrame = function(...)
@@ -45,9 +43,8 @@ focused = false
 edit:GetScript("OnEditFocusLost")(edit)
 check(not glow:IsShown(), "and goes dark once it loses the keyboard")
 
--- ---------------------------------------------------------------------------
--- Restock: the second press adds to what the first has on the way
--- ---------------------------------------------------------------------------
+-- Second Restock press
+
 textWidth = 50
 K:NewModule("Automation")
 C.Automation.Restock = true
@@ -69,14 +66,20 @@ local money, bought = 400, 0
 env.GetMoney = function()
 	return money
 end
-env.C_MerchantFrame = { GetItemInfo = function()
-	return { name = "Arrow", price = 1, stackCount = 1, numAvailable = -1, isPurchasable = true, isUsable = true, hasExtendedCost = false }
-end }
-env.C_Item = setmetatable({ GetItemCount = function()
-	return 0
-end }, { __index = function()
-	return function() end
-end })
+env.C_MerchantFrame = {
+	GetItemInfo = function()
+		return { name = "Arrow", price = 1, stackCount = 1, numAvailable = -1, isPurchasable = true, isUsable = true, hasExtendedCost = false }
+	end,
+}
+env.C_Item = setmetatable({
+	GetItemCount = function()
+		return 0
+	end,
+}, {
+	__index = function()
+		return function() end
+	end,
+})
 env.BuyMerchantItem = function(_, quantity)
 	bought = bought + quantity
 end
@@ -93,9 +96,8 @@ check(bought == 1000, "the second press buys the rest, got " .. bought)
 Automation:Restock()
 check(bought == 1000, "a third press buys nothing, got " .. bought)
 
--- ---------------------------------------------------------------------------
--- Skip Cinematics leaves a vehicle ride alone (Automation/MovieSkip.lua)
--- ---------------------------------------------------------------------------
+-- Vehicle rides (Automation/MovieSkip.lua)
+
 local cancelled, scene = 0, false
 env.CinematicFrame_CancelCinematic = function()
 	cancelled = cancelled + 1
@@ -114,9 +116,8 @@ scene = true
 sandbox:fire("CINEMATIC_START", false)
 check(cancelled == 2, "a scene that can be cancelled is skipped")
 
--- ---------------------------------------------------------------------------
--- The leave vehicle button does not depend on Extra Buttons
--- ---------------------------------------------------------------------------
+-- Leave vehicle button
+
 K:NewModule("ActionBars")
 sandbox:load("Modules/ActionBars/Extras.lua")
 local Bars = sandbox:module("ActionBars")

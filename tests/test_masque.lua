@@ -99,9 +99,7 @@ local function FakeMasque(disabled)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- With Masque, the stance bar switched off there
--- ---------------------------------------------------------------------------
+-- Stance bar off in Masque
 
 local groups, add = FakeMasque({ Stance = true })
 local K, AB, C = Login(sandbox, add)
@@ -194,9 +192,7 @@ check(petGroups.Pet.buttons[slot] and K3.GetBorder(slot).TOP:IsShown() and AB3.S
 local toc = G.io.open("KkthnxUI.toc"):read("*a")
 check(toc:find("## OptionalDeps:[^\n]*Masque"), "Masque loads first")
 
--- ---------------------------------------------------------------------------
 -- Without Masque
--- ---------------------------------------------------------------------------
 
 local plain = G.require("sandbox").new(sandbox.loadList)
 local K2, AB2 = Login(plain)

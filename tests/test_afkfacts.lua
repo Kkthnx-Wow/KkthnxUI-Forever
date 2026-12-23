@@ -16,9 +16,7 @@ sandbox:load("Modules/Misc/AFKFacts.lua")
 local Facts = K.AFKFacts
 check(type(Facts) == "table", "the facts table is on K")
 
--- ---------------------------------------------------------------------------
 -- Data shape
--- ---------------------------------------------------------------------------
 
 local CLASSES = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true }
 
@@ -70,9 +68,7 @@ for _, entry in ipairs(Facts.PLAYER) do
 	check(entry.category == "you" and type(entry.read) == "function", "player fact " .. entry.key .. " has a reader")
 end
 
--- ---------------------------------------------------------------------------
--- The deck: every fact once before any repeats
--- ---------------------------------------------------------------------------
+-- The deck
 
 -- The player facts read the game; give them nothing to say for now, so the
 -- deck test counts written facts only.
@@ -116,9 +112,7 @@ local forced = Facts.BuildDeck("MAGE", Facts.LIST[1])
 check(forced[1] ~= Facts.LIST[1], "BuildDeck never starts with the last fact")
 check(#forced == #Facts.LIST, "the deck holds every fact")
 
--- ---------------------------------------------------------------------------
 -- Class weighting
--- ---------------------------------------------------------------------------
 
 local warriorTip = { category = "class", class = { "WARRIOR", "PALADIN" }, text = "w" }
 local mageTip = { category = "class", class = "MAGE", text = "m" }
@@ -166,12 +160,20 @@ Facts.LIST = savedList
 
 -- A player fact with nothing to say is passed over, and one with text shows.
 Facts.PLAYER = {
-	{ category = "you", key = "empty", read = function()
-		return nil
-	end },
-	{ category = "you", key = "full", read = function(ctx)
-		return "online " .. ctx.online
-	end },
+	{
+		category = "you",
+		key = "empty",
+		read = function()
+			return nil
+		end,
+	},
+	{
+		category = "you",
+		key = "full",
+		read = function(ctx)
+			return "online " .. ctx.online
+		end,
+	},
 }
 Facts.LIST = {}
 Facts.Reset()
@@ -184,9 +186,7 @@ Facts.LIST = savedList
 Facts.PLAYER = savedPlayer
 Facts.Reset()
 
--- ---------------------------------------------------------------------------
 -- Facts about the player
--- ---------------------------------------------------------------------------
 
 check(Facts.FormatZone("Westfall", 10, 20, 15) == "Westfall is meant for levels 10 to 20.", "zone range")
 check(Facts.FormatZone("Westfall", 10, 20, 30) == "Westfall is meant for levels 10 to 20. You have outgrown it.", "zone below the player")
@@ -282,9 +282,7 @@ env.UnitLevel = function()
 end
 check(byKey.rested.read() == nil and byKey.level.read() == nil, "at the cap the leveling facts say nothing")
 
--- ---------------------------------------------------------------------------
--- Rested gained while away, on the session card
--- ---------------------------------------------------------------------------
+-- Rested gain
 
 local bindings = { RIGHT = "TURNRIGHT", PADDRIGHT = "", ESCAPE = "TOGGLEGAMEMENU" }
 env.GetBindingAction = function(key)
@@ -299,8 +297,8 @@ local textSmall, tokenSmall = AFK.RestedGainText(20, 4000)
 check(textSmall == "+20 xp" and tokenSmall == "positive", "a gain under 1% shows the experience")
 check(AFK.RestedGainText(1000, 4000) == "+25% of a level", "a gain shows its share of the level")
 
--- The fact keys only turn the fact while nothing is bound to them; a bound
--- key (Right turns the character by default) still closes the screen.
+-- The fact keys only turn the fact while nothing is bound to them. A bound key
+-- (Right turns the character by default) closes the screen.
 check(AFK.AdvancesFact("RIGHT") == false, "Right bound to turning closes the screen as before")
 check(AFK.AdvancesFact("PADDRIGHT") == true, "an unbound D-pad right turns the fact")
 bindings.RIGHT = nil

@@ -1,20 +1,15 @@
--- Alert stacking (Misc/AlertFrames.lua) never ties two pooled alerts to each
--- other. Blizzard's AlertFrameQueueMixin:AdjustAnchors runs before our hook on
--- every UpdateAnchors and calls SetPoint("BOTTOM", previous, "TOP") in pool
--- order without clearing points. When we left a TOP point beside it and the
--- pool order differed from our show order, A hung from B and B from A, and the
--- game refused: "Cannot anchor to a region dependent on it" (seen in game while
--- training several Cooking recipes at once).
+-- Alert stacking (Misc/AlertFrames.lua) never ties two pooled alerts together.
+-- Blizzard's AdjustAnchors sets BOTTOM points in pool order without clearing,
+-- so a TOP point of ours could close a loop, which is an error in game.
 
 local env = sandbox.env
 local DEPENDENT = "Cannot anchor to a region dependent on it"
 local ALERT_HEIGHT = 64
 
--- ---------------------------------------------------------------------------
 -- Anchoring as the game does it: one point per point name (a second SetPoint
 -- with the same name replaces the first), and no anchor to a region that hangs
 -- from the frame being placed, through any of its points.
--- ---------------------------------------------------------------------------
+
 local function PointsOf(frame)
 	if type(frame) ~= "table" then
 		return {}
@@ -87,10 +82,9 @@ local function NewRegion(name)
 	return setmetatable({ name = name, points = {}, shown = false }, Region)
 end
 
--- ---------------------------------------------------------------------------
 -- Blizzard's side: one recipe-alert queue in the container, a pool whose
 -- enumeration order the test sets, and the container's UpdateAnchors.
--- ---------------------------------------------------------------------------
+
 local active = {} -- pool enumeration order
 local pool = {}
 function pool:EnumerateActive()
@@ -140,9 +134,13 @@ GroupLootContainer.rollFrames, GroupLootContainer.reservedSize, GroupLootContain
 sandbox.frameIndexNil = {}
 sandbox.frameIndex = function(frame, k)
 	if k == "GetCenter" then
-		return function() return 960, 1000 end
+		return function()
+			return 960, 1000
+		end
 	elseif k == "GetTop" then
-		return function() return 1080 end
+		return function()
+			return 1080
+		end
 	end
 end
 
@@ -197,11 +195,11 @@ local function CheckChain(label, ...)
 		if p then
 			if i == 1 then
 				root = p.relativeTo
-				check(root ~= nil and rawget(root, "points") == nil and root ~= AlertFrame,
-					label .. ": the first alert hangs from our parent frame, not Blizzard's container")
+				check(root ~= nil and rawget(root, "points") == nil and root ~= AlertFrame, label .. ": the first alert hangs from our parent frame, not Blizzard's container")
 			else
 				check(p.relativeTo == chain[i - 1], label .. ": " .. alert.name .. " hangs from " .. chain[i - 1].name)
 			end
+			-- stylua: ignore
 			check(p.relativePoint == "BOTTOM" and p.y == -SPACING - ALERT_HEIGHT,
 				string.format("%s: %s sits one alert height plus the gap below (%s %s)", label, alert.name, tostring(p.relativePoint), tostring(p.y)))
 		end

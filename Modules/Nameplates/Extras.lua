@@ -2,19 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/Nameplates/Extras.lua
 	Purpose:
-		Three optional additions to the nameplates:
-			Range fade      enemy plates out of reach of your attacks fade to a
-			                set alpha. Your target never fades.
-			Power bar       a thin mana, rage or energy bar along the bottom of
-			                the health bar.
-			Minion badges   totems, and if asked enemy pets and guardians, drawn
-			                as a small round icon instead of a full plate. A
-			                totem's ring takes its element's colour.
+		Three optional additions to the nameplates: enemy plates out of reach of
+		your attacks fade (your target never does), a thin power bar runs along
+		the bottom of the health bar, and totems, enemy pets and guardians can
+		show as a small round badge instead of a full plate.
 
 		The range check has no event, so a ticker polls the plates on screen and
-		stops by itself when none are left. A plate's alpha is only touched when
-		its answer changes. A check that cannot be answered leaves the plate at
-		full alpha, so nothing fades on a guess.
+		stops when none are left. A check that cannot be answered leaves the plate
+		at full alpha.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -44,9 +39,7 @@ local C_Timer = C_Timer
 
 local IsSecret = K.IsSecret
 
--- ---------------------------------------------------------------------------
 -- Range fade
--- ---------------------------------------------------------------------------
 
 local RANGE_POLL = 0.25
 -- CheckInteractDistance index 3 is duel distance, about 7 yards on Forever
@@ -115,7 +108,6 @@ local ticker
 
 -- Read fresh at the start of every pass, since the target's plate can appear
 -- after the target change and a reused plate can be handed to another unit.
--- Only the pass reads it, so nothing else needs to look it up.
 local function RefreshTargetPlate()
 	targetPlate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target") or nil
 end
@@ -204,9 +196,7 @@ function Module:RefreshRangeFade()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Minion badges
--- ---------------------------------------------------------------------------
 
 -- The game's creature type for totems (CreatureType.db2).
 local TOTEM_CREATURE_TYPE = 11
@@ -326,7 +316,7 @@ local function Classify(self)
 	return kind, element, spell
 end
 
--- Ring colour: the element's, else the unit's reaction colour.
+-- Ring color: the element's, else the unit's reaction color.
 local function RingColor(self, element)
 	local col = element and Module.TOTEM_ELEMENT_COLORS[element]
 	if col then
@@ -402,7 +392,7 @@ function Module.BuildBadge(self)
 	badge:SetPoint("CENTER", self, "CENTER", 0, 0)
 	badge:SetFrameLevel(self.Health:GetFrameLevel() + 2)
 
-	-- A dark edge, the coloured ring, then the masked icon inside it.
+	-- A dark edge, the colored ring, then the masked icon inside it.
 	local edge = badge:CreateTexture(nil, "BACKGROUND", nil, -1)
 	edge:SetTexture(CIRCLE)
 	edge:SetVertexColor(0, 0, 0, 0.9)
@@ -436,9 +426,7 @@ function Module.BuildBadge(self)
 	self.MinionBadge = badge
 end
 
--- ---------------------------------------------------------------------------
 -- Power bar
--- ---------------------------------------------------------------------------
 
 -- A unit with no power at all (most beasts read 0 max mana) gets no empty bar.
 -- The max can be secret, and then the bar stays as oUF left it.
@@ -482,9 +470,7 @@ function Module.BuildPower(self)
 	self.Power = power
 end
 
--- ---------------------------------------------------------------------------
--- Plate lifecycle, called from the driver callbacks in Core.lua
--- ---------------------------------------------------------------------------
+-- Plate lifecycle
 
 function Module.OnPlateAdded(frame)
 	Module.ResetBadge(frame)

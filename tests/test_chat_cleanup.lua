@@ -103,17 +103,15 @@ local GOLD = "|T" .. MEDIA .. "Coin_Gold.tga:0|t"
 local SILVER = "|T" .. MEDIA .. "Coin_Silver.tga:0|t"
 local COPPER = "|T" .. MEDIA .. "Coin_Copper.tga:0|t"
 
--- ---------------------------------------------------------------------------
 -- Registration
--- ---------------------------------------------------------------------------
+
 check(filters.CHAT_MSG_COMBAT_FACTION_CHANGE ~= nil, "reputation lines are filtered")
 check(filters.CHAT_MSG_SKILL ~= nil, "skill lines are filtered")
 check(filters.CHAT_MSG_SYSTEM ~= nil, "system lines are filtered")
 check(filters.CHAT_MSG_MONEY ~= nil, "money lines are filtered")
 
--- ---------------------------------------------------------------------------
 -- More short lines
--- ---------------------------------------------------------------------------
+
 local REP = "CHAT_MSG_COMBAT_FACTION_CHANGE"
 check(Run(REP, "Your reputation with Stormwind has increased by 25.") == "+25 Stormwind", "reputation up")
 check(Run(REP, "Your reputation with Stormwind has decreased by 25.") == "-25 Stormwind", "reputation down")
@@ -142,13 +140,13 @@ check(Run(SYS, "Discovered: Goldshire") == "Discovered: Goldshire", "zone discov
 check(Run(SYS, "Welcome to World of Warcraft!") == "Welcome to World of Warcraft!", "other system lines are left alone")
 check(Run(SYS, { secret = true }) ~= nil, "a secret line is not hidden")
 
--- ---------------------------------------------------------------------------
 -- Coin icons
--- ---------------------------------------------------------------------------
+
 check(Chat.CoinText("12 Gold, 34 Silver, 56 Copper") == "12" .. GOLD .. " 34" .. SILVER .. " 56" .. COPPER, "comma separated money: " .. tostring(Chat.CoinText("12 Gold, 34 Silver, 56 Copper")))
 check(Chat.CoinText("34 Silver 56 Copper") == "34" .. SILVER .. " 56" .. COPPER, "space separated money")
 check(Chat.CoinText("7 Copper") == "7" .. COPPER, "copper only")
 check(Chat.CoinText("You receive loot: [Goldthorn].") == "You receive loot: [Goldthorn].", "an item name with Gold in it is left alone")
+check(Chat.CoinText("10 Goldthorn") == "10 Goldthorn", "also right after a number")
 
 -- Blizzard's own coin markup, as GetCoinTextureString and other addons print it,
 -- takes our pictures whatever its case and size arguments.
@@ -174,9 +172,8 @@ C.Chat.ShortLines = true
 check(Run("CHAT_MSG_MONEY", "You loot 1 Gold, 2 Silver") == "Money: 1 Gold, 2 Silver", "short line without icons when they are off")
 C.Chat.CoinIcons = true
 
--- ---------------------------------------------------------------------------
 -- Learned spells grouped
--- ---------------------------------------------------------------------------
+
 local FIREBALL = "|cff71d5ff|Hspell:133:0|h[Fireball]|h|r"
 local FROSTBOLT = "|cff71d5ff|Hspell:116:0|h[Frostbolt]|h|r"
 local ARMOR = "|cff71d5ff|Hspell:168:0|h[Frost Armor]|h|r"

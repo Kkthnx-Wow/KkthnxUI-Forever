@@ -2,14 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/Keybind.lua
 	Purpose:
-		Shorten hotkey text so it fits the small corner of a button. The library, the
-		game's pet buttons and our stance and aspect bars write the HotKey font
-		string with GetBindingText, so we hook its SetText and rewrite the result.
+		Shortens hotkey text so it fits the corner of a button, from a hook on the
+		HotKey font string's SetText.
 
-		GetBindingText only abbreviates modifiers ("s-", "c-", "a-"). Every other key
-		comes through as its full localized name, such as "Mouse Button 5". Those
-		names differ in word order between locales, so instead of pattern matching we
-		ask the client for the exact name of each key and look it up whole.
+		GetBindingText only abbreviates modifiers ("s-", "c-", "a-"). Every other
+		key comes through as its full localized name, such as "Mouse Button 5".
+		Word order differs between locales, so the client is asked for the exact
+		name of each key and the name is looked up whole.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -61,7 +60,7 @@ for i = 0, 9 do
 	SHORT["NUMPAD" .. i] = "N" .. i
 end
 
--- Display name -> label. Filled from the raw token, the KEY_ global and what
+-- Labels by display name. Filled from the raw token, the KEY_ global and what
 -- GetBindingText returns, so it matches whichever form reaches the font string.
 local keyLabel = {}
 for token, label in pairs(SHORT) do
@@ -106,7 +105,6 @@ do
 	end
 end
 
--- Strip leading modifier prefixes into letters, then look the key up whole.
 local function Build(text)
 	local mods = ""
 	local matched = true
@@ -145,8 +143,7 @@ end
 -- Keybind mode labels its buttons with the same short text the hotkeys use.
 Module.ShortKey = Shorten
 
--- Abbreviate the given hotkey font string. Called as a SetText hook, so it
--- guards against recursion with a flag.
+-- Runs as a SetText hook, so a flag guards against recursion.
 local function Abbreviate(hotkey)
 	if hotkey.__setting then
 		return
@@ -155,8 +152,8 @@ local function Abbreviate(hotkey)
 	if not text or text == "" then
 		return
 	end
-	-- In the hotkey range mode the dot is the out-of-range signal on a button with
-	-- no key shown, so it must survive. Otherwise it is blanked like stock art.
+	-- In the hotkey range mode the dot is the out of range signal on a button with
+	-- no key shown, so it stays. Otherwise it is blanked like stock art.
 	if text == _G.RANGE_INDICATOR and C.ActionBar.RangeColoring == "hotkey" then
 		return
 	end
@@ -171,7 +168,6 @@ local function Abbreviate(hotkey)
 	hotkey.__setting = false
 end
 
--- Apply abbreviation to a button's hotkey and keep it applied on rebind.
 function Module:StyleHotKey(button)
 	local hotkey = button.HotKey
 	if not hotkey or hotkey.__abbrevHooked then

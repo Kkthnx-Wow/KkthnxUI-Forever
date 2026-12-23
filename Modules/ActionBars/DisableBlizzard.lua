@@ -2,10 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/DisableBlizzard.lua
 	Purpose:
-		Fully retire the stock Blizzard bars. Reparenting to an offscreen frame,
-		stripping scripts, and shutting down the controller/event frames stops
-		Blizzard from ever re-showing or re-paging a bar behind ours. Run once at
-		login, out of combat.
+		Retires the stock Blizzard bars. A hidden parent and silenced controller
+		and event frames keep Blizzard from showing or paging a bar behind ours.
+		Runs once at login, out of combat.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -15,7 +14,6 @@ local Module = K:GetModule("ActionBars")
 local _G = _G
 local strmatch = string.match
 
--- Bars we reparent offscreen so they never draw.
 local FRAMES_TO_HIDE = {
 	"MainActionBar",
 	"MultiBarBottomLeft",
@@ -51,15 +49,12 @@ local function IsTotemButton(name)
 	return name and strmatch(name, "^MultiCastActionButton%d") ~= nil
 end
 
--- What the bar controller and the button broadcaster listen to and nothing here
--- needs. Taken away one by one, so the events they keep are still the game's own
+-- Events of the bar controller and the button broadcaster that nothing here
+-- needs. Taken away one by one, so the ones they keep are still the game's own
 -- registrations. One made again by our code could taint what the event updates.
---
 -- The controller keeps SETTINGS_LOADED, UPDATE_EXTRA_ACTIONBAR and
--- UPDATE_SHAPESHIFT_FORMS. The stock StanceBar shows and hides each stance button
--- from a form count that only its Update refreshes, and the last one is what calls
--- it. Without it the count went stale and a form learned after login was hidden
--- again at the next stance cooldown.
+-- UPDATE_SHAPESHIFT_FORMS. The last one calls the stock StanceBar's Update, the
+-- only thing that refreshes the form count its buttons are shown and hidden by.
 local CONTROLLER_EVENTS = {
 	"PLAYER_ENTERING_WORLD",
 	"ACTIONBAR_PAGE_CHANGED",
@@ -127,8 +122,6 @@ local function TrimActionEventFrames(self)
 	end
 end
 
--- Shut down the controller and event frames that drive the stock bars. We keep
--- only the handful of events needed for ExtraActionButton and totems.
 -- A shaman's totem buttons are stock action buttons and get their icons,
 -- cooldowns, usable state and hotkeys from both broadcasters. Their events stay
 -- registered as the game left them, because a registration made by our code
@@ -173,17 +166,16 @@ function Module:DisableBlizzardBars()
 		end
 	end
 
-	-- Our pet bar takes the stock pet buttons, but the empty stock bar stayed on
-	-- UIParent, mouse enabled at MEDIUM strata, over the second bar where it ate
-	-- clicks meant for those buttons. It goes on the hidden parent too, only while
-	-- ours is on, since without ours it is the only pet bar. Its events are left
-	-- alone: they keep the pet buttons on our bar up to date.
+	-- Our pet bar takes the stock pet buttons, but the empty stock bar takes the
+	-- mouse at MEDIUM strata over the second bar and eats its clicks. Without ours
+	-- it is the only pet bar, so it stays then. Its events keep the pet buttons on
+	-- our bar up to date.
 	local petBar = C.ActionBar.PetBar
 	if petBar and petBar.Enable and _G.PetActionBar then
 		_G.PetActionBar:SetParent(hidden)
 	end
 
-	-- The XP and rep tracker is left to the experience bar, which hides it while
-	-- ours is on and gives it back when ours is off.
+	-- The XP and rep tracker is left to the experience bar module, which hides it
+	-- while ours is on.
 	DisableControllerEvents()
 end

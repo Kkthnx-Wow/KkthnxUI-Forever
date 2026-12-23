@@ -1,15 +1,11 @@
--- 3D portraits (UnitFrames/Elements/Portrait.lua). Every model reload blanks the
--- box for a frame or two, and some units fire model events about 30 times a
--- second, so the model is only reloaded when it has to be:
---   * a different unit, or one going offline or out of sight, loads at once;
---   * the first model event within 2 s of a load reloads at once (the model may
---     not have been ready when it loaded, and stays blank until loaded again);
---   * after that a burst of model events reloads once it has been quiet for
---     0.5 s, or after 3 s at most, so a unit that never goes quiet still shows
---     a real change and a blank model still recovers;
---   * on oUF's timer (eventless units such as target of target) only a change
---     of unit or of visibility reloads, as in oUF;
---   * those units hear everybody's model events, and only their own count.
+-- 3D portraits (UnitFrames/Elements/Portrait.lua). Every model reload blanks
+-- the box for a frame or two, and some units fire model events about 30 times a
+-- second. A new unit, or one going offline or out of sight, loads at once, and
+-- so does the first model event within 2 s of a load. Later bursts reload after
+-- 0.5 s of quiet, or after 3 s at most.
+-- Eventless units such as target of target reload on oUF's timer only for a
+-- change of unit or visibility. They hear everybody's model events and count
+-- only their own.
 
 local env = sandbox.env
 

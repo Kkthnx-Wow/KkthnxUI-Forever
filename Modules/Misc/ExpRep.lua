@@ -2,13 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/ExpRep.lua
 	Purpose:
-		One movable bar that replaces the Blizzard status tracker and shows the most
-		relevant progress: levelling experience (with rested and quest overlays),
-		the watched reputation or honor tracked as experience. Levelling XP wins,
-		then reputation, then honor.
-		The tooltip lists every applicable section regardless of which one owns the
-		bar. Alt right click reports the visible bar to group chat, shift right
-		click resets the session leveling stats.
+		One movable bar that replaces the Blizzard status tracker and shows the
+		most relevant progress: leveling experience (with rested and quest
+		overlays), then the watched reputation, then honor tracked as experience.
+		The tooltip lists every section that applies. Alt right click reports the
+		visible bar to group chat, shift right click resets the session leveling
+		stats.
 
 		Paragon, renown and Azerite power belong to later expansions and are not
 		read here. Reputation values may come back secret, so that path passes
@@ -63,7 +62,7 @@ local C_GossipInfo_GetFriendshipReputation = C_GossipInfo and C_GossipInfo.GetFr
 local REPORT_COOLDOWN = 10
 local INFO_COLOR = K.ColorHex("info")
 -- Blizzard's experience blue and rested purple, and its honor orange softened
--- the same way as the power colours.
+-- the same way as the power colors.
 local XP_COLOR = { 0.00, 0.39, 0.88 }
 local RESTED_COLOR = { 0.58, 0.00, 0.55 }
 local HONOR_COLOR = { 0.90, 0.30, 0.10 }
@@ -71,7 +70,6 @@ local HONOR_COLOR = { 0.90, 0.30, 0.10 }
 local function BarTexture()
 	return K.GetTexture(C.Unitframe and C.Unitframe.Texture or "KkthnxUI")
 end
-
 
 local bar
 local displayText = ""
@@ -86,9 +84,8 @@ local function CreateFS(parent, size)
 	return fs
 end
 
--- ---------------------------------------------------------------------------
 -- Tooltip divider
--- ---------------------------------------------------------------------------
+
 local DIVIDER_TEXTURE = "Interface\\Common\\UI-TooltipDivider-Transparent"
 local dividerPool, dividerUsed = {}, 0
 
@@ -126,13 +123,10 @@ local function AddTooltipDivider()
 	tex:Show()
 end
 
--- ---------------------------------------------------------------------------
--- Helpers
--- ---------------------------------------------------------------------------
 local function IsMaxLevel()
 	local level = UnitLevel("player")
-	-- GameRulesUtil knows the effective cap. Without it the XP bar kept showing
-	-- a stale 0 / 100m at max level.
+	-- GameRulesUtil knows the effective cap. Without it the XP bar shows 0 / 100m
+	-- at max level.
 	local rules = _G.GameRulesUtil
 	if rules and rules.IsPlayerAtEffectiveMaxLevel and rules.IsPlayerAtEffectiveMaxLevel() then
 		return true
@@ -145,14 +139,12 @@ local function IsMaxLevel()
 	end
 	return false
 end
--- The AFK screen and its facts load after this file and ask the same question,
--- so they share this answer rather than a GetMaxPlayerLevel check of their own.
+-- Shared with the AFK screen and its facts, which load after this file.
 K.IsPlayerAtMaxLevel = IsMaxLevel
 
 local function SetBarValues(statusbar, minValue, maxValue, value)
-	-- Midnight can hand back secret reputation numbers, which cannot be compared or
-	-- adjusted in Lua. The status bar C setters accept them, so pass them straight
-	-- through and let the bar fill without any arithmetic here.
+	-- Midnight can hand back secret reputation numbers, which Lua cannot compare
+	-- or adjust. The status bar's C setters accept them as they are.
 	if IsSecret and (IsSecret(minValue) or IsSecret(maxValue) or IsSecret(value)) then
 		statusbar:SetMinMaxValues(minValue, maxValue)
 		statusbar:SetValue(value)
@@ -219,17 +211,15 @@ local function HideVisibleBar()
 	bar:Hide()
 end
 
--- ---------------------------------------------------------------------------
--- Fade behaviour
--- ---------------------------------------------------------------------------
+-- Fade
+
 local FADE_DURATION = 0.25
 local FADE_OUT_DELAY = 0.75
 local fadeEventFrame
 local hideTimer
 local isMouseOver = false
--- Set from the combat events themselves. PLAYER_REGEN_DISABLED fires before the
--- lockdown starts, so InCombatLockdown() still says false at that moment and the
--- bar faded out as the fight began.
+-- Set from the combat events. PLAYER_REGEN_DISABLED fires before the lockdown
+-- starts, so InCombatLockdown() still says false at that moment.
 local inCombat = false
 
 local function FadeForced()
@@ -243,11 +233,9 @@ local function FadeForced()
 	return false
 end
 
--- Our own fade, not Blizzard's UIFrameFadeIn/Out. Those add the frame to the
--- one shared FADEFRAMES list that also fades the chat tabs and the quest frame,
--- so an addon call there spreads taint to them. A frame of our own steps the
--- alpha instead, and only while a fade runs. It never calls Show, so a bar with
--- nothing to show stays hidden.
+-- Blizzard's UIFrameFadeIn/Out share one FADEFRAMES list with the chat tabs and
+-- the quest frame, so an addon call there spreads taint to them. This fade never
+-- calls Show, so a bar with nothing to show stays hidden.
 local fader, fadeFrom, fadeTo, fadeTime
 
 local function FadeStep(self, elapsed)
@@ -303,7 +291,7 @@ local function ApplyFadeState()
 	end
 	if hideTimer then
 		-- The leave delay is still running and nothing calls the bar back, so let
-		-- it finish. A bar update right after the pointer left faded it at once.
+		-- it finish.
 		if C.ExpRep.Fade and not isMouseOver and not FadeForced() then
 			return
 		end
@@ -354,13 +342,11 @@ local function RefreshFade()
 	ApplyFadeState()
 end
 
--- ---------------------------------------------------------------------------
 -- Data builders
--- ---------------------------------------------------------------------------
--- XP waiting in the quest log: the reward of every quest that is ready to hand
--- in. A quest the game gives no XP figure for counts as nothing.
--- The total is kept until the quest log or the level changes (questsDirty), so
--- an XP tick or a reputation change does not walk the whole log again.
+
+-- XP of every quest that is ready to hand in. One the game gives no XP figure for
+-- counts as nothing. Kept until the quest log or the level changes (questsDirty),
+-- so an XP tick does not walk the whole log again.
 local questsDirty, questTotal, questCount = true, 0, 0
 
 local function CompletedQuestXP()
@@ -443,10 +429,9 @@ local function BuildReputationState(data)
 	repState.name, repState.label = name, label
 	repState.reaction = reaction
 
-	-- When the standing or thresholds are secret, no Lua comparison or arithmetic
-	-- is allowed on them, so hand the raw numbers to the bar (its C setters take
-	-- them) and drop the percent from the text rather than erroring the whole
-	-- update, which left the bar blank.
+	-- No comparison or arithmetic is allowed on a secret standing or threshold,
+	-- so the raw numbers go to the bar (its C setters take them) and the text
+	-- drops the percent.
 	repState.secret = IsSecret and (IsSecret(standing) or IsSecret(curThreshold) or IsSecret(nextThreshold)) or nil
 	if repState.secret then
 		repState.minValue, repState.maxValue, repState.value = curThreshold, nextThreshold, standing
@@ -494,9 +479,8 @@ local function BuildHonorState()
 	return true
 end
 
--- ---------------------------------------------------------------------------
 -- Visible bar modes
--- ---------------------------------------------------------------------------
+
 local function ShowExperience()
 	reportLabel = _G.COMBAT_XP_GAIN or "Experience"
 	displayText = xpState.display or ""
@@ -558,18 +542,14 @@ local function ShowHonor()
 	bar:Show()
 end
 
--- ---------------------------------------------------------------------------
 -- Leveling stats for this session
--- ---------------------------------------------------------------------------
 
 -- Gains are added up from the XP the player has, so nothing is missed between
--- events. A level up counts what was left of the old level plus the new XP.
--- Quest XP comes from the turn-in event, kill XP is read from the combat XP
--- line the game prints, using its own text, so it works in every language.
+-- events. Quest XP comes from the turn-in event, kill XP from the combat XP line,
+-- matched with the game's own text so it works in every language.
 local MIN_RATE_TIME = 300
--- A gap between gains longer than this counts as idle. Only this much of it is
--- added to the played time, so AFK or a long stop in town does not drag the
--- rate down.
+-- A longer gap between gains counts as idle. Only this much of it is added to the
+-- played time, so a long stop does not drag the rate down.
 local IDLE_GAP = 300
 local session = {}
 local countXP = K.NewXPCounter()
@@ -849,9 +829,8 @@ local function OnMouseUp(_, button)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Update / appearance
--- ---------------------------------------------------------------------------
+
 local function UpdateBar()
 	if not C.ExpRep.Enable or not bar then
 		return
@@ -886,9 +865,9 @@ local function RunQueuedUpdate()
 	if appearanceQueued then
 		appearanceQueued = false
 		ApplyAppearance()
-		-- In combat the core module holds the new scale back until combat ends,
-		-- so the text was just measured at the old scale. Its deferred job was
-		-- queued first, so this one runs after the scale has landed.
+		-- In combat the core module holds the new scale back until combat ends.
+		-- Its deferred job was queued first, so this one runs after the scale has
+		-- landed.
 		if InCombatLockdown() then
 			K.DeferCombat("ExpRepAppearance", ApplyAppearance)
 		end
@@ -909,13 +888,13 @@ function ApplyAppearance()
 	end
 	local cfg = C.ExpRep
 	bar:SetSize(cfg.Width, cfg.Height)
-	-- The bar hangs from its mover, so that has to grow with it to stay centred.
+	-- The bar hangs from its mover, so that has to grow with it to stay centered.
 	if bar.KKUI_Mover then
 		bar.KKUI_Mover:SetSize(cfg.Width, cfg.Height)
 	end
 	K.SetSpark(bar.spark, cfg.Height, true)
-	-- A glyph draws at about 0.7 of its size, so a size up to the bar height still
-	-- sits inside the bar. The old 0.7 cap held every size at 9 on the 14px bar.
+	-- A glyph draws at about 0.7 of its size, so a size up to the bar height
+	-- still sits inside the bar.
 	local size = K.FitFontSize(cfg.FontSize, cfg.Height, 1)
 	-- Reset the scale from the last pass, then undo the small font floor so each
 	-- slider step draws at its own size even at a low UI scale.
@@ -971,9 +950,8 @@ local function OnBarEvent(_, event, arg1)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Construction
--- ---------------------------------------------------------------------------
+
 local function BuildBar()
 	if bar then
 		return bar
@@ -1014,7 +992,7 @@ local function BuildBar()
 	f.fill = fill
 
 	-- Our border on the top bar so it draws above both fills and the trough,
-	-- keeping the configured border colour rather than black.
+	-- keeping the configured border color rather than black.
 	K.CreateBorder(fill)
 
 	local spark = fill:CreateTexture(nil, "OVERLAY")
@@ -1052,9 +1030,8 @@ local function HideBlizzard()
 	hooksecurefunc(mgr, "Show", mgr.Hide)
 end
 
--- ---------------------------------------------------------------------------
 -- Lifecycle
--- ---------------------------------------------------------------------------
+
 local function RegisterBarEvents()
 	if not bar or bar.kkuiEventsRegistered then
 		return
@@ -1076,6 +1053,54 @@ function Module:Refresh()
 	UpdateBar()
 end
 
+-- Watches the faction you gain with. One deed can pay several factions, a city
+-- quest its city the most, so the gains of a moment are compared.
+local FOLLOW_DELAY = 0.3
+local standings, touched = {}, {}
+
+local function Standing(factionID)
+	local data = C_Reputation.GetFactionDataByID(factionID)
+	local standing = data and data.currentStanding
+	if not IsSecret(standing) then
+		return standing
+	end
+end
+
+local function FollowGain()
+	local watched = C_Reputation_GetWatchedFactionData()
+	watched = watched and watched.factionID
+	local best, most
+	for factionID in next, touched do
+		local before, now = standings[factionID], Standing(factionID)
+		standings[factionID] = now
+		-- Without a standing from before, as for a faction in a closed group of the
+		-- reputation list, a gain cannot be told from a loss. The next one can.
+		local gain = now and before and now - before or 0
+		if gain > 0 and (not most or gain > most or (gain == most and factionID == watched)) then
+			best, most = factionID, gain
+		end
+	end
+	wipe(touched)
+	if best and best ~= watched and C.ExpRep.FollowReputation then
+		C_Reputation.SetWatchedFactionByID(best)
+	end
+end
+
+local function SetupFollow()
+	for index = 1, C_Reputation.GetNumFactions() do
+		local data = C_Reputation.GetFactionDataByIndex(index)
+		if data and data.factionID and not IsSecret(data.currentStanding) then
+			standings[data.factionID] = data.currentStanding
+		end
+	end
+	Module:RegisterEvent("FACTION_STANDING_CHANGED", function(_, _, factionID)
+		if not IsSecret(factionID) then
+			touched[factionID] = true
+			K.Coalesce("ExpRep.Follow", FOLLOW_DELAY, FollowGain)
+		end
+	end)
+end
+
 function Module:OnEnable()
 	if not C.ExpRep.Enable then
 		return
@@ -1088,10 +1113,11 @@ function Module:OnEnable()
 	BuildBar()
 	HideBlizzard()
 	ApplyAppearance()
-	K.CreateMover(bar, "ExpRepBar", L["Experience Bar"], { "TOP", UIParent, "TOP", 0, -4 }, C.ExpRep.Width, C.ExpRep.Height)
+	K.CreateMover(bar, "ExpRepBar", L["Experience Bar"], { "TOP", UIParent, "TOP", 0, -6 }, C.ExpRep.Width, C.ExpRep.Height)
 
 	RegisterBarEvents()
 	UpdateBar()
+	SetupFollow()
 	if C.ExpRep.LevelingStats then
 		SetupLevelingStats()
 	end

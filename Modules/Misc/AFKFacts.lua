@@ -2,22 +2,17 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/AFKFacts.lua
 	Purpose:
-		The short facts and tips the AFK screen turns through, and the rules
-		for picking them. Every written fact was checked against Forever's own
-		data (thott.bot: game files, community data, Blizzard's Forever news)
-		or the client's own UI code; anything that could not be checked was
-		left out rather than guessed.
+		The facts and tips the AFK screen turns through, and the rules for picking
+		them. Every written fact was checked against Forever's own data
+		(thott.bot, Blizzard's Forever news) or the client's UI code. What could
+		not be checked was left out.
 
-		Picking:
-		  A deck holds every fact once, so nothing repeats until all have been
-		  shown. The deck is shuffled with weights: a tip for the player's own
-		  class and the facts about the player come up early, so they show more
-		  often in a normal stretch away. The deck lives for the whole login, so
-		  the next time away carries on where the last one stopped.
+		A deck holds every fact once, so nothing repeats until all have been
+		shown. Tips for the player's class and facts about the player are weighted
+		to come up early. The deck lasts for the whole login.
 
-		Facts about the player are worked out when drawn, from the game's own
-		numbers. One that has nothing to say right now (no rested bonus, at the
-		level cap) is skipped.
+		Facts about the player are worked out when drawn. One with nothing to say
+		(no rested bonus, at the level cap) is skipped.
 -----------------------------------------------------------------------------]]
 
 local K, _, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -219,16 +214,13 @@ Facts.LIST = {
 	{ category = "forever", text = L["The Riverglades is a Forever zone with quests for both factions, for levels 36 to 44."] },
 	{ category = "forever", text = L["Characters in Forever carry a surname as well as a first name."] },
 
-	-- Class tips. Only tips that could be checked are listed; the weighting
-	-- works the same for however many there are.
+	-- Class tips.
 	{ category = "class", class = { "WARRIOR", "PALADIN" }, text = L["Lorekeeper Lydros in Dire Maul starts The Forging of Quel'Serrar, a level 60 quest for warriors and paladins."] },
 	{ category = "class", class = "SHAMAN", text = L["Forever gives shamans a totem bar with one slot for each element: earth, fire, water and air."] },
 	{ category = "class", class = "HUNTER", text = L["Hover your pet's happiness icon to see its mood, how much damage it is doing and which foods it eats."] },
 }
 
--- ---------------------------------------------------------------------------
 -- Formatting
--- ---------------------------------------------------------------------------
 
 local function Number(value)
 	return type(value) == "number" and not IsSecret(value)
@@ -320,9 +312,7 @@ function Facts.FormatMoney(money, moneyText)
 	return format(L["You are carrying %s."], moneyText)
 end
 
--- ---------------------------------------------------------------------------
 -- Facts about the player
--- ---------------------------------------------------------------------------
 
 -- ctx comes from the AFK screen: online and away are this session's seconds.
 local function ZoneFact()
@@ -395,9 +385,7 @@ Facts.PLAYER = {
 	{ category = "you", key = "profession", read = ProfessionFact },
 }
 
--- ---------------------------------------------------------------------------
 -- Picking
--- ---------------------------------------------------------------------------
 
 local function ForClass(entry, class)
 	local wanted = entry.class

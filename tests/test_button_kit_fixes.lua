@@ -157,9 +157,7 @@ local function IsRed()
 	return keyColor ~= nil and keyColor[1] == RED[1] and keyColor[2] == RED[2]
 end
 
--- ---------------------------------------------------------------------------
--- The key goes back to its normal colour
--- ---------------------------------------------------------------------------
+-- Range key color
 
 buttonData.inRange = false
 Update.Tint(button)
@@ -178,9 +176,7 @@ Update.Tint(button)
 check(keyColor == nil, "a key that was never red is left alone")
 buttonData.inRange = nil
 
--- ---------------------------------------------------------------------------
 -- The checked mark
--- ---------------------------------------------------------------------------
 
 current, setChecked = true, 0
 Update.Checked(button)
@@ -200,9 +196,7 @@ current = true
 check(pcall(Update.Checked, button) and checked, "a client without the autocast question still marks")
 Kit.api.IsAutoCastPetAction, current = isAutoCast, false
 
--- ---------------------------------------------------------------------------
 -- Loss of control
--- ---------------------------------------------------------------------------
 
 button.lossOfControlCooldown.swipe = DURATION
 calls = {}
@@ -233,9 +227,7 @@ Update.Cooldown(button)
 check(loose and loose[1] == 3 and loose[2] == 8, "loose loss of control values still work")
 api.GetActionLossOfControlCooldownInfo, api.GetActionLossOfControlCooldownDuration = oldInfo, oldDuration
 
--- ---------------------------------------------------------------------------
--- Charges and the flyout direction do only what they need to
--- ---------------------------------------------------------------------------
+-- Charges and flyout direction
 
 local eventFrame = Kit.Events.frame
 local onEvent = eventFrame:GetScript("OnEvent")
@@ -259,9 +251,7 @@ check(bar:GetAttribute("kit-flyoutdir") == "DOWN", "the flyout direction is stor
 check(arrows == 1 and refreshed == 0, "a flyout direction turns the arrows and redraws nothing else")
 check(pcall(Kit.SetFlyoutDirection, Kit, env.CreateFrame("Frame"), "UP"), "a bar without buttons is fine")
 
--- ---------------------------------------------------------------------------
--- Clicks on a host's own button: a key follows the setting, the mouse never
--- ---------------------------------------------------------------------------
+-- Clicks on host buttons
 
 check(type(Kit.SetupClicks) == "function", "a host can give its own button the same clicks")
 if type(Kit.SetupClicks) == "function" then
@@ -298,9 +288,7 @@ end
 
 check(Kit.api.PickupAction == nil and Kit.api.PlaceAction == nil, "unused action functions are gone")
 
--- ---------------------------------------------------------------------------
--- A lit proc glow follows its button's size
--- ---------------------------------------------------------------------------
+-- Glow size
 
 sandbox:load("Libraries/LibGlowKit-1.0/LibGlowKit-1.0.lua")
 local Glow = env.LibStub("LibGlowKit-1.0")

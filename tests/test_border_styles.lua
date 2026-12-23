@@ -1,5 +1,5 @@
 -- Every border style the options offer has its art, laid out as Core/Border.lua
--- reads it, and the ShestakUI style rests at its own muted colour.
+-- reads it, and the ShestakUI style rests at its own muted color.
 local open = getfenv(0).io.open
 sandbox:loadCore()
 local C = sandbox:setupConfig()
@@ -32,7 +32,7 @@ for value in list:gmatch('value = "([%w_]+)"') do
 end
 check(count == 10, "all ten styles were looked at")
 
--- The minimap button collector's corner piece: its art, its colour, and the place
+-- The minimap button collector's corner piece: its art, its color, and the place
 -- of the border's own corner cell, so it lies on the line in every corner.
 local env = sandbox.env
 env.Minimap = sandbox.newFrame(sandbox, "Frame")

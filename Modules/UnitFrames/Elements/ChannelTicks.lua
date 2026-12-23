@@ -2,22 +2,17 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Elements/ChannelTicks.lua
 	Purpose:
-		Tick marks on the player castbar while channelling, one line where each
-		damage, heal or missile lands, so you can see whether stopping a channel
-		early still gets the next tick.
+		Tick marks on the player castbar while channeling, one line where each damage,
+		heal or missile lands, to see whether stopping early still gets the next tick.
 
-		The tick counts below come from the Forever client's own spell tables
-		(channel duration divided by the aura period), read from build
-		1.60.1.71139. No talent, rune, set bonus or haste changes the count on
-		Forever. The only duration or period modifiers in the data have no player
-		source, and none of these channels is flagged for haste.
+		The counts come from the Forever client's spell tables (channel duration
+		divided by the aura period), build 1.60.1.71139. No talent, rune, set bonus or
+		haste changes them on Forever. Every other unit's cast info is secret, so only
+		the player's bar gets ticks.
 
-		Only the player's bar gets ticks. Every other unit's cast info is secret
-		on Forever, so its spell is unknown.
-
-		Pushback moves the channel's end, not the server's tick beat, so a tick
-		is placed by when it is due after the channel started and dropped once
-		it falls past the new end. The bar is redrawn on every channel update.
+		Pushback moves the channel's end and not the server's tick beat, so a tick is
+		placed by when it is due after the start and dropped once it falls past the
+		new end.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -27,7 +22,7 @@ local Module = K:GetModule("UnitFrames")
 local UnitChannelInfo = UnitChannelInfo
 local IsSecret = K.IsSecret
 
--- spellID -> number of ticks over the full channel.
+-- Spell ID to the number of ticks over the full channel.
 local TICKS = {
 	-- Druid
 	[740] = 5, -- Tranquility (Rank 1), 10s every 2s
@@ -67,8 +62,8 @@ local TICKS = {
 	[25345] = 5, -- Arcane Missiles (Rank 8)
 	[401417] = 3, -- Regeneration, 3s every 1s
 	[412510] = 3, -- Mass Regeneration, 3s every 1s
-	-- Evocation is left out on purpose. Its mana arrives on the normal regen
-	-- beat, not on its 1s dummy period, so lines would not match the gains.
+	-- Evocation is left out. Its mana arrives on the normal regen beat, not on its
+	-- 1s dummy period, so lines would not match the gains.
 
 	-- Priest
 	[15407] = 3, -- Mind Flay (Rank 1), 3s every 1s
@@ -85,9 +80,9 @@ local TICKS = {
 	[19303] = 6, -- Starshards (Rank 5)
 	[19304] = 6, -- Starshards (Rank 6)
 	[19305] = 6, -- Starshards (Rank 7)
-	-- Penance is a cast that hands off to a 2s channel ticking every 1s, plus
-	-- a bolt as it starts. Both the cast and the channel IDs are listed, since
-	-- which one the channel reports is not confirmed.
+	-- Penance is a cast that hands off to a 2s channel ticking every 1s, plus a
+	-- bolt as it starts. Both IDs are listed, since which one the channel reports
+	-- is not confirmed.
 	[402174] = 2, -- Penance (Rank 1)
 	[1240720] = 2, -- Penance (Rank 2)
 	[1240721] = 2, -- Penance (Rank 3)
@@ -175,8 +170,8 @@ local TICKS = {
 	[434851] = 4, -- Minor Evocation, 4s every 1s
 }
 
--- Dark lines read on the gold and green fill, which is where the ticks still to
--- come sit, since a channel drains toward the left.
+-- Dark lines read on the gold and green fill. The ticks still to come sit on
+-- it, since a channel drains toward the left.
 local TICK_R, TICK_G, TICK_B, TICK_A = 0, 0, 0, 0.75
 
 local Ticks = {}
@@ -215,8 +210,8 @@ local function GetLine(cast, i)
 	return line
 end
 
--- isStart is true from the cast start callback, where the tick beat is taken
--- from the fresh channel. A channel update keeps the first beat.
+-- isStart takes the tick beat from the fresh channel. An update keeps the first
+-- beat.
 function Ticks.Update(cast, unit, isStart)
 	local lines = cast.__ticks
 	if not lines then
@@ -254,12 +249,12 @@ function Ticks.Update(cast, unit, isStart)
 	local shown = 0
 	for i = 1, count - 1 do
 		local due = start + i * period
-		-- A tick pushed past the new end will never land. One ms of slack keeps
-		-- the last real tick from flickering against rounding.
+		-- A tick pushed past the new end will never land. One ms of slack keeps the
+		-- last real tick from flickering against rounding.
 		if due > startMS and due < endMS - 1 then
 			shown = shown + 1
-			-- The bar shows time left, so a tick sits where the fill edge will be
-			-- when it lands.
+			-- The bar shows time left, so a tick sits where the fill edge will be when
+			-- it lands.
 			local x = width * (endMS - due) / span
 			local line = GetLine(cast, shown)
 			line:SetWidth(lineWidth)

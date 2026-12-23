@@ -14,9 +14,11 @@ local function Glow()
 	glow:Hide()
 	local playing = false
 	glow.CreateAnimationGroup = function()
-		local fade = setmetatable({}, { __index = function()
-			return function() end
-		end })
+		local fade = setmetatable({}, {
+			__index = function()
+				return function() end
+			end,
+		})
 		return {
 			SetLooping = function() end,
 			CreateAnimation = function()

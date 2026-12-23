@@ -4,15 +4,11 @@
 	Purpose:
 		Heroic Strike, Cleave, Maul and Raptor Strike go off on your next main
 		hand swing and show no cooldown while they wait. A button holding one of
-		them shows that swing instead: every main hand PLAYER_SWING starts a
-		tinted sweep for the swing's length, so you can see when the queued
-		attack lands.
+		them shows a tinted sweep for each main hand PLAYER_SWING, so you can see
+		when the queued attack lands.
 
-		The spells are every rank of each, the class spells flagged "on next
-		swing" in the Forever 1.60.1.71091 spell data. The sweep is a Cooldown of
-		our own under the button's real one, so Raptor Strike's own cooldown
-		still draws on top and the library's cooldown is never touched. Nothing
-		runs between swings.
+		The sweep is a Cooldown of our own under the button's real one, so Raptor
+		Strike's own cooldown still draws on top.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -26,18 +22,42 @@ local IsSecret = K.IsSecret
 local next = next
 local pairs = pairs
 
+-- Every rank of the class spells flagged "on next swing" in the Forever
+-- 1.60.1.71091 spell data.
 local NEXT_SWING = {
 	-- Heroic Strike
-	[78] = true, [284] = true, [285] = true, [1608] = true, [11564] = true,
-	[11565] = true, [11566] = true, [11567] = true, [25286] = true,
+	[78] = true,
+	[284] = true,
+	[285] = true,
+	[1608] = true,
+	[11564] = true,
+	[11565] = true,
+	[11566] = true,
+	[11567] = true,
+	[25286] = true,
 	-- Cleave
-	[845] = true, [7369] = true, [11608] = true, [11609] = true, [20569] = true,
+	[845] = true,
+	[7369] = true,
+	[11608] = true,
+	[11609] = true,
+	[20569] = true,
 	-- Maul
-	[6807] = true, [6808] = true, [6809] = true, [8972] = true, [9745] = true,
-	[9880] = true, [9881] = true,
+	[6807] = true,
+	[6808] = true,
+	[6809] = true,
+	[8972] = true,
+	[9745] = true,
+	[9880] = true,
+	[9881] = true,
 	-- Raptor Strike
-	[2973] = true, [14260] = true, [14261] = true, [14262] = true, [14263] = true,
-	[14264] = true, [14265] = true, [14266] = true,
+	[2973] = true,
+	[14260] = true,
+	[14261] = true,
+	[14262] = true,
+	[14263] = true,
+	[14264] = true,
+	[14265] = true,
+	[14266] = true,
 }
 
 -- Buttons holding a next-swing attack right now.

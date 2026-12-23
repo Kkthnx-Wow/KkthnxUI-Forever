@@ -2,16 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/AlreadyKnown.lua
 	Purpose:
-		Tint items you already know a soft green so you can skip re-buying them.
-		Covers recipes, pets, toys, mounts, and cosmetic appearances across:
-		  * the Merchant frame (and its Buyback tab)
-		  * the Auction House browse results
-		  * the Guild Bank
+		Tint items you already know a soft green in the merchant frame, its
+		buyback tab, the auction house browse results and the guild bank. Covers
+		recipes, pets, toys, mounts and cosmetic appearances.
 
-		"Known" is resolved from the collection APIs where they exist (pets,
-		transmog appearances) and falls back to a structured
-		tooltip scan for the COLLECTED / already-known lines. Uncached items are
-		re-checked once their data loads.
+		Known comes from the collection APIs where they exist (pets, transmog
+		appearances), otherwise from a tooltip scan for the COLLECTED and already
+		known lines. Uncached items are checked again once their data loads.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -53,8 +50,7 @@ local NUM_SLOTS_PER_GUILDBANK_GROUP = _G.NUM_SLOTS_PER_GUILDBANK_GROUP or 14
 local COLLECTED = _G.COLLECTED
 local ITEM_SPELL_KNOWN = _G.ITEM_SPELL_KNOWN
 
--- Known items take the UI's success green so the vendor tint flows with the
--- rest of the addon rather than a flat lime.
+-- Known items take the UI's success green, to match the rest of the addon.
 local TINT = { r = K.Colors.jade[1], g = K.Colors.jade[2], b = K.Colors.jade[3] }
 -- Item classes whose "known" state is worth a tooltip scan.
 local knowables = {
@@ -64,7 +60,7 @@ local knowables = {
 	[Enum.ItemClass.ItemEnhancement] = true,
 }
 
--- Memoise links already proven known (cheap to keep for the session).
+-- Links already proven known, kept for the session.
 local knowns = {}
 
 local function IsActive()
@@ -74,7 +70,7 @@ end
 local FEATURE = "AlreadyKnown"
 
 -- What we tinted, kept off Blizzard's frames so turning the option off can undo it.
--- Buttons map to Blizzard's colour (1-3) and our tint (4-6); auction rows are a plain set.
+-- Buttons map to Blizzard's color (1-3) and our tint (4-6); auction rows are a plain set.
 local tintedButtons = setmetatable({}, { __mode = "k" })
 local tintedRows = setmetatable({}, { __mode = "k" })
 
@@ -83,8 +79,8 @@ local function SameColor(icon, r, g, b)
 	return cr ~= nil and abs(cr - r) < 0.01 and abs(cg - g) < 0.01 and abs(cb - b) < 0.01
 end
 
--- Tint an item button, first noting the colour Blizzard gave it. A repaint
--- that finds our own tint still on keeps the colour noted before it.
+-- Tint an item button, first noting the color Blizzard gave it. A repaint
+-- that finds our own tint still on keeps the color noted before it.
 local function TintButton(button, r, g, b)
 	local icon = GetItemButtonIconTexture(button)
 	if icon then
@@ -127,8 +123,7 @@ local function ResetTints()
 	wipe(tintedRows)
 end
 
--- Repaint whatever collection surface is currently open. Forward-declared so the
--- item-data recache below can call it.
+-- Forward-declared for the item data recache below.
 local RefreshVisibleItems
 
 -- Ask the client to load an item's data, then repaint once it arrives, so an
@@ -153,9 +148,8 @@ local function RequestItemData(itemID)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Detection
--- ---------------------------------------------------------------------------
+
 local function IsPetCollected(speciesID)
 	if not speciesID or speciesID == 0 then
 		return
@@ -167,10 +161,9 @@ local function IsPetCollected(speciesID)
 	return numOwned and numOwned > 0
 end
 
--- Cosmetic / transmog appearances do not report known through the tooltip lines,
--- so resolve the transmog source and ask the collection. Source-based, since the
--- by-item lookup over-claims for items with link variants. Returns true/false
--- when resolved, or nil to fall back to the tooltip scan.
+-- The tooltip lines do not say whether an appearance is known, so ask the
+-- collection. By source, since the by-item lookup over-claims for items with link
+-- variants. Returns nil to fall back to the tooltip scan.
 local function IsCosmeticCollected(link)
 	if not (C_TransmogCollection_GetItemInfo and C_TransmogCollection_PlayerHasTransmogItemModifiedAppearance) then
 		return
@@ -239,9 +232,8 @@ local function IsAlreadyKnown(link, index)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Merchant frame
--- ---------------------------------------------------------------------------
+
 local function UpdateMerchantInfo()
 	if not IsActive() then
 		return
@@ -285,9 +277,8 @@ local function UpdateBuybackInfo()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Auction House (load-on-demand)
--- ---------------------------------------------------------------------------
+-- Auction House
+
 -- The list updates on every scroll step, and an unknown item has its whole tooltip
 -- read to find that out, so the answer holds for a few seconds.
 local UNKNOWN_TIME = 5
@@ -341,9 +332,8 @@ local function UpdateAuctionItems(self)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Guild Bank (load-on-demand)
--- ---------------------------------------------------------------------------
+-- Guild Bank
+
 local function UpdateGuildBank(self)
 	if not IsActive() or self.mode ~= "bank" then
 		return
@@ -369,14 +359,12 @@ local function UpdateGuildBank(self)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Repaint dispatch
--- ---------------------------------------------------------------------------
+
 function RefreshVisibleItems()
 	local MerchantFrame = _G.MerchantFrame
 	-- Both tabs share the same item buttons, so only the open tab is painted, as
-	-- Blizzard's own update does. Painting both tinted vendor items with what
-	-- the buyback slot at the same index held.
+	-- Blizzard's own update does.
 	if MerchantFrame and MerchantFrame:IsShown() then
 		if MerchantFrame.selectedTab == 1 then
 			UpdateMerchantInfo()
@@ -397,9 +385,8 @@ function RefreshVisibleItems()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Hook installation / lifecycle
--- ---------------------------------------------------------------------------
+-- Hooks and lifecycle
+
 -- The browse list last hooked, so a stop can switch that hook off.
 local auctionScrollBox
 

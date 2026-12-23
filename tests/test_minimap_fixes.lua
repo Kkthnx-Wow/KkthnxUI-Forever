@@ -8,9 +8,7 @@ local function NewFrame()
 	return sandbox.newFrame(sandbox, "Button")
 end
 
--- ---------------------------------------------------------------------------
--- The shape other addons ask for
--- ---------------------------------------------------------------------------
+-- Minimap shape
 
 env.Minimap = NewFrame()
 env.Minimap.ZoomIn, env.Minimap.ZoomOut = false, false
@@ -42,9 +40,7 @@ Map:OnEnable()
 C.Minimap.Enable = true
 check(shape() == "CORNER-TOPLEFT", "also when it is turned on, until the reload that builds it")
 
--- ---------------------------------------------------------------------------
 -- Blizzard's pieces
--- ---------------------------------------------------------------------------
 
 C.Minimap.Enable, C.Minimap.Square = true, true
 K.CreateMover = function()
@@ -66,9 +62,7 @@ eye.__scripts.OnEnter(eye)
 local point, anchor = popup:GetPoint(popup:GetNumPoints())
 check(point == "BOTTOMRIGHT" and anchor == eye, "hovering the eye keeps the popup above it")
 
--- ---------------------------------------------------------------------------
--- Gear whose data has not loaded
--- ---------------------------------------------------------------------------
+-- Gear not loaded yet
 
 local RED, WHITE = { r = 1, g = 0.125, b = 0.125 }, { r = 1, g = 1, b = 1 }
 local loaded, reads, asked = {}, 0, {}
@@ -77,8 +71,22 @@ env.Enum = {
 	ItemClass = { Armor = 4, Weapon = 2 },
 	ItemArmorSubclass = { Leather = 2, Mail = 3, Plate = 4, Shield = 6, Libram = 7, Idol = 8, Totem = 9, Sigil = 10 },
 	ItemWeaponSubclass = {
-		Axe1H = 0, Axe2H = 1, Bows = 2, Guns = 3, Mace1H = 4, Mace2H = 5, Polearm = 6, Sword1H = 7, Sword2H = 8,
-		Warglaive = 9, Staff = 10, Unarmed = 13, Dagger = 15, Thrown = 16, Crossbow = 18, Wand = 19,
+		Axe1H = 0,
+		Axe2H = 1,
+		Bows = 2,
+		Guns = 3,
+		Mace1H = 4,
+		Mace2H = 5,
+		Polearm = 6,
+		Sword1H = 7,
+		Sword2H = 8,
+		Warglaive = 9,
+		Staff = 10,
+		Unarmed = 13,
+		Dagger = 15,
+		Thrown = 16,
+		Crossbow = 18,
+		Wand = 19,
 	},
 }
 env.C_Item = {

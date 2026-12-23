@@ -3,10 +3,8 @@
 	File: Modules/UnitFrames/Units/Player.lua
 	Purpose:
 		The player frame. Portrait on the left, health and power stacked, class
-		resource above, debuffs above that, and a free floating castbar down by
-		the action bars the way the original KkthnxUI had it.
-
-		No name text here on purpose. You know who you are.
+		resource above and debuffs above that. The castbar floats free between the
+		player and target frames. The name is off unless Show Name is on.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -55,14 +53,12 @@ Module.Styles.Player = function(self)
 	if cfg.ClassPower then
 		Build.ClassPower(self)
 	end
-	-- The totem row sits above the frame, where combo points would. It goes
-	-- before the auras so buffs above the frame stack on top of it. The swing bars
-	-- live in Modules/Misc/SwingTimer.lua on movers of their own.
+	-- Before the auras, so buffs above the frame stack on top of the totem row.
 	Build.Totems(self)
 	Build.Auras(self, cfg)
 
-	-- In the centre column between the player and target frames, under the
-	-- target bar. Lower it sat on the pet and stance row.
+	-- Under the target bar, between the player and target frames. Lower it sat on
+	-- the pet and stance row.
 	local bottom = Module.CastColumn()
 	Build.DetachedCastbar(self, "PlayerCastbar", "Player Castbar", "Player", { "BOTTOM", UIParent, "BOTTOM", 0, bottom }, "left")
 end

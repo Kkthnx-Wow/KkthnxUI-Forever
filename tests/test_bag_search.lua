@@ -180,9 +180,7 @@ sandbox:load("Modules/Bags/Transfer.lua")
 local Search, QuestDone, Stack, Transfer = Bags.Search, Bags.QuestDone, Bags.Stack, Bags.Transfer
 check(Search and QuestDone and Stack and Transfer, "the four parts attach to the module")
 
--- ---------------------------------------------------------------------------
 -- Parse
--- ---------------------------------------------------------------------------
 
 check(Search.Parse("") == nil, "empty search is no filter")
 check(Search.Parse("   ") == nil, "blank search is no filter")
@@ -190,6 +188,12 @@ check(Search.Parse(nil) == nil, "nil search is no filter")
 check(Search.Parse(" & | ; ") == nil, "operators alone are no filter")
 check(Search.Parse("!") == nil, "a lone ! while typing is no filter")
 check(Search.Parse("ilvl>") == nil, "a comparison still being typed is no filter")
+
+items[8888] = { name = "Меч Élan", quality = 1, type = "Weapon", sub = "Sword", class = 2, loc = "", req = 0, bind = 0, stack = 1, price = 1 }
+put(1, 8, 8888)
+check(Bags.SearchText(env.C_Container.GetContainerItemInfo(1, 8)):find("меч élan", 1, true), "item names are lower case in Cyrillic too")
+check(Search.Parse("МЕЧ") and Search.Match(Search.Parse("МЕЧ"), { text = "меч élan", flags = {} }), "and so is what you type")
+bags[1][8] = nil
 
 local q = Search.Parse("Linen Cloth")
 check(#q == 1 and #q[1] == 1 and q[1][1].kind == "text" and q[1][1].word == "linen cloth", "plain text is one lower case text term, spaces kept inside")
@@ -221,9 +225,7 @@ check(q == nil, "an unknown quality word drops the term")
 q = Search.Parse("linen &")
 check(#q == 1 and #q[1] == 1, "a dangling & is ignored while typing")
 
--- ---------------------------------------------------------------------------
 -- Match on hand made facts
--- ---------------------------------------------------------------------------
 
 local helm = { text = "lionheart helm armor plate epic boe", flags = { epic = true, boe = true, head = true, gear = true }, ilvl = 62, lvl = 50, quality = 4, count = 1 }
 local cloth = { text = "linen cloth trade goods cloth common", flags = { common = true }, lvl = 0, quality = 1, count = 15 }
@@ -249,9 +251,7 @@ check(Search.Match(nil, helm) == true, "no query matches everything")
 check(Search.Match(Search.Parse("x"), nil) == false, "no facts never match a query")
 check(M("pvp", { text = "", flags = {}, sets = "pvp gear, fishing" }), "equipment set names match as text")
 
--- ---------------------------------------------------------------------------
--- Facts read from the fake bag
--- ---------------------------------------------------------------------------
+-- Facts from the bag
 
 put(0, 1, 2589, 15)
 put(0, 2, 9999, 1)
@@ -294,9 +294,7 @@ check(S("favourite", 0, 2) and S("favorite", 0, 2), "favourite keyword, both spe
 check(not S("linen", 0, 8), "an empty slot never matches a search")
 check(S("gear & !q>=rare", 1, 2) and not S("gear & !q>=rare", 0, 2), "a real combined query")
 
--- ---------------------------------------------------------------------------
--- Quest items no longer needed
--- ---------------------------------------------------------------------------
+-- Finished quest items
 
 local log = { owned = { [6666] = true }, lines = { "Gnoll Paw: 3/8" }, known = true }
 local function done(id)
@@ -427,9 +425,7 @@ C.Bags.FadeQuestDone = false
 Bags:ApplySearch(frame, "")
 check(frame.pool[1].alpha == 1, "the fade follows its setting")
 
--- ---------------------------------------------------------------------------
 -- Stack planning
--- ---------------------------------------------------------------------------
 
 local function e(bag, slot, key, count, max, locked)
 	return { bag = bag, slot = slot, key = key, count = count, max = max or 20, locked = locked }
@@ -492,9 +488,7 @@ pickups = {}
 sandbox:runTimers()
 check(#pickups == 0 and not Bags:IsStacking(), "a settled bag ends the run")
 
--- ---------------------------------------------------------------------------
 -- Send rules
--- ---------------------------------------------------------------------------
 
 check(Transfer.Eligible("trade", { isBound = false }) and not Transfer.Eligible("trade", { isBound = true }), "bound items never go to trade")
 check(not Transfer.Eligible("mail", { isQuest = true }), "quest items never go to the mail")

@@ -2,26 +2,21 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/Popups.lua
 	Purpose:
-		Blizzard's popups in the look of the game menu: the four StaticPopup
-		dialogs, the ready check, the role check, the invite that asks for a role
-		and the quest timers.
+		Blizzard's popups in the look of the game menu: the StaticPopup dialogs,
+		the ready check, the role check, the invite that asks for a role, the
+		battleground that is ready and the quest timers.
 
-		The buttons in these lead to protected actions (release spirit, delete an
-		item, accept a summon), so this file only fades Blizzard's art and lays
-		ours beside it. No key is written on a Blizzard frame, no script or
-		function of theirs is hooked, and nothing of theirs is moved, sized or
-		shown. The shared button skins do some of that, so they are not used here.
+		Their buttons lead to protected actions (release spirit, delete an item,
+		accept a summon), so this file only fades Blizzard's art and lays ours
+		beside it. No key is written on a Blizzard frame, no script or function
+		of theirs is hooked, and nothing of theirs is moved, sized or shown. The
+		shared button skins do some of that, so they are not used here.
 
-		Everything is made once. Hover is drawn by the game through the HIGHLIGHT
-		layer, and our art hangs on the part it belongs to, so a dialog that is
-		used again with other buttons, a text box or an item needs no update.
-
-		Left as Blizzard draws them:
-		- The close button of a StaticPopup. Its art says whether it closes or
-		  minimizes, and the game sets it again on every show.
-		- The check boxes on the role windows. The invite window switches them
-		  between round and square by itself.
-		- The dropdown, the item icon and its quality border, the progress bar.
+		Everything is made once, and hover is drawn through the HIGHLIGHT layer.
+		The close button keeps Blizzard's art, which says whether it closes or
+		minimizes, and so do the check boxes on the role windows, which the game
+		switches between round and square. The dropdown, the item icon with its
+		quality border and the progress bar are left alone too.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -43,8 +38,7 @@ local GLYPH_LENGTH, GLYPH_STROKE = 15.5, 2.75
 
 local styled = setmetatable({}, { __mode = "k" })
 
--- True once per frame, and never for one that is missing or that addon code may
--- not touch.
+-- True once per frame, and never for one that is missing or forbidden to addon code.
 local function Claim(frame)
 	if not frame or frame:IsForbidden() or styled[frame] then
 		return false
@@ -59,8 +53,8 @@ local function Fade(region)
 	end
 end
 
--- A frame of ours that carries the art. It shares the level of the frame it is
--- on, so its background stays under that frame's own text.
+-- Shares the level of the frame it is on, so its background stays under that
+-- frame's own text.
 local function CreateArt(parent, left, top, right, bottom)
 	local art = CreateFrame("Frame", nil, parent)
 	art:SetUsingParentLevel(true)
@@ -71,13 +65,13 @@ end
 
 local function AddPanel(parent, inset)
 	local art = CreateArt(parent, inset, inset, inset, inset)
-	-- At the bottom: a dialog draws its progress bar low on the same layer.
+	-- At the bottom, since a dialog draws its progress bar low on the same layer.
 	K.CreateGradientBackground(art, 0.95):SetDrawLayer("BACKGROUND", -8)
 	K.CreateBorder(art)
 end
 
--- Lit by the game while the mouse is over the control, or while a controller
--- has it selected.
+-- Lit by the game while the mouse is over the control or a controller has it
+-- selected.
 local function AddHover(control, art, color, withGlow)
 	local fill = control:CreateTexture(nil, "HIGHLIGHT")
 	fill:SetPoint("TOPLEFT", art, "TOPLEFT", 1, -1)
@@ -166,8 +160,8 @@ local function StyleDialog(dialog)
 	if not bg or bg:IsForbidden() then
 		return
 	end
-	-- The dialog sizes itself to everything that sits on it, so the panel goes on
-	-- its background frame, whose own children it does not look at.
+	-- The dialog sizes itself to everything that sits on it, so the panel goes
+	-- on its background frame, whose own children it does not look at.
 	Fade(bg.Top)
 	Fade(bg.Bottom)
 	AddPanel(bg, PANEL_INSET)
@@ -226,6 +220,19 @@ local function StyleInvite(frame)
 	StyleButton(_G.LFGInvitePopupDeclineButton)
 end
 
+local function StylePvPReady(frame)
+	if not Claim(frame) then
+		return
+	end
+	Fade(frame.Border)
+	Fade(frame.background)
+	Fade(frame.bottomArt)
+	AddPanel(frame, PANEL_INSET)
+	StyleCloseButton(_G.PVPReadyDialogCloseButton)
+	StyleButton(frame.enterButton)
+	StyleButton(frame.leaveButton)
+end
+
 local function StyleQuestTimer(frame)
 	if not Claim(frame) then
 		return
@@ -240,7 +247,7 @@ local function StyleQuestTimer(frame)
 	AddPanel(frame, PANEL_INSET)
 end
 
--- Every window with the addon that brings it.
+-- By the addon that brings the window.
 local WINDOWS = {
 	{ "Blizzard_StaticPopup_Game", "StaticPopup1", StyleDialog },
 	{ "Blizzard_StaticPopup_Game", "StaticPopup2", StyleDialog },
@@ -249,6 +256,7 @@ local WINDOWS = {
 	{ "Blizzard_FrameXML", "ReadyCheckListenerFrame", StyleReadyCheck },
 	{ "Blizzard_FrameXML", "RolePollPopup", StyleRolePoll },
 	{ "Blizzard_LFGUtil", "LFGInvitePopup", StyleInvite },
+	{ "Blizzard_LFGUtil", "PVPReadyDialog", StylePvPReady },
 	{ "Blizzard_QuestTimer", "QuestTimerFrame", StyleQuestTimer },
 }
 

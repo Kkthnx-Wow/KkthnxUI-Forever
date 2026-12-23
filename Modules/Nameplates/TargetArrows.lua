@@ -26,17 +26,17 @@ local SHEET = K.MediaFolder .. "Textures\\TargetArrows.tga"
 -- is 36 of the cell's 64 pixels high (the long dagger less), the rest is room for
 -- the shadow.
 local STYLES = {
-	Chevrons = { column = 0, width = 34 },
-	Barbed = { column = 1, width = 23 },
-	Solid = { column = 2, width = 41 },
+	Chevrons = { column = 0, width = 30 },
+	Barbed = { column = 1, width = 24 },
+	Solid = { column = 2, width = 42 },
 	Spearheads = { column = 3, width = 36 },
 	Winged = { column = 4, width = 34 },
 	Daggers = { column = 5, width = 46 },
-	Framed = { column = 6, width = 33 },
+	Framed = { column = 6, width = 34 },
 }
 local CELL, SHAPE = 64, 36
 -- From the bar to the tip of the arrow. The plate's glow and the arrow's shadow
--- each reach 4 pixels out, and any closer the black darkened the gold.
+-- each reach 4 pixels out, and any closer the black darkens the gold.
 local GAP = 7
 -- From an icon at the end of the bar, which has no glow.
 local ICON_GAP = 4
@@ -63,8 +63,8 @@ local function BuildArrows(self)
 		local shape = holder:CreateTexture(nil, "ARTWORK", nil, 2)
 		shape:SetTexture(SHEET)
 		shadow:SetAllPoints(shape)
-		-- Snapped, each arrow rounds to a whole pixel on its own, and one side
-		-- sat a pixel further from the bar than the other.
+		-- Snapped, each arrow rounds to a whole pixel on its own, and the two sides
+		-- can end up a pixel apart.
 		K.DisablePixelSnap(shape)
 		K.DisablePixelSnap(shadow)
 		holder[side], holder[side .. "Shadow"] = shape, shadow
@@ -177,7 +177,6 @@ function Module.UpdateTargetArrows(self)
 	holder:Show()
 end
 
--- An option changed.
 function Module:RefreshTargetArrows()
 	for _, frame in next, oUF.objects do
 		if frame.Health and frame.unit and (frame.isNamePlate or frame.__previewTarget) then

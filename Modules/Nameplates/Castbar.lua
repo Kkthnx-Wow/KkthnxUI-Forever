@@ -29,22 +29,21 @@ local IsNameOnlyUnit = Module.IsNameOnlyUnit
 local GAP = 6
 local CAST_COLOR = K.CastColors.cast -- normal cast (gold / yellow)
 
--- A failed or interrupted cast goes red.
 local FAIL_COLOR = K.CastColors.fail
 
 -- oUF asks this before every cast event and shows the bar after PostCastStart,
--- so a hide there was undone at once. A friendly name-only plate has no bar to
--- hang a cast on, so its cast events stop here and the bar stays hidden.
--- Read fresh rather than from __nameOnly. On a new spawn oUF can run the
--- castbar before the health update that sets it, so a recycled plate still
--- held the last unit's state and hid an enemy's cast or showed a friend's.
+-- so a hide there does not hold. A friendly name-only plate has no bar to hang a
+-- cast on.
+-- Read fresh, not from __nameOnly. On a new spawn oUF can run the castbar before
+-- the health update that sets it, and a recycled plate still holds the last
+-- unit's state.
 local function CastShouldShow(cast, unit)
 	local owner = cast.__owner
 	if not owner or owner.__unit ~= unit then
 		return false
 	end
-	-- A totem or minion badge (Extras.lua) has no bar to hang a cast on.
-	-- Worked out here if need be, since this can run before the health update does it.
+	-- A totem or minion badge (Extras.lua) has no bar either. This can run before
+	-- the health update that works the badge out.
 	if Module.UpdateBadge and Module.UpdateBadge(owner) then
 		cast:Hide()
 		return false
@@ -60,9 +59,9 @@ local function CastShouldShow(cast, unit)
 	return true
 end
 
--- Who the cast is aimed at, in a line under the bar. Read at cast start and again
--- when the caster changes target mid-cast. The name can come back secret, which
--- SetText still draws, but then it cannot be compared or coloured, so it shows plain.
+-- Who the cast is aimed at, in a line under the bar. Read at cast start and
+-- again when the caster changes target mid-cast. SetText draws a secret name,
+-- but it cannot be compared or colored, so it shows plain.
 local YOU_TEXT = _G.YOU or "You"
 local YOU_COLOR = { 1, 0.35, 0.3 }
 
@@ -104,9 +103,9 @@ local function UpdateCastTarget(cast, unit)
 end
 
 -- The glow around the bar: red for a cast aimed at you, purple for a spell the
--- game calls important. Both answers can be secret, so they are never tested,
--- only handed to SetAlphaFromBoolean. The purple ring sits in a holder that takes
--- the opposite of "aimed at you", so red replaces it without reading either one.
+-- game calls important. Both answers can be secret, so they are only handed to
+-- SetAlphaFromBoolean. The purple ring's holder takes the opposite of "aimed at
+-- you", so red replaces purple without reading either one.
 local IMPORTANT_COLOR = { 0.72, 0.42, 1 }
 local GLOW_FILE = K.MediaFolder .. "Textures\\AuraShadow.tga"
 local GLOW_SIZE = 4 -- also the slice margin of the art, the same width as K.CreateShadow
@@ -195,7 +194,7 @@ local function OnCastStart(cast, unit, spellID, notInterruptible)
 	UpdateCastTarget(cast, unit)
 	UpdateImportantGlow(cast, spellID)
 	UpdateAimedGlow(cast, unit)
-	-- Green while channelling, as Blizzard paints it.
+	-- Green while channeling, as Blizzard paints it.
 	cast.__channel = K.IsChanneling(unit)
 	if cast.Time and cast.Time.binding then
 		cast.Time.binding:SetEnabled(true)
@@ -211,10 +210,9 @@ local function OnCastInterruptible(cast, _, _, notInterruptible)
 	K.ColorCastBar(cast, notInterruptible)
 end
 
--- A failed or interrupted cast goes red and fills, and its timer stops. The timer
--- text belongs to a client side duration binding that keeps counting the original
--- cast down over anything we write, so it has to be switched off, the same as on
--- the unit frame castbars.
+-- A failed or interrupted cast goes red and fills. Its timer text belongs to a
+-- client duration binding that keeps counting the original cast over anything we
+-- write, so the binding is switched off.
 local function OnCastFail(cast)
 	cast:SetStatusBarColor(FAIL_COLOR[1], FAIL_COLOR[2], FAIL_COLOR[3])
 	cast.__failed = true
@@ -239,7 +237,7 @@ local INTERRUPTED_TEXT = _G.INTERRUPTED or "Interrupted"
 local INTERRUPTED_BY_TEXT = _G.SPELL_INTERRUPTED_BY or "Interrupted: %s"
 local UNKNOWN_NAME = _G.UNKNOWNOBJECT
 
--- "Interrupted: Name" in the interrupter's class colour, the way the game's own
+-- "Interrupted: Name" in the interrupter's class color, the way the game's own
 -- castbar words it. oUF has already written plain "Interrupted", which stays when
 -- the GUID or name comes back secret, empty or unknown.
 local function InterrupterText(guid)
@@ -250,7 +248,7 @@ local function InterrupterText(guid)
 	if IsSecret(name) or not name or name == "" or name == UNKNOWN_NAME then
 		return nil
 	end
-	-- A pet or NPC interrupter has no class and keeps the plain text colour.
+	-- A pet or NPC interrupter has no class and keeps the plain text color.
 	local _, class = UnitClassFromGUID(guid)
 	if not IsSecret(class) and class and K.ClassColors[class] then
 		name = K.ClassColorText(class, name)
@@ -309,7 +307,6 @@ local function BuildCastbar(self)
 	cast.PostCastFail = OnCastFail
 	cast.PostCastStop = ClearCastGlow
 
-	-- Square icon box to the left, matched to the castbar height.
 	local iconHolder = CreateFrame("Frame", nil, cast)
 	cast.IconHolder = iconHolder
 	iconHolder:SetPoint("RIGHT", cast, "LEFT", -GAP, 0)
@@ -321,7 +318,7 @@ local function BuildCastbar(self)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	cast.Icon = icon
 
-	-- Padlock over the bar while the cast cannot be interrupted, oUF drives its
+	-- Padlock over the bar while the cast cannot be interrupted. oUF drives its
 	-- alpha from notInterruptible.
 	local shield = cast:CreateTexture(nil, "OVERLAY")
 	shield:SetAtlas("UI-CharacterCreate-PadLock", false)
@@ -329,13 +326,11 @@ local function BuildCastbar(self)
 	shield:SetAlpha(0)
 	cast.Shield = shield
 
-	-- Spell name (left) and remaining time (right).
 	local name = self:CreateFontString(nil, "OVERLAY")
 	name:SetParent(cast)
 	name:SetPoint("LEFT", cast, "LEFT", 3, 0)
 	name:SetJustifyH("LEFT")
-	-- One line, cut with an ellipsis. A long spell name otherwise wraps and
-	-- spills out of the bar.
+	-- One line, cut with an ellipsis, or a long spell name wraps out of the bar.
 	name:SetWordWrap(false)
 	cast.Text = name
 

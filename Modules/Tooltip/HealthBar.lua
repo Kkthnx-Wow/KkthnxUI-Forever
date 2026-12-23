@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/HealthBar.lua
 	Purpose:
-		Style the unit tooltip's health bar: our texture and border, anchored just
-		outside the tooltip, with a locked colour (so the unit post-call's class or
-		reaction colour sticks) and a current / max readout.
+		Styles the unit tooltip's health bar: our texture and border, outside the
+		tooltip, in the unit's color, with a current / max readout.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -13,9 +12,7 @@ local Module = K:GetModule("Tooltip")
 
 local _G = _G
 
--- Anchor the health bar just outside the tooltip, above or below, with a small
--- gap. Blizzard re-anchors it on show, so this is called again from the unit
--- post-call to keep our placement.
+-- Blizzard anchors the bar again on show, so the unit post call runs this too.
 local function PositionHealthBar(bar)
 	local tt = bar:GetParent()
 	bar:ClearAllPoints()
@@ -29,10 +26,9 @@ local function PositionHealthBar(bar)
 end
 Module.PositionHealthBar = PositionHealthBar
 
--- The colour we want on the bar, kept here and not on the bar. Blizzard's own
--- health handler reads a lockColor key off the bar, so writing that key from our
--- code means Blizzard's code reads a tainted value on every health tick. Instead
--- the stock handler is left alone and our colour is put back right after it.
+-- Our color is kept here and put back after Blizzard's health handler. That
+-- handler reads a lockColor key off the bar, and writing it from here would hand
+-- it a tainted value on every health tick.
 local barColor = setmetatable({}, { __mode = "k" })
 local colorHooked = false
 
@@ -46,12 +42,13 @@ function Module.ColorHealthBar(bar, r, g, b)
 	bar:SetStatusBarColor(r, g, b)
 end
 
--- A unit we cannot read keeps the game's green instead of the last unit's colour.
+-- A unit we cannot read gets the game's green, not the last unit's color.
 function Module.ClearHealthBarColor()
 	local bar = _G.GameTooltipStatusBar
 	if bar then
 		barColor[bar] = nil
-		-- The game has set the new value by now, with the old colour put back after it.
+		-- The game's new value is set by now, with our old color put back after
+		-- it.
 		bar:SetStatusBarColor(0, 1, 0)
 	end
 end
@@ -77,7 +74,7 @@ function Module:StyleHealthBar()
 	bar:SetHeight(12)
 	PositionHealthBar(bar)
 
-	-- Blizzard recolours the bar green on every value change. Put ours back after it.
+	-- Blizzard colors the bar green on every value change.
 	if not colorHooked then
 		colorHooked = true
 		hooksecurefunc(bar, "SetValue", function(self)
@@ -99,16 +96,15 @@ function Module:StyleHealthBar()
 		text:SetPoint("CENTER", bar, "CENTER", 0, 0)
 		bar.KKUI_Text = text
 
-		-- Hooked on SetValue rather than the OnValueChanged script. A script hook on
-		-- the tooltip bar runs inside the tooltip's own update, which is the same
-		-- execution that goes on to build widget sets.
+		-- Not the OnValueChanged script: a script hook on this bar runs inside
+		-- the tooltip's own update, the same execution that goes on to build
+		-- widget sets.
 		hooksecurefunc(bar, "SetValue", OnValueSet)
 	end
 end
 
--- "7.9m / 7.9m" read from the unit the tooltip shows (set by the unit post
--- call), not from the bar. The numbers are secret on this client, so they go
--- straight into AbbreviateNumbers and SetFormattedText, the two calls that
+-- Read from the shown unit, not from the bar. The numbers are secret on this
+-- client, so they only go into AbbreviateNumbers and SetFormattedText, which
 -- accept them, and are never compared or added.
 function Module.UpdateHealthText(bar)
 	local fs = bar.KKUI_Text

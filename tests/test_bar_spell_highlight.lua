@@ -20,14 +20,18 @@ local function Point(...)
 end
 
 local filled = {}
-env.C_ActionBar = { HasAction = function(slot)
-	return filled[slot] or false
-end }
+env.C_ActionBar = {
+	HasAction = function(slot)
+		return filled[slot] or false
+	end,
+}
 env.Enum = { GameRule = { ActionbarIconIntroDisabled = 77 } }
 local introDisabled = false
-env.C_GameRules = { IsGameRuleActive = function(rule)
-	return rule == 77 and introDisabled
-end }
+env.C_GameRules = {
+	IsGameRuleActive = function(rule)
+		return rule == 77 and introDisabled
+	end,
+}
 
 local K = sandbox:loadCore()
 sandbox:setupConfig({})
@@ -42,17 +46,33 @@ K.CreateHighlightBorder = function(button)
 		local group = { fades = {}, plays = 0 }
 		function group:CreateAnimation()
 			local fade = {}
-			function fade:SetOrder(value) self.order = value end
-			function fade:SetFromAlpha(value) self.from = value end
-			function fade:SetToAlpha(value) self.to = value end
-			function fade:SetDuration(value) self.duration = value end
+			function fade:SetOrder(value)
+				self.order = value
+			end
+			function fade:SetFromAlpha(value)
+				self.from = value
+			end
+			function fade:SetToAlpha(value)
+				self.to = value
+			end
+			function fade:SetDuration(value)
+				self.duration = value
+			end
 			self.fades[#self.fades + 1] = fade
 			return fade
 		end
-		function group:SetLooping(value) self.looping = value end
-		function group:SetScript(_, fn) self.finished = fn end
-		function group:Play() self.playing, self.plays = true, self.plays + 1 end
-		function group:Stop() self.playing = false end
+		function group:SetLooping(value)
+			self.looping = value
+		end
+		function group:SetScript(_, fn)
+			self.finished = fn
+		end
+		function group:Play()
+			self.playing, self.plays = true, self.plays + 1
+		end
+		function group:Stop()
+			self.playing = false
+		end
 		rawset(glow, "group", group)
 		return group
 	end)
@@ -122,9 +142,7 @@ end
 sandbox.inCombat = true
 AB:SetupSpellHighlight()
 
--- ---------------------------------------------------------------------------
 -- Pointing at a spell
--- ---------------------------------------------------------------------------
 
 Update(buttons[1])
 check(#made == 0, "no glow is made before one is needed")
@@ -160,9 +178,7 @@ check(next(env.ON_BAR_HIGHLIGHT_MARKS) == nil, "the game's table is only read")
 Page(buttons[1], 1)
 Page(buttons[2], 2)
 
--- ---------------------------------------------------------------------------
 -- A newly learned spell
--- ---------------------------------------------------------------------------
 
 -- The slot is filled when the game's icon lands, so the glow waits for that.
 sandbox:fire("SPELL_PUSHED_TO_ACTIONBAR", 100, FIRST_SLOT, 1)
@@ -214,9 +230,7 @@ sandbox:fire("SPELL_PUSHED_TO_ACTIONBAR", 100, 0, 1)
 sandbox:fire("SPELL_PUSHED_TO_ACTIONBAR", 100, 40, 4)
 check(#sandbox.errors == 0, "no errors: " .. tostring(sandbox.errors[1]))
 
--- ---------------------------------------------------------------------------
--- A game mode without the new spell flight
--- ---------------------------------------------------------------------------
+-- Without the spell flight
 
 introDisabled = true
 local registered = {}

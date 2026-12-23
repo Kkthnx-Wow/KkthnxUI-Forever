@@ -15,7 +15,9 @@ local CreateFrame = CreateFrame
 local UnitCanAttack = UnitCanAttack
 local tonumber = tonumber
 local floor = math.floor
+local GetTime = GetTime
 local ipairs = ipairs
+local tinsert = table.insert
 local tremove = table.remove
 local C_Timer_After = C_Timer.After
 local pairs = pairs
@@ -27,20 +29,15 @@ local unpack = unpack
 local AuraUtil = _G.AuraUtil
 local IsSecret = K.IsSecret
 
--- How many debuffs fit across the plate, and how many rows that makes. A single
--- row of the maximum ran past the right edge of the plate whenever the icons were
--- wider than the bar, so extra icons wrap upward instead.
--- With Only My Debuffs on, the debuff row gains two small groups for auras other
--- players put on the unit. Crowd control comes first so a sheep or a stun is the
--- first icon, and the shared class debuffs (Sunder Armor, curses, Faerie Fire)
--- follow your own. Each has its own cap, so the row is sized for all three.
+-- Caps of the two extra groups the debuff row gets with Only My Debuffs on, for
+-- auras other players put on the unit. Crowd control comes first, so a sheep or
+-- a stun is the first icon. The shared class debuffs (Sunder Armor, curses,
+-- Faerie Fire) follow your own.
 local CC_MAX, SHARED_MAX = 2, 3
 
--- These decide which aura groups a plate is built with and how big their icons
--- are. A container keeps its groups for good and its icons are sized when they are
--- made, so these hold from the first plate until a reload. The rest is read live.
--- Without this, a switch still waiting for its reload would move the rows around
--- icons that are not there yet.
+-- The options a plate's aura groups are built from. A container keeps its groups
+-- for good and sizes its icons when they are made, so these hold from the first
+-- plate until a reload. The rest is read live.
 local BUILT_KEYS = { "ShowDebuffs", "OnlyMyDebuffs", "CrowdControl", "CrowdControlIcon", "CrowdControlSize", "AuraSize", "EnemyBuffs", "PrivateAuras" }
 local auraOptions
 
@@ -50,9 +47,11 @@ local function AuraOptions()
 		for _, key in ipairs(BUILT_KEYS) do
 			auraOptions[key] = C.Nameplate[key]
 		end
-		setmetatable(auraOptions, { __index = function(_, key)
-			return C.Nameplate[key]
-		end })
+		setmetatable(auraOptions, {
+			__index = function(_, key)
+				return C.Nameplate[key]
+			end,
+		})
 	end
 	return auraOptions
 end
@@ -65,7 +64,7 @@ local function ClassList(lists)
 	return lists or ""
 end
 
--- The large crowd control icon, beside the bar or centred above the name, or
+-- The large crowd control icon, beside the bar or centered above the name, or
 -- nil when it is off or the client has no crowd control filter.
 local function CCIconMode(db)
 	if not db.ShowDebuffs then
@@ -87,9 +86,9 @@ local function CCIconReserve(db)
 	return 0
 end
 
--- Where a debuff or buff row starts. Centred rows anchor by their middle. The
--- container sizes itself to the icons it shows, so the row stays centred as
--- debuffs come and go, with nothing measured while aura data is secret.
+-- Where a debuff or buff row starts. The container sizes itself to its icons, so
+-- a row anchored by its middle stays centered as debuffs come and go, with
+-- nothing measured while aura data is secret.
 local function RowPoint(self, db, y)
 	if db.DebuffAlign == "Centre" then
 		return { "BOTTOM", self.Health, "TOP", 0, y }, true
@@ -110,6 +109,9 @@ local function DebuffSlotCount(db)
 	return db.MaxAuras + (cc and CC_MAX or 0) + (shared and SHARED_MAX or 0)
 end
 
+-- Icons per line and the number of lines. A single line of the maximum runs past
+-- the plate's right edge when the icons are wider than the bar, so the rest wrap
+-- upward.
 local function DebuffGrid(db)
 	local total = DebuffSlotCount(db)
 	local step = db.AuraSize + db.AuraSpacing
@@ -128,9 +130,9 @@ local function SpellSet(list)
 	return set
 end
 
--- Candidate filters per group. The Hidden Debuffs list rides every group. The
--- shared group always gets an include list, an empty one when the setting is
--- empty, because a group with no include list would admit every debuff.
+-- Candidate filters per group. The Hidden Debuffs list applies to every group.
+-- The shared group always gets an include list, even an empty one, because
+-- without it the group would admit every debuff.
 local function DebuffGroupFilters(key)
 	local db = C.Nameplate
 	local hidden = SpellSet(ClassList(db.HiddenDebuffs))
@@ -146,12 +148,12 @@ local function DebuffGroupFilters(key)
 	return hidden and { excludeSpellIDs = hidden } or nil
 end
 
--- Every debuff container ever built, so a list edit reaches the plates already
--- on screen. Weak keys, because the plates are pooled and never freed anyway.
+-- Every debuff container built, so a list edit reaches the plates already on
+-- screen.
 local debuffContainers = setmetatable({}, { __mode = "k" })
 
--- Push the current lists to every plate. An empty table, not nil, so a cleared
--- list really clears the old filter.
+-- Pushes the current lists to every plate. A cleared list is sent as an empty
+-- table, not nil, or the old filter would stay.
 function Module:RefreshHiddenDebuffs()
 	local db = AuraOptions()
 	local ccOn, sharedOn = ExtraDebuffGroups(db)
@@ -182,8 +184,8 @@ Module.RefreshSharedDebuffs = Module.RefreshHiddenDebuffs
 -- What each class can take off an enemy, from the Forever 1.60.1.71091 spell
 -- data. Dispel Magic, Purge and the Felhunter's Devour Magic remove Magic.
 -- Tranquilizing Shot removes Frenzy, a dispel type with no name in the data, so
--- the aura carries no dispelName at all. Shield Slam is a Protection talent, so
--- warriors are left out.
+-- the aura has no dispelName. Shield Slam is a Protection talent, so warriors
+-- are left out.
 local REMOVABLE_BUFFS = {
 	PRIEST = "Magic",
 	SHAMAN = "Magic",
@@ -191,12 +193,11 @@ local REMOVABLE_BUFFS = {
 	HUNTER = "Frenzy",
 }
 
--- The filter string and candidate filters for the enemy buff row. DISPELLABLE is
--- worked out by the client itself, so it keeps working where enemy aura data is
--- secret (instanced PvP), where a candidate compare on dispelName sees nothing.
--- It admits Magic and Frenzy alike, so a hunter's row drops Magic to keep only
--- the frenzies. A client without the token falls back to matching Magic by name,
--- and hunters get no row there because Frenzy has no name to match.
+-- The filter string and candidate filters for the enemy buff row. The client
+-- works out DISPELLABLE itself, so it holds where enemy aura data is secret
+-- (instanced PvP) and a compare on dispelName sees nothing. It admits Magic and
+-- Frenzy alike, so a hunter's row excludes Magic. Without the token the row
+-- matches Magic by name, and hunters get none because Frenzy has no name.
 local function EnemyBuffFilters(kind)
 	local tokens = AuraUtil and AuraUtil.AuraFilters
 	local dispellable = tokens and tokens.Dispellable
@@ -243,8 +244,8 @@ local function PrivateRowY(db)
 end
 
 -- Beside the bar the crowd control icon sits off the left end, past the elite or
--- rare icon. Above the name the container sizes itself to its icon, so a centre
--- anchor centres it.
+-- rare icon. Above the name the container sizes itself to its icon, so a center
+-- anchor centers it.
 local function CrowdControlPoint(self, db, mode)
 	if mode == "Beside" then
 		local gap = db.AuraSpacing + (db.ShowClassification and db.NameSize + 7 or 0)
@@ -253,6 +254,9 @@ local function CrowdControlPoint(self, db, mode)
 	return { "BOTTOM", self.Health, "TOP", 0, db.NameSize + 32 }
 end
 
+-- Debuffs the game marks as shown on plates only are left out unless asked for.
+local HARMFUL = "HARMFUL|INCLUDE_NAME_PLATE_ONLY"
+
 local function BuildDebuffs(self)
 	local db = AuraOptions()
 	if not db.ShowDebuffs then
@@ -260,29 +264,29 @@ local function BuildDebuffs(self)
 	end
 	local perRow = DebuffGrid(db)
 	local tokens = AuraUtil and AuraUtil.AuraFilters
-	local filter = db.OnlyMyDebuffs and "HARMFUL|PLAYER" or "HARMFUL"
+	local filter = db.OnlyMyDebuffs and HARMFUL .. "|PLAYER" or HARMFUL
 	-- Crowd control has its own large icon, so the row leaves it out.
 	if CCIconMode(db) then
 		filter = filter .. "|!" .. tokens.CrowdControl
 	end
-	-- Slots lay out in the order given. The extra groups take only what other
-	-- players cast (!PLAYER, worked out by the client so it holds where aura data
-	-- is secret), so nothing of yours shows twice.
+	-- Slots lay out in the order given. !PLAYER limits the extra groups to what
+	-- others cast, so nothing of yours shows twice. The client works it out, so it
+	-- holds where aura data is secret.
 	local slots = {}
 	local ccOn, sharedOn = ExtraDebuffGroups(db)
 	if ccOn and tokens and tokens.CrowdControl then
-		slots[#slots + 1] = { key = "npcc", filter = "HARMFUL|" .. tokens.CrowdControl .. "|!PLAYER", max = CC_MAX, candidateFilters = DebuffGroupFilters("npcc") }
+		slots[#slots + 1] = { key = "npcc", filter = HARMFUL .. "|" .. tokens.CrowdControl .. "|!PLAYER", max = CC_MAX, candidateFilters = DebuffGroupFilters("npcc") }
 	end
 	slots[#slots + 1] = { key = "npdebuffs", filter = filter, max = db.MaxAuras, candidateFilters = DebuffGroupFilters("npdebuffs") }
 	if sharedOn then
-		slots[#slots + 1] = { key = "npshared", filter = "HARMFUL|!PLAYER", max = SHARED_MAX, candidateFilters = DebuffGroupFilters("npshared") }
+		slots[#slots + 1] = { key = "npshared", filter = HARMFUL .. "|!PLAYER", max = SHARED_MAX, candidateFilters = DebuffGroupFilters("npshared") }
 	end
 	-- Built on the CustomAuraContainer intrinsic (12.1 blocks reading enemy auras
 	-- from tainted code).
-	local point, centred = RowPoint(self, db, DebuffRowY(db))
+	local point, centered = RowPoint(self, db, DebuffRowY(db))
 	local container = K.CreateAuraContainer(self, {
 		point = point,
-		centred = centred,
+		centered = centered,
 		size = db.AuraSize,
 		spacing = db.AuraSpacing,
 		perRow = perRow,
@@ -300,10 +304,9 @@ local function BuildDebuffs(self)
 	end
 end
 
--- One row of enemy buffs the player can remove, above the debuffs. The game does
--- not let an addon pick enemy buffs by spell, only by dispel type, so the row
--- asks for what this class removes. Shown on attackable units only, see
--- UpdateEnemyBuffs.
+-- One row of enemy buffs the player can remove, above the debuffs. The game lets
+-- an addon pick enemy buffs by dispel type only, not by spell. Shown on
+-- attackable units only, see UpdateEnemyBuffs.
 local function BuildEnemyBuffs(self)
 	local db = AuraOptions()
 	local kind = db.EnemyBuffs and REMOVABLE_BUFFS[K.Class]
@@ -315,10 +318,10 @@ local function BuildEnemyBuffs(self)
 		return
 	end
 	local perRow = DebuffGrid(db)
-	local point, centred = RowPoint(self, db, BuffRowY(db))
+	local point, centered = RowPoint(self, db, BuffRowY(db))
 	local container = K.CreateAuraContainer(self, {
 		point = point,
-		centred = centred,
+		centered = centered,
 		size = db.AuraSize,
 		spacing = db.AuraSpacing,
 		perRow = perRow,
@@ -336,10 +339,7 @@ local function BuildEnemyBuffs(self)
 	end
 end
 
--- One large crowd control icon, from any caster, so a sheep, stun or fear is
--- seen at a glance. Beside the bar it sits off the left end, clear of the slot
--- the elite or rare icon uses. Above the name it is centred where the debuff
--- row starts, and the rows above it move up (CCIconReserve).
+-- One large icon for crowd control from any caster.
 local function BuildCrowdControl(self)
 	local db = AuraOptions()
 	local mode = CCIconMode(db)
@@ -349,7 +349,7 @@ local function BuildCrowdControl(self)
 	local key = "npccicon"
 	local container = K.CreateAuraContainer(self, {
 		point = CrowdControlPoint(self, db, mode),
-		centred = mode == "Above",
+		centered = mode == "Above",
 		size = db.CrowdControlSize,
 		spacing = db.AuraSpacing,
 		perRow = 1,
@@ -358,7 +358,7 @@ local function BuildCrowdControl(self)
 		growthV = "Up",
 		dispelBorder = true,
 		shadow = true,
-		slots = { { key = key, filter = "HARMFUL|" .. AuraUtil.AuraFilters.CrowdControl, max = 1, candidateFilters = DebuffGroupFilters(key) } },
+		slots = { { key = key, filter = HARMFUL .. "|" .. AuraUtil.AuraFilters.CrowdControl, max = 1, candidateFilters = DebuffGroupFilters(key) } },
 	})
 	-- KKUI_CrowdControl is the name the plate preview looks for.
 	self.KKUI_CrowdControl = container
@@ -370,16 +370,13 @@ local function BuildCrowdControl(self)
 end
 
 -- Each aura group makes Blizzard build 10 buttons up front, and a plate has up
--- to four groups, so these rows were nearly all of a new plate's cost (about
--- 60 ms of a 65 ms build, measured with /kkdebug plates). A real plate builds
--- them the first time it shows a unit that is not name-only, so a town full of
--- friendly names never pays for rows it would hide. Preview plates build them
--- at once.
--- The debuffs come first, and the other two rows wait their turn. One is built
--- per frame over all plates, or a pull of ten enemies would build thirty rows in
--- a single one.
-local LATER = { BuildEnemyBuffs, BuildCrowdControl }
-local queue, building = {}, false
+-- to four groups: about 60 ms of a 65 ms plate build, measured with /kkdebug
+-- plates. A real plate builds its rows when it first shows a unit that is not
+-- name-only, a preview plate at once.
+-- One row is built per frame over all plates, or a pull of ten enemies would
+-- build thirty in one. Debuffs come before the other rows of any plate.
+local ROWS = { BuildDebuffs, BuildEnemyBuffs, BuildCrowdControl }
+local queue, building, builtAt = {}, false, nil
 local UpdateEnemyBuffs
 
 -- The tracker only repoints containers on a unit change, so point these at the
@@ -391,20 +388,26 @@ local function PointRows(self)
 	end
 end
 
+local function BuildRow(self)
+	local step = self.__rowsLeft
+	self.__rowsLeft = ROWS[step + 1] and step + 1 or nil
+	builtAt = GetTime()
+	ROWS[step](self)
+	PointRows(self)
+end
+
 local function BuildNext()
 	building = false
-	local self = tremove(queue, 1)
-	if not self then
-		return
-	end
-	-- A plate that went away meanwhile asks again with its next enemy.
-	self.__rowQueued = nil
-	if self.unit and not self.__nameOnly then
-		local step = self.__rowsLeft
-		self.__rowsLeft = LATER[step + 1] and step + 1 or nil
-		LATER[step](self)
-		PointRows(self)
-		UpdateEnemyBuffs(self)
+	-- Whatever else ran this frame may have built a row already.
+	while queue[1] and builtAt ~= GetTime() do
+		local self = tremove(queue, 1)
+		self.__rowQueued = nil
+		-- A plate that went away meanwhile asks again with its next enemy.
+		if not self.__gone and not self.__nameOnly then
+			BuildRow(self)
+			UpdateEnemyBuffs(self)
+			break
+		end
 	end
 	if #queue > 0 and not building then
 		building = true
@@ -414,7 +417,13 @@ end
 
 local function QueueRows(self)
 	self.__rowQueued = true
-	queue[#queue + 1] = self
+	local place = #queue + 1
+	if self.__rowsLeft == 1 then
+		while place > 1 and queue[place - 1].__rowsLeft ~= 1 do
+			place = place - 1
+		end
+	end
+	tinsert(queue, place, self)
 	if not building then
 		building = true
 		C_Timer_After(0, BuildNext)
@@ -422,25 +431,29 @@ local function QueueRows(self)
 end
 
 local function EnsureAuraRows(self)
-	if self.__nameOnly then
+	if self.__aurasPending then
+		self.__aurasPending = nil
+		self.__rowsLeft = 1
+	end
+	if not self.__rowsLeft or self.__rowQueued then
 		return
 	end
-	self.__aurasPending = nil
-	self.__rowsLeft = 1
-	BuildDebuffs(self)
-	PointRows(self)
+	-- At once when nothing waits and this frame has built nothing yet, so a lone
+	-- enemy has its debuffs right away.
+	if self.__rowsLeft == 1 and not building and builtAt ~= GetTime() then
+		BuildRow(self)
+	end
+	if self.__rowsLeft then
+		QueueRows(self)
+	end
 end
 
--- The enemy buff row filters on dispel type alone, so on a friendly unit it
--- would list that unit's own Magic buffs. Hide it on anything the player cannot
--- attack. The debuff row and the crowd control icon are hidden on name-only
--- plates, which show a name and nothing under it.
+-- The enemy buff row filters on dispel type alone and would list a friendly
+-- unit's own Magic buffs, so it is hidden on anything the player cannot attack.
+-- The debuff row and the crowd control icon are hidden on name-only plates.
 function UpdateEnemyBuffs(self)
-	if self.__aurasPending then
+	if not self.__nameOnly then
 		EnsureAuraRows(self)
-	end
-	if self.__rowsLeft and not self.__rowQueued and not self.__nameOnly then
-		QueueRows(self)
 	end
 	local debuffs = self.KKUI_Debuffs
 	if debuffs then
@@ -476,10 +489,10 @@ function UpdateEnemyBuffs(self)
 end
 
 -- Moves a built row and gives it a new spacing and line length. The container's
--- own options table is kept in step, the test plates draw from it.
-local function LayoutRow(container, point, centred, spacing, perRow)
+-- own options table is kept in step because the test plates draw from it.
+local function LayoutRow(container, point, centered, spacing, perRow)
 	local opts = container.__kkuiOpts
-	opts.point, opts.centred = point, centred
+	opts.point, opts.centered = point, centered
 	container:ClearAllPoints()
 	container:SetPoint(unpack(point))
 	if opts.spacing == spacing and opts.perRow == perRow then
@@ -509,13 +522,13 @@ local function ConfigureAuraRows(self)
 	local perRow = DebuffGrid(db)
 	local debuffs, buffs, cc = self.KKUI_Debuffs, self.KKUI_Buffs, self.KKUI_CrowdControl
 	if debuffs then
-		local point, centred = RowPoint(self, db, DebuffRowY(db))
-		LayoutRow(debuffs, point, centred, db.AuraSpacing, perRow)
+		local point, centered = RowPoint(self, db, DebuffRowY(db))
+		LayoutRow(debuffs, point, centered, db.AuraSpacing, perRow)
 		SetRowLimit(debuffs, "npdebuffs", db.MaxAuras)
 	end
 	if buffs then
-		local point, centred = RowPoint(self, db, BuffRowY(db))
-		LayoutRow(buffs, point, centred, db.AuraSpacing, perRow)
+		local point, centered = RowPoint(self, db, BuffRowY(db))
+		LayoutRow(buffs, point, centered, db.AuraSpacing, perRow)
 		SetRowLimit(buffs, "npbuffs", perRow)
 	end
 	if cc then
@@ -547,10 +560,9 @@ local function ConfigurePrivateAuras(self)
 	end
 end
 
--- Private auras. Boss and encounter auras Blizzard only reveals to the affected
--- player. The oUF element hands the anchor frames to the client, which draws and
--- times them, so this only sizes and positions the row. Sits above the debuffs
--- (or the health bar when debuffs are off) and grows right from a centred row.
+-- Boss and encounter auras Blizzard reveals only to the affected player. The
+-- client draws and times them in the anchor frames the oUF element hands it, so
+-- this only sizes and places the row.
 local function BuildPrivateAuras(self)
 	if not AuraOptions().PrivateAuras then
 		return

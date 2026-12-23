@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Viewer.lua
 	Purpose:
-		The storage window. It shows what Storage.lua remembers: the bank away from
-		a banker, and the bags, bank, worn gear and mail of your other characters.
-		It opens from the bag window's toolbar or with /kk bank.
+		The storage window. It shows what Storage.lua remembers: the bank away from a
+		banker, and the bags, bank, worn gear and mail of your other characters. It
+		opens from the bag window's toolbar or with /kk bank.
 
 		Nothing in it can be used or moved. The squares are plain buttons drawn from
 		the saved text, so the window works in a fight too.
@@ -42,8 +42,8 @@ local GAP = 6
 local BUTTON_HEIGHT = 20
 -- The character button and the search box, then the tabs, then the grid.
 local TAB_TOP = 36
-local GRID_TOP = 66
-local FOOTER = 28
+local GRID_TOP = 68
+local FOOTER = 36
 -- The narrowest window: the character button, the search box and the close button.
 local MIN_WIDTH = 360
 -- Rows shown at once, fewer on a screen without the room. The wheel scrolls.
@@ -63,9 +63,7 @@ local EMPTY = {
 
 local viewer
 
--- ---------------------------------------------------------------------------
 -- The items of one place
--- ---------------------------------------------------------------------------
 
 local function SortItems(a, b)
 	if a.quality ~= b.quality then
@@ -108,8 +106,8 @@ local function AddItems(list, text)
 end
 
 -- The list each tab was last drawn from, kept while the saved text is the same,
--- so a letter typed in the search reads nothing again. Emptied when the window
--- hides. A list with an item still loading is never kept.
+-- so a letter typed in the search reads nothing again. A list with an item
+-- still loading is never kept.
 local kept = {}
 
 local function ReadPlace(entry, place)
@@ -129,9 +127,7 @@ local function ReadPlace(entry, place)
 	return list
 end
 
--- ---------------------------------------------------------------------------
 -- Squares
--- ---------------------------------------------------------------------------
 
 local function OnEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -193,9 +189,7 @@ local function FillSquare(button, item, size)
 	button.Level:SetText(text)
 end
 
--- ---------------------------------------------------------------------------
 -- The window
--- ---------------------------------------------------------------------------
 
 local function TextButton(f, onClick)
 	local button = CreateFrame("Button", nil, f)
@@ -271,7 +265,6 @@ local function BuildViewer()
 	K.SkinCloseButton(close)
 	K.RegisterGamepadFrame(f, close)
 
-	-- The character, which opens the list of them.
 	local char = TextButton(f, CharacterMenu)
 	char:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, -10)
 	char:SetWidth(170)
@@ -354,24 +347,18 @@ local function BuildViewer()
 
 	local left = f:CreateFontString(nil, "OVERLAY")
 	K.SetFont(left, 12, K.FontOutlineStyle())
-	left:SetPoint("BOTTOMLEFT", MARGIN, 8)
+	left:SetPoint("BOTTOMLEFT", MARGIN, 12)
 	left:SetTextColor(K.Colors.silver[1], K.Colors.silver[2], K.Colors.silver[3])
 	f.Room = left
 	local right = f:CreateFontString(nil, "OVERLAY")
 	K.SetFont(right, 12, K.FontOutlineStyle())
-	right:SetPoint("BOTTOMRIGHT", -MARGIN, 8)
+	right:SetPoint("BOTTOMRIGHT", -MARGIN, 12)
 	right:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	f.Age = right
 
-	-- A thin track on the right edge, shown while there is more than fits.
-	local track = f:CreateTexture(nil, "ARTWORK")
-	track:SetColorTexture(1, 1, 1, 0.05)
-	track:SetPoint("TOPRIGHT", -4, -GRID_TOP)
-	track:SetWidth(3)
-	f.Track = track
+	-- How far down the grid is, shown while there is more than fits.
 	local thumb = f:CreateTexture(nil, "OVERLAY")
-	thumb:SetColorTexture(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3], 0.6)
-	thumb:SetWidth(3)
+	K.StyleLine(thumb, K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3], 1, true)
 	f.Thumb = thumb
 	f:EnableMouseWheel(true)
 	f:SetScript("OnMouseWheel", function(self, delta)
@@ -466,7 +453,9 @@ function Module:RefreshViewer()
 	-- One height for every tab, so the window does not jump between them.
 	local fits = max(MIN_ROWS, min(MAX_ROWS, floor((UIParent:GetHeight() - SCREEN_ROOM) / step)))
 	local rows = min(fits, max(MIN_ROWS, ceil(most / perRow)))
-	f:SetSize(perRow * step - space + MARGIN * 2, GRID_TOP + rows * step - space + 10 + FOOTER)
+	-- The scroll bar takes 2 more, to stand 6 from the grid.
+	local overflows = ceil(most / perRow) > rows
+	f:SetSize(perRow * step - space + MARGIN * 2 + (overflows and 2 or 0), GRID_TOP + rows * step - space + FOOTER)
 
 	-- The matches first, so none waits further down.
 	if query and hits > 0 then
@@ -508,15 +497,13 @@ function Module:RefreshViewer()
 	f.Note:SetShown(#list == 0)
 	f.Note:SetText(entry[f.place] and L["Nothing here."] or EMPTY[f.place])
 	local scrolls = total > rows
-	f.Track:SetShown(scrolls)
 	f.Thumb:SetShown(scrolls)
 	if scrolls then
 		local height = rows * step - space
 		local thumb = max(16, height * rows / total)
-		f.Track:SetHeight(height)
 		f.Thumb:SetHeight(thumb)
 		f.Thumb:ClearAllPoints()
-		f.Thumb:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -GRID_TOP - (height - thumb) * f.offset / (total - rows))
+		f.Thumb:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -GRID_TOP - (height - thumb) * f.offset / (total - rows))
 	end
 	f.Room:SetText(RoomText(entry, f.place))
 	f.Age:SetText(entry[f.place] and AgeText(entry, f.place, f.key == own) or "")

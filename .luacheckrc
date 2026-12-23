@@ -1,7 +1,5 @@
--- Lightweight luacheck config for KkthnxUI.
--- Full Blizzard API validation lives in the shared toolchain; this local file
--- just gives std lua51 plus a broad WoW surface so real issues (typos, unused
--- locals, accidental globals) stand out without a full API dump.
+-- Lua 5.1 plus the WoW globals the addon uses, so typos, unused locals and
+-- accidental globals stand out. This is not a full API list.
 
 std = "lua51+wow"
 codes = true
@@ -10,6 +8,13 @@ self = false
 
 stds.wow = {
 	read_globals = {
+		"C_InstanceEncounter", "C_LootHistory", "C_Minimap", "C_XMLUtil", "CanDualWield", "CurrencyContainerUtil",
+		"GROUP_NUMBER", "GameTooltip_SetTitle", "GetCVarDefault", "GetCorpseRecoveryDelay", "GetPVPTimer", "GetQuestLogQuestText",
+		"GetRealZoneText", "GetTotemDuration", "GetTradePlayerItemLink", "HasSendMailItem", "HideSummonConfirmationDialogs", "IsMouseButtonDown",
+		"IsPVPTimerRunning", "IsResting", "IsSummonConfirmationDialogVisible", "PlayerCanTeleport", "PlayerIsSpellTarget", "QuestFlagsPVP",
+		"SecondsToTime", "SpellCanTargetItem", "SpellCanTargetItemID", "SpellIsTargeting", "StaticPopup_Visible", "UnitIsBattlePetCompanion",
+		"UnitIsCorpse", "UnitIsMinion", "UnitIsPVPFreeForAll", "UnitIsVisible", "UnitUsesAmmo", "canaccesstable",
+		"canaccessvalue",
 		"UIParent", "CreateFrame", "hooksecurefunc", "InCombatLockdown", "format", "BANK", "BAGSLOT", "PowerBarColor",
 		"UnitName", "UnitClass", "UnitRace", "UnitFactionGroup", "UnitLevel",
 		"UnitPowerType",
@@ -40,7 +45,7 @@ stds.wow = {
 		"GameTooltip_SetDefaultAnchor", "SharedTooltip_SetBackdropStyle",
 		"PVP_ENABLED", "TARGET", "YOU", "UnitIsUnit",
 		"NUM_PET_ACTION_SLOTS", "GetNumShapeshiftForms",
-		"Constants", "ChatFrameUtil", "GetTitleText", "GetNumQuestRewards", "UnitAttackSpeed", "C_DurationUtil", "C_SwingTimer", "LinkUtil", "LinkProcessorResponse", "LoggingCombat", "GetShapeshiftFormInfo", "GetShapeshiftFormCooldown", "GetComboPoints", "GetScreenHeight", "GetScreenWidth", "GetProfessions", "GetProfessionInfo", "C_SpellBook", "GetLFGDungeonInfo", "GetQuestLink", "ToggleAllBags", "ToggleCharacter", "BNGetNumFriends", "LOCALIZED_CLASS_NAMES_MALE", "ToggleFriendsFrame", "GetNumGuildMembers", "C_GuildInfo", "ToggleGuildFrame", "GetLootSpecialization", "PlayerSpellsUtil", "GetFramerate", "GetNetStats", "GetSpecializationInfoByID", "GetSpellCritChance", "GetRangedCritChance", "IsGuildMember", "C_LFGList", "DeclineGroup", "GetNextPendingInviteConfirmation", "C_TradeSkillUI", "TextureKitConstants", "UnitHealthMissing", "GetBindingAction", "SetBinding", "C_LevelLink", "C_SpellActivationOverlay", "C_Flyout", "GetNumFlyouts", "GetFlyoutID", "GetFlyoutInfo", "GetFlyoutSlotInfo", "GetSpellTexture", "SecureCmdOptionParse", "SecureHandlerWrapScript", "SecureHandlerSetFrameRef", "UnitCastingInfo", "UnitCastingDuration", "UnitChannelDuration", "SaveBindings", "LoadBindings", "EnumerateFrames", "IsMetaKeyDown", "GetCurrentBindingSet", "GetInviteConfirmationInfo", "RespondToInviteConfirmation", "Menu", "C_VignetteInfo", "UnitIsFeignDeath", "Screenshot", "GetInventoryItemDurability", "GetMirrorTimerInfo", "GetMirrorTimerProgress", "BuyMerchantItem", "GetMerchantItemID", "GetMerchantItemMaxStack", "UIErrorsFrame", "SetCVarBitfield", "C_ChallengeMode", "NUM_CONTAINER_FRAMES", "IsAnyBagOpen", "DEFAULT_CHAT_FRAME", "GameTooltip_AddInstructionLine", "GameTooltip_AddBlankLineToTooltip", "UNIT_POPUP_RIGHT_CLICK", "GetNumSubgroupMembers", "C_SpecializationInfo", "IsShiftKeyDown", "ChatFontNormal", "IsSwimming", "UnitDetailedThreatSituation", "C_SuperTrack", "C_Navigation", "UiMapPoint",
+		"Constants", "ChatFrameUtil", "GetTitleText", "GetNumQuestRewards", "UnitAttackSpeed", "C_DurationUtil", "C_SwingTimer", "LinkUtil", "LinkProcessorResponse", "LoggingCombat", "GetShapeshiftFormInfo", "GetShapeshiftFormCooldown", "GetComboPoints", "GetScreenHeight", "GetScreenWidth", "GetProfessions", "GetProfessionInfo", "C_SpellBook", "GetLFGDungeonInfo", "GetQuestLink", "ToggleAllBags", "ToggleCharacter", "BNGetNumFriends", "LOCALIZED_CLASS_NAMES_MALE", "ToggleFriendsFrame", "GetNumGuildMembers", "C_GuildInfo", "ToggleGuildFrame", "GetLootSpecialization", "PlayerSpellsUtil", "GetFramerate", "GetNetStats", "GetSpecializationInfoByID", "GetSpellCritChance", "GetRangedCritChance", "IsGuildMember", "C_LFGList", "DeclineGroup", "GetNextPendingInviteConfirmation", "C_TradeSkillUI", "TextureKitConstants", "UnitHealthMissing", "GetBindingAction", "SetBinding", "C_LevelLink", "C_SpellActivationOverlay", "C_Flyout", "GetNumFlyouts", "GetFlyoutID", "GetFlyoutInfo", "GetFlyoutSlotInfo", "GetSpellTexture", "SecureCmdOptionParse", "SecureHandlerWrapScript", "SecureHandlerSetFrameRef", "UnitCastingInfo", "UnitCastingDuration", "UnitChannelDuration", "SaveBindings", "LoadBindings", "EnumerateFrames", "IsMetaKeyDown", "GetCurrentBindingSet", "GetInviteConfirmationInfo", "RespondToInviteConfirmation", "Menu", "C_VignetteInfo", "UnitIsFeignDeath", "Screenshot", "GetInventoryItemDurability", "GetMirrorTimerInfo", "GetMirrorTimerProgress", "BuyMerchantItem", "GetMerchantItemID", "GetMerchantItemMaxStack", "UIErrorsFrame", "SetCVarBitfield", "C_ChallengeMode", "NUM_CONTAINER_FRAMES", "IsAnyBagOpen", "DEFAULT_CHAT_FRAME", "GameTooltip_AddInstructionLine", "GameTooltip_AddBlankLineToTooltip", "UNIT_POPUP_RIGHT_CLICK", "GetNumSubgroupMembers", "C_SpecializationInfo", "GetNumSpecGroups", "IsShiftKeyDown", "ChatFontNormal", "IsSwimming", "UnitDetailedThreatSituation", "C_SuperTrack", "C_Navigation", "UiMapPoint",
 		"FCF_OpenTemporaryWindow", "ChatFrame_AddMessageEventFilter",
 		"UnitClassification", "C_TooltipInfo", "GetGuildInfo",
 		"CanInspect", "NotifyInspect", "ClearInspectPlayer", "GetInspectSpecialization",

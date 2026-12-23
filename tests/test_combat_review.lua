@@ -1,6 +1,6 @@
--- Review fixes around combat: the raid Power Bar modes, friendly NPC plates
--- coming back when the combat hide is switched off mid-fight, and the buff row
--- moving for the weapon enchants that are up when combat ends.
+-- Around combat: the raid Power Bar modes, friendly NPC plates coming back when
+-- the combat hide is switched off mid-fight, and the buff row moving for the
+-- weapon enchants that are up when combat ends.
 local env = sandbox.env
 
 env.Enum = env.Enum or {}
@@ -34,9 +34,7 @@ K.oUF = {
 	end,
 }
 
--- ---------------------------------------------------------------------------
 -- Raid Power Bar modes
--- ---------------------------------------------------------------------------
 
 sandbox:load("Modules/UnitFrames/Core.lua")
 local UF = sandbox:module("UnitFrames")
@@ -49,9 +47,11 @@ UF.Build = setmetatable({
 		self.Power = sandbox.newFrame(sandbox, "StatusBar")
 		self.Power.__owner = self
 	end,
-}, { __index = function()
-	return function() end
-end })
+}, {
+	__index = function()
+		return function() end
+	end,
+})
 sandbox:load("Modules/UnitFrames/Units/Group.lua")
 
 -- Is the power bar up for a raid member, in one mode, with this resource and role?
@@ -73,9 +73,7 @@ check(not PowerShown("Mana", 1, "NONE"), "Mana Only hides a warrior's bar")
 check(PowerShown("Healer", 0, "HEALER"), "Healers Only shows a healer's bar")
 check(not PowerShown("Healer", 0, "DAMAGER"), "Healers Only hides a mage's bar")
 
--- ---------------------------------------------------------------------------
--- Friendly NPC plates held for a fight
--- ---------------------------------------------------------------------------
+-- Friendly NPC plates
 
 sandbox:load("Modules/Nameplates/Core.lua")
 local NP = sandbox:module("Nameplates")
@@ -113,9 +111,7 @@ C.Nameplate.ShowFriendlyNPCs = false
 handlers.PLAYER_REGEN_ENABLED()
 check(cvars[NPCS] == "0", "turning Friendly NPC Names off mid-fight keeps them hidden")
 
--- ---------------------------------------------------------------------------
--- The buff row makes room for weapon enchants
--- ---------------------------------------------------------------------------
+-- Buff row and weapon enchants
 
 sandbox:load("Modules/Auras/Core.lua")
 sandbox:load("Modules/Auras/WeaponEnchant.lua")

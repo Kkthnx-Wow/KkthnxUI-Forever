@@ -2,25 +2,18 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/BlockInvites.lua
 	Purpose:
-		Turn away group invites from people who are not on your friends list, your
-		Battle.net friends or your guild, and say who was turned away. Requests to
-		join your group, which arrive as a confirmation, can be turned away too.
+		Turn away group invites from people who are not friends, Battle.net
+		friends or guild members. Requests to join your group, shared quests,
+		guild invites and whispers from strangers each have their own option.
 
-		Both checks go by the sender's GUID, which cannot be faked by a name that
-		looks like a friend's. An invite whose sender cannot be read is left for you
-		to decide. Nothing is turned away while you have a group finder application
-		or listing, or while LayerWeaver is asking for a layer swap, since those
-		invites come from strangers on purpose. Someone you whispered this session
-		can invite you too, which is how the Forever Group Finder works.
+		Checks go by the sender's GUID, since a name can look like a friend's. A
+		guild invite carries only the inviter's name, so it is matched by first
+		name. A sender that cannot be read is left for you to decide.
 
-		Quests a stranger in your group shares can be turned away as well.
-
-		Guild invites and whispers from strangers can be stopped too, each on its
-		own option. A guild invite carries only the inviter's name, so it is
-		matched by first name against your friends, your Battle.net friends'
-		characters and anyone you whispered this session. A whisper carries a
-		GUID and gets the same check as a group invite, plus group members and
-		anyone you whispered first. Hidden whispers are kept for /kk whispers.
+		No group invite is turned away while you use the group finder or
+		LayerWeaver asks for a layer swap, or from someone you whispered this
+		session. The other checks each have fewer exceptions. Hidden whispers
+		are kept for /kk whispers.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -36,7 +29,7 @@ local Ambiguate = Ambiguate
 local C_Timer = C_Timer
 local date = date
 local format = string.format
-local lower = string.lower
+local lower = K.Lower
 local match = string.match
 local select = select
 local time = time
@@ -44,8 +37,8 @@ local tremove = table.remove
 local type = type
 local wipe = wipe
 
--- A group finder invite comes from a stranger by design, so while you have an
--- application out or a listing of your own, nothing is turned away.
+-- Group finder invites come from strangers by design. This covers an
+-- application of yours and a listing of your own.
 local function UsingGroupFinder()
 	local C_LFGList = C_LFGList
 	if C_LFGList.HasActiveEntryInfo and C_LFGList.HasActiveEntryInfo() then
@@ -57,20 +50,18 @@ local function UsingGroupFinder()
 	return applications ~= nil and #applications > 0
 end
 
--- A layer swap ask from LayerWeaver draws invites from strangers on purpose,
--- and LayerWeaver picks which of them to take. Only while the ask still waits
--- for an invite, so strangers are turned away again once the swap group is
--- joined. Read at invite time, since it may load after this file or not at all.
+-- LayerWeaver asks strangers for a layer swap and picks which invite to take.
+-- True only while it waits for one. Read at invite time, since the addon may
+-- load after this file or not at all.
 local function AskingForLayerSwap()
 	local weaver = _G.LayerWeaver
 	local waiting = type(weaver) == "table" and weaver.requestAwaitingInvite
 	return type(waiting) == "function" and waiting() == true
 end
 
--- First name only, in lower case. A Forever name can carry a surname and a
--- realm, and the formats differ between events, so names are compared on the
--- part they all share. A stranger with a friend's first name gets through, a
--- friend is never turned away.
+-- First name in lower case. A Forever name can carry a surname and a realm, and
+-- the formats differ between events, so only this part compares. A stranger
+-- with a friend's first name gets through, a friend is never turned away.
 local function FirstName(name)
 	if type(name) ~= "string" or IsSecret(name) then
 		return nil
@@ -79,8 +70,7 @@ local function FirstName(name)
 	return first and lower(first)
 end
 
--- People you whispered this session, so their answers and their guild invites
--- come through. Bounded by the number of people you write to.
+-- People you whispered this session, so their answers and their invites come through.
 local whisperedName, whisperedFirst, whisperedGUID = {}, {}, {}
 
 local function OnWhisperSent(_, _, ...)
@@ -97,13 +87,13 @@ local function OnWhisperSent(_, _, ...)
 	end
 end
 
--- Shared by the three blocks below. It stays on while any of them runs.
+-- Shared by the three blockers below. It stays on while any of them runs.
 local function WatchOutgoing(module)
 	module:RegisterEvent("CHAT_MSG_WHISPER_INFORM", OnWhisperSent)
 end
 
--- Someone you whispered this session. On Forever the Group Finder has no apply
--- step, you whisper the leader, so their invite is one you asked for.
+-- On Forever the Group Finder has no apply step. You whisper the leader, so
+-- their invite is one you asked for.
 local function Whispered(name, guid)
 	if whisperedGUID[guid] then
 		return true
@@ -114,8 +104,8 @@ local function Whispered(name, guid)
 	return false
 end
 
--- One line in chat for each player in a while, so someone who asks over and over
--- cannot fill it. The last name of each kind is enough for that.
+-- One chat line for each player in a while, so someone who keeps asking cannot
+-- fill the chat. The last name of each kind is enough for that.
 local REPEAT_QUIET = 60
 local lastName, lastTime = {}, {}
 
@@ -130,8 +120,7 @@ end
 
 local blocking = false
 
--- Whether an invite is turned away for you. The away screen asks as well, so it
--- stays up for one you never see.
+-- The away screen asks this too, so it stays up for an invite you never see.
 function K.DeclinesInvite(name, guid)
 	if not blocking or IsSecret(guid) or not guid then
 		return false
@@ -139,7 +128,6 @@ function K.DeclinesInvite(name, guid)
 	return not (UsingGroupFinder() or K.IsKnownPlayer(guid) or Whispered(name, guid) or AskingForLayerSwap())
 end
 
--- Someone invites you.
 local function OnInvite(_, _, name, _, _, _, _, _, guid)
 	if not K.DeclinesInvite(name, guid) then
 		return
@@ -155,7 +143,6 @@ local function OnInvite(_, _, name, _, _, _, _, _, guid)
 	Tell("group", name, format(L["Declined a group invite from %s."], name))
 end
 
--- Someone asks to join you.
 local function OnRequest()
 	if not C.QoL.BlockRequests then
 		return
@@ -175,9 +162,8 @@ local function OnRequest()
 	Tell("request", guid, L["Declined a request to join your group."])
 end
 
--- A party member shares a quest. The sharer stands in as the quest giver, so
--- the "npc" unit is a player. Auto quest checks the same thing before it
--- accepts, so the two cannot race.
+-- The sharer stands in as the quest giver, so the "npc" unit is a player. Auto
+-- quest checks the same before it accepts, so the two cannot race.
 local function OnQuestDetail()
 	if not C.QoL.BlockSharedQuests then
 		return
@@ -186,7 +172,7 @@ local function OnQuestDetail()
 	if IsSecret(isPlayer) or not isPlayer then
 		return
 	end
-	-- A sharer the game will not name could be a friend, so that one is yours.
+	-- A sharer the game will not name could be a friend, so that one is left to you.
 	local guid = UnitGUID("npc")
 	if IsSecret(guid) or not guid or K.IsKnownPlayer(guid) then
 		return
@@ -203,7 +189,7 @@ function Module:SetupBlockInvites()
 	self:RegisterEvent("PARTY_INVITE_REQUEST", OnInvite)
 	self:RegisterEvent("GROUP_INVITE_CONFIRMATION", OnRequest)
 	-- The game shows waiting requests one at a time and opens the next without
-	-- an event, so each one it opens is looked at too, a frame later.
+	-- an event, so each one it opens is checked a frame later.
 	if _G.UpdateInviteConfirmationDialogs then
 		self:SecureHook("UpdateInviteConfirmationDialogs", function()
 			K.Coalesce("BlockInvites.Request", 0, OnRequest)
@@ -217,12 +203,9 @@ function Module:StopBlockInvites()
 	K.CancelCoalesce("BlockInvites.Request")
 end
 
--- ---------------------------------------------------------------------------
 -- Guild invites and whispers from strangers
--- ---------------------------------------------------------------------------
 
--- Someone you whispered, a friend, or a Battle.net friend playing WoW right now,
--- with this first name.
+-- Someone you whispered, a friend, or a Battle.net friend playing WoW right now.
 local function IsKnownFirstName(first)
 	if whisperedFirst[first] then
 		return true
@@ -247,8 +230,8 @@ local function IsKnownFirstName(first)
 end
 
 -- The invite window plays the menu close sound (sound kit 851) whenever it
--- hides, which made a turned away invite audible. That file is muted around
--- the hide. MuteSoundFile is not in the Forever API docs, so it is checked.
+-- hides, so that file is muted around the hide. MuteSoundFile is not in the
+-- Forever API docs, so it is checked.
 local CLOSE_SOUND_FILE = 567464
 
 local function UnmuteCloseSound()
@@ -258,10 +241,9 @@ local function UnmuteCloseSound()
 	end
 end
 
--- The game's invite window declines when it hides without an accept, so hiding
--- it turns the invite away through the game's own path. This runs a frame after
--- the invite, so the window has seen the event whichever of us heard it first.
--- With no window up, the invite is declined directly.
+-- The game's invite window declines when it hides without an accept. This runs
+-- a frame after the invite, so the window has seen the event whichever of us
+-- heard it first. With no window up, the invite is declined directly.
 local function DeclineGuildInvite()
 	local frame = _G.GuildInviteFrame
 	if frame and frame:IsShown() then
@@ -270,14 +252,19 @@ local function DeclineGuildInvite()
 			mute(CLOSE_SOUND_FILE)
 			C_Timer.After(0.2, UnmuteCloseSound)
 		end
+		-- With the interface hidden (the AFK screen) the window's own decline
+		-- does not run.
+		local unseen = not frame:IsVisible()
 		frame:Hide()
+		if unseen then
+			_G.DeclineGuild()
+		end
 	else
 		_G.DeclineGuild()
 	end
 end
 
--- The invite gives only the inviter's name. A name that cannot be read is left
--- for you to decide.
+-- A name that cannot be read is left for you to decide.
 local function OnGuildInvite(_, _, inviter, guildName)
 	if not C.QoL.BlockGuildInvites then
 		return
@@ -294,8 +281,8 @@ local function OnGuildInvite(_, _, inviter, guildName)
 end
 
 -- The server also posts "[Name] invites you to join Guild." as a system line.
--- Our own decline line replaces it, so it is hidden for the same inviters.
--- Nil where the client language reorders the string, and then it is kept.
+-- Our own line replaces it, so it is hidden for the same inviters. Nil where
+-- the client language reorders the string, and then the line stays.
 local invitePattern
 
 local function GuildInviteLineFilter(_, _, msg)
@@ -313,10 +300,9 @@ end
 
 local whisperBlocking = false
 
--- Friends, Battle.net friends, guild members, group members and anyone you
--- whispered get through. So does everyone while you have a group finder
--- application or listing, since its leaders and applicants are strangers on
--- purpose. A GM, and a sender that cannot be read, always get through.
+-- Friends, guild and group members and anyone you whispered get through, and
+-- everyone does while you use the group finder. A GM, and a sender that cannot
+-- be read, always get through.
 local function IsStrangerWhisper(sender, flags, guid)
 	-- Called from a raw event handler, which Blizzard's filter gate does not
 	-- guard, so a secret flag must not be compared.
@@ -335,9 +321,9 @@ local function IsStrangerWhisper(sender, flags, guid)
 	if K.IsKnownPlayer(guid) then
 		return false
 	end
-	-- Your home group and a group the game made are asked apart. With no category
-	-- only the active one is checked, which in a dungeon finder group would miss
-	-- your own party.
+	-- Your home group and a group the game made are asked apart. With no
+	-- category only the active one is checked, which in a dungeon finder group
+	-- misses your own party.
 	local party = C_PartyInfo
 	local inGroup = party and party.IsGUIDInGroup
 	if inGroup and (inGroup(guid, _G.LE_PARTY_CATEGORY_HOME) or inGroup(guid, _G.LE_PARTY_CATEGORY_INSTANCE)) then
@@ -347,11 +333,10 @@ local function IsStrangerWhisper(sender, flags, guid)
 end
 
 -- Every chat window that shows whispers runs the filter and our own listeners
--- ask as well, so the answer is kept per line and every caller gets the same.
+-- ask as well, so the answer is kept per line.
 local VERDICT_MAX = 50
 local verdicts, verdictCount = {}, 0
 
--- True when this whisper is from a stranger and is being hidden.
 local function HidesStranger(event, ...)
 	if not (whisperBlocking and C.QoL.BlockWhispers) or event ~= "CHAT_MSG_WHISPER" then
 		return false
@@ -375,9 +360,9 @@ local function HidesStranger(event, ...)
 	return verdict
 end
 
--- The same, or hidden by the chat filter as a gold seller's ad or for a blocked
--- word. Takes the event and its payload as the game sends them, so any whisper
--- listener can stay quiet for a line the chat never shows.
+-- True for a stranger's whisper, a gold seller's ad and a blocked word. Takes
+-- the event and its payload as the game sends them, so any whisper listener can
+-- stay quiet for a line the chat never shows.
 function K.HidesWhisper(event, ...)
 	if event ~= "CHAT_MSG_WHISPER" then
 		return false
@@ -408,8 +393,8 @@ local function FlushNotice()
 	C_Timer.After(NOTICE_QUIET, FlushNotice)
 end
 
--- The first hidden whisper is named at once. Any more within the quiet time
--- are counted into one line when it ends.
+-- The first hidden whisper is named at once. Any more within the quiet time are
+-- counted into one line when it ends.
 local function RememberHidden(sender, text)
 	if type(text) ~= "string" or IsSecret(text) then
 		text = ""
@@ -438,8 +423,8 @@ local function WhisperFilter(_, event, ...)
 	return HidesStranger(event, ...)
 end
 
--- /kk whispers lists what was hidden this session, oldest first. Names are
--- player links, so you can whisper back, and a reply lets that player through.
+-- For /kk whispers, oldest first. Names are player links, so you can whisper
+-- back, and a reply lets that player through.
 function Module:ShowHiddenWhispers()
 	if #hidden == 0 then
 		K.Print(L["No whispers have been hidden this session."])

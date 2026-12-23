@@ -131,7 +131,7 @@ local function Read(path)
 end
 local window = Read("Config/GUI/Window.lua")
 check(not window:find("SizeGrabber", 1, true), "the resize grip no longer uses the chat size grabber")
-check(window:find('K.Icon(', 1, true) ~= nil, "the window draws from the icon sheet")
+check(window:find("K.Icon(", 1, true) ~= nil, "the window draws from the icon sheet")
 local widgets = Read("Config/GUI/Widgets.lua")
 check(not widgets:find("DropdownArrow", 1, true), "the dropdown no longer loads its own arrow file")
 check(not widgets:find("legionmission-lock", 1, true), "the padlock atlas is gone")

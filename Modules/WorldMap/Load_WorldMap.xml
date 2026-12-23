@@ -6,7 +6,11 @@
 	<Script file="ZoneLevels.lua" />
 	<Script file="TravelData.lua" />
 	<Script file="ServiceData.lua" />
+	<Script file="QuestieData.lua" />
+	<Script file="ServiceGaps.lua" />
 	<Script file="SleepingBagTrail.lua" />
+	<Script file="QuestPinData.lua" />
+	<Script file="QuestPins.lua" />
 	<Script file="TravelPins.lua" />
 	<Script file="Waypoint.lua" />
 	<Script file="Navigation.lua" />

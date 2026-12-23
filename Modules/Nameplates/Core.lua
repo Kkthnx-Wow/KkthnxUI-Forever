@@ -2,13 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Nameplates/Core.lua
 	Purpose:
-		Nameplates built on oUF's own nameplate driver: a bordered health bar,
-		threat colouring, target highlight, a small castbar, and personal
-		debuffs. Kept lean and combat safe.
+		Nameplates built on oUF's own nameplate driver. This file writes the
+		console variables that size and space the plates, spawns them, and
+		switches whole kinds of plate on and off around combat.
 
-		The console variables are set once at login, out of combat, to size and
-		space the plates. The look lives in Style.lua, with the quest marker,
-		castbar and auras in their own files.
+		The look lives in Style.lua, with the quest marker, castbar and auras in
+		their own files.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -27,8 +26,8 @@ local UnitIsPlayer = UnitIsPlayer
 local UnitReaction = UnitReaction
 local IsSecret = K.IsSecret
 
--- Whether a unit gets the name-only look, friendly, or a neutral NPC you cannot
--- attack, such as a vendor on a yellow plate.
+-- Whether a unit gets the name-only look: a friendly unit, or a neutral NPC you
+-- cannot attack, such as a vendor on a yellow plate.
 local function IsNameOnlyUnit(unit)
 	if not C.Nameplate.FriendlyNameOnly or not unit then
 		return false
@@ -55,11 +54,10 @@ local function PlateIs(self, token)
 end
 Module.PlateIs = PlateIs
 
--- Blizzard lays its own plate out again after some setting changes, and that moves
--- the click area from our frame back to its own health bar and name. This puts
--- ours back on a plate that shows one of our units. A widget or object plate has
--- no unit attribute on our frame and keeps Blizzard's area. In combat the game
--- allows it in the same moment as its own change, which is when this runs.
+-- Blizzard lays its own plate out again after some setting changes and moves the
+-- click area back to its own health bar and name. This puts ours back, except on
+-- a widget or object plate, where our frame has no unit attribute. In combat the
+-- game allows it in the same moment as its own change, which is when this runs.
 local hitAreaHooked = setmetatable({}, { __mode = "k" })
 
 local function KeepHitArea(blizzard)
@@ -100,10 +98,9 @@ local function FriendlyPlayersCVar()
 	return friendlyPlayersCVar or nil
 end
 
--- Hide Friendly Plates in Combat. Friendly player plates are only switched off
--- if you had them on, so Shift-V stays your switch, and come back after the
--- fight. The held state is saved, so a reload or disconnect mid-fight still
--- gives them back at the next login. NPC plates are set from our own option at
+-- Friendly player plates are only switched off if they were on, so Shift-V stays
+-- the player's switch. The held state is saved, so a reload or disconnect
+-- mid-fight still gives them back. NPC plates are set from our own option at
 -- every login, so a flag for the session is enough for them.
 local npcPlatesHeld = false
 local function HoldFriendlyPlates()
@@ -142,13 +139,10 @@ local function ReleaseFriendlyPlates()
 end
 
 -- The soft target icon (the sword, hand or gear over what you would interact
--- with) belongs to Blizzard's own plate frame, which sits under ours. oUF moves
--- it onto the nameplate, but it keeps Blizzard's anchor, 8px into the top of a
--- frame that is not where our name is, and a frame level below ours, so it was
--- drawn behind our name text. It goes over our frame, above the name or beside a
--- raid marker (Module.AnchorSoftIcon in Style.lua). The game hands out its plate
--- frames separately from the nameplates, so this runs on every spawn, the same
--- as oUF's own reparent.
+-- with) belongs to Blizzard's own plate frame. oUF moves it onto the nameplate,
+-- but with Blizzard's anchor and a frame level below ours, behind our name text.
+-- Module.AnchorSoftIcon (Style.lua) places it over our frame. The game hands out
+-- its plate frames separately from the nameplates, so this runs on every spawn.
 local function PlaceSoftTargetIcon(frame)
 	local nameplate = frame:GetParent()
 	local blizzard = nameplate and nameplate.UnitFrame
@@ -181,13 +175,12 @@ function Module:ApplyFriendlyNPCs()
 	SetCVar("nameplateShowFriendlyNpcs", C.Nameplate.ShowFriendlyNPCs and 1 or 0)
 end
 
--- Console variables that shape the plates. Kept conservative and only applied
--- when out of combat, since some of these are protected during combat.
--- Runs at enable and on every loading screen. The layout values are put back
--- each time, but the switches that show or hide whole kinds of plate are only
--- written at login or reload, so one the player flips with the game's own keys
--- or options (Ctrl-V for enemies) holds through zoning. Enemy Combat Only is
--- the exception: it needs enemy plates hidden out of combat, so it always writes.
+-- Runs at enable and on every loading screen, out of combat because some of
+-- these are protected. The layout values are written each time. The switches for
+-- whole kinds of plate are only written at login or reload, so one the player
+-- flips with the game's own keys or options (Ctrl-V for enemies) holds through
+-- zoning. Enemy Combat Only always writes, since it needs enemy plates hidden
+-- out of combat.
 function Module:SetupCVars(event, isInitialLogin, isReloadingUi)
 	-- A login or reload in combat would otherwise wait for the next loading screen.
 	if InCombatLockdown() then
@@ -204,18 +197,20 @@ function Module:SetupCVars(event, isInitialLogin, isReloadingUi)
 		SetCVar("nameplateShowSelf", 0)
 		SetCVar("nameplateShowEnemyMinions", 1)
 	end
-	-- Out of combat here, so the combat only option starts with them hidden.
-	-- As it was at login, like the handlers that bring them back. The option asks for
-	-- a reload, and hiding them before that left them hidden in fights too.
+	-- enemyCombatOnly is the option as it was at login, like the handlers that
+	-- bring the plates back. The option asks for a reload, and hiding the plates
+	-- before that would hide them in fights too.
 	if self.enemyCombatOnly then
 		SetCVar("nameplateShowEnemies", 0)
+		_G.KkthnxUIDB.enemyPlatesHeld = true
 	elseif atLogin then
 		SetCVar("nameplateShowEnemies", 1)
+		_G.KkthnxUIDB.enemyPlatesHeld = nil
 	end
 	-- Gives back friendly player plates still held from a fight.
 	ReleaseFriendlyPlates()
-	-- Off by default in the client, which leaves friendly NPCs with a widgets only
-	-- plate that oUF keeps hidden, so quest givers and vendors got no name at all.
+	-- Off by default in the client, which gives friendly NPCs a widget-only plate
+	-- that oUF keeps hidden, so quest givers and vendors would have no name.
 	if atLogin then
 		SetCVar("nameplateShowFriendlyNpcs", db.ShowFriendlyNPCs and 1 or 0)
 	end
@@ -227,9 +222,9 @@ function Module:SetupCVars(event, isInitialLogin, isReloadingUi)
 	SetCVar("nameplateMinScale", 1)
 	SetCVar("nameplateMaxScale", 1)
 	SetCVar("nameplateSelectedScale", 1.1)
-	-- Hold the plates at a flat alpha so they do not dim with distance. The
-	-- other plates only fade while you have a target, and only as far as the
-	-- Non-Target Alpha setting asks, which is not at all by default.
+	-- A flat alpha, so the plates do not dim with distance. The others only fade
+	-- while you have a target, as far as Non-Target Alpha asks (not at all by
+	-- default).
 	SetCVar("nameplateMinAlpha", 1)
 	SetCVar("nameplateMaxAlpha", 1)
 	SetCVar("nameplateSelectedAlpha", 1)
@@ -262,7 +257,7 @@ local function SetCVarIfChanged(name, value)
 	end
 end
 
--- Your focus colour is repainted on the two plates it moves between, see
+-- Your focus color is repainted on the two plates it moves between, see
 -- Module:OnFocusChanged in Style.lua.
 local focusWatched = false
 local function WatchFocus()
@@ -292,8 +287,27 @@ function Module:ApplyDriverSettings()
 	WatchFocus()
 end
 
+-- With our plates off, the switches we turned off in the game go back on, or its
+-- own plates would stay hidden in fights too.
+local function GiveBackPlates()
+	local root = _G.KkthnxUIDB
+	if not (root and (root.enemyPlatesHeld or root.friendlyPlatesHeld)) then
+		return
+	end
+	if InCombatLockdown() then
+		K.DeferCombat("NameplateGiveBack", GiveBackPlates)
+		return
+	end
+	if root.enemyPlatesHeld then
+		root.enemyPlatesHeld = nil
+		SetCVar("nameplateShowEnemies", 1)
+	end
+	ReleaseFriendlyPlates()
+end
+
 function Module:OnEnable()
 	if not C.Nameplate.Enable then
+		GiveBackPlates()
 		return
 	end
 	if not self.Style then
@@ -303,7 +317,7 @@ function Module:OnEnable()
 	if K.BuildNameplateColors then
 		K.BuildNameplateColors()
 	end
-	-- The unit frames set the shared colours too, but they can be off, and after a
+	-- The unit frames set the shared colors too, but they can be off, and after a
 	-- /reload in combat they start only when it ends.
 	if K.ApplyUnitColors then
 		K.ApplyUnitColors()
@@ -315,27 +329,27 @@ function Module:OnEnable()
 	oUF:RegisterStyle("KkthnxUI_NamePlate", self.Style)
 	oUF:SetActiveStyle("KkthnxUI_NamePlate")
 
-	-- Spawn the plates, then size the clickable footprint on the driver.
 	local driver = oUF:SpawnNamePlates("KKUI_NamePlate")
 	self.driver = driver
 	-- Extras.lua tracks the plates on screen for the range fade and drops a
 	-- reused plate's minion badge look.
 	driver:SetAddedCallback(function(frame, _, unit)
-		-- The side of this unit, so a later change is not measured against the last
-		-- unit this plate showed.
+		-- A later change of side must not be measured against this plate's last
+		-- unit.
 		frame.__reaction = K.UnitReactionIndex(unit)
+		frame.__gone = nil
 		PlaceSoftTargetIcon(frame)
 		HookHitArea(frame)
 		if Module.OnPlateAdded then
 			Module.OnPlateAdded(frame)
 		end
 	end)
-	-- The icon goes on to another plate, so a removed one must not move it on a
-	-- late raid marker update.
-	-- Its stock anchor goes back too. Blizzard's frame, icon and all, can next
-	-- serve a widget-only or object plate, which oUF never hands to us, and the
-	-- icon would then sit over whichever plate last held it.
+	-- The icon goes on to another plate, so a late raid marker update must not
+	-- move it from here. Blizzard's frame can next serve a widget-only or object
+	-- plate, which oUF never hands to us, so the icon's stock anchor goes back
+	-- too.
 	driver:SetRemovedCallback(function(frame)
+		frame.__gone = true -- oUF keeps frame.unit, see BuildNext in Auras.lua
 		if Module.OnPlateRemoved then
 			Module.OnPlateRemoved(frame)
 		end
@@ -351,10 +365,9 @@ function Module:OnEnable()
 
 	ApplyPlateSize()
 
-	-- Blizzard sets its own plate size straight back on a display size change, a UI
-	-- scale change and a relevant console variable change
-	-- (NamePlateDriverMixin:UpdateNamePlateSize), which throws the click area and
-	-- the stacking bounds off until a reload. Put ours back after each one.
+	-- NamePlateDriverMixin:UpdateNamePlateSize sets Blizzard's own size again on a
+	-- display size, UI scale or relevant console variable change, which throws the
+	-- click area and the stacking bounds off.
 	if _G.NamePlateDriverFrame and _G.NamePlateDriverFrame.UpdateNamePlateSize then
 		hooksecurefunc(_G.NamePlateDriverFrame, "UpdateNamePlateSize", ApplyPlateSize)
 	end

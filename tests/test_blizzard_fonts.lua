@@ -28,18 +28,22 @@ env.TestFontNormal = newFont(FRIZ, 12, "")
 env.TestFontOutline = newFont("fonts/frizqt__.ttf", 18, "OUTLINE") -- other case and slash
 env.TestNumberFont = newFont(ARIAL, 14, "OUTLINE")
 -- A global table that throws on any unknown key must not stop the scan.
-env.TestAngryTable = setmetatable({}, { __index = function()
-	error("no")
-end })
+env.TestAngryTable = setmetatable({}, {
+	__index = function()
+		error("no")
+	end,
+})
 
 local K = sandbox:loadCore()
 local C = sandbox:setupConfig({})
 K.GetFont = function(name)
 	return name == "Pick" and PICK or FRIZ
 end
-local module = { RegisterEvent = function(self, event)
-	self.event = event
-end }
+local module = {
+	RegisterEvent = function(self, event)
+		self.event = event
+	end,
+}
 
 -- Off: nothing changes.
 C.General.BlizzardFonts = false

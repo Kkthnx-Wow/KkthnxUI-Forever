@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Categories.lua
 	Purpose:
-		Sort each item into one of our display sections. The order here is the
-		order the sections appear in the window, top to bottom. Classification
-		reads the container and item data, so it stays correct as items load in.
+		Sorts each item into one of the display sections. The order here is the order
+		the sections appear in the window, top to bottom.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -25,9 +24,9 @@ local GetItemInfoInstant = C_Item.GetItemInfoInstant
 local ItemClass = Enum.ItemClass
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
 
--- The sections, in the order they render. key is used internally, name is shown.
+-- key is used internally, name is shown.
 Module.Categories = {
-	{ key = "Favourites", name = L["Favourites"] },
+	{ key = "Favourites", name = L["Favorites"] },
 	{ key = "New", name = L["New"] },
 	{ key = "Equipment", name = L["Equipment"] },
 	{ key = "Consumable", name = L["Consumables"] },
@@ -44,15 +43,28 @@ Module.Categories = {
 	{ key = "Junk", name = L["Junk"] },
 }
 
-
--- Render order of the gear slots when the group-by-slot layout is on.
+-- Gear slot shelves in render order. Core renders them in place of the
+-- Equipment section when gear is split by slot.
 local GEAR_ORDER = {
-	"Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist",
-	"Legs", "Feet", "Ring", "Trinket", "Weapon", "Off Hand", "Ranged", "Shirt", "Tabard",
+	"Head",
+	"Neck",
+	"Shoulder",
+	"Back",
+	"Chest",
+	"Wrist",
+	"Hands",
+	"Waist",
+	"Legs",
+	"Feet",
+	"Ring",
+	"Trinket",
+	"Weapon",
+	"Off Hand",
+	"Ranged",
+	"Shirt",
+	"Tabard",
 }
 
--- Gear slot shelves, in render order, for the group-gear-by-slot layout. Core
--- renders them in place of the Equipment section.
 Module.GearSlotOrder = GEAR_ORDER
 
 -- What the game calls each gear slot, for clients in another language.
@@ -87,9 +99,8 @@ function Module:GearSlotName(slotName)
 	return GEAR_LABEL[slotName] and _G[GEAR_LABEL[slotName]] or slotName
 end
 
--- A section the player turned off in the bag sections panel stops catching items,
--- and they fall through to the next section that fits. Miscellaneous is the
--- catch-all and cannot be turned off.
+-- Items of a section the player turned off fall through to the next section
+-- that fits. Miscellaneous is the catch-all and cannot be turned off.
 function Module:IsSectionOn(key)
 	if key == "Miscellaneous" then
 		return true
@@ -112,7 +123,7 @@ local EQUIP_CLASS = {
 	[ItemClass.Armor] = true,
 }
 
--- Equip location to a slot name, for the optional group-gear-by-slot layout.
+-- Equip location to a gear slot shelf.
 local EQUIP_SLOT = {
 	INVTYPE_HEAD = "Head",
 	INVTYPE_NECK = "Neck",
@@ -148,20 +159,17 @@ local TRADE_CLASS = {
 	[ItemClass.Reagent] = true,
 }
 
--- Gems and enchants. Things you slot or apply to gear, kept apart from raw
--- trade goods so upgrade mats are easy to find.
+-- Gems and enchants, kept apart from raw trade goods so they are easy to find.
 local ENHANCE_CLASS = {
 	[ItemClass.Gem] = true,
 	[ItemClass.ItemEnhancement] = true,
 }
 
--- Recipes and profession tools/equipment.
 local PROFESSION_CLASS = {
 	[ItemClass.Recipe] = true,
 	[ItemClass.Profession] = true,
 }
 
--- The dedicated reagent pouch, so its contents can group as one shelf.
 local REAGENT_BAG = Enum.BagIndex and Enum.BagIndex.ReagentBag or 5
 
 -- The section a class-based rule picked, or the catch-all when the player turned
@@ -173,9 +181,8 @@ local function Pick(key, base)
 	return "Miscellaneous"
 end
 
--- Return the section key an item belongs to. bag/slot locate it, info is the
--- already fetched container info so callers do not query twice. Every rule skips
--- a section the player turned off, so its items land in the next one that fits.
+-- Returns the section key an item belongs to. info is the already fetched
+-- container info, so callers do not query twice.
 function Module:GetCategory(bag, slot, info)
 	if not info then
 		return "Miscellaneous"
@@ -190,20 +197,18 @@ function Module:GetCategory(bag, slot, info)
 		if assigned and self:IsSectionOn(assigned) then
 			return assigned
 		end
-		-- Player-pinned favourites sit above everything else.
+		-- Player-pinned favorites sit above everything else.
 		starred = cfg.Favorites[itemID] and true or false
 		if starred and self:IsSectionOn("Favourites") then
 			return "Favourites"
 		end
-		-- Items the player flagged as junk sort with the rest of the trash, unless
-		-- they are starred too: those are never sold, so they are not junk.
+		-- A starred item is never sold, so it is not junk even when flagged.
 		if not starred and cfg.JunkList and cfg.JunkList[itemID] and self:IsSectionOn("Junk") then
 			return "Junk"
 		end
 	end
 
-	-- Anything sitting in the dedicated reagent bag groups together, so crafters
-	-- can see that pouch as one shelf rather than scattered through Trade Goods.
+	-- Crafters see the reagent bag as one shelf.
 	if cfg.ReagentBagSection and bag == REAGENT_BAG and self:IsSectionOn("ReagentBag") then
 		return "ReagentBag"
 	end
@@ -213,14 +218,13 @@ function Module:GetCategory(bag, slot, info)
 		return "New"
 	end
 
-	-- Grey items are junk. An uncollected transmog appearance is not junk, it falls
-	-- through to its normal shelf. A player-flagged item went to Junk above.
+	-- Gray items are junk, but one with an uncollected appearance falls through to
+	-- its normal shelf.
 	local quality = info.quality
 	if not starred and not IsSecret(quality) and quality == POOR and self:IsSectionOn("Junk") and not K.IsUncollectedAppearance(info.hyperlink) then
 		return "Junk"
 	end
 
-	-- Quest items get their own shelf so they are easy to find.
 	local questOn = self:IsSectionOn("Quest")
 	local quest = questOn and GetContainerItemQuestInfo and GetContainerItemQuestInfo(bag, slot)
 	if quest and (quest.isQuestItem or quest.questID) then
@@ -243,7 +247,6 @@ function Module:GetCategory(bag, slot, info)
 		elseif classID == ItemClass.Housing then
 			return Pick("Housing")
 		elseif EQUIP_CLASS[classID] then
-			-- Optionally split gear into its own per-slot shelves.
 			local gearSlot = cfg.GroupGearBySlot and EQUIP_SLOT[equipLoc]
 			if gearSlot then
 				return Pick("Equipment:" .. gearSlot, "Equipment")

@@ -1,9 +1,6 @@
--- Pet mood alert (QoL/PetMood.lua): one line in the middle of the screen when a
--- hunter's pet drops to Unhappy, with the damage it now does. It must stay
--- quiet the rest of the time: nothing at login, on a reload or a pet swap,
--- nothing when the mood goes up, nothing in combat (it waits for the fight to
--- end, and only if the pet is still that unhappy), and the same mood at most
--- once every ten minutes.
+-- Pet mood alert (QoL/PetMood.lua): one line when a hunter's pet drops to
+-- Unhappy. Quiet at login, on a reload or pet swap and when the mood goes up.
+-- In combat it waits, and each mood warns at most once every ten minutes.
 
 local env = sandbox.env
 

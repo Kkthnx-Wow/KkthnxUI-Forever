@@ -1,6 +1,6 @@
--- General > Backdrop Color: the panel gradient takes the picked colour as its
+-- General > Backdrop Color: the panel gradient takes the picked color as its
 -- bottom stop and a darker top stop, keeps each panel's own alpha, and a new
--- colour repaints panels already drawn. The default is the original recipe.
+-- color repaints panels already drawn. The default is the original recipe.
 
 local env = sandbox.env
 env.CreateColor = function(r, g, b, a)
@@ -37,7 +37,7 @@ check(a.top.r < a.bottom.r and near(a.top.r, 0.6 * g[2] / g[5]), "the top stays 
 check(a.top.a == 0.5 and b.top.a == g[8], "each panel still keeps its own alpha")
 check(a.orientation == g[1], "the gradient keeps its direction")
 
--- Other recipes do not follow the backdrop colour.
+-- Other recipes do not follow the backdrop color.
 local button = texture()
 K.ApplyGradient(button, "buttonRest")
 check(near(button.top.r, K.Gradients.buttonRest[2]), "button gradients are left alone")

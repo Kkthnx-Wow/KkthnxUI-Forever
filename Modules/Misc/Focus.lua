@@ -2,24 +2,18 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/Focus.lua
 	Purpose:
-		Set focus by holding a modifier and clicking a unit, without burning a
-		keybind or writing a macro.
+		Set focus by holding a modifier and clicking a unit. Off by default.
 
-		Two halves, because one alone does not cover everything you can click:
+		Unit frames take a secure attribute. The click handler looks up
+		"<prefix>type<button>" with the prefix SecureButton_GetModifierPrefix
+		builds, so "shift-type1" set to "focus" is the whole mechanism. Blizzard's
+		compact raid frames use the same one for their right-click focus.
 
-		Unit frames take a secure attribute. SecureButton_GetModifierPrefix builds
-		a prefix of "shift-", "ctrl-" and "alt-", and the click handler looks up
-		"<prefix>type<button>", so setting "shift-type1" to "focus" is the whole
-		mechanism. It is Blizzard's own, the same one the compact raid frames use
-		for their right-click focus.
+		Nameplates and models are not our frames, so an override binding clicks a
+		hidden secure button that runs a focus macro on the mouseover unit.
 
-		Nameplates and models are not our frames, so those are covered by an
-		override binding on a hidden secure button running a focus macro against
-		the mouseover unit.
-
-		Attributes cannot be written to a secure frame in combat, so anything that
-		appears mid-fight is queued and applied when the fight ends. Off by
-		default.
+		Attributes cannot be written to a secure frame in combat, so a frame that
+		appears mid-fight is queued until the fight ends.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -36,8 +30,7 @@ local queued = {}
 local attribute, binding
 local ApplyQueued
 
--- The click handler reads "<modifier prefix>type<button>", and the prefix is
--- lower case with a trailing dash.
+-- The prefix is lower case with a trailing dash.
 local MODIFIERS = {
 	Shift = "shift-",
 	Ctrl = "ctrl-",
@@ -116,9 +109,9 @@ function Module:OnEnable()
 	self:RegisterEvent("GROUP_ROSTER_UPDATE", "GROUP_ROSTER_UPDATE")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", "PLAYER_ENTERING_WORLD")
 
-	-- The second half. A hidden secure button the binding clicks, so the same
-	-- modified click works on a nameplate or anything else under the cursor that
-	-- is not one of our frames.
+	-- A hidden secure button the binding clicks, so the same modified click works
+	-- on a nameplate or anything else under the cursor that is not one of our
+	-- frames.
 	local clicker = CreateFrame("Button", "KKUI_FocusClicker", UIParent, "SecureActionButtonTemplate")
 	clicker:RegisterForClicks("AnyDown", "AnyUp")
 	clicker:SetAttribute("type", "macro")

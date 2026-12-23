@@ -2,19 +2,18 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/Core.lua
 	Purpose:
-		A home for automations. This file owns the module and turns each one on from
-		its own file, so every one stays self contained and easy to add to:
-			DeclineDuel.lua  turn away duel and pet-battle duel requests
-			MovieSkip.lua    skip cinematics and movies
-			AutoAccept.lua   accept summons, resurrections and friend invites
-			WhisperInvite.lua  invite whoever whispers a chosen keyword
-			BattlegroundRelease.lua  release on death in a battleground
-			AutoRepair.lua   repair gear at a merchant, optionally on guild funds
-			SellJunk.lua     sell grey items when a merchant opens
-			Restock.lua      a merchant button that tops up the amounts you set
-			Quest.lua        hands-off questing (Accept/TurnIn/Gossip handlers)
-		Each handler re-checks its own toggle when it fires, so changes apply
-		without a reload.
+		Owns the module and turns on each automation from its own file:
+			DeclineDuel.lua: turn away duel requests
+			MovieSkip.lua: skip cinematics and movies
+			AutoAccept.lua: accept summons, resurrections and friend invites
+			WhisperInvite.lua: invite whoever whispers a chosen keyword
+			BattlegroundRelease.lua: release on death in a battleground
+			AutoRepair.lua: repair gear at a merchant, optionally on guild funds
+			SellJunk.lua: sell junk when a merchant opens
+			Restock.lua: a merchant button that tops up the amounts you set
+			Quest.lua: hands-off questing (Accept, TurnIn and Gossip)
+		Each handler checks its own toggle when it fires, so changes apply without a
+		reload.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -26,8 +25,7 @@ local ipairs = ipairs
 local IsShiftKeyDown = IsShiftKeyDown
 
 -- Holding Shift while a merchant opens leaves selling and repairing to you for
--- that visit. Both merchant automations ask here, in either order, and the
--- note in chat is printed once per opening.
+-- that visit. Both ask here, and the chat note is printed once per opening.
 local skipNotedAt
 function Module:MerchantSkipped()
 	if not (C.Automation.ShiftSkipsMerchant and IsShiftKeyDown()) then
@@ -89,8 +87,7 @@ end
 function Module:OnEnable()
 	self:ApplyAutomation()
 
-	-- Hands-off questing (Quest.lua) has its own C.AutoQuest toggle, so it runs
-	-- independently of the small-automations toggle above.
+	-- Has its own toggle, C.AutoQuest, so it runs without the one above.
 	if self.SetupQuests then
 		self:SetupQuests()
 	end

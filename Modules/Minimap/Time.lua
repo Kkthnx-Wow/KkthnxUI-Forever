@@ -2,10 +2,10 @@
 	Addon: KkthnxUI
 	File: Modules/Minimap/Time.lua
 	Purpose:
-		The time datatext across the bottom of the minimap. Honours the game's
-		clock CVars, flags pending calendar invites in red, and shows a lockout
-		summary on hover. Left-click opens the calendar, right-click the clock
-		window with the alarm and the stopwatch switch.
+		The time across the bottom of the minimap. Follows the game's clock CVars,
+		turns red for pending calendar invites, and shows the lockouts on hover.
+		Left-click opens the calendar, right-click the clock window with the alarm
+		and the stopwatch switch.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -35,8 +35,8 @@ local Minimap = _G.Minimap
 local RAID_INFO_INTERVAL = 60
 local lastRaidInfo = -RAID_INFO_INTERVAL
 
--- Current time string plus whether calendar invites are pending. Honours the
--- military-time and local-time CVars like the Blizzard clock does.
+-- Also returns whether calendar invites are pending. Follows the military-time and
+-- local-time CVars like the Blizzard clock.
 local function TimeText()
 	local pending = C_Calendar and C_Calendar.GetNumPendingInvites and C_Calendar.GetNumPendingInvites() > 0
 	local hour, minute
@@ -59,12 +59,10 @@ local function TimeText()
 	return format("%d:%02d %s", h, minute, suffix), pending
 end
 
-
--- Hover tooltip. Date, both clocks, and this character's saved instance lockouts.
 -- point is where the tooltip opens, left of the map unless the caller says.
 function Module:TimeTooltip(anchor, point)
-	-- Every call is a server request, and the tooltip rebuilds on each hover, so
-	-- ask at most once per RAID_INFO_INTERVAL. The lockouts barely change.
+	-- Every call is a server request and the tooltip rebuilds on each hover, so ask
+	-- at most once per RAID_INFO_INTERVAL.
 	local now = _G.GetTime()
 	if RequestRaidInfo and now - lastRaidInfo >= RAID_INFO_INTERVAL then
 		lastRaidInfo = now
@@ -118,15 +116,12 @@ function Module:CreateClock()
 
 	local text = clock:CreateFontString(nil, "OVERLAY")
 	K.SetFont(text, C.Minimap.ClockFontSize or 12, K.FontOutlineStyle())
-	-- Centred rather than filling the button, so the strip below can hug the time
-	-- itself instead of stretching the full click area.
 	text:SetPoint("CENTER")
 	clock.Text = text
 	self.clock = clock
 
-	-- The shared strip, spanning the full map width like the zone name and the
-	-- coordinates rather than hugging the time. Parented to the map, not the button,
-	-- so it can reach wider than the click area.
+	-- Spans the full map width, so it is parented to the map and not to the
+	-- narrower button.
 	local shade = K.CreateTextShade(Minimap, "ARTWORK", 6)
 	shade.Holder:SetPoint("LEFT", Minimap, "LEFT", 0, 0)
 	shade.Holder:SetPoint("RIGHT", Minimap, "RIGHT", 0, 0)
@@ -151,8 +146,7 @@ function Module:CreateClock()
 	end)
 	clock:SetScript("OnLeave", GameTooltip_Hide)
 
-	-- Once a second on the datatext itself, from a looping animation so nothing
-	-- runs between ticks.
+	-- Once a second from a looping animation, so nothing runs between ticks.
 	local function Refresh()
 		local str, pending = TimeText()
 		text:SetText(str)
@@ -167,8 +161,8 @@ function Module:CreateClock()
 	K.NewTicker(clock, 1, Refresh)
 end
 
--- Text size and on or off from the options. Built the first time it is switched
--- on. The ticker rests while the clock is hidden.
+-- Applies the options. Built the first time it is switched on. The ticker rests
+-- while the clock is hidden.
 function Module:ApplyClock()
 	local clock = self.clock
 	if not clock then

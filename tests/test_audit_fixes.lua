@@ -1,13 +1,13 @@
--- Small fixes from the December 2026 review that have no test file of their own.
+-- Small checks that have no test file of their own.
 local env = sandbox.env
 local K, C = sandbox:loadCore()
 sandbox:setupConfig({})
 
--- ---------------------------------------------------------------------------
--- Lower case in other languages (Core/API.lua)
--- ---------------------------------------------------------------------------
+-- Lower case (Core/API.lua)
+
 check(K.Lower("Castbar HEIGHT") == "castbar height", "plain letters")
 check(K.Lower("ÄÖÜ ÉÈÇ") == "äöü éèç", "accented capitals")
+check(K.Lower("ŒUF") == "œuf" and K.Upper("œuf") == "ŒUF", "the French OE")
 check(K.Lower("ПОЛОСА ЁЖ") == "полоса ёж", "Cyrillic capitals")
 check(K.Lower("straße × größe") == "straße × größe", "signs and small letters stay")
 check(K.Upper("Gameplay") == "GAMEPLAY" and K.Upper("Jouabilité äöü") == "JOUABILITÉ ÄÖÜ", "upper case, accents included")
@@ -15,14 +15,12 @@ check(K.Upper("Бой полоса ёж") == "БОЙ ПОЛОСА ЁЖ", "Cyrill
 check(K.Upper("größe ÷ 战斗 전투") == "GRÖßE ÷ 战斗 전투", "other signs stay")
 check(K.Lower("설정 选项") == "설정 选项", "scripts without capitals stay")
 
--- ---------------------------------------------------------------------------
--- Durability colours (Core/API.lua)
--- ---------------------------------------------------------------------------
+-- Durability colors (Core/API.lua)
+
 check(K.DurabilityColor(0.2) == "negative" and K.DurabilityColor(0.5) == "warning" and K.DurabilityColor(0.51) == "text", "durability colours")
 
--- ---------------------------------------------------------------------------
--- Version messages go out once a group (Misc/VersionCheck.lua)
--- ---------------------------------------------------------------------------
+-- Version messages (Misc/VersionCheck.lua)
+
 local channel, sent = "PARTY", 0
 K.GroupChannel = function()
 	return channel
@@ -39,12 +37,16 @@ end
 -- The game's result codes: 0 went out, 3 is a throttle, 5 is not in a group.
 local answer = 0
 env.Enum = setmetatable({ SendAddonMessageResult = { Success = 0, AddonMessageThrottle = 3, NotInGroup = 5, ChannelThrottle = 8, AddOnMessageLockdown = 11 } }, { __index = env.Enum })
-env.C_ChatInfo = setmetatable({ SendAddonMessage = function()
-	sent = sent + 1
-	return answer
-end }, { __index = function()
-	return function() end
-end })
+env.C_ChatInfo = setmetatable({
+	SendAddonMessage = function()
+		sent = sent + 1
+		return answer
+	end,
+}, {
+	__index = function()
+		return function() end
+	end,
+})
 sandbox.clock = 1000
 K.Version = "1.1.20"
 sandbox:load("Modules/Misc/VersionCheck.lua")
@@ -68,9 +70,8 @@ check(sent == first + 3, "a refused message is sent again on the next roster cha
 Version:OnGroupChanged()
 check(sent == first + 3, "and once only")
 
--- ---------------------------------------------------------------------------
--- Restock: a purchase that never went out is not counted as on its way
--- ---------------------------------------------------------------------------
+-- Restock
+
 C.Automation.Restock = true
 if not K:GetModule("Automation", true) then
 	K:NewModule("Automation")
@@ -94,14 +95,20 @@ end
 env.GetMoney = function()
 	return 1000000
 end
-env.C_MerchantFrame = { GetItemInfo = function(index)
-	return { name = "Arrow " .. index, price = 10, stackCount = 200, numAvailable = -1, isPurchasable = true, isUsable = true, hasExtendedCost = false }
-end }
-env.C_Item = setmetatable({ GetItemCount = function()
-	return 0
-end }, { __index = function()
-	return function() end
-end })
+env.C_MerchantFrame = {
+	GetItemInfo = function(index)
+		return { name = "Arrow " .. index, price = 10, stackCount = 200, numAvailable = -1, isPurchasable = true, isUsable = true, hasExtendedCost = false }
+	end,
+}
+env.C_Item = setmetatable({
+	GetItemCount = function()
+		return 0
+	end,
+}, {
+	__index = function()
+		return function() end
+	end,
+})
 env.BuyMerchantItem = function(index, quantity)
 	bought[#bought + 1] = shelf[index] .. ":" .. quantity
 end
@@ -116,9 +123,11 @@ end
 local tick
 env.C_Timer.NewTicker = function(_, fn)
 	tick = fn
-	return { Cancel = function()
-		tick = nil
-	end }
+	return {
+		Cancel = function()
+			tick = nil
+		end,
+	}
 end
 sandbox:load("Modules/Automation/Restock.lua")
 K.SetRestockText("2512:200, 2515:200")
@@ -136,9 +145,8 @@ shelf[2] = 2515
 Automation:Restock()
 check(#bought == 2 and bought[2] == "2515:200", "and can be bought once it is back, got " .. table.concat(bought, ","))
 
--- ---------------------------------------------------------------------------
--- A whisper the chat filter hides is hidden from every listener (QoL/BlockInvites.lua)
--- ---------------------------------------------------------------------------
+-- Hidden whispers (QoL/BlockInvites.lua)
+
 local Chat = K:GetModule("Chat", true) or K:NewModule("Chat")
 Chat.AdMessageFilter = function(_, _, msg)
 	return msg == "cheap gold"

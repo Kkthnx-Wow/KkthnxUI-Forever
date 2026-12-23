@@ -2,15 +2,14 @@
 	Addon: KkthnxUI
 	File: Core/AuraContainer.lua
 	Purpose:
-		A thin wrapper over Blizzard's CustomAuraContainer intrinsic. On this
-		client an addon can no longer read auras from tainted code (GetAuraSlots /
-		GetAuraDataByIndex throw on secret auras, and updateInfo.isFullUpdate is a
-		secret boolean). The supported path is this intrinsic frame: Blizzard
-		creates and drives the aura buttons untainted, and we only style them
-		through the initializeFrame callback.
+		A thin wrapper over Blizzard's CustomAuraContainer intrinsic. Addon
+		code can no longer read every aura on this client: GetAuraSlots and
+		GetAuraDataByIndex throw on secret auras, and updateInfo.isFullUpdate
+		is a secret boolean. The intrinsic creates and drives the aura buttons
+		untainted, and we only style them in the initializeFrame callback.
 
-		Every call into the intrinsic is guarded, so if the API shifts or the
-		Blizzard addon is missing we degrade to no auras instead of erroring.
+		Every call into the intrinsic is guarded, so a changed API or a
+		missing Blizzard addon means no auras and no errors.
 
 		K.CreateAuraContainer(parent, opts) where opts:
 			point        - {anchor, rel, relPoint, x, y} for the container
@@ -25,10 +24,10 @@
 			dispelBorder - tint the border or shadow by dispel school
 			dispelIcon   - dispel school badge in the icon corner
 			cancel       - right-click cancels (player buffs), also set on the slot
-			processAura  - optional per-aura callback
+			processAura  - true runs AuraUtil.ProcessAura on every aura, see below
 			initializer  - own button setup instead of the icon, see
 			               K.CreateDispelOverlay
-			centred      - read by the config mode stand-ins only
+			centered     - read by the config mode stand-ins only
 			resizable    - remember the icons, so K.UpdateAuraContainer can give
 			               them a new size
 			slots        - list of { key, filter (string), max, sortMethod,
@@ -38,8 +37,8 @@
 			               cancel and size, when given, override the container's
 			               for that group only
 
-		K.UpdateAuraContainer(container, perRow, spacing, groups) changes a built
-		container, see there.
+		K.UpdateAuraContainer changes a built container. K.CreateAuraSlots is for a
+		place that shows one aura at most.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -57,10 +56,9 @@ local math_ceil = math.ceil
 local math_floor = math.floor
 local math_max = math.max
 
--- Count and timer text on an icon. A fixed 12 covered most of a 16 px raid
--- icon, and at a low UI scale the game draws anything under 14 at 14, so small
--- icons get text at about half their size through text scale, which applies
--- after that floor. Icons of 24 and up keep 12 as before.
+-- Count and timer text on an icon. At a low UI scale the game draws anything
+-- under 14 at 14, so icons under 24 get text at half their size through text
+-- scale, which applies after that floor.
 local function SizeIconText(text, iconSize, size)
 	size = size or iconSize < 24 and math_max(8, math_floor(iconSize / 2)) or 12
 	K.SetFont(text, size, "OUTLINE")
@@ -77,8 +75,7 @@ end
 -- Config mode builds stand-in icons with the same text.
 K.AuraIconText = IconText
 
--- The text of an icon that changed size. Back to full scale first, since a
--- larger icon may need no shrinking.
+-- Back to full scale first, since a larger icon may need no shrinking.
 function K.ResizeAuraIconText(text, iconSize)
 	text:SetTextScale(1)
 	SizeIconText(text, iconSize)
@@ -90,37 +87,33 @@ function K.AuraTimerSize(iconSize)
 	return math_max(10, math_floor(iconSize * 0.4 + 0.5))
 end
 
--- The gap between two rows of those icons. Half of each timer hangs below its
--- icon, so that much is added to the spacing.
+-- Half of each timer hangs below its icon, so that much is added to the spacing
+-- between two rows.
 function K.AuraTimerLineSpacing(iconSize, spacing)
 	return spacing + math_ceil(K.AuraTimerSize(iconSize) / 2)
 end
 
--- The shadow pieces the engine tints by dispel school. One ring texture where
+-- The shadow pieces the engine tints by dispel school: one ring texture where
 -- the client can slice it, four edges otherwise.
 local SHADOW_RING = { "Ring" }
 local SHADOW_EDGES = { "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }
 
--- The same glow in one 16x16 image laid out as a nine slice, rounded corners
--- and all, cut from GlowShadow's own cells at the 4 pixel width the shadow
--- draws at. One texture slices it, so the whole ring tints with a single
--- registration and keeps the backdrop's rounded corners.
+-- GlowShadow's glow as one 16x16 nine slice with rounded corners, at the 4
+-- pixel width the shadow draws at. The whole ring tints with a single
+-- registration.
 local RING_FILE = K.MediaFolder .. "Textures\\AuraShadow.tga"
 local RING_MARGIN = 4
 
--- The nameplate icon shadow, the same glow file, width and colour as
--- K.CreateShadow, built from four plain textures. BackdropTemplate cost 0.8 ms
--- an icon through its mixin and layout pass, and a new plate builds 40 icons
--- (/kkdebug plates). Each tinted piece also costs the engine a display update,
--- and leaving the corners untinted showed as dark notches on a dispel colour.
--- So there are no corner pieces. The top and bottom edges run the full width
--- and the sides fill between them, a whole ring that tints as one, with
--- slightly squarer corners than the backdrop's rounded ones.
---
--- The edge file holds eight cells side by side, left, right, top and bottom
+-- The nameplate icon shadow, with the glow file, width and color of
+-- K.CreateShadow but built from plain textures. BackdropTemplate costs 0.8 ms
+-- an icon, and a new plate builds 40 icons (/kkdebug plates).
+-- The four edges have no corner pieces: each tinted piece costs the engine a
+-- display update, and untinted corners show as dark notches. The top and bottom
+-- edges run the full width and the sides fill between them.
+-- The edge file holds eight cells side by side: left, right, top and bottom
 -- edge, then the four corners. The top and bottom edges are stored upright, so
--- they are drawn turned. Each cell keeps a 1/128 margin and a 1/16 margin top
--- and bottom, the same insets the backdrop uses.
+-- they are drawn turned. The insets are the backdrop's: 1/128 at the sides of a
+-- cell, 1/16 at its top and bottom.
 local SHADOW_FILE = K.MediaFolder .. "Textures\\GlowShadow.blp"
 local CELL_START = 0.0625
 
@@ -157,8 +150,8 @@ local function LightShadow(frame, offset)
 	end
 	ring:Hide()
 
-	-- The edge art tiles once per edge width along each piece, worked out from
-	-- the size and scale at build time, as the backdrop does.
+	-- The edge art tiles once per edge width along each piece, as in the
+	-- backdrop.
 	local scale = frame:GetEffectiveScale()
 	local width, height = frame:GetWidth() + offset * 2, frame:GetHeight() + offset * 2
 	local alongX = CELL_START + math_max(0, width / edge * scale)
@@ -200,14 +193,13 @@ local function LightShadow(frame, offset)
 	return shadow
 end
 
--- Feature probe. The intrinsic and its enums only exist on the Midnight client.
+-- The intrinsic and its enums only exist on the Midnight client.
 local function Available()
 	return CreateFrame and CustomAuraContainerAuraProcessingPolicy and AuraContainerSortMethod and AnchorUtil and AnchorUtil.FlowDirection
 end
 
--- Setup calls run once per container, so a failure there is reported through the
--- error handler instead of being swallowed. A swallowed failure here is what hid
--- the player buffs on WoW Forever without a single error.
+-- Setup calls run once per container, so a failure is reported through the
+-- error handler. Swallowed, it would hide a whole row of auras without a trace.
 local function Guarded(fn, ...)
 	local ok, err = pcall(fn, ...)
 	if not ok then
@@ -216,17 +208,15 @@ local function Guarded(fn, ...)
 	return ok
 end
 
--- Make sure the Blizzard addon that defines the intrinsic template is loaded.
 local function EnsureLoaded()
 	if C_AddOns and C_AddOns.LoadAddOn and C_AddOns.IsAddOnLoaded and not C_AddOns.IsAddOnLoaded("Blizzard_AuraContainer") then
 		pcall(C_AddOns.LoadAddOn, "Blizzard_AuraContainer")
 	end
 end
 
--- A compact duration formatter. Bare seconds (no "s"), then "1m", "2h", "3d".
--- With classColor the letter takes the player's class colour and the number
--- stays white. Each of the two is built once, guarded, and shared by every
--- button that uses it.
+-- Bare seconds (no "s"), then "1m", "2h", "3d". With classColor the letter
+-- takes the player's class color and the number stays white. Each of the two is
+-- built once and shared by every button.
 local durationFormatters = {}
 local function GetDurationFormatter(classColor)
 	classColor = classColor and true or false
@@ -270,15 +260,13 @@ local function NoteDeferred(button)
 	end
 end
 
--- A button the engine makes starts without a size, and one without a size draws
--- nothing on it, the child frame that holds the art included. Ten are made with
--- each group. The rest are made when an eleventh aura shows up, mostly in a raid
--- fight, where ApplyLocked has to wait. So each button is born with a size from a
--- template. Any size will do, as the art has its own and hangs from the corner the
--- row is laid out by. It has to be one of the game's templates: a template of ours
--- would leave the rest of the button's creation running as addon code, which the
--- client refuses while auras are secret, and the whole row would be missing. This
--- one is a bare 5 by 15 frame, too small to catch clicks meant for a neighbour.
+-- Without a size a button draws nothing, the child frame with the art included,
+-- and in combat ApplyLocked has to wait. So each button is born with a size
+-- from a template. Any size will do, as the art has its own.
+-- It has to be one of the game's templates. One of ours would leave the rest of
+-- the button's creation running as addon code, which the client refuses while
+-- auras are secret, and the whole row would be missing. This one is a bare 5 by
+-- 15 frame, too small to catch clicks meant for a neighbor.
 local SIZE_TEMPLATE = "GossipSpacerFrameTemplate"
 
 local function ButtonTemplates()
@@ -288,7 +276,7 @@ end
 
 -- Once a button's setup is over, the client also refuses addon code on it while
 -- auras are secret, which in a raid or battleground can last past the fight. A
--- refused call fails without a word, so jobs wait here until auras are readable.
+-- refused call fails without a word, so jobs wait here.
 local finished = {}
 local waiting = {}
 local waitFrame = CreateFrame("Frame")
@@ -310,7 +298,30 @@ waitFrame:SetScript("OnEvent", function()
 	K.Coalesce("AuraButtonsWaiting", 0.5, RunWaiting)
 end)
 
--- True when the button cannot be changed now. The job then runs once it can.
+local function WaitForAuras(key, job)
+	if not next(waiting) then
+		waitFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+		waitFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+		waitFrame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+	end
+	waiting[key] = job
+end
+
+-- For work on the art of several buttons. Returns true when it has to wait, and
+-- the job then runs once it can.
+function K.PutOffAuraWork(key, job)
+	if InCombatLockdown() then
+		K.DeferCombat(key, job)
+		return true
+	end
+	if K.AurasSecret() then
+		WaitForAuras(key, job)
+		return true
+	end
+	return false
+end
+
+-- The same for one button.
 local function PutOff(button, key, job)
 	if InCombatLockdown() then
 		NoteDeferred(button)
@@ -318,12 +329,7 @@ local function PutOff(button, key, job)
 		return true
 	end
 	if finished[button] and K.AurasSecret() then
-		if not next(waiting) then
-			waitFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
-			waitFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-			waitFrame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
-		end
-		waiting[key] = job
+		WaitForAuras(key, job)
 		return true
 	end
 	return false
@@ -331,33 +337,34 @@ end
 
 local ApplyClicks
 
--- Resizing a button and changing what it answers clicks to are protected calls
--- on these buttons. From addon code during combat the client blocks them and
--- reports the addon, and a pcall does not stop that report. Because they are
--- reached through pcall(method, object) the report carries no function name,
--- only UNKNOWN(). So they wait for combat to end, one pending job per button,
--- and the job reads the live state when it runs. look holds the size the
--- button's group has now.
+-- Resizing one of these buttons and changing what clicks it takes are protected
+-- calls. In combat the client blocks them and reports the addon, as UNKNOWN()
+-- because they are reached through pcall(method, object), and the pcall does
+-- not stop that report. So they wait for combat to end, one pending job per
+-- button. look holds the size the group has now.
 local function ApplyLocked(button, cancel, look)
-	if
-		PutOff(button, button, function()
-			ApplyLocked(button, cancel, look)
-		end)
-	then
+	if PutOff(button, button, function()
+		ApplyLocked(button, cancel, look)
+	end) then
 		return
 	end
 	pcall(button.SetSize, button, look.size, look.size)
+	-- A group's layout places its buttons. One in a slot of its own is ours to
+	-- place.
+	if look.point then
+		pcall(button.SetPoint, button, unpack(look.point))
+		-- Such a dot sits on a unit frame. The pointer passes through to the frame.
+		pcall(button.SetMouseMotionEnabled, button, false)
+	end
 	ApplyClicks(button, cancel)
 end
 
--- Cancel-on-click slots (player buffs) need clicks explicitly enabled or the
--- button stays click-through and right-click never reaches the cancel path.
--- Everything else turns clicks off so aura icons do not eat target-switch clicks
--- on nameplates. The cancel tokens are re-applied after every display update,
--- since the engine's update resets the button's click state.
--- The display update hook runs on every aura change, in combat too, so the
--- pending job is built once per button and reused as its own queue key. Aura
--- buttons are pooled for the whole session, so nothing here needs to be weak.
+-- Buttons that cancel on click (player buffs) need clicks enabled, or a
+-- right-click never reaches the cancel path. All others turn clicks off, so
+-- icons on nameplates do not eat clicks that switch targets.
+-- This runs on every aura change, in combat too, so the pending job is built
+-- once per button and serves as its own queue key. Aura buttons are pooled for
+-- the whole session, so the table is not weak.
 local clickJobs = {}
 
 function ApplyClicks(button, cancel)
@@ -373,19 +380,16 @@ function ApplyClicks(button, cancel)
 	end
 	pcall(button.SetMouseClickEnabled, button, cancel)
 	if cancel then
-		-- Cancel on the DOWN edge. The intrinsic denies addon buttons the input
-		-- aspects that let Blizzard's legacy icons swallow the right-button press,
-		-- so an Up token loses the release to WorldFrame mouselook and the buff
-		-- survives. Firing on press cancels before mouselook can grab the mouse.
+		-- On the down edge. The intrinsic denies addon buttons the input
+		-- aspects that let Blizzard's old icons swallow the press, so an Up
+		-- token loses the release to the mouselook of WorldFrame.
 		pcall(button.SetCancelAuraButtons, button, "RightButtonDown")
 	end
 end
 
--- Build the per-button styling callback. The engine calls this once when it
--- creates a button, then drives the registered regions itself. Regions must be
--- created and given a font BEFORE they are registered, because each register
--- immediately runs the engine's display update, and an unstyled FontString
--- errors inside it.
+-- The styling callback, called by the engine once per button. Each register
+-- runs the engine's display update at once, and a FontString without a font
+-- errors in it, so regions get their font first.
 local shadowDispelOpts
 local BADGE_SHARE = 0.45 -- the dispel badge's part of the icon
 
@@ -396,11 +400,11 @@ local function MakeInitializer(opts, look)
 	local corner = opts.anchorPoint or "TOPLEFT"
 	return function(button)
 		local size = look.size
-		-- The flow layout pins each button by its anchor corner and reserves a full
-		-- cell for it, but never sizes it. Until ApplyLocked may, it has the small size
-		-- of its template. All art lives on this child, which is sized here and
-		-- pinned to the same corner, so it fills the cell even then.
-		-- The nameplate profiler times each part of a button's setup while it runs.
+		-- The flow layout pins each button by its anchor corner and reserves a
+		-- full cell, but never sizes it. All art lives on this child, which has
+		-- its own size and is pinned to the same corner, so it fills the cell
+		-- even before ApplyLocked may size the button.
+		-- mark lets the nameplate profiler time each part of the setup.
 		local mark = K.ProfileAuraMark
 		if mark then
 			mark()
@@ -417,10 +421,9 @@ local function MakeInitializer(opts, look)
 		local cooldown = CreateFrame("Cooldown", nil, skin, "CooldownFrameTemplate")
 		cooldown:SetAllPoints(icon)
 		cooldown:SetHideCountdownNumbers(true)
-		-- Aura timing the way Blizzard's own target and nameplate auras show it. A
-		-- fresh aura is clear and the shade grows as it runs out, with the edge
-		-- line marking the time left. The action bar style (dark while time
-		-- remains) hid the icon for nearly the whole duration.
+		-- As on Blizzard's own target and nameplate auras: a fresh aura is
+		-- clear, and the shade grows as it runs out. The action bar style, dark
+		-- while time remains, would hide the icon for most of the duration.
 		K.StyleCooldownSwipe(cooldown, 0, 0, 0, 0.5)
 		cooldown:SetReverse(true)
 		cooldown:SetDrawEdge(true)
@@ -433,8 +436,8 @@ local function MakeInitializer(opts, look)
 		local count = IconText(textParent, size)
 		local duration
 		if opts.timerOnBorder then
-			-- The timer is centred on the bottom border, so the count moves out of
-			-- the bottom corner.
+			-- The timer sits on the bottom border, so the count leaves the
+			-- bottom corner.
 			count:SetPoint("TOPRIGHT", skin, "TOPRIGHT", -1, -1)
 			duration = IconText(textParent, size, K.AuraTimerSize(size))
 			duration:SetPoint("CENTER", skin, "BOTTOM", 0, 0)
@@ -444,32 +447,29 @@ local function MakeInitializer(opts, look)
 			duration:SetPoint("CENTER", skin, "CENTER", 0, 0)
 		end
 
-		-- Nameplate auras wear our soft shadow to match the plate. Everything else
-		-- gets the hard border.
+		-- Nameplate auras wear the soft shadow of the plate.
 		if mark then
 			mark("aura button: frames and text")
 		end
 		if opts.shadow then
 			LightShadow(skin, 3)
 		else
-			-- Marked as an aura border so no colour is set on it while the client
-			-- locks aura buttons against addon code (secret auras, PvP).
+			-- Marked as an aura border, so no color is set on it while the
+			-- client locks aura buttons against addon code (secret auras, PvP).
 			K.CreateBorder(skin, nil, nil, nil, true)
 		end
 
 		if mark then
 			mark("aura button: shadow or border")
 		end
-		-- Dispel-type border. The engine shows and tints this only on debuffs the
-		-- player can act on, coloured by dispel school, so purgeable auras stand
-		-- out. We cannot read an aura's dispel type from tainted code, but the engine
-		-- can tint textures we register (PreserveAsset keeps the art, tints the
-		-- vertex colour by dispel school).
+		-- An aura's dispel type cannot be read from tainted code, but the
+		-- engine can tint textures we register by it. PreserveAsset keeps the
+		-- art and tints the vertex color.
 		if opts.dispelBorder and button.AddDispelTypeTexture and Enum and Enum.CustomAuraButtonDispelTypeTextureStyle then
 			local border = skin.KKUI_Border
 			if border then
-				-- Bordered buttons. Tint our own eight border segments. Untyped
-				-- debuffs fall back to the normal border colour, not red.
+				-- Untyped debuffs fall back to the normal border color, not
+				-- red.
 				local segments = { border.TOPLEFT, border.TOPRIGHT, border.BOTTOMLEFT, border.BOTTOMRIGHT, border.TOP, border.BOTTOM, border.LEFT, border.RIGHT }
 				local base = K.PrepareEngineTint(border)
 				local dispelOpts = {
@@ -484,11 +484,9 @@ local function MakeInitializer(opts, look)
 					end
 				end
 			elseif skin.KKUI_Shadow and (skin.KKUI_Shadow.Ring or skin.KKUI_Shadow.TopEdge) then
-				-- Shadow buttons (nameplates). Tint the shadow's own edges, so a poison
-				-- or magic debuff glows in its school colour and an untyped one keeps
-				-- the plain black shadow. Tiled edges avoid the ragged bars a single
-				-- stretched glow texture gave. The engine copies the options, so one
-				-- table serves every button.
+				-- A poison or magic debuff glows in its school color and an
+				-- untyped one keeps the plain black shadow. The engine copies
+				-- the options, so one table serves every button.
 				local shadow = skin.KKUI_Shadow
 				if not shadowDispelOpts then
 					shadowDispelOpts = {
@@ -506,9 +504,9 @@ local function MakeInitializer(opts, look)
 					end
 				end
 			else
-				-- Fallback when the shadow has no backdrop pieces, a thin coloured
-				-- edge on all four sides. Untyped debuffs map "None" to transparent,
-				-- so only real schools light up.
+				-- Without shadow pieces, a thin colored edge on all four sides.
+				-- Untyped debuffs map "None" to transparent, so only real
+				-- schools light up.
 				local dispelOpts = {
 					style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
 					showWhenHarmful = true,
@@ -541,11 +539,9 @@ local function MakeInitializer(opts, look)
 			end
 		end
 
-		-- A dispel-school badge in the bottom-right corner, or the top-left one when
-		-- the timer sits on the bottom border. It is the same art the raid
-		-- frames use (RaidFrame-Icon-DebuffMagic and friends). The engine sets the
-		-- right atlas per school through the Icon style and leaves it blank for a
-		-- debuff with no school, so this needs no tainted dispel-type read.
+		-- The badge is the art the raid frames use (RaidFrame-Icon-DebuffMagic
+		-- and the like). The engine sets the atlas per school through the Icon
+		-- style and leaves it blank for a debuff with no school.
 		if opts.dispelIcon and button.AddDispelTypeTexture and Enum and Enum.CustomAuraButtonDispelTypeTextureStyle then
 			local badgeTex = skin:CreateTexture(nil, "OVERLAY", nil, 3)
 			local badge = size * BADGE_SHARE
@@ -563,8 +559,7 @@ local function MakeInitializer(opts, look)
 			})
 		end
 
-		-- Size before registering so the flow layout has a rect. In combat this waits
-		-- until combat ends (see ApplyLocked).
+		-- Sized before registering, so the flow layout has a rect.
 		if mark then
 			mark("aura button: dispel textures")
 		end
@@ -577,31 +572,25 @@ local function MakeInitializer(opts, look)
 			look.skins[#look.skins + 1] = skin
 		end
 
-		-- Register the regions with the engine.
 		pcall(button.SetIcon, button, icon)
 		pcall(button.SetDurationCooldown, button, cooldown)
 		if mark then
 			mark("aura button: register icon and cooldown")
 		end
 
-		-- Blizzard drives this cooldown through ApplyDurationCooldown, which passes
-		-- clearIfZero as false. Buttons are pooled, so a button that held a timed
-		-- aura and now holds a permanent one keeps the old swipe painted across the
-		-- icon, which is the stray dark wedge that shows up on buffs that have no
-		-- timer. Clear it ourselves when the duration comes through as zero.
-		--
-		-- Hooked on the instance rather than the template, since only our own
-		-- cooldowns should behave this way. Everything is pcalled because the
-		-- cooldown carries the Cooldown secret aspect and writes are denied while
-		-- auras are secret. The engine runs this setup once per button it creates,
-		-- so each hook is added once.
+		-- Blizzard's ApplyDurationCooldown passes clearIfZero as false. Buttons
+		-- are pooled, so one that held a timed aura and now holds a permanent
+		-- one keeps the old swipe across the icon, unless we clear it.
+		-- The cooldown carries the Cooldown secret aspect, so writes are denied
+		-- while auras are secret, hence the pcalls. This setup runs once per
+		-- button, so the hook is added once.
 		if cooldown.SetCooldownFromDurationObject then
 			hooksecurefunc(cooldown, "SetCooldownFromDurationObject", function(self, auraDuration)
 				if not auraDuration then
 					return
 				end
-				-- The duration carries the aura's own values, so IsZero can
-				-- answer with a secret boolean in combat, and testing that errors.
+				-- IsZero can answer with a secret boolean in combat, and
+				-- testing that errors.
 				local ok, isZero = pcall(auraDuration.IsZero, auraDuration)
 				if ok and not K.IsSecret(isZero) and isZero then
 					pcall(self.Clear, self)
@@ -616,9 +605,8 @@ local function MakeInitializer(opts, look)
 		end
 
 		if opts.cancel and button.UpdateAuraDisplay then
-			-- The engine runs UpdateAuraDisplay right after this callback and on each
-			-- aura change, which resets the button's click state and wipes a one-time
-			-- setup. Re-assert the clicks after every update so it sticks.
+			-- The engine runs UpdateAuraDisplay right after this callback and
+			-- on each aura change, and it resets the button's click state.
 			hooksecurefunc(button, "UpdateAuraDisplay", function(self)
 				ApplyClicks(self, true)
 			end)
@@ -627,8 +615,7 @@ local function MakeInitializer(opts, look)
 	end
 end
 
--- Create and return a configured aura container, or nil if unsupported.
-function K.CreateAuraContainer(parent, opts)
+local function NewContainer(parent)
 	if not Available() then
 		return nil
 	end
@@ -637,8 +624,63 @@ function K.CreateAuraContainer(parent, opts)
 	local ok, container = pcall(CreateFrame, "AuraContainer", nil, parent, "CustomAuraContainerTemplate")
 	if not ok then
 		geterrorhandler()(container)
+		return nil
 	end
-	if not ok or not container then
+	return container
+end
+
+-- Returns false when the client refuses the slot.
+function K.AddAuraSlot(container, slot)
+	return Guarded(container.AddAuraSlot, container, slot.key, slot.filter, {
+		templateNames = ButtonTemplates(),
+		candidateFilters = slot.candidateFilters,
+		initializeFrame = function(button)
+			slot.build(button)
+			ApplyLocked(button, false, slot.look)
+			finished[button] = true
+		end,
+	})
+end
+
+-- Without a filter the slot is switched off.
+function K.SetAuraSlot(container, key, filter, candidateFilters)
+	if filter then
+		Guarded(container.SetAuraSlotFilterString, container, key, filter)
+		Guarded(container.SetAuraSlotCandidateFilters, container, key, candidateFilters or {})
+	end
+	Guarded(container.SetAuraSlotEnabled, container, key, filter ~= nil)
+end
+
+-- For places that show a single aura at most: a group makes ten buttons at
+-- once, a slot one. slots is a list of { key, filter, candidateFilters, build,
+-- look }, with look = { size, point }. Returns nil when the client has no slots
+-- or refuses one.
+-- build(button) puts the art on the button. Anchor that to frames of ours,
+-- since in a fight the button itself has to wait for its place.
+function K.CreateAuraSlots(parent, slots)
+	local container = NewContainer(parent)
+	if not (container and container.AddAuraSlot) then
+		return nil
+	end
+	container:SetSize(1, 1)
+	container:SetPoint("CENTER", parent, "CENTER", 0, 0)
+	for _, slot in ipairs(slots) do
+		if not K.AddAuraSlot(container, slot) then
+			container:Hide()
+			return nil
+		end
+	end
+	if container.SetEnabled then
+		Guarded(container.SetEnabled, container, true)
+	end
+	Guarded(container.UpdateAllAuras, container)
+	return container
+end
+
+-- Returns nil when the client does not support it.
+function K.CreateAuraContainer(parent, opts)
+	local container = NewContainer(parent)
+	if not container then
 		return nil
 	end
 
@@ -646,15 +688,13 @@ function K.CreateAuraContainer(parent, opts)
 		container:SetPoint(unpack(opts.point))
 	end
 	container:SetSize(1, 1)
-	-- Kept so config mode can draw stand-in icons with the same geometry.
+	-- Config mode draws stand-in icons with the same geometry.
 	container.__kkuiOpts = opts
 
-	-- The default policy adds nothing to the aura data and is all the groups here
-	-- need. ProcessAura makes the container classify every aura through
-	-- AuraUtil.ProcessAura before it is placed, which is only for groups that filter
-	-- on processedAuraType. On WoW Forever it left every aura unassigned, so no
-	-- button was ever drawn, and nothing reported an error because the container
-	-- runs in the secure environment. It stays opt-in for a caller that needs it.
+	-- ProcessAura is for groups that filter on processedAuraType. On WoW
+	-- Forever it left every aura unassigned and no button was drawn, without an
+	-- error, as the container runs in the secure environment. No group here
+	-- needs it.
 	if opts.processAura then
 		Guarded(container.SetAuraProcessingPolicy, container, CustomAuraContainerAuraProcessingPolicy.ProcessAura, {})
 	end
@@ -671,20 +711,17 @@ function K.CreateAuraContainer(parent, opts)
 		pcall(container.SetFlowLayoutMaximumLineSize, container, opts.perRow * step)
 	end
 
-	-- A group can differ from its container. The dispel border segments are shown
-	-- only on harmful auras, so a buff group in a debuff container is built
-	-- without them or it would lose its border. A buff group can cancel on
-	-- right-click while the debuffs beside it stay click-through, and each group
-	-- can keep its own icon size. Each different mix gets its own button setup,
-	-- built once. In a resizable container every group gets its own, since two
-	-- groups of one size may not stay that way.
+	-- Each different mix of options gets its own button setup. A buff group in
+	-- a debuff container is built without the dispel border, which shows only
+	-- on harmful auras. In a resizable container every group gets its own,
+	-- since two groups of one size may not stay that way.
 	local variants = {}
 	local looks = opts.resizable and {} or nil
 	container.__kkuiLooks = looks
 	local size = opts.size or 26
 	local spacing = opts.spacing or 6
-	-- Groups (not slots). A slot shows a single preferred aura, a group shows many
-	-- (up to maxFrameCount), which is what a buff or debuff row wants.
+	-- Groups, not slots: a slot shows a single preferred aura, a group up to
+	-- maxFrameCount.
 	for _, slot in ipairs(opts.slots or {}) do
 		local plain = slot.noDispel and (opts.dispelBorder or opts.dispelIcon) and true or false
 		local cancel = opts.cancel and true or false
@@ -730,14 +767,13 @@ function K.CreateAuraContainer(parent, opts)
 		})
 	end
 
-	-- Unit LAST. Assigning it re-evaluates event registration, which is gated on
-	-- the container already having slots.
+	-- Set last. It re-evaluates event registration, which needs the container
+	-- to have its groups.
 	if opts.unit then
 		Guarded(container.SetUnit, container, opts.unit)
 	end
-	-- A container starts disabled. Blizzard only registers it for aura events while
-	-- IsEnabled() is true, and nothing but SetEnabled turns that on. Without this the
-	-- groups exist and the unit is set, yet no aura is ever drawn on WoW Forever.
+	-- A container starts disabled, and Blizzard only registers it for aura
+	-- events while IsEnabled() is true. Without this no aura is ever drawn.
 	if container.SetEnabled then
 		Guarded(container.SetEnabled, container, true)
 	end
@@ -746,11 +782,10 @@ function K.CreateAuraContainer(parent, opts)
 	return container
 end
 
--- Lights up a bar while its unit has a debuff the player can dispel: a wash over
--- the bar and a border around it, both in the colour of the school. An addon
--- cannot read auras in combat, so the client does the drawing. It shows an aura
--- button for the first such debuff and tints what is registered on it, and here
--- that is art laid over the bar instead of an icon.
+-- Lights up a bar while its unit has a debuff the player can dispel, with a
+-- wash and a border in the color of the school. An addon cannot read auras in
+-- combat, so the client draws it: the aura button for that debuff carries this
+-- art.
 local OVERLAY_LOOK = { size = 1 }
 
 function K.CreateDispelOverlay(parent, bar)
@@ -815,11 +850,21 @@ local function ResizeSkin(skin, size)
 	button:SetSize(size, size)
 end
 
--- Give a built, resizable container new numbers. groups maps a group's key to
--- { size, max, filter }, and what is left out stays as it is. Groups the
--- container does not have are passed over, so one table can serve several.
--- Call it out of combat. While auras are secret the client refuses addon code on
--- the buttons, so the icons keep their size then and this returns false, for the
+-- Free to call in combat.
+function K.SetAuraFilter(container, key, filter)
+	for _, slot in ipairs(container.__kkuiOpts.slots) do
+		if slot.key == key and slot.filter ~= filter then
+			slot.filter = filter
+			Guarded(container.SetAuraGroupFilterString, container, key, filter)
+		end
+	end
+end
+
+-- Gives a built, resizable container new numbers. groups maps a group's key to
+-- { size, max, filter }, and what is left out stays as it is. Unknown groups
+-- are passed over, so one table can serve several containers.
+-- Call it out of combat. While auras are secret the client refuses addon code
+-- on the buttons, so the icons keep their size and this returns false, for the
 -- caller to try again later. Everything else is applied either way.
 function K.UpdateAuraContainer(container, perRow, spacing, groups)
 	local opts, looks = container.__kkuiOpts, container.__kkuiLooks

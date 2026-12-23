@@ -3,15 +3,12 @@
 	File: Config/GUI/Window.lua
 	Purpose:
 		The options window: a movable, resizable panel with a grouped page list on
-		the left and a scrollable content area on the right. Standard pages are laid
-		out from the schema. A page may instead point to a custom builder (Profiles,
-		Move UI, What's New).
+		the left and a scrollable content area on the right. Pages are laid out from
+		the schema, or by a custom builder in GUI.CustomPanels (Profiles, Move UI,
+		What's New, About).
 
-		Typing in the search box lists matching settings rather than pages. Picking
-		one opens its page, scrolls to it and lights it up. Settings added in a
-		recent version carry Blizzard's own NEW label until their page is opened, and
-		a dot marks every setting that differs from its default. The window size and
-		position are remembered.
+		The search box lists matching settings. Picking one opens its page, scrolls
+		to it and lights it up. The window size and position are remembered.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -23,35 +20,32 @@ local ipairs, pairs = ipairs, pairs
 local C_Timer = C_Timer
 local InCombatLockdown = InCombatLockdown
 
--- Theme colours from the palette so the window tracks any palette change.
 local ACCENT = K.Colors.accent
 local PANEL = K.Colors.panel
 
 local DEFAULT_WIDTH, DEFAULT_HEIGHT = 900, 640
 local MIN_WIDTH, MIN_HEIGHT = 700, 440
 local NAV_WIDTH = 170
--- Space between neighbouring bordered buttons, the same 6 the unit frames and
--- movers use, so two borders never read as one thick line.
+-- Space between neighboring bordered buttons, the same 6 the unit frames and movers
+-- use.
 local GAP = 6
 local NAV_BUTTON_HEIGHT = 30
--- Page labels end here, or further in while the new-settings dot or count
--- at -8 is showing, so the two never overlap.
+-- Page labels end here, or further in while the new-settings dot or count at -8 is
+-- showing.
 local NAV_TEXT_RIGHT = -8
 local NAV_TEXT_RIGHT_MARKED = -20
--- Search and Changed rows shown at most. Rows are pooled, so this only bounds
--- how many are made.
+-- Search and Changed rows shown at most.
 local MAX_RESULTS = 60
 -- The panels keep EDGE to the window's sides and end FOOTER_ROOM above its bottom.
--- The footer row stands in the middle of that room, flush with the panels' outer
--- edges. The hint and the legend centre on the reload button's middle.
+-- The footer row stands in the middle of that room, and the hint and the legend
+-- center on it.
 local EDGE, FOOTER_ROOM = 12, 44
 local FOOTER_H = 26
 local FOOTER_Y = (FOOTER_ROOM - FOOTER_H) / 2
 local NEW_COLOR = K.Colors.highlight
 
--- Category name to a game icon. These come from the client's own icon library so
--- there is no art of ours to ship or keep current. A category with no entry here
--- falls back to the icon its Schema entry names, and draws none without one.
+-- Category name to one of the client's own icons. A category with no entry falls
+-- back to the icon its Schema entry names, and draws none without one.
 local CATEGORY_ICON = {
 	WhatsNew = "INV_Misc_Note_05",
 	About = "INV_Misc_Book_11",
@@ -73,6 +67,7 @@ local CATEGORY_ICON = {
 	Bags = "INV_Misc_Bag_08",
 	CursorTrail = "Spell_Arcane_Arcane01",
 	Questing = "INV_Misc_Book_08",
+	QuestTracker = "INV_Misc_Note_02",
 	Alerts = "INV_Misc_Bell_01",
 	Automation = "Trade_Engineering",
 	QoL = "INV_Misc_Gear_08",
@@ -81,13 +76,13 @@ local CATEGORY_ICON = {
 	Profiles = "INV_Misc_ScrollUnrolled01",
 }
 
--- How the page list is grouped. Pages not named here land in a final Other group,
--- so a page added to the schema is never lost from the list.
+-- Pages not named here land in a final Other group, so a page added to the schema
+-- is never lost from the list.
 local TOP_PAGES = { "WhatsNew", "About", "General" }
 local GROUPS = {
 	{ title = L["Combat"], pages = { "Unitframe", "Nameplate", "ActionBar", "Auras", "Cooldown", "CombatText", "Alerts" } },
 	{ title = L["Interface"], pages = { "Minimap", "WorldMap", "Chat", "Tooltip", "Bags", "Loot", "MicroMenu", "ExperienceBar", "Skins", "CursorTrail" } },
-	{ title = L["Gameplay"], pages = { "Questing", "Automation", "GroupTools", "QoL" } },
+	{ title = L["Gameplay"], pages = { "Questing", "QuestTracker", "Automation", "GroupTools", "QoL" } },
 	{ title = L["Setup"], pages = { "Movers", "Profiles" } },
 }
 
@@ -103,12 +98,7 @@ GUI.badges = {}
 
 local window, reloadHint, reloadGlow
 
--- ---------------------------------------------------------------------------
--- NEW label
--- ---------------------------------------------------------------------------
-
--- Blizzard's own NewFeatureLabel, the pulsing NEW the stock UI uses. If the
--- template is missing the label falls back to plain text.
+-- Blizzard's own NewFeatureLabel, or plain text if the template is missing.
 local function CreateNewBadge(parent, animate)
 	local ok, badge = pcall(CreateFrame, "Frame", nil, parent, animate and "NewFeatureLabelTemplate" or "NewFeatureLabelNoAnimateTemplate")
 	if ok and badge then
@@ -141,13 +131,10 @@ function GUI.HideBadges(name)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Panel layout
--- ---------------------------------------------------------------------------
 
--- Split a flat control list into sections. Every "header" starts a new section
--- whose title is the header label, controls before the first header form an
--- untitled section so nothing is ever dropped.
+-- Every "header" starts a new section with its label as the title. Controls before
+-- the first header form an untitled section.
 local function SplitSections(controls)
 	local sections, current = {}, nil
 	for _, control in ipairs(controls) do
@@ -162,7 +149,7 @@ local function SplitSections(controls)
 			current.controls[#current.controls + 1] = control
 		end
 	end
-	-- A header with nothing under it would draw an empty card, so drop it.
+	-- A header with nothing under it would draw an empty card.
 	local kept = {}
 	for _, section in ipairs(sections) do
 		if #section.controls > 0 then
@@ -172,11 +159,10 @@ local function SplitSections(controls)
 	return kept
 end
 
--- Build one titled card. A soft box holding a section's controls. The widgets are
--- made once here and positioned by FitCard, which can run again at another width.
+-- The widgets are made once here and placed by FitCard, which can run again at
+-- another width.
 local function BuildCard(host, section, category)
 	local card = CreateFrame("Frame", nil, host)
-	-- A subtle top-lit gradient lifts each card off the flat panel behind it.
 	K.GradientBG(card, 0.16, 0.17, 0.19, 0.55, 0.10, 0.10, 0.12, 0.55)
 
 	card.hasTitle = section.title ~= nil
@@ -189,10 +175,9 @@ local function BuildCard(host, section, category)
 		card.titleText = fs
 
 		local rule = card:CreateTexture(nil, "ARTWORK")
-		rule:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.25)
-		rule:SetHeight(1)
-		rule:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -28)
-		rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -28)
+		K.StyleLine(rule, ACCENT[1], ACCENT[2], ACCENT[3], 0.6)
+		rule:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -29)
+		rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -29)
 	end
 
 	card.items = {}
@@ -202,8 +187,8 @@ local function BuildCard(host, section, category)
 		if builder then
 			local widget = builder(card, control)
 			card.items[#card.items + 1] = { widget = widget, control = control }
-			-- The width the label needs, kept before FitCard resizes the button so
-			-- every later fit can still tell whether two of them share a row.
+			-- The width the label needs, kept before FitCard resizes the button, so
+			-- every later fit can tell whether two of them share a row.
 			if control.kind == "button" or control.kind == "extra" then
 				card.items[#card.items].natural = widget:GetWidth()
 			end
@@ -212,13 +197,11 @@ local function BuildCard(host, section, category)
 				GUI.controlWidgets[control] = { widget = widget, card = card, category = category }
 			end
 
-			-- The changed and reload marks follow the label, after the padlock, the
-			-- way the padlock does (GUI.PlaceRowMarks). A control with no label to
-			-- follow keeps them in the gutter on its left.
+			-- The changed and reload marks follow the label (GUI.PlaceRowMarks). A
+			-- control with no label to follow keeps them in the gutter on its left.
 			local anchor = widget.KKUI_LockAnchor
 
-			-- A reload icon once this setting is changed and still waiting on a
-			-- reload. It takes the place of the changed dot, which it implies.
+			-- Takes the place of the changed dot, which it implies.
 			if control.reload and control.path then
 				local mark = card:CreateTexture(nil, "OVERLAY")
 				GUI.SetReloadIcon(mark)
@@ -230,7 +213,6 @@ local function BuildCard(host, section, category)
 				widget.KKUI_ReloadMark = mark
 			end
 
-			-- A mark for a setting that differs from its default.
 			if control.path then
 				local dot = card:CreateTexture(nil, "OVERLAY")
 				GUI.SetChangedIcon(dot)
@@ -245,17 +227,16 @@ local function BuildCard(host, section, category)
 				GUI.PlaceRowMarks(widget)
 			end
 
-			-- Blizzard's NEW label on a setting its page has not shown yet.
 			if GUI.IsNew(control) then
 				sectionHasNew = true
 				local badge = CreateNewBadge(card, true)
 				if control.kind == "button" or control.kind == "extra" then
-					-- On the button's top corner, since buttons now share rows and a
-					-- tag beside one would land on its neighbour.
+					-- On the button's top corner. Buttons share rows, so a tag
+					-- beside one would land on its neighbor.
 					badge:SetPoint("CENTER", widget, "TOPRIGHT", -16, 2)
 				elseif widget.KKUI_LockAnchor then
-					-- Right after the label. The top right corner, where it used to
-					-- go, is where a slider keeps its value box.
+					-- Right after the label, because a slider keeps its value box
+					-- in the top right corner.
 					widget.KKUI_NewBadge = badge
 					GUI.PlaceNewBadge(widget)
 				else
@@ -266,8 +247,7 @@ local function BuildCard(host, section, category)
 		end
 	end
 
-	-- A quiet NEW beside the card title so a new setting is findable while
-	-- scrolling. Next to the words, not the card edge, where it floated loose.
+	-- A quiet NEW beside the card title, to find a new setting while scrolling.
 	if sectionHasNew and card.titleText then
 		local badge = CreateNewBadge(card, false)
 		badge:SetPoint("LEFT", card.titleText, "RIGHT", 16, 0)
@@ -276,12 +256,10 @@ local function BuildCard(host, section, category)
 	return card
 end
 
--- The same gap across as the 6 between button rows.
 local BUTTON_GAP = GAP
 
--- Every button in a run sized and placed at once. Two to a row at half width
--- when every label fits, otherwise one per row at full width, so a run of
--- buttons reads as a grid with the same edges as the sliders around it.
+-- Two to a row at half width when every label fits, otherwise one per row at full
+-- width.
 local function PlaceButtonRun(card, run, contentWidth, y, x)
 	local half = math.floor((contentWidth - BUTTON_GAP) / 2)
 	local paired = #run > 1
@@ -306,8 +284,7 @@ local function PlaceButtonRun(card, run, contentWidth, y, x)
 	return y
 end
 
--- Stack widgets down one column of a card, starting at x and y. Returns the y
--- under the last widget.
+-- Stacks widgets down one column of a card. Returns the y under the last one.
 local function StackItems(card, items, x, contentWidth, y)
 	local run = {}
 	for index, item in ipairs(items) do
@@ -320,13 +297,12 @@ local function StackItems(card, items, x, contentWidth, y)
 				run = {}
 			end
 		else
-			-- Stretch width-aware widgets (sliders, dropdowns) to fill the column so
-			-- their left and right edges share one grid line.
+			-- Sliders and dropdowns fill the column, so their edges line up.
 			if widget.KKUI_SetWidth then
 				widget.KKUI_SetWidth(contentWidth)
 			end
-			-- Descriptions wrap, refit them to the column so text never spills past
-			-- the edge and the stored height matches the wrapped text.
+			-- Descriptions wrap, so the stored height has to match the wrapped
+			-- text.
 			if control.kind == "description" and widget.SetWidth then
 				widget:SetWidth(contentWidth)
 				widget.height = (widget:GetStringHeight() or 12) + 8
@@ -341,13 +317,12 @@ end
 
 local SPLIT_GAP = 24
 
--- Size a card to a width and stack its widgets. Returns the card's height. With
--- split set, the rows flow down two columns inside the card, so a page with a
--- single section fills the width instead of leaving the right side empty.
+-- Returns the card's height. With split set, the rows flow down two columns inside
+-- the card, so a page with a single section fills the width.
 local function FitCard(card, width, split)
 	card:SetWidth(width)
 	local contentWidth = width - 30
-	local top = card.hasTitle and -36 or -10
+	local top = card.hasTitle and -40 or -10
 	local items = card.items
 	if not split or #items < 4 then
 		local height = -StackItems(card, items, 0, contentWidth, top) + 10
@@ -355,7 +330,7 @@ local function FitCard(card, width, split)
 		return height
 	end
 
-	-- Group a run of buttons into one block so a split never breaks it apart.
+	-- A run of buttons is one block, so a split never breaks it apart.
 	local colWidth = math.floor((contentWidth - SPLIT_GAP) / 2)
 	local blocks, heights, total = {}, {}, 0
 	for index, item in ipairs(items) do
@@ -372,8 +347,8 @@ local function FitCard(card, width, split)
 		total = total + heights[i]
 	end
 
-	-- The left column takes blocks in order until the taller side is as short as
-	-- it can be, so rows still read top to bottom, then left to right.
+	-- The left column takes blocks in order until the taller side is as short as it
+	-- can be.
 	local best, bestTall, sum = 1, math.huge, 0
 	for i = 1, #blocks - 1 do
 		sum = sum + heights[i]
@@ -396,29 +371,26 @@ local function FitCard(card, width, split)
 	return height
 end
 
--- Flow built cards down `columns` columns, always dropping the next card into the
--- shortest column so mixed section heights stay balanced. A header may set
--- `fullWidth` to span all columns, and a full width card splits its own rows.
+-- The next card always goes into the shortest column. A header may set `fullWidth`
+-- to span all columns, and a full width card splits its own rows.
 local function PlaceCards(host, hostWidth)
 	if hostWidth <= 1 then
 		hostWidth = 520
 	end
-	-- A page that does not fix its column count uses as many as fit, so a wide
-	-- window is not one long strip of stretched sliders.
+	-- A page that does not fix its column count uses as many as fit.
 	local columns = host.KKUI_columns
 	if host.KKUI_auto then
 		columns = (hostWidth >= 1100 and 3) or (hostWidth >= 660 and 2) or 1
 	end
 	local gutter = 12
 	local colWidth = math.floor((hostWidth - gutter * (columns - 1)) / columns)
-	local topPad, cardGap = 8, 14
+	local topPad, cardGap = 6, 12
 	local used = {}
 	for i = 1, columns do
 		used[i] = 0
 	end
 
-	-- A page with one section has nothing to fill the other columns, so its card
-	-- takes the full width and splits its own rows instead.
+	-- A single card takes the full width and splits its own rows.
 	local lone = columns > 1 and #host.KKUI_cards == 1
 
 	for _, entry in ipairs(host.KKUI_cards) do
@@ -456,10 +428,9 @@ local function PlaceCards(host, hostWidth)
 	return total + topPad
 end
 
--- Lay a control list into titled cards. Exposed on GUI so flyouts reuse it. The
--- flyouts pass no opts, so the column count comes from the width, which is one
--- column at a flyout's width. opts.category names the page for NEW labels and
--- search, "flyout" when none is given.
+-- Also used by the flyouts, which pass no opts and get one column at their width.
+-- opts.category names the page for NEW labels and search, "flyout" when none is
+-- given.
 function GUI.LayoutControls(host, controls, opts)
 	opts = opts or {}
 	local category = opts.category or { name = "flyout" }
@@ -475,14 +446,11 @@ function GUI.LayoutControls(host, controls, opts)
 	return PlaceCards(host, host:GetWidth())
 end
 
--- ---------------------------------------------------------------------------
 -- Page buttons and tabs
--- ---------------------------------------------------------------------------
 
--- The page list and the tabs inside a page share one look, the skinned button
--- recipes and border the rest of the UI uses. The open one sits pushed in with
--- its border lit in the accent. Hover lights and glows the border only, so the
--- button under the mouse never reads as the open one.
+-- One look for the page list and the tabs inside a page. The open one sits pushed
+-- in with its border lit in the accent. Hover lights the border only, so the button
+-- under the mouse never reads as the open one.
 local function SetupStateButton(btn)
 	K.GradientBG(btn)
 	K.CreateBorder(btn)
@@ -507,8 +475,8 @@ local function PaintStateButton(btn)
 	btn.KKUI_HoverGlow:SetShown(btn.KKUI_Hover == true)
 end
 
--- Hover and press go through paint rather than a HIGHLIGHT texture, which
--- washed over the open button's look as well.
+-- Hover and press go through paint, because a HIGHLIGHT texture washes over the
+-- open button's look.
 local function HookStateButton(btn, paint)
 	btn:HookScript("OnEnter", function(self)
 		self.KKUI_Hover = true
@@ -529,24 +497,21 @@ local function HookStateButton(btn, paint)
 	paint(btn)
 end
 
--- The setup wizard's step list uses the same look, so both windows read as one UI.
+-- The setup wizard's step list uses the same look.
 GUI.SetupStateButton = SetupStateButton
 GUI.PaintStateButton = PaintStateButton
 GUI.HookStateButton = HookStateButton
 
--- ---------------------------------------------------------------------------
 -- Pages
--- ---------------------------------------------------------------------------
 
 local pages = {} -- category name -> { scroll, child, category, tabs }
 
 local TAB_TOP, TAB_HEIGHT = -34, 22
 
--- A long page can split into tabs. A header names its tab with `tab`, headers
--- without one stay on the tab before them, and tabs show in the order they are
--- first named. Grouping by name rather than by position lets a section join a
--- tab without moving it in the schema. Returns nil for a page with fewer than
--- two tabs, which stays one scrolling page.
+-- Splits a long page into tabs. A header names its tab with `tab`, and headers
+-- without one stay on the tab before them. Grouping by name lets a section join a
+-- tab without moving it in the schema. Returns nil for a page with fewer than two
+-- tabs.
 local function SplitTabs(controls)
 	local tabs, byLabel, lead, current = {}, {}, {}, nil
 	for _, control in ipairs(controls) do
@@ -571,7 +536,7 @@ local function SplitTabs(controls)
 	return tabs
 end
 
--- Which tab holds a control, flyout settings included, so search can open it.
+-- Flyout settings included, so search can open the tab.
 local function MapTabs(tabOf, controls, index)
 	for _, control in ipairs(controls or {}) do
 		tabOf[control] = index
@@ -605,8 +570,7 @@ local function SelectTab(info, index)
 		other.button.KKUI_Active = i == index
 		PaintStateButton(other.button)
 	end
-	-- Each tab is placed at the width it is shown at, so a tab built or last
-	-- seen at another width reflows when it comes up.
+	-- A tab built or last seen at another width reflows when it comes up.
 	local width = info.child:GetWidth()
 	if tab.host.KKUI_placedWidth ~= width then
 		tab.host:SetWidth(width)
@@ -622,8 +586,8 @@ local function BuildTabs(parent, info, tabs)
 	bar:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, TAB_TOP)
 	bar:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -8, TAB_TOP)
 	bar:SetHeight(TAB_HEIGHT)
-	-- The bar lives on the content area, outside the scroll frame's clipping,
-	-- and follows its page in and out of view.
+	-- The bar lives on the content area, outside the scroll frame's clipping, and
+	-- follows its page in and out of view.
 	info.scroll:HookScript("OnShow", function()
 		bar:Show()
 	end)
@@ -675,8 +639,8 @@ local function BuildTabs(parent, info, tabs)
 		MapTabs(info.tabOf, tab.controls, index)
 	end
 
-	-- FitPage reflows through this. Only the open tab is placed, the others
-	-- catch up in SelectTab.
+	-- FitPage reflows through this. Only the open tab is placed, the others catch
+	-- up in SelectTab.
 	info.child.KKUI_Place = function(newWidth)
 		info.child.KKUI_placedWidth = newWidth
 		local open = tabs[info.tab]
@@ -689,14 +653,13 @@ end
 local function BuildPanel(parent, category)
 	local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
 	local tabs = not category.custom and category.controls and SplitTabs(category.controls)
-	-- Leave room at the top for the section title and its rule, and the tab
-	-- bar under them when the page has one.
+	-- Room at the top for the page title and its rule, and the tab bar under them.
 	scroll:SetPoint("TOPLEFT", 4, tabs and (TAB_TOP - TAB_HEIGHT - 6) or -34)
 	scroll:SetPoint("BOTTOMRIGHT", -26, 4)
 
 	-- The template hides the bar when the page fits, but only with this flag set.
-	-- Its OnLoad already ran without it, and a page that always fits never sends
-	-- a range change, so start hidden and let the first real range show it.
+	-- Its OnLoad already ran without it, and a page that always fits never sends a
+	-- range change, so start hidden and let the first real range show it.
 	scroll.scrollBarHideable = true
 	scroll.ScrollBar:Hide()
 	K.SkinScrollBar(scroll.ScrollBar)
@@ -720,8 +683,8 @@ local function BuildPanel(parent, category)
 	return scroll
 end
 
--- Fit a page to the content area's current width. Pages that are not showing wait
--- until they are opened, so dragging the corner only reflows what is on screen.
+-- Pages that are not showing wait until they are opened, so dragging the corner
+-- only reflows what is on screen.
 local function FitPage(info)
 	local width = info.scroll:GetParent():GetWidth() - 34
 	if width < 100 or info.child.KKUI_placedWidth == width then
@@ -733,9 +696,7 @@ local function FitPage(info)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Jump to a setting
--- ---------------------------------------------------------------------------
 
 local function Flash(widget)
 	local anchor = widget:GetParent()
@@ -781,7 +742,6 @@ function GUI.JumpTo(entry)
 		SelectTab(info, tab)
 	end
 	if entry.extra then
-		-- The setting lives on a flyout page, so open it first.
 		local holder = GUI.controlWidgets[entry.extra]
 		if holder and holder.widget.Click then
 			holder.widget:Click()
@@ -801,9 +761,7 @@ function GUI.JumpTo(entry)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Window
--- ---------------------------------------------------------------------------
 
 local function SaveWindow()
 	local state = GUI.State()
@@ -830,19 +788,14 @@ local function RestoreWindow()
 	K.SnapFrame(window)
 end
 
--- ---------------------------------------------------------------------------
 -- Key to the marks
--- ---------------------------------------------------------------------------
 
--- What each mark beside a setting means, and the two mouse gestures every
--- setting takes. Opened from the info button in the window's top left corner.
--- Each mark is drawn by the same function that draws it on the rows, so the key
--- always shows what the page shows.
+-- Opened from the info button in the window's top left corner. Each mark is drawn
+-- by the same function that draws it on the rows.
 
 local INFO_ATLAS = "glueannouncementpopup-icon-info"
 local LEGEND_WIDTH = 340
--- The column the marks sit in, wide enough for the NEW word, so every line of
--- text starts at one edge.
+-- The column the marks sit in, wide enough for the NEW word.
 local LEGEND_MARKS = 34
 
 local function BuildLegend(owner, anchor)
@@ -866,7 +819,7 @@ local function BuildLegend(owner, anchor)
 	local textX = 12 + LEGEND_MARKS + 8
 	local y = -34
 
-	-- One line of the key. paint draws the mark centred on the text's first line.
+	-- paint draws the mark centered on the text's first line.
 	local function Row(paint, text)
 		local fs = panel:CreateFontString(nil, "OVERLAY")
 		K.SetFont(fs, 12)
@@ -911,11 +864,11 @@ local function BuildLegend(owner, anchor)
 	return panel
 end
 
--- The title banner, the About page's header in small: a faint accent wash
--- across the top, then the logo, the two-tone name and a version tag, centred.
+-- The title banner: a faint accent wash across the top, then the logo, the two-tone
+-- name and a version tag, centered.
 local BANNER_HEIGHT = 40
 local BANNER_LOGO = 28
--- 64 px art, near the size it is drawn, so it stays clean without mipmaps.
+-- 64 px art, near the size it is drawn, because textures have no mipmaps.
 local BANNER_LOGO_FILE = "Interface\\AddOns\\KkthnxUI\\Media\\KkthnxUI_Forever_Logo64"
 
 local function BuildBanner(owner)
@@ -924,7 +877,6 @@ local function BuildBanner(owner)
 	wash:SetPoint("TOPLEFT", 1, -1)
 	wash:SetPoint("TOPRIGHT", -1, -1)
 	wash:SetHeight(BANNER_HEIGHT)
-	-- Fades from the accent at the top to nothing, so it melts into the window.
 	K.GradientBG(wash, 0, 0, 0, 0, accent[1] * 0.45, accent[2] * 0.45, accent[3] * 0.45, 0.55)
 
 	local group = CreateFrame("Frame", nil, wash)
@@ -962,8 +914,8 @@ local function BuildInfoButton(owner)
 	button:SetSize(21, 21)
 	button:SetPoint("TOPLEFT", owner, "TOPLEFT", 10, -10)
 
-	-- The info atlas is not used by the game's own interface code here, so a
-	-- client without it gets a plain question mark.
+	-- The game's own code does not use the info atlas here, so a client without it
+	-- gets a question mark.
 	local art
 	if GUI.HasAtlas(INFO_ATLAS) then
 		art = button:CreateTexture(nil, "ARTWORK")
@@ -976,7 +928,6 @@ local function BuildInfoButton(owner)
 		art:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
 		art:SetText("?")
 	end
-	-- Quiet at rest, full on hover or while the key is open.
 	art:SetAlpha(0.75)
 
 	local legend = BuildLegend(owner, button)
@@ -999,7 +950,6 @@ local function BuildInfoButton(owner)
 		GameTooltip_Hide()
 		Light()
 	end)
-	-- Closed again whenever the window closes, so it does not reopen over the page.
 	owner:HookScript("OnHide", function()
 		legend:Hide()
 		Light()
@@ -1039,8 +989,7 @@ local function BuildWindow()
 		GUI.AddHolidayDecor(window, { banner.group, infoButton, close })
 	end
 
-	-- Left page column, scrollable so it never runs into the footer no matter how
-	-- many pages exist.
+	-- Scrollable, so it never runs into the footer.
 	local nav = CreateFrame("Frame", nil, window)
 	nav:SetPoint("TOPLEFT", 12, -46)
 	nav:SetPoint("BOTTOMLEFT", EDGE, FOOTER_ROOM)
@@ -1048,7 +997,7 @@ local function BuildWindow()
 	K.CreateBackground(nav, PANEL[1], PANEL[2], PANEL[3], 0.85)
 	K.CreateBorder(nav)
 
-	-- Search box. Typing lists matching settings in place of the page list.
+	-- Matching settings take the place of the page list.
 	local search = CreateFrame("EditBox", nil, nav, "InputBoxTemplate")
 	search:SetHeight(20)
 	search:SetPoint("TOPLEFT", nav, "TOPLEFT", 8, -6)
@@ -1076,9 +1025,8 @@ local function BuildWindow()
 	navChild:SetSize(NAV_WIDTH - 12, 1)
 	navScroll:SetScrollChild(navChild)
 
-	-- Right content area.
 	local content = CreateFrame("Frame", nil, window)
-	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", 10, 0)
+	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", 12, 0)
 	content:SetPoint("BOTTOMRIGHT", -EDGE, FOOTER_ROOM)
 	K.CreateBackground(content, PANEL[1], PANEL[2], PANEL[3], 0.85)
 	K.CreateBorder(content)
@@ -1086,29 +1034,26 @@ local function BuildWindow()
 		GUI.AddHolidaySnow(window, { nav, content }, { banner.group, infoButton, close })
 	end
 
-	-- Section title so it is always clear which page is open.
 	local contentTitle = content:CreateFontString(nil, "OVERLAY")
 	K.SetFont(contentTitle, 15, "OUTLINE")
 	contentTitle:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
-	contentTitle:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -8)
+	contentTitle:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -6)
 	local titleRule = content:CreateTexture(nil, "ARTWORK")
-	titleRule:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.35)
-	titleRule:SetHeight(1)
-	titleRule:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -28)
-	titleRule:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -28)
+	K.StyleLine(titleRule, ACCENT[1], ACCENT[2], ACCENT[3], 0.75)
+	titleRule:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -27)
+	titleRule:SetPoint("TOPRIGHT", content, "TOPRIGHT", -12, -27)
 
-	-- Reset the whole page. It sits between the panel's edge and the title rule,
-	-- 5 pixels from each.
+	-- Resets the whole page.
 	local resetSection = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
 	resetSection:SetSize(112, 18)
-	resetSection:SetPoint("TOPRIGHT", content, "TOPRIGHT", -10, -5)
+	resetSection:SetPoint("TOPRIGHT", content, "TOPRIGHT", -12, -3)
 	resetSection:SetText(L["Reset Page"])
 	K.SkinButton(resetSection)
 	local resetFont = resetSection:GetFontString()
 	if resetFont then
 		K.SetFont(resetFont, 11, "")
 	end
-	-- Longer in other languages.
+	-- Longer in other languages
 	resetSection:SetWidth(math.max(112, math.ceil(resetSection:GetTextWidth() or 0) + 12))
 
 	local buttons = {}
@@ -1117,8 +1062,8 @@ local function BuildWindow()
 	local undo
 
 	-- One place draws a page button from its state, so hover, press and the open
-	-- page never fight over the same textures. A press also nudges the label down
-	-- a pixel, which a left-aligned label beside an icon needs to read as pushed.
+	-- page never fight over the same textures. A press also nudges the label down a
+	-- pixel.
 	local function PlaceNavText(btn)
 		local pressed = btn.KKUI_TextPressed
 		local dx, dy = pressed and 1 or 0, pressed and -1 or 0
@@ -1135,8 +1080,7 @@ local function BuildWindow()
 		end
 	end
 
-	-- Dots on the page list. A count of new settings on What's New, a small dot on
-	-- a page that holds some.
+	-- A count of new settings on What's New, a small dot on a page that holds some.
 	function GUI.UpdateNav()
 		for name, btn in pairs(buttons) do
 			local category = GUI.categoryByName[name]
@@ -1149,8 +1093,7 @@ local function BuildWindow()
 			else
 				marked = GUI.CountNew(category) > 0 and name ~= currentName
 				btn.Dot:SetShown(marked)
-				-- A page whose main switch is off says so, so a feature that does
-				-- nothing is found from the list.
+				-- A page whose main switch is off says so.
 				local off = category.enable ~= nil and not GUI.GetValue(category.enable)
 				btn.Count:SetText(off and not marked and L["Off"] or "")
 				btn.Count:SetShown(off and not marked)
@@ -1158,7 +1101,8 @@ local function BuildWindow()
 				btn.Icon:SetDesaturated(off)
 			end
 			local right = marked and NAV_TEXT_RIGHT_MARKED or NAV_TEXT_RIGHT
-			-- A word takes more room than the dot, how much depends on the language.
+			-- A word takes more room than the dot, and how much depends on the
+			-- language.
 			if marked and btn.Count:IsShown() then
 				right = math.min(right, -(math.ceil(btn.Count:GetStringWidth() or 0) + 12))
 			end
@@ -1177,15 +1121,15 @@ local function BuildWindow()
 		local category = name and GUI.categoryByName[name]
 		if category and category.controls and GUI.MarkPageSeen(category) then
 			GUI.HideBadges(name)
-			-- Flyouts are built once and kept, and their cards file NEW labels
-			-- under "flyout" rather than the page. A flyout only opens from the
-			-- page being left, so its labels go with that page's.
+			-- Flyout cards file NEW labels under "flyout" rather than the page. A
+			-- flyout only opens from the page being left, so its labels go with
+			-- that page's.
 			GUI.HideBadges("flyout")
 		end
 	end
 
-	-- Scroll the page list just far enough to show the open page's button, which
-	-- can be out of view when a search result or a reload opened it.
+	-- Scrolls the page list far enough to show the open page's button, which can be
+	-- out of view when a search result or a reload opened it.
 	local function RevealPage()
 		local btn = buttons[currentName]
 		local top, listTop = btn and btn:IsShown() and btn:GetTop(), navChild:GetTop()
@@ -1206,16 +1150,14 @@ local function BuildWindow()
 	function GUI.SelectPage(name)
 		if name ~= currentName then
 			CommitSeen(currentName)
-			-- A flyout belongs to the page it was opened from, so it closes
-			-- when another page takes over.
+			-- A flyout belongs to the page it was opened from.
 			if currentName and GUI.HideExtras then
 				GUI.HideExtras()
 			end
 		end
 		currentName = name
-		-- Pages are built the first time they are shown. Building all of them at
-		-- once made the first open one long script, and a slower machine hit
-		-- "script ran too long" and was left with a half-built window.
+		-- Built the first time it is shown. Building every page at once can hit
+		-- "script ran too long" on a slower machine.
 		if not pages[name] and GUI.categoryByName[name] then
 			BuildPanel(content, GUI.categoryByName[name])
 			GUI.RefreshDependencies()
@@ -1230,25 +1172,22 @@ local function BuildWindow()
 				end
 			end
 		end
-		-- Every button, not only those with a built page. Pages are built on first
-		-- view, so styling through the page list left unvisited buttons on their
-		-- creation colour and visited ones on the inactive colour.
+		-- Every button, not only those with a built page, or unvisited buttons keep
+		-- their creation color.
 		for key, btn in pairs(buttons) do
 			btn.KKUI_Active = key == name
 			StyleNavButton(btn)
 		end
 		contentTitle:SetText(GUI.categoryTitles[name] or "")
 		currentCategory = GUI.categoryByName[name]
-		-- A custom page owns its own state and has no control list to walk, so
-		-- there is nothing to reset or undo there.
+		-- A custom page has no control list, so nothing to reset or undo.
 		local hasSettings = currentCategory ~= nil and currentCategory.controls ~= nil
 		resetSection:SetShown(hasSettings)
 		undo:SetShown(hasSettings)
 		GUI.UpdateNav()
 		GUI.UpdatePageButtons()
 		RevealPage()
-		-- Kept across a reload, so changing a setting that needs one brings the
-		-- player back to where they were.
+		-- Kept, so a reload brings the player back to this page.
 		local state = GUI.State()
 		if state then
 			state.page = name
@@ -1284,7 +1223,8 @@ local function BuildWindow()
 
 	resetSection:SetScript("OnClick", function()
 		if currentCategory then
-			-- The page it was asked for. The list stays clickable behind the question.
+			-- The page it was asked for, as the list stays clickable behind the
+			-- question.
 			local category = currentCategory
 			K.Confirm(L["Put every setting on this page back to its default?"], function()
 				local count = GUI.ResetCategory(category)
@@ -1305,7 +1245,6 @@ local function BuildWindow()
 	if undoFont then
 		K.SetFont(undoFont, 11, "")
 	end
-	-- A disabled button still shows why it is there.
 	undo:SetMotionScriptsWhileDisabled(true)
 	local function ShowUndoTip(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -1320,9 +1259,9 @@ local function BuildWindow()
 	end
 	undo:HookScript("OnEnter", ShowUndoTip)
 	undo:HookScript("OnLeave", GameTooltip_Hide)
-	-- A press outside an open colour picker cancels it. That already put the colour
-	-- back, so the same press does not undo the change before it too. Both land on
-	-- one frame, in either order.
+	-- A press outside an open color picker cancels it and puts the color back, so
+	-- the same press must not undo the change before it too. Both land on one
+	-- frame, in either order.
 	local pressedAt
 	undo:SetScript("OnMouseDown", function()
 		pressedAt = GetTime()
@@ -1336,7 +1275,7 @@ local function BuildWindow()
 		end
 		local control = GUI.Undo()
 		if control then
-			-- Show what went back, which can be on another page by now.
+			-- What went back can be on another page by now.
 			for _, entry in ipairs(GUI.Index()) do
 				if entry.control == control then
 					GUI.JumpTo(entry)
@@ -1347,7 +1286,6 @@ local function BuildWindow()
 		ShowUndoTip(self)
 	end)
 
-	-- Both buttons grey out when they have nothing to do.
 	local function UpdatePageButtons()
 		undo:SetEnabled(GUI.NextUndo() ~= nil)
 		resetSection:SetEnabled(currentCategory ~= nil and currentCategory.controls ~= nil and GUI.CountChanged(currentCategory) > 0)
@@ -1357,7 +1295,7 @@ local function BuildWindow()
 	GUI.categoryTitles = {}
 	GUI.categoryByName = {}
 
-	-- A button for every page. The page itself is built by SelectPage.
+	-- The page itself is built by SelectPage.
 	for _, category in ipairs(GUI.schema) do
 		GUI.categoryTitles[category.name] = category.title
 		GUI.categoryByName[category.name] = category
@@ -1371,8 +1309,6 @@ local function BuildWindow()
 		local iconName = CATEGORY_ICON[category.name]
 		local hasIcon = iconName ~= nil or category.icon
 		if hasIcon then
-			-- Each icon sits in its own small chip, the same framed treatment the
-			-- close button uses, so the row reads as a set of buttons.
 			local chip = K.CreateIconChip(btn, 24)
 			chip:SetPoint("LEFT", 6, 0)
 			local icon = chip.Icon
@@ -1389,7 +1325,7 @@ local function BuildWindow()
 		K.SetFont(text, 12)
 		btn.KKUI_TextX = hasIcon and 34 or 12
 		-- A page may give the sidebar a shorter name than its title. A long one
-		-- still wraps to a second line instead of running past the button.
+		-- still wraps to a second line.
 		btn.KKUI_TextRight = NAV_TEXT_RIGHT
 		text:SetPoint("LEFT", btn.KKUI_TextX, 0)
 		text:SetPoint("RIGHT", NAV_TEXT_RIGHT, 0)
@@ -1399,7 +1335,7 @@ local function BuildWindow()
 		text:SetText(category.navTitle or category.title)
 		btn.Text = text
 
-		-- A dot for "this page holds something new", a count on What's New.
+		-- New settings: a dot, or a count on What's New.
 		local dot = btn:CreateTexture(nil, "OVERLAY")
 		dot:SetSize(8, 8)
 		dot:SetColorTexture(NEW_COLOR[1], NEW_COLOR[2], NEW_COLOR[3], 1)
@@ -1425,8 +1361,8 @@ local function BuildWindow()
 		buttons[category.name] = btn
 	end
 
-	-- Group the page buttons. Top pages sit unlabelled, then each named group under
-	-- a small heading, then anything left over under Other.
+	-- Top pages without a heading, then each named group, then anything left over
+	-- under Other.
 	local listed = {}
 	local layout = {}
 	for _, name in ipairs(TOP_PAGES) do
@@ -1466,8 +1402,8 @@ local function BuildWindow()
 	end
 	AddGroup(L["Other"], rest)
 
-	-- Where a setting lives, from the page down, page, the flyout it opens from
-	-- when there is one, then the section when it adds something.
+	-- Where a setting lives: the page, the flyout it opens from, then the section
+	-- when it adds something.
 	local function WhereText(entry, separator, specificFirst)
 		local parts = { entry.category.title }
 		if entry.extra and entry.extra.label then
@@ -1477,8 +1413,8 @@ local function BuildWindow()
 			parts[#parts + 1] = entry.section
 		end
 		if specificFirst then
-			-- Reverse it, so a narrow row that has to cut the end cuts the page name
-			-- and keeps the part that tells two settings called "Width" apart.
+			-- Reversed, so a narrow row cuts the page name and keeps the part that
+			-- tells two settings called "Width" apart.
 			for i = 1, math.floor(#parts / 2) do
 				parts[i], parts[#parts - i + 1] = parts[#parts - i + 1], parts[i]
 			end
@@ -1486,8 +1422,8 @@ local function BuildWindow()
 		return table.concat(parts, separator)
 	end
 
-	-- On and Off in the state colours, any other value as the tooltip words it.
-	-- A long choice is cut, so the setting's own name keeps most of the row.
+	-- On and Off in the state colors, any other value as the tooltip words it. A
+	-- long choice is cut, so the setting's name keeps most of the row.
 	local VALUE_WIDTH = 60
 	local function ShowValue(text, control)
 		local value = control.path and GUI.GetValue(control.path)
@@ -1504,7 +1440,6 @@ local function BuildWindow()
 		end
 	end
 
-	-- Result rows for the search, built as needed.
 	local resultRows = {}
 	local function ResultRow(i)
 		local row = resultRows[i]
@@ -1519,8 +1454,8 @@ local function BuildWindow()
 		row.name:SetPoint("TOPLEFT", 8, -5)
 		row.name:SetJustifyH("LEFT")
 		row.name:SetWordWrap(false)
-		-- What the setting is at now, so a search answers "is it on" without
-		-- opening the page.
+		-- The current value, so a search answers "is it on" without opening the
+		-- page.
 		row.value = row:CreateFontString(nil, "OVERLAY")
 		K.SetFont(row.value, 11)
 		row.value:SetPoint("TOPRIGHT", -6, -6)
@@ -1548,8 +1483,8 @@ local function BuildWindow()
 			local entry = self.entry
 			search:SetText("")
 			search:ClearFocus()
-			-- Clearing an already empty box fires no change, which is the case when
-			-- the Changed list is showing, so put the page list back by hand.
+			-- Clearing an already empty box fires no change, which is the case
+			-- while the Changed list shows, so put the page list back by hand.
 			GUI.RelayoutNav("")
 			GUI.JumpTo(entry)
 		end)
@@ -1561,13 +1496,12 @@ local function BuildWindow()
 	K.SetFont(noResults, 11)
 	noResults:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	noResults:SetPoint("TOP", navChild, "TOP", 0, -14)
-	-- The nav column is narrow, so longer notes wrap inside it.
 	noResults:SetWidth(NAV_WIDTH - 24)
 	noResults:SetText(L["No settings found."])
 	noResults:Hide()
 
-	-- The Changed list replaces the page list, so it gets its own way back. The
-	-- search box is empty then, and Escape in it does the same.
+	-- The Changed list replaces the page list, so it gets its own way back. Escape
+	-- in the empty search box does the same.
 	local backRow = CreateFrame("Button", nil, navChild)
 	backRow:SetSize(NAV_WIDTH - 18, 24)
 	K.CreateBackground(backRow, K.Colors.raised[1], K.Colors.raised[2], K.Colors.raised[3], 0.5)
@@ -1584,7 +1518,7 @@ local function BuildWindow()
 	end)
 	backRow:Hide()
 
-	-- Stack the page list, or the search results when there is a query.
+	-- The page list, or the search results when there is a query.
 	local function Relayout(query, forced)
 		query = query and query:match("^%s*(.-)%s*$") or ""
 		local y = -8
@@ -1613,7 +1547,6 @@ local function BuildWindow()
 		backRow:Hide()
 		if searching then
 			local results = forced or GUI.Search(query, MAX_RESULTS + 1)
-			-- Rows start below the back row when the Changed list is showing.
 			local top = 0
 			if forced then
 				backRow:ClearAllPoints()
@@ -1636,12 +1569,11 @@ local function BuildWindow()
 				row.where:SetText(WhereText(entry, " < ", true))
 				row.fullWhere = WhereText(entry, " > ")
 				row:ClearAllPoints()
-				row:SetPoint("TOP", navChild, "TOP", 0, -8 - top - (i - 1) * 42)
+				row:SetPoint("TOP", navChild, "TOP", 0, -8 - top - (i - 1) * 44)
 				row:Show()
 			end
-			y = -8 - top - min(#results, MAX_RESULTS) * 42
-			-- Say so when the list is cut, rather than leaving later matches out
-			-- with no hint that they exist.
+			y = -8 - top - min(#results, MAX_RESULTS) * 44
+			-- Say so when the list is cut.
 			if #results > MAX_RESULTS then
 				noResults:ClearAllPoints()
 				noResults:SetPoint("TOP", navChild, "TOP", 0, y - 6)
@@ -1657,7 +1589,6 @@ local function BuildWindow()
 	Relayout("")
 	GUI.RelayoutNav = Relayout
 
-	-- The values in the list follow a change made on the page beside it.
 	function GUI.RefreshResults()
 		for _, row in ipairs(resultRows) do
 			if row:IsShown() and row.entry then
@@ -1671,7 +1602,6 @@ local function BuildWindow()
 		searchHint:SetShown(text == "")
 		Relayout(text)
 	end)
-	-- Enter opens the best match.
 	search:SetScript("OnEnterPressed", function(self)
 		local first = resultRows[1]
 		if first and first:IsShown() and first.entry then
@@ -1683,12 +1613,11 @@ local function BuildWindow()
 	search:SetScript("OnEscapePressed", function(self)
 		self:SetText("")
 		self:ClearFocus()
-		-- An already empty box fires no text change, which is the case while the
-		-- Changed list shows, so put the page list back here.
+		-- An empty box fires no text change, which is the case while the
+		-- Changed list shows, so put the page list back by hand.
 		Relayout("")
 	end)
 
-	-- Footer. Reload button and hint.
 	local reload = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
 	reload:SetSize(140, FOOTER_H)
 	reload:SetPoint("BOTTOMRIGHT", -EDGE, FOOTER_Y)
@@ -1704,7 +1633,6 @@ local function BuildWindow()
 		ReloadUI()
 	end)
 
-	-- A glow that pulses on the reload button once a setting needs a reload.
 	reloadGlow = reload:CreateTexture(nil, "BACKGROUND")
 	reloadGlow:SetColorTexture(K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3], 0.35)
 	reloadGlow:SetPoint("TOPLEFT", -3, 3)
@@ -1720,9 +1648,8 @@ local function BuildWindow()
 
 	reloadHint = window:CreateFontString(nil, "OVERLAY")
 	K.SetFont(reloadHint, 11)
-	-- Centred on the reload button's middle, the same line the legend on the
-	-- right uses. Pinned by its bottom edge it rode high, because the inline
-	-- reload icon makes the line taller than the text.
+	-- Centered on the button's middle. Pinned by its bottom edge it rides high,
+	-- because the inline reload icon makes the line taller than the text.
 	reloadHint:SetPoint("LEFT", window, "BOTTOMLEFT", EDGE, FOOTER_ROOM / 2)
 	reloadHint:SetText(format(L["Changes marked %s take effect after /reload."], GUI.ReloadIconMarkup()))
 	reloadHint.KKUI_RestColor = { reloadHint:GetTextColor() }
@@ -1730,7 +1657,6 @@ local function BuildWindow()
 	-- Key to the mark beside a changed setting, drawn the same way as on the rows.
 	local legendDot = window:CreateTexture(nil, "OVERLAY")
 	GUI.SetChangedIcon(legendDot)
-	-- The key sits left of the reload button so it never crowds the hint on the left.
 	legendDot:SetPoint("RIGHT", reload, "LEFT", -150, 0)
 	local legend = window:CreateFontString(nil, "OVERLAY")
 	K.SetFont(legend, 11)
@@ -1745,7 +1671,7 @@ local function BuildWindow()
 	reloadHint:SetJustifyH("LEFT")
 	reloadHint:SetWordWrap(false)
 
-	-- Click to list every setting that differs from its default in the page list.
+	-- Lists every setting that differs from its default in the page list.
 	local legendButton = CreateFrame("Button", nil, window)
 	legendButton:SetPoint("TOPLEFT", legendDot, "TOPLEFT", -4, 4)
 	legendButton:SetPoint("BOTTOMRIGHT", legend, "BOTTOMRIGHT", 4, -4)
@@ -1776,23 +1702,19 @@ local function BuildWindow()
 		GUI.UpdatePageButtons()
 		GUI.UpdateNav()
 	end
-	-- The count walks every setting in the index. A slider drag refreshes on
-	-- each step, so the count waits for the next frame and runs once for the
-	-- whole burst. The text it shows is the same.
+	-- The count walks every setting in the index, and a slider drag refreshes on
+	-- each step, so it runs once on the next frame for the whole burst.
 	local baseRefresh = GUI.RefreshModified
 	GUI.RefreshModified = function()
 		baseRefresh()
 		K.Coalesce("GUI.Legend", 0, UpdateFooter)
 	end
 
-	-- Resize grip in the bottom right corner: the chevron from the icon sheet
-	-- turned to point into the corner, muted at rest, the accent under the
-	-- pointer and the text white while held.
+	-- The resize grip is the sheet's chevron, turned to point into the corner.
 	local grip = CreateFrame("Button", nil, window)
 	grip:SetSize(16, 16)
 	-- The art has about 5 clear pixels around it, so this tucks the mark 3 off both
-	-- edges, in the margin beside the reload button. The clickable part ends where
-	-- the button starts.
+	-- edges. The clickable part ends where the reload button starts.
 	grip:SetPoint("BOTTOMRIGHT", 2, -2)
 	grip:SetHitRectInsets(2, 0, 0, 0)
 	local gripArt = grip:CreateTexture(nil, "OVERLAY")
@@ -1827,7 +1749,7 @@ local function BuildWindow()
 		SaveWindow()
 		Reflow()
 	end)
-	-- Reflow the open page a moment after the size settles, so a drag stays smooth.
+	-- Reflows a moment after the size settles, so a drag stays smooth.
 	window:SetScript("OnSizeChanged", function()
 		if not reflowPending then
 			reflowPending = true
@@ -1847,10 +1769,8 @@ local function BuildWindow()
 	return window
 end
 
--- Light the reload hint and the reload button when a reload-flagged setting
--- changes.
 function GUI.MarkReload()
-	-- Every change was set back, so the footer goes back to its resting hint.
+	-- Every change was set back.
 	if GUI.pendingCount <= 0 then
 		if reloadHint then
 			local c = reloadHint.KKUI_RestColor
@@ -1877,8 +1797,8 @@ function GUI.MarkReload()
 end
 
 function K.ToggleConfigGUI()
-	-- Every way in (game menu, slash command, chat button) comes through here,
-	-- so the combat check lives here too. Closing is always allowed.
+	-- Every way in (game menu, slash command, chat button) comes through here.
+	-- Closing is always allowed.
 	if not (window and window:IsShown()) and InCombatLockdown() then
 		K.Print(L["The options cannot open during combat."])
 		return
@@ -1889,8 +1809,8 @@ function K.ToggleConfigGUI()
 	window:SetShown(not window:IsShown())
 end
 
--- Open the window on what was typed after /kk: a page by its name, anything
--- else as a search. Returns false when nothing matches, so the caller can say so.
+-- Opens the window on what was typed after /kk: a page by its name, anything else
+-- as a search. Returns false when nothing matches.
 function GUI.OpenTo(text)
 	if InCombatLockdown() then
 		K.Print(L["The options cannot open during combat."])
@@ -1940,8 +1860,8 @@ reopenFrame:SetScript("OnEvent", function(self, _, isLogin, isReload)
 	end
 end)
 
--- Used by controls that hand the screen over to something else, like unlocking
--- the movers.
+-- For controls that hand the screen over to something else, like unlocking the
+-- movers.
 function GUI.Hide()
 	if window then
 		if GUI.HideExtras then

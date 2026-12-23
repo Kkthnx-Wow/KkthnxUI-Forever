@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Reminder.lua
 	Purpose:
-		While a chat window is scrolled up, a small button at its bottom counts the
-		lines that came in since. A click goes down to them. It is not shown for
-		scrolling alone, only once there is something new to see.
+		While a chat window is scrolled up, a button at its bottom counts the new
+		lines. A click scrolls down to them.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -47,7 +46,7 @@ local function CreateReminder(frame)
 	return button
 end
 
--- Runs after the window has drawn itself again, for a new line and a scroll alike.
+-- Runs after the window has redrawn, for a new line and a scroll alike.
 local function Update(frame)
 	local count = waiting[frame]
 	if count and (not C.Chat.ScrollReminder or frame:AtBottom()) then
@@ -83,11 +82,11 @@ function Module:WatchScrolling(frame)
 	end
 	watched[frame] = true
 	hooksecurefunc(frame, "AddMessage", CountLine)
-	-- Blizzard's own list of callbacks, so nothing of the window is replaced.
+	-- Blizzard's own callback list, so nothing on the window is replaced.
 	frame:AddOnDisplayRefreshedCallback(Update)
 end
 
--- For the option: a button on screen goes when it is turned off.
+-- So a button on screen goes away when the option is turned off.
 function Module:UpdateScrollReminder()
 	for frame in pairs(watched) do
 		Update(frame)

@@ -2,19 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/WhisperInvite.lua
 	Purpose:
-		Send a group invite to anyone who whispers you a keyword you choose, such
-		as "inv". The whole whisper has to be the keyword, so a sentence that
-		happens to contain the word does not trigger it. Case and spaces around
-		it are ignored.
+		Sends a group invite to anyone who whispers you a keyword you choose, such as
+		"inv". The whole whisper has to be the keyword. Case and the spaces around it
+		are ignored.
 
-		It only invites when you are able to, which is when you are not grouped
-		or you lead the group or assist in a raid. It stays quiet while you are
-		queued, and the same person whispering again within a few seconds gets
-		one invite, not several.
-
-		The invite goes to the name the whisper came from, the same name a reply
-		goes to. The handler checks its toggle when it fires, so a change applies
-		without a reload.
+		It only invites when you are not grouped, lead the group or assist in a raid,
+		and never while you are queued. The same person whispering again within a few
+		seconds gets one invite.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -54,7 +48,7 @@ end
 
 local function OnWhisper(_, event, message, sender, ...)
 	local db = C.Automation
-	-- In a boss fight whispers arrive secret, and a secret is never tested.
+	-- In a boss fight whispers arrive as secret values.
 	if not db.WhisperInvite or IsSecret(message) or IsSecret(sender) or not message or not sender then
 		return
 	end

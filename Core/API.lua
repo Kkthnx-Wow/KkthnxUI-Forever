@@ -3,15 +3,13 @@
 	File: Core/API.lua
 	Purpose:
 		Engine level helpers used everywhere: player info, pixel perfect
-		scaling, colors, fonts, printing, and small utility creators.
-		Kept dependency free so it can load right after the engine.
+		scaling, colors, fonts, printing and small frame helpers. Has no
+		dependency but the engine, so it can load right after it.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
 
--- ---------------------------------------------------------------------------
 -- Local caching
--- ---------------------------------------------------------------------------
 
 local _G = _G
 local next = next
@@ -33,9 +31,7 @@ local UnitCanAttack = UnitCanAttack
 local UnitEffectiveLevel = UnitEffectiveLevel
 local UnitLevel = UnitLevel
 
--- ---------------------------------------------------------------------------
 -- Player info
--- ---------------------------------------------------------------------------
 
 local name, realm = UnitName("player"), GetRealmName()
 local _, class = UnitClass("player")
@@ -48,23 +44,19 @@ K.Class = class
 K.Race = race
 K.Faction = faction
 
--- K.ClassColor, the player's class colour, is set in Core/Palette.lua with the
--- rest of the theme's class colours.
+-- K.ClassColor is set in Core/Palette.lua with the other class colors.
 
--- One hidden frame for parking Blizzard frames we replace. A frame parented here
--- is never drawn, however often Blizzard shows it.
+-- For parking Blizzard frames we replace: a frame parented here is never drawn,
+-- however often Blizzard shows it.
 K.HiddenParent = CreateFrame("Frame", "KKUI_HiddenParent", UIParent)
 K.HiddenParent:SetAllPoints(UIParent)
 K.HiddenParent:Hide()
 
 K.MediaFolder = "Interface\\AddOns\\KkthnxUI\\Media\\"
 
--- ---------------------------------------------------------------------------
 -- Printing
--- ---------------------------------------------------------------------------
 
--- The "KkthnxUI Forever:" chat prefix, built on first use because the palette
--- (Core/Palette.lua) loads after this file.
+-- Built on first use because Core/Palette.lua loads after this file.
 local titleTag
 local function TitleTag()
 	if not titleTag then
@@ -73,12 +65,9 @@ local function TitleTag()
 	return titleTag
 end
 
--- Chat output goes through the default chat frame and not the global print. The
--- global one is handled on the C side and taints the chat frame, and a tainted
--- chat frame is how a whisper window ends up opening from tainted code. Output is
--- also dropped where addon chat is restricted, in raid combat and combat in a
--- battleground or arena, since adding a line there is itself the taint. Nothing
--- printed from this addon is worth that.
+-- The global print is handled on the C side and taints the chat frame, so
+-- output goes through DEFAULT_CHAT_FRAME. Adding a line taints as well in raid
+-- combat and in battleground or arena combat, so output is dropped there.
 local function ChatAllowed()
 	local _, instanceType = IsInInstance()
 	if instanceType == "raid" and InCombatLockdown() then
@@ -106,13 +95,9 @@ function K.Print(...)
 	end
 end
 
--- Midnight-safe aura read. C_UnitAuras.GetAuraDataByIndex throws ("Auras cannot
--- be accessed when secret while tainted") for a secret aura while our code is on
--- the stack (enemies, and some hidden player auras). Wrap it so callers get nil
--- instead of an error. The full display for secret-aura units needs the
--- CustomAuraContainer intrinsic system, which is a larger rework.
--- The second return is true when the read threw, so a loop can skip that one
--- aura instead of taking the nil as the end of the list.
+-- C_UnitAuras.GetAuraDataByIndex throws for a secret aura while addon code is
+-- on the stack (enemies, and some hidden player auras). A second return of true
+-- marks that, so a loop does not take the nil for the end of the list.
 local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 function K.GetAuraData(unit, index, filter)
 	if not GetAuraDataByIndex then
@@ -125,24 +110,12 @@ function K.GetAuraData(unit, index, filter)
 	return nil, true
 end
 
--- ---------------------------------------------------------------------------
--- Combat queue
--- ---------------------------------------------------------------------------
--- The one way to put work off until combat ends. Anything a lockdown blocks
--- (secure frames, bindings, reparenting, attributes) goes through here rather
--- than through its own PLAYER_REGEN_ENABLED registration.
---
---   K.DeferCombat(key, fn)   run fn once, after the next combat ends
---
--- A key is one pending job. Deferring it again keeps its place in the line and
--- swaps in the new function, so a burst of requests runs once. The line drains
--- in the order keys first arrived, each function isolated so one error cannot
--- stop the rest. The event is only registered while something is waiting.
---
--- A call made out of combat still waits for the next combat to end, so a caller
--- checks InCombatLockdown() itself and runs the work directly when it can. A
--- function should read live state when it runs, not what was true when it was
--- queued, and may defer itself again for the drain after that.
+-- The one way to put work off until combat ends. fn runs once, after the next
+-- combat ends. Deferring a key again keeps its place in the line and swaps in
+-- the new function.
+-- A call out of combat still waits for the next combat to end, so callers check
+-- InCombatLockdown() first. fn should read live state when it runs, and may
+-- defer itself again.
 local combatFrame = CreateFrame("Frame")
 local combatKeys, combatJobs = {}, {}
 
@@ -172,15 +145,9 @@ function K.DeferCombat(key, fn)
 	combatJobs[key] = fn
 end
 
--- ---------------------------------------------------------------------------
--- Addons that load later
--- ---------------------------------------------------------------------------
--- Run fn(addonName) once the named addon has loaded: right away when it already
--- has, otherwise on its ADDON_LOADED. One shared frame listens for every waiter
--- and stops once none is left. A waiter for an addon that never loads (not
--- installed, or load on demand and never opened) keeps it listening, which costs
--- one cheap event. Each callback runs once, through the error handler, so one
--- failing callback does not stop the others.
+-- Runs fn(addonName) once the named addon has loaded, right away if it already
+-- has. An addon that never loads keeps the shared frame listening, which costs
+-- one cheap event.
 local addonFrame = CreateFrame("Frame")
 local addonWaiters = {}
 
@@ -219,9 +186,7 @@ function K.OnAddOnLoaded(addon, fn)
 	list[#list + 1] = fn
 end
 
--- ---------------------------------------------------------------------------
 -- Math helpers
--- ---------------------------------------------------------------------------
 
 function K.Round(number, decimals)
 	decimals = decimals or 0
@@ -233,22 +198,28 @@ function K.Clamp(value, low, high)
 	return max(low, min(high, value))
 end
 
--- A real number, not NaN or infinity. An edited import string or a damaged save
--- can hold either, and an offset like that puts a frame nowhere on screen.
+-- False for NaN and infinity too. An edited import string or a damaged save can
+-- hold either, and such an offset puts a frame nowhere on screen.
 function K.IsFinite(value)
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
 -- The point names SetPoint accepts. Import checking and mover loading both test
--- saved anchors against this one list.
+-- saved anchors against this list.
 K.ValidAnchors = {
-	CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
-	TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true,
+	CENTER = true,
+	TOP = true,
+	BOTTOM = true,
+	LEFT = true,
+	RIGHT = true,
+	TOPLEFT = true,
+	TOPRIGHT = true,
+	BOTTOMLEFT = true,
+	BOTTOMRIGHT = true,
 }
 
--- Shrink a count to fit inside its button. A stack of 1000 ammo is four digits,
--- wider than a bag slot, and ran out past the border. The full number stays,
--- only the text scale drops, and never below 60% so it stays readable.
+-- Scales the text of a count down to its button's width: four digits are wider
+-- than a bag slot. Never below 60%, so it stays readable.
 function K.FitCountText(fontString, width)
 	if not (fontString and fontString.SetTextScale) then
 		return
@@ -260,13 +231,12 @@ function K.FitCountText(fontString, width)
 	end
 end
 
--- Numbers shorten from 1,000: 1234 reads 1.2K, 3000 reads 3K, whole thousands
--- from 100K, the same for millions and billions. Health is a secret number, so
--- this uses the game's AbbreviateNumbers (it accepts secrets) with our own
--- breakpoints, or the plain call if the client rejects them.
+-- 1234 reads 1.2K, 3000 reads 3K, whole thousands from 100K, the same for
+-- millions and billions. AbbreviateNumbers accepts secret numbers such as
+-- health. The plain call is used if the client rejects our breakpoints.
 local abbreviateOptions
--- Korean and Chinese count in ten thousands (만, 万), and the game's labels
--- there follow that, so those clients keep the game's own shortening.
+-- Korean and Chinese count in ten thousands (만, 万), and the game's own
+-- shortening there follows that.
 local TEN_THOUSAND_LOCALES = { koKR = true, zhCN = true, zhTW = true }
 
 local function BuildAbbreviateOptions()
@@ -312,10 +282,9 @@ function K.AbbreviateNumbers(value)
 	return AbbreviateNumbers(value)
 end
 
--- The same shortening for numbers we can read (XP, rates, counts), on the same
--- breakpoints as K.AbbreviateNumbers: 1.2k, 3k, 12.3k, 123k, 1.2m, 12m. Like the
--- game's own, the fraction is cut rather than rounded, so 1999 reads 1.9k and the
--- XP bar never claims more than you have.
+-- The same breakpoints for numbers we can read (XP, rates, counts). Like the
+-- game's own, the fraction is cut and not rounded: 1999 reads 1.9k, so the XP
+-- bar never claims more than you have.
 local SHORT_STEPS = {
 	{ 1e10, 1e9, false, "b" },
 	{ 1e9, 1e9, true, "b" },
@@ -343,19 +312,16 @@ function K.ShortValue(value)
 		end
 	end
 	-- Rates such as XP per hour arrive as fractions. Rounding stops at 999, so
-	-- 999.7 never reads 1000 where 1000 itself reads 1k.
+	-- 999.7 does not read 1000 where 1000 itself reads 1k.
 	local whole = floor(absValue + 0.5)
 	return format("%s%d", sign, whole > 999 and 999 or whole)
 end
 
--- A counter of the XP gained between updates, kept right across a level up.
--- Call it with the player's level, XP and XP to level on every update and it
--- returns what was gained since the last call (the first call only starts it).
--- A level going by counts what was left of the old level plus the new XP,
--- once. The new level and the reset XP can arrive in separate updates in
--- either order, and one big turn-in can cross a level and still leave more XP
--- than before, so a new level and a drop in XP both mark it. The old level's
--- cap is kept until it has been counted.
+-- Returns a function that takes the player's level, XP and XP to level on every
+-- update and returns the XP gained since the last call.
+-- At a level up the new level and the reset XP can arrive in separate updates,
+-- in either order, and one big turn-in can leave more XP than before. So both
+-- mark it, and the old level's cap is kept until it is counted.
 function K.NewXPCounter()
 	local lastXP, lastMax, lastLevel, rolledTo
 	return function(level, cur, maxV)
@@ -388,36 +354,28 @@ function K.NewXPCounter()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Colors
--- ---------------------------------------------------------------------------
 
 function K.RGBToHex(r, g, b)
 	if type(r) == "table" then
 		r, g, b = r.r or r[1], r.g or r[2], r.b or r[3]
 	end
-	-- K.ColorHex builds its codes through this, so both round the same way. It
-	-- caches by table, which suits the fixed palette tokens but would go stale
-	-- on a colour table the options can change, so tables passed here are not
-	-- sent there.
+	-- Not through K.ColorHex, although both round the same way: it caches by
+	-- table and would go stale on a color table the options can change.
 	return format("|cff%02x%02x%02x", r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
 end
 
--- ---------------------------------------------------------------------------
--- Pixel perfect scaling (K.Pixel)
--- ---------------------------------------------------------------------------
--- 768 is WoW's reference height, so perfect = 768 / physicalHeight is the size
--- of one physical pixel at scale 1.0 (Blizzard's PixelUtil uses the same
--- factor). mult is that pixel size at the current UIParent scale. When the
--- UIParent scale equals perfect, mult == 1 and every integer is already pixel
--- aligned. Pixel.Scale snaps any value onto that grid.
+-- Pixel perfect scaling
+
+-- 768 is WoW's reference height, so perfect is the size of one physical pixel
+-- at scale 1.0, the same factor as in Blizzard's PixelUtil. mult is that size
+-- at the current UIParent scale: at 1, every integer is already pixel aligned.
 
 local Pixel = {}
 K.Pixel = Pixel
 
--- Read the physical screen size. A display change can briefly report no size,
--- and a zero height would turn every snap below into inf or NaN, so the last
--- good size is kept (768 lines before the first good read).
+-- A display change can briefly report no size, and a zero height would turn
+-- every snap into inf or NaN, so the last good size is kept.
 Pixel.physicalWidth, Pixel.physicalHeight = 1024, 768
 function Pixel.ReadScreen()
 	local width, height = GetPhysicalScreenSize()
@@ -431,10 +389,9 @@ Pixel.ReadScreen()
 Pixel.mult = Pixel.perfect / (UIParent and UIParent:GetScale() or 1)
 K.Mult = Pixel.mult
 
--- Pixel perfect scale: a whole number of physical pixels per UI unit. One per
--- unit up to a screen height of 1920. Taller screens would need a scale under
--- the 0.4 floor, so they use the fewest whole pixels per unit that keep it at
--- 0.4 or more: 2 at 4K (0.711, the same size on screen as 1080p) and 5K, 3 at 8K.
+-- A whole number of physical pixels per UI unit: one up to a screen height of
+-- 1920, then the fewest that keep the scale at 0.4 or more: 2 at 4K (0.711, the
+-- same size on screen as 1080p) and 5K, 3 at 8K.
 function Pixel.BestScale()
 	local perfect = Pixel.perfect
 	if perfect < 0.4 then
@@ -450,10 +407,9 @@ function Pixel.UpdateMult()
 	K.Mult = Pixel.mult
 end
 
--- Snap a value to the nearest whole number of physical pixels, at least one,
--- the way Blizzard's PixelUtil.GetNearestPixelSize rounds. The sign is put back
--- afterwards so opposite edges stay symmetric. Nearest, not down: at scale 0.71
--- on 1080p a 12 unit border is 11.98 pixels, which must draw as 12.
+-- Snaps to the nearest whole number of physical pixels, at least one, as
+-- PixelUtil.GetNearestPixelSize does. Nearest, not down: at scale 0.71 on 1080p
+-- a 12 unit border is 11.98 pixels, which must draw as 12.
 function Pixel.Scale(value)
 	if value == 0 then
 		return 0
@@ -470,8 +426,8 @@ function Pixel.Scale(value)
 end
 K.Scale = Pixel.Scale
 
--- Put one of our own windows on whole physical pixels, size and place. A drag
--- leaves it between them, and then every line and border in it is uneven. Not for
+-- Puts one of our own windows on whole physical pixels, size and place. A drag
+-- leaves it between them, and then every line in it is uneven. Not for
 -- protected frames, which may not move in combat.
 function K.SnapFrame(frame)
 	local scale = frame:GetEffectiveScale()
@@ -490,15 +446,14 @@ function K.SnapFrame(frame)
 	end
 end
 
--- OnDragStop for such a window.
+-- OnDragStop for a window that K.SnapFrame may move.
 function K.StopDrag(frame)
 	frame:StopMovingOrSizing()
 	K.SnapFrame(frame)
 end
 
--- Apply the configured (or auto) UIParent scale. SetScale is protected, so in
--- combat the whole step waits, and mult keeps matching the scale UIParent
--- still has meanwhile.
+-- SetScale is protected, so in combat the whole step waits, and mult keeps
+-- matching the scale UIParent still has.
 function K:SetupUIScale()
 	if InCombatLockdown() then
 		K.DeferCombat("UIScale", function()
@@ -511,18 +466,17 @@ function K:SetupUIScale()
 		return
 	end
 
-	-- The screen is read first, so after a resolution change the auto scale
-	-- comes from the new height and not the one before it.
+	-- Read first, so after a resolution change the auto scale comes from the
+	-- new height.
 	Pixel.ReadScreen()
 
 	local general = C.General or {}
 	if general.AutoScale then
 		general.UIScale = Pixel.BestScale()
 	end
-	-- An imported or damaged value can be anything, and SetScale with 0 or a
-	-- huge number breaks the whole interface. Keep it in the slider's range. The
-	-- clamped value is written back to the live table only, so the pixel math
-	-- below reads the same scale UIParent gets.
+	-- SetScale with 0 or a huge number breaks the whole interface. The clamped
+	-- value goes back to the live table only, so the pixel math below reads the
+	-- scale UIParent gets.
 	local scale = general.UIScale
 	if type(scale) ~= "number" or scale ~= scale then
 		scale = Pixel.BestScale()
@@ -534,7 +488,7 @@ function K:SetupUIScale()
 	Pixel.UpdateMult()
 end
 
--- Some retail values are "secret" (protected) and cannot be read in combat.
+-- Secret values cannot be read by addon code.
 K.IsSecret = _G.issecretvalue or function()
 	return false
 end
@@ -543,9 +497,10 @@ end
 -- alone because they take two bytes.
 function K.Lower(text)
 	text = text:lower()
-	if not text:find("[\195\208]") then
+	if not text:find("[\195\197\208]") then
 		return text
 	end
+	text = text:gsub("\197\146", "\197\147") -- the French OE
 	text = text:gsub("\195([\128-\150\152-\158])", function(c)
 		return "\195" .. string.char(c:byte() + 32)
 	end)
@@ -561,12 +516,13 @@ function K.Lower(text)
 	return text
 end
 
--- And the other way round.
+-- The reverse of K.Lower.
 function K.Upper(text)
 	text = text:upper()
-	if not text:find("[\195\208\209]") then
+	if not text:find("[\195\197\208\209]") then
 		return text
 	end
+	text = text:gsub("\197\147", "\197\146")
 	text = text:gsub("\195([\160-\182\184-\190])", function(c)
 		return "\195" .. string.char(c:byte() - 32)
 	end)
@@ -580,8 +536,8 @@ function K.Upper(text)
 	return text
 end
 
--- True for a value that is there and can be read. Nil and secret both fail.
--- The secret check comes first, so a secret is never compared.
+-- False for nil and for secret values. The secret check comes first, so a
+-- secret is never compared.
 local IsSecret = K.IsSecret
 function K.IsReadable(value)
 	return not IsSecret(value) and value ~= nil
@@ -596,8 +552,8 @@ function K.PlayerFullName()
 	return first
 end
 
--- The rank the player knows of a spell, or nil. Forever can teach a spell's ranks
--- under new IDs, so an ID that is not known is looked up again by its name, which
+-- The rank the player knows of a spell, or nil. Forever can teach a spell's
+-- ranks under new IDs, so an unknown ID is looked up again by its name, which
 -- finds the rank in the spellbook.
 function K.KnownSpell(id)
 	local isKnown = _G.C_SpellBook and _G.C_SpellBook.IsSpellKnown
@@ -627,20 +583,19 @@ function K.KnownSpells(list)
 	return known
 end
 
--- Attacks asked per class for the range fade of unit frames and nameplates, lowest
--- rank. An enemy is in range when any known one reaches it. Attacks that go off on
--- the next swing (Heroic Strike, Raptor Strike, Maul, Cleave) are left out: the
--- game calls them in range at any distance.
+-- Attacks per class for the range fade of unit frames and nameplates, lowest
+-- rank. Attacks on the next swing (Heroic Strike, Raptor Strike, Maul, Cleave)
+-- are left out: the game calls them in range at any distance.
 local HARM_PROBES = {
 	DRUID = { 5176, 8921 }, -- Wrath, Moonfire
 	HUNTER = { 75, 2974, 1495 }, -- Auto Shot, Wing Clip, Mongoose Bite
 	MAGE = { 133, 116, 5143 }, -- Fireball, Frostbolt, Arcane Missiles
 	PALADIN = { 20271, 853 }, -- Judgement, Hammer of Justice
 	PRIEST = { 585, 589 }, -- Smite, Shadow Word: Pain
-	ROGUE = { 1752, 2764, 3018 }, -- Sinister Strike, Throw, Shoot
+	ROGUE = { 1752, 2764, 2480, 7918, 7919 }, -- Sinister Strike, Throw, Shoot Bow, Gun and Crossbow
 	SHAMAN = { 403, 8042 }, -- Lightning Bolt, Earth Shock
 	WARLOCK = { 686, 172 }, -- Shadow Bolt, Corruption
-	WARRIOR = { 772, 1715, 100, 2764, 3018 }, -- Rend, Hamstring, Charge, Throw, Shoot
+	WARRIOR = { 772, 1715, 100, 2764, 2480, 7918, 7919 }, -- Rend, Hamstring, Charge, Throw, Shoot Bow, Gun and Crossbow
 }
 
 -- A druid in cat or bear form fights in melee, whatever caster spells it knows.
@@ -653,7 +608,7 @@ local FORM_PROBES = {
 
 local harmProbes = {}
 
--- The known ones for the class, or for the form a druid is in.
+-- The known probes for the class, or for the form a druid is in.
 function K.HarmProbes()
 	local form = K.Class == "DRUID" and _G.GetShapeshiftFormID and _G.GetShapeshiftFormID()
 	local key = (not K.IsSecret(form) and form and FORM_PROBES[form]) and form or "class"
@@ -665,24 +620,28 @@ function K.HarmProbes()
 	return list
 end
 
--- For SPELLS_CHANGED. The lists are read again when next asked for.
+-- For SPELLS_CHANGED.
 function K.ResetHarmProbes()
 	for key in next, harmProbes do
 		harmProbes[key] = nil
 	end
 end
 
--- A friend, a Battle.net friend or a guild member, going by GUID so a look-alike
--- name cannot pass. False for a missing or secret GUID.
+-- A friend, a Battle.net friend or a guild member. Goes by GUID, so a
+-- look-alike name cannot pass.
 function K.IsKnownPlayer(guid)
 	if K.IsSecret(guid) or not guid then
 		return false
 	end
-	return _G.C_FriendList.IsFriend(guid) or _G.C_BattleNet.GetAccountInfoByGUID(guid) ~= nil or _G.IsGuildMember(guid) or false
+	if _G.C_FriendList.IsFriend(guid) or _G.IsGuildMember(guid) then
+		return true
+	end
+	local account = _G.C_BattleNet.GetAccountInfoByGUID(guid)
+	return account and account.isFriend or false
 end
 
 -- True while the game holds addon chat back (encounters, challenge modes, PvP
--- matches and restricted maps). A send then is blocked with an error the caller
+-- matches and restricted maps). A send is then blocked with an error the caller
 -- cannot see, so automatic messages check this first.
 function K.ChatLocked()
 	local locked = _G.C_ChatInfo and _G.C_ChatInfo.InChatMessagingLockdown
@@ -690,9 +649,8 @@ function K.ChatLocked()
 end
 
 -- The chat channel that reaches the whole group, or nil when solo. A group the
--- game made (dungeon finder, battleground) only hears INSTANCE_CHAT. RAID or PARTY
--- there reach a home group at most. The test is the one the chat box itself uses
--- to decide whether INSTANCE_CHAT is open.
+-- game made (dungeon finder, battleground) only hears INSTANCE_CHAT: RAID or
+-- PARTY there reach a home group at most. The chat box uses the same test.
 function K.GroupChannel()
 	if _G.IsInGroup(_G.LE_PARTY_CATEGORY_INSTANCE) then
 		return "INSTANCE_CHAT"
@@ -703,11 +661,9 @@ function K.GroupChannel()
 	end
 end
 
--- Difficulty colour for a unit's level, shared by the unit frames, nameplates and
--- tooltip so they always agree. Only units we can attack get one, as on the
--- Blizzard target frame, since the colour says how hard a fight would be. It asks
--- the server, which accounts for scaled zones and level sync, and falls back to
--- the level gap. Returns nil for everyone else, who keep the plain text colour.
+-- Difficulty color for a unit's level, or nil for units we cannot attack, as on
+-- the Blizzard target frame. Asks the server, which accounts for scaled zones
+-- and level sync, and falls back to the level gap.
 function K.UnitDifficultyColor(unit)
 	local canAttack = UnitCanAttack("player", unit)
 	if IsSecret(canAttack) or not canAttack then
@@ -731,8 +687,8 @@ function K.UnitDifficultyColor(unit)
 	return _G.GetCreatureDifficultyColor(level > 0 and level or 999)
 end
 
--- Your level. UnitLevel can still give the old one while PLAYER_LEVEL_UP runs, so
--- the level from the event counts until it catches up.
+-- UnitLevel can still give the old level while PLAYER_LEVEL_UP runs, so the
+-- level from the event counts until it catches up.
 local newLevel = 0
 local levelWatch = CreateFrame("Frame")
 levelWatch:RegisterEvent("PLAYER_LEVEL_UP")
@@ -750,8 +706,8 @@ function K.IsAtLevelCap()
 	return K.PlayerLevel() >= cap
 end
 
--- Whether a unit's level is known and the same as yours. Effective levels, as on
--- the Blizzard target frame, so a synced or scaled fight compares what counts.
+-- Effective levels, as on the Blizzard target frame, so a synced or scaled
+-- fight compares what counts.
 function K.IsSameLevel(unit)
 	local level, mine = UnitEffectiveLevel(unit), UnitEffectiveLevel("player")
 	if IsSecret(level) or IsSecret(mine) or not level or not mine then
@@ -763,11 +719,9 @@ function K.IsSameLevel(unit)
 	return level > 0 and level == mine
 end
 
--- One of the game's format strings, such as LOOT_ITEM_SELF, turned into an
--- anchored pattern with a capture for each %s and %d, so a chat line built from
--- it can be read back in any client language. A string with numbered arguments
--- (%1$s) can put them in another order in some languages, so it gives nil and
--- the caller leaves that line alone.
+-- Turns one of the game's format strings, such as LOOT_ITEM_SELF, into an
+-- anchored pattern with a capture for each %s and %d. Numbered arguments (%1$s)
+-- can change order between languages, so such a string gives nil.
 function K.FormatToPattern(text)
 	if type(text) ~= "string" or text:find("%$") then
 		return nil
@@ -778,10 +732,9 @@ function K.FormatToPattern(text)
 	return "^" .. text .. "$"
 end
 
--- Equipment slots a piece of gear goes in, by its equip location. Trinkets are
--- left out on purpose, their worth is in the effect and not the item level, and
--- so are shirts and tabards, which are cosmetic. Used by the junk seller and
--- the quest reward picker to compare gear against what is worn.
+-- Equipment slots by equip location, for comparing gear against what is worn.
+-- Trinkets are left out because their worth is in the effect and not the item
+-- level, shirts and tabards because they are cosmetic.
 K.GearSlotsFor = {
 	INVTYPE_HEAD = { 1 },
 	INVTYPE_NECK = { 2 },
@@ -807,10 +760,9 @@ K.GearSlotsFor = {
 	INVTYPE_RELIC = { 18 },
 }
 
--- Gear whose look is not in the transmog collection yet. A grey piece like that is
--- still worth keeping, so the junk logic leaves it alone. Asks the game for the
--- appearance of this exact item, and anything it cannot answer for (not gear, no
--- appearance, API missing, a hidden link) counts as not protected.
+-- Gear whose look is not in the transmog collection yet, which the junk logic
+-- keeps. Anything the game cannot answer for (not gear, no appearance, a hidden
+-- link) counts as collected.
 function K.IsUncollectedAppearance(itemInfo)
 	local T = C_TransmogCollection
 	if K.IsSecret(itemInfo) or not itemInfo or not (T and T.GetItemInfo and T.GetAppearanceInfoBySource) then
@@ -824,8 +776,7 @@ function K.IsUncollectedAppearance(itemInfo)
 	return info ~= nil and info.appearanceIsCollected == false
 end
 
--- Whether the game's combat restriction on addon code is active. This is the
--- test Blizzard's secure helpers make before they accept a value from addon
+-- The test Blizzard's secure helpers make before they accept a value from addon
 -- code, with the plain combat check as a fallback.
 function K.CombatRestricted()
 	local restricted = _G.C_RestrictedActions and _G.C_RestrictedActions.IsAddOnRestrictionActive
@@ -836,8 +787,8 @@ function K.CombatRestricted()
 	return InCombatLockdown() and true or false
 end
 
--- Whether aura reads can come back withheld right now. The aura APIs go secret
--- under the combat, encounter, challenge mode and PvP match restrictions.
+-- Aura reads go secret under the combat, encounter, challenge mode and PvP
+-- match restrictions.
 local AURA_RESTRICTIONS = { "Combat", "Encounter", "ChallengeMode", "PvPMatch" }
 function K.AurasRestricted()
 	local restricted = _G.C_RestrictedActions and _G.C_RestrictedActions.IsAddOnRestrictionActive
@@ -854,11 +805,9 @@ function K.AurasRestricted()
 	return false
 end
 
--- Whether a missing aura may only be withheld rather than down. Asked only while
--- auras are restricted, so a spell the game would hide then does not read as
--- unknown the rest of the time. A caller asking about several spells in a row
--- can pass the K.AurasRestricted answer it already has, which saves four
--- restriction checks per spell.
+-- Whether a missing aura may be withheld and not down. ShouldSpellAuraBeSecret
+-- is asked only while auras are restricted. A caller with several spells can
+-- pass the K.AurasRestricted answer it has, which saves four checks per spell.
 function K.AuraMayBeWithheld(spell, restricted)
 	local check = _G.C_Secrets and _G.C_Secrets.ShouldSpellAuraBeSecret
 	if not check then
@@ -870,11 +819,10 @@ function K.AuraMayBeWithheld(spell, restricted)
 	return restricted and check(spell) and true or false
 end
 
--- Menus built or extended from addon code are kept out of combat. A title,
+-- Menus built or extended from addon code stay closed in combat. A title,
 -- divider or spacer row marks itself through the gamepad secure helper, which
--- refuses addon code in combat and shows "Interface action failed", and an
--- addon menu opened in combat can leave later secure menu actions such as Set
--- Focus failing until a reload. Opening one of ours says why it did nothing.
+-- refuses addon code in combat ("Interface action failed"), and such a menu can
+-- leave secure menu actions like Set Focus failing until a reload.
 function K.MenuBlocked(quiet)
 	if not K.CombatRestricted() then
 		return false
@@ -885,25 +833,20 @@ function K.MenuBlocked(quiet)
 	return true
 end
 
--- Keep one of our frames out of the Gamepad UI cursor. With the Gamepad UI on,
--- the game scans a focused Blizzard panel for every button inside it, ours
--- included, and then drives what it found from secure code. A button of ours in
--- that list tainted the chat focus path (SELECTED_CHAT_FRAME and the active edit
--- box globals in the taint log). This is the game's own opt out, and it is safe
--- to call from addon code because it writes the flag through a secure handler.
--- Children of the frame are ignored with it. The flag is harmless while the
--- Gamepad UI is off, so it is set either way and is right if it is switched on.
--- The secure handler refuses addon writes in combat and shows the "Interface
--- action failed" message, so a frame made in combat (a whisper tab, a reload)
--- is marked once combat ends.
+-- Keeps one of our frames, with its children, out of the Gamepad UI cursor. The
+-- game drives every button it finds in a focused Blizzard panel from secure
+-- code, and one of ours there taints the chat focus path (SELECTED_CHAT_FRAME
+-- and the active edit box globals).
+-- This is the game's own opt out. It writes the flag through a secure handler,
+-- which is safe from addon code but refused in combat. The flag does nothing
+-- while the Gamepad UI is off, so it is always set.
 function K.IgnoreGamepadNav(frame)
 	local mark = _G.SmartNavigation_MarkFrameIgnored
 	if not (mark and frame) then
 		return
 	end
 	if K.CombatRestricted() then
-		-- Goes through the test again, so a restriction that outlasts combat
-		-- queues it once more instead of being refused.
+		-- Runs the test again, since a restriction can outlast combat.
 		K.DeferCombat(frame, function()
 			K.IgnoreGamepadNav(frame)
 		end)
@@ -912,24 +855,18 @@ function K.IgnoreGamepadNav(frame)
 	mark(frame)
 end
 
--- Whether the game's Gamepad UI is on. Modules that hand a job back to the
--- game's own gamepad frames check this once when they enable, the same as the
--- action bars, so switching it needs a reload.
+-- Modules that hand a job back to the game's own gamepad frames check this once
+-- when they enable, so switching it needs a reload.
 function K.IsGamepadUI()
 	local inputUtil = _G.InputUtil
 	return (inputUtil and inputUtil.IsGamepadUIEnabled and inputUtil.IsGamepadUIEnabled()) and true or false
 end
 
--- Let the Gamepad UI cursor reach one of our windows. The game's frame manager
--- only drives Blizzard panels and frames that tell it they are shown, so the
--- window is handed to it on show and taken back on hide. B clicks the frame's
--- CloseButton, so one is set when given. The manager refuses addon calls in
--- combat, so a show or hide that lands in combat is passed on once it ends.
--- Does nothing while the Gamepad UI is off.
---
--- The wait goes through K.DeferCombat like everything else. K.IgnoreGamepadNav
--- already queues under the frame itself, so this job gets its own key per frame
--- and the two never replace each other.
+-- Lets the Gamepad UI cursor reach one of our windows. The game's frame manager
+-- only drives Blizzard panels and frames that report themselves shown, and it
+-- refuses addon calls in combat. B clicks the frame's CloseButton.
+-- K.IgnoreGamepadNav queues under the frame itself, so this job has its own key
+-- per frame and the two never replace each other.
 local gamepadKeys = setmetatable({}, { __mode = "k" })
 
 local function GamepadManager()
@@ -962,8 +899,7 @@ local function QueueGamepadFrame(frame)
 		key = {}
 		gamepadKeys[frame] = key
 	end
-	-- SyncGamepadFrame reads IsShown when it runs, so a show then a hide in the
-	-- same fight settles on the last state.
+	-- SyncGamepadFrame reads IsShown when it runs, so the last state counts.
 	K.DeferCombat(key, function()
 		SyncGamepadFrame(frame)
 	end)
@@ -985,10 +921,9 @@ function K.RegisterGamepadFrame(frame, closeButton, isPopup)
 	end
 end
 
--- The player's spot on their current map: mapID, x, y (0 to 1) and the position
--- vector itself, or nil when it can't be used. Instanced content can hand back a
--- secret position, which can't be compared or scaled, and 0, 0 is what the game
--- gives when it has no position at all.
+-- Returns mapID, x, y (0 to 1) and the position vector, or nil. Instanced
+-- content can give a secret position, which cannot be compared or scaled, and
+-- 0, 0 is what the game gives when it has no position.
 function K.PlayerMapXY()
 	local mapAPI = _G.C_Map
 	if not (mapAPI and mapAPI.GetBestMapForUnit and mapAPI.GetPlayerMapPosition) then
@@ -1009,10 +944,8 @@ function K.PlayerMapXY()
 	return mapID, x, y, pos
 end
 
--- Coordinates as text, in the precision the player asked for. "Game" follows the
--- game's own coordinates setting (the same one its map panel and minimap readout
--- use, a CVar from 12.1.5), so every readout on screen agrees. Tenths or whole
--- numbers can also be forced from the options.
+-- Any other mode than "Tenths" or "Whole" follows the game's own setting, a
+-- CVar from 12.1.5 that its map panel and minimap readout use as well.
 function K.FormatCoords(x, y)
 	local general = C.General
 	local mode = general and general.CoordPrecision
@@ -1030,27 +963,26 @@ function K.FormatCoords(x, y)
 	return format("%d, %d", floor(x + 0.5), floor(y + 0.5))
 end
 
--- True while the unit is channelling, so castbars can paint it green as Blizzard
--- does. oUF keeps that state private, so ask the client. A secret spell name
--- cannot be tested, so it counts as a normal cast.
+-- oUF keeps its channel state private, so ask the client. The spell name of
+-- anyone but you and your pet is secret, but the cast bar ID at the end never
+-- is.
 do
 	local UnitChannelInfo = UnitChannelInfo
 	function K.IsChanneling(unit)
 		if not unit then
 			return false
 		end
-		local spell = UnitChannelInfo(unit)
+		local spell, _, _, _, _, _, _, _, _, _, castBarID = UnitChannelInfo(unit)
 		if K.IsSecret(spell) then
-			return false
+			return K.IsSecret(castBarID) or castBarID ~= nil
 		end
 		return spell ~= nil and spell ~= ""
 	end
 end
 
--- Colours a castbar by interruptibility: gold for a cast, green for a channel,
--- grey for one you cannot interrupt. notInterruptible can be a secret boolean
--- (enemy casts), which only SetVertexColorFromBoolean may look at. That setter
--- refuses a plain value, so those take a normal branch.
+-- Gold for a cast, green for a channel, gray for one you cannot interrupt.
+-- notInterruptible can be a secret boolean (enemy casts), which only
+-- SetVertexColorFromBoolean may look at. That setter refuses a plain value.
 do
 	local clr
 	local function Colors()
@@ -1076,22 +1008,21 @@ do
 	end
 end
 
--- Threat colouring shared by nameplates and unit frames, so both read the same
--- way. The colour flips by role, a tank wants aggro (green while holding it), while
--- everyone else wants none (red the moment they pull it). A nil result means the
--- safe case, so the caller keeps the normal reaction colour.
+-- Threat colors for nameplates and unit frames. A tank wants aggro (green while
+-- holding it), everyone else wants none (red once they pull it). Nil means the
+-- safe case, and the caller keeps the normal reaction color.
 do
-	-- Blizzard's threat hues (green, yellow, red) in the same softened tones as the
-	-- reaction palette. Aggro uses the rage red, a shade deeper than hostile.
+	-- Blizzard's threat hues in the softened tones of the reaction palette.
+	-- Aggro uses the rage red, a shade deeper than hostile.
 	local THREAT_HOLD = { 0.25, 0.72, 0.30 }
 	local THREAT_WARN = { 0.93, 0.76, 0.15 }
 	local THREAT_AGGRO = { 0.89, 0.18, 0.18 }
 	-- Defensive Stance, Bear Form, Dire Bear Form, Righteous Fury.
 	local TANK_AURAS = { 71, 5487, 9634, 25780 }
 
-	-- Are we tanking right now? Assigned group role first, then the stance, form
-	-- or aura, so it still reads correctly while solo. Nil means a read came back
-	-- secret and nothing else settled it, so the caller keeps its last answer.
+	-- Assigned group role first, then the stance, form or aura, so it is right
+	-- while solo too. Nil means a read came back secret and nothing else
+	-- settled it, and the caller keeps its last answer.
 	local function ReadIsTank()
 		local role = _G.UnitGroupRolesAssigned and _G.UnitGroupRolesAssigned("player")
 		if K.IsSecret(role) then
@@ -1100,18 +1031,17 @@ do
 		if role == "TANK" then
 			return true
 		end
-		-- Forever has no specializations, so a tank is read from what the player is
-		-- doing, such as a warrior in Defensive Stance, a druid in a bear form, or a paladin
-		-- with Righteous Fury up.
+		-- Forever has no specializations, so a tank is read from what is
+		-- active: Defensive Stance, a bear form or Righteous Fury.
 		local getAura = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
 		local unreadable = false
 		local restricted
 		if getAura then
 			for _, spellID in ipairs(TANK_AURAS) do
-				-- While auras are restricted the lookup returns nothing for an aura
-				-- that would be secret, so no answer only means "not up" when the
-				-- aura is not one the game withholds. A secret result cannot be
-				-- tested for truth either.
+				-- While auras are restricted, nil can also mean an aura that
+				-- would be secret, so it only means "not up" for one the game
+				-- does not withhold. A secret result cannot be tested for
+				-- truth.
 				local aura = getAura(spellID)
 				if K.IsSecret(aura) then
 					unreadable = true
@@ -1133,8 +1063,8 @@ do
 		return false
 	end
 
-	-- Every nameplate asks on each colour update, so the answer is kept until the
-	-- player's auras or group role change.
+	-- Every nameplate asks on each color update, so the answer is kept until
+	-- the player's auras or group role change.
 	local tankCached
 	local lastTank = false
 	local tankWatch = CreateFrame("Frame")
@@ -1180,7 +1110,7 @@ do
 	end
 end
 
--- Disable pixel snapping on a texture or line so our own snap wins.
+-- Our own snap has to win over the game's.
 function K.DisablePixelSnap(object)
 	if object.SetSnapToPixelGrid then
 		object:SetSnapToPixelGrid(false)
@@ -1188,12 +1118,9 @@ function K.DisablePixelSnap(object)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Fonts
--- ---------------------------------------------------------------------------
 
--- An outlined glyph already has a hard edge, so a drop shadow on top of it just
--- reads as mud. Only offset the shadow when the font is not outlined.
+-- A drop shadow on an outlined glyph looks muddy.
 local function ShadowOffset(style)
 	if style and strfind(style, "OUTLINE") then
 		return 0, 0
@@ -1201,12 +1128,10 @@ local function ShadowOffset(style)
 	return 1, -1
 end
 
--- Return the outline flag string based on the user preference.
 function K.FontOutlineStyle()
 	return (C.General and C.General.FontOutline) and "OUTLINE" or ""
 end
 
--- Convenience. Apply the addon font at a size to an existing FontString.
 function K.SetFont(fontString, size, style)
 	fontString:SetFont(K.GetFont(C.General and C.General.Font), size or 12, style or "")
 	fontString:SetShadowColor(0, 0, 0, 1)
@@ -1214,17 +1139,16 @@ function K.SetFont(fontString, size, style)
 	return fontString
 end
 
--- The height a font string really draws at. At a low UI scale the game raises
--- small fonts to a floor (every size from 8 to 13 drew at 14 at scale 0.533), so
--- anything sized around text measures it rather than trusting the asked size.
+-- At a low UI scale the game raises small fonts to a floor (sizes 8 to 13 all
+-- drew at 14 at scale 0.533), so anything sized around text measures it.
 function K.DrawnFontSize(fontString)
 	local _, size = fontString:GetFont()
 	local scale = fontString.GetTextScale and fontString:GetTextScale() or 1
 	return floor((size or 12) * scale + 0.5)
 end
 
--- Bring a font string back down to the size it asked for when the client drew it
--- larger (the small font floor above). Text scale applies after that floor.
+-- For text the client drew larger than asked (the small font floor above). Text
+-- scale applies after that floor.
 function K.ShrinkToAskedSize(fontString, size)
 	local _, drawn = fontString:GetFont()
 	if drawn and drawn > size + 0.5 then
@@ -1232,9 +1156,7 @@ function K.ShrinkToAskedSize(fontString, size)
 	end
 end
 
--- A font size that fits inside a bar of the given height. Text on a thin bar
--- otherwise spills over its top and bottom edges. The chosen size still wins
--- whenever it is the smaller one, so a tall bar keeps the size the user picked.
+-- The largest size up to the asked one that fits a bar of this height.
 function K.FitFontSize(size, height, ratio)
 	local fit = floor((height or 0) * (ratio or 0.7))
 	if fit < 7 then
@@ -1243,11 +1165,7 @@ function K.FitFontSize(size, height, ratio)
 	return (size and size < fit) and size or fit
 end
 
--- ---------------------------------------------------------------------------
--- Small creators
--- ---------------------------------------------------------------------------
-
--- Create a plain textured backdrop layer on a frame. Border comes separately.
+-- The border comes separately.
 function K.CreateBackground(frame, r, g, b, a)
 	local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
 	bg:SetAllPoints()
@@ -1257,9 +1175,7 @@ function K.CreateBackground(frame, r, g, b, a)
 	return bg
 end
 
--- ---------------------------------------------------------------------------
--- Character upkeep
--- ---------------------------------------------------------------------------
+-- Durability and bag space
 
 -- The most worn equipped piece, as a share of 1, or nil when nothing worn can
 -- break.
@@ -1274,13 +1190,12 @@ function K.LowestDurability()
 	return lowest
 end
 
--- The palette colour for a durability share.
+-- Returns a palette key.
 function K.DurabilityColor(share)
 	return share <= 0.2 and "negative" or share <= 0.5 and "warning" or "text"
 end
 
--- Free and total slots in the bags that hold anything. A quiver or soul bag is
--- no room for loot.
+-- Counts only normal bags: a quiver or soul bag is no room for loot.
 function K.BagSpace()
 	local free, total = 0, 0
 	for bag = _G.BACKPACK_CONTAINER or 0, _G.NUM_BAG_SLOTS or 4 do
@@ -1293,13 +1208,8 @@ function K.BagSpace()
 	return free, total
 end
 
--- ---------------------------------------------------------------------------
--- GUI icons
--- ---------------------------------------------------------------------------
--- Config and bag toolbar icons come straight from the game's own icon library, so
--- there is no art of ours to keep in step with the client. SetGUIIcon points a
--- texture at an icon path and trims the baked border the same way an item button
--- does, which is what makes the art sit flush inside our frames.
+-- Config and bag toolbar icons come from the game's icon library. The crop
+-- trims the baked border, as on an item button.
 
 local GUI_ICON_PATH = "Interface\\ICONS\\"
 
@@ -1307,7 +1217,6 @@ function K.SetGUIIcon(texture, icon)
 	if not texture or type(icon) ~= "string" then
 		return
 	end
-	-- Accept a bare icon name or a full path, so a caller can pass either.
 	if not icon:find("\\") then
 		icon = GUI_ICON_PATH .. icon
 	end

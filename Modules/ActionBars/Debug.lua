@@ -2,17 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/Debug.lua
 	Purpose:
-		Read what the cooldown APIs really hand back for our action buttons, so the
-		library's cooldown path can be matched to the client instead of guessed.
+		Reads what the cooldown APIs hand back for our action buttons, so the
+		library's cooldown path can be matched to the client. Secret values are
+		never printed or compared, only flagged.
 
-		For every library button with an action it records which cooldown APIs
-		exist, what GetActionCooldown, GetActionCharges and the duration getters
-		return, which of those values are secret, and what the button's cooldown
-		frames show. Secret values are never printed or compared, only flagged.
-
-			put a spell on cooldown, use a charge spell, get stunned
-			/kkdebug actioncd
-			/kkdebug dump actioncd
+		Put a spell on cooldown, use a charge spell or get stunned, then run
+		/kkdebug actioncd and /kkdebug dump actioncd.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -63,8 +58,8 @@ local function Describe(...)
 	return concat(parts, ", ")
 end
 
--- Run a getter, so one that errors on this client reports instead of stopping
--- the pass.
+-- A getter that errors on this client reports the error instead of stopping the
+-- pass.
 local function Call(fn, ...)
 	if not fn then
 		return "missing"
@@ -91,9 +86,9 @@ local function Probe()
 
 	-- Each pass replaces the last, so a dump reads one moment.
 	wipe(stream.lines)
-	-- One scratch cooldown, made on the first dump and reused after.
 	scratchCooldown = scratchCooldown or CreateFrame("Cooldown")
 	local scratch = scratchCooldown
+	-- stylua: ignore
 	stream:Push(format(
 		"apis: GetActionCooldownDuration=%s GetActionChargeDuration=%s GetActionLossOfControlCooldownDuration=%s SetCooldownFromDurationObject=%s issecretvalue=%s combat=%s",
 		Has(C_ActionBar, "GetActionCooldownDuration"),

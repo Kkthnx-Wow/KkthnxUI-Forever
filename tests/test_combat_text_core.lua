@@ -1,7 +1,6 @@
--- Combat text core (CombatText/Core.lua): turning the module on hands the
--- game's own floating combat text over (three CVars are zeroed and the player's
--- values kept), turning it off puts them back, and none of that happens in
--- combat. Also pins the school colour lookup.
+-- Combat text core (CombatText/Core.lua): on zeroes the game's three floating
+-- combat text CVars and keeps the player's values, off puts them back, neither
+-- in combat. Also the school color lookup.
 
 local env = sandbox.env
 
@@ -87,7 +86,7 @@ sandbox.inCombat = false
 sandbox:fire("PLAYER_REGEN_ENABLED")
 check(cvars.enableFloatingCombatText == "1" and K.DB.combatTextRestore == nil, "restored after combat")
 
--- School colours.
+-- School colors.
 check(K.SchoolColor(4) == K.SchoolColors[4], "exact school")
 check(K.SchoolColor(5) == K.SchoolColors[4], "fire plus physical is fire")
 check(K.SchoolColor(nil) == K.SchoolColors[1], "nil is physical")

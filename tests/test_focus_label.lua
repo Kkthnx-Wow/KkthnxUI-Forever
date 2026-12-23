@@ -10,6 +10,10 @@ K.RegisterLocale = function(_, locale, data)
 	captured[locale] = data
 end
 for _, locale in ipairs({ "deDE", "frFR", "koKR", "ruRU", "zhCN", "zhTW" }) do
+	K.GameLocale = "enUS"
+	sandbox:load("Locales/" .. locale .. ".lua")
+	check(captured[locale] == nil, locale .. " is skipped on another client")
+	K.GameLocale = locale
 	sandbox:load("Locales/" .. locale .. ".lua")
 	local data = captured[locale]
 	check(data ~= nil, locale .. " registers its strings")

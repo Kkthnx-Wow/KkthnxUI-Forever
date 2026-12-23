@@ -2,13 +2,10 @@
 	Addon: KkthnxUI
 	File: Config/GUI/WhatsNew.lua
 	Purpose:
-		The What's New page. Lists the settings tagged with the newest release
-		(`since`), with the unseen ones marked NEW. Each row says which page and
-		section the setting lives on and has a Go button that opens that page,
-		scrolls to the setting and lights it up.
-
-		A setting stops being new once its own page has been opened, or all at once
-		with Mark All as Seen.
+		The What's New page: the settings tagged with the newest release (`since`),
+		the unseen ones marked NEW. Each row has a Go button that jumps to the
+		setting. A setting stops being new once its own page has been opened, or all
+		at once with Mark All as Seen.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -52,11 +49,9 @@ function GUI.CustomPanels.WhatsNew(parent)
 			return row
 		end
 		row = CreateFrame("Frame", nil, parent)
-		row:SetHeight(ROW_HEIGHT - 4)
+		row:SetHeight(ROW_HEIGHT - 6)
 		K.GradientBG(row, 0.16, 0.17, 0.19, 0.55, 0.10, 0.10, 0.12, 0.55)
 
-		-- The page's icon in the same framed chip the page list uses, so a row
-		-- reads as belonging to that page at a glance.
 		local chip = K.CreateIconChip(row, 30)
 		chip:SetPoint("LEFT", 10, 0)
 		row.icon = chip.Icon
@@ -109,7 +104,7 @@ function GUI.CustomPanels.WhatsNew(parent)
 	end
 
 	-- Only rows inside the scroll view are shown. Showing the page with every row
-	-- out cost about 28 ms at 150 rows, nearly all of it rows nobody could see.
+	-- out cost about 28 ms at 150 rows.
 	local scroll = parent:GetParent()
 	local rowCount = 0
 	local function Cull()
@@ -129,9 +124,9 @@ function GUI.CustomPanels.WhatsNew(parent)
 	scroll:HookScript("OnVerticalScroll", Cull)
 	scroll:HookScript("OnSizeChanged", Cull)
 
-	-- The page refreshes on every visit and has a row per tagged setting, so a
-	-- row only re-sets what changed since it was last drawn. Index entries are
-	-- cached tables, so the same setting keeps the same entry.
+	-- The page refreshes on every visit, so a row only sets again what changed
+	-- since it was last drawn. Index entries are cached tables, so the same setting
+	-- keeps the same entry.
 	function parent.KKUI_Refresh()
 		local entries = GUI.ReleaseEntries()
 		empty:SetShown(#entries == 0)

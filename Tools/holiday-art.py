@@ -73,8 +73,8 @@ big = [p for p in bulbs if len(p) >= 25]
 centres = sorted((np.mean([q[1] for q in p]), np.mean([q[0] for q in p])) for p in big)
 print("bulbs found", len(centres), "(dropped", len(bulbs) - len(big), "small spots)")
 
-# Each pixel belongs to the bulb whose centre is nearest, within a halo radius,
-# when it is coloured light (core or glow), not the dark wire and leaves.
+# Each pixel belongs to the bulb whose center is nearest, within a halo radius,
+# when it is colored light (core or glow), not the dark wire and leaves.
 RADIUS = 18  # covers the whole halo; bulbs are about 40 px apart
 # The art also puts a soft shadow round each bulb, dark and see-through, so
 # any see-through pixel near a bulb counts as its halo as well.
@@ -89,7 +89,7 @@ for i, (cx, cy) in enumerate(centres):
 bulbmask = owner >= 0
 
 # Base strand: the solid glass of each bulb at 65% brightness, its halo faded
-# to a trace. Darkening the halo instead left a dark ring round every bulb.
+# to a trace. Darkening the halo instead leaves a dark ring round every bulb.
 base = img.copy()
 glass = bulbmask & (a > 0.85)
 halo = bulbmask & ~glass
@@ -98,10 +98,9 @@ base[halo, 3] *= 0.12
 lit = np.zeros_like(img)
 lit[bulbmask] = img[bulbmask]
 
-# The main wire runs above row HANG; below it every bulb hangs on its own loop,
-# which rises back to the wire between bulbs. Cutting the hanging part where
-# it is thinnest between two bulbs gives each bulb a band of columns that can
-# be drawn or left out without leaving a loose end.
+# The main wire runs above row HANG. Below it every bulb hangs on its own loop.
+# Cut where the loops are thinnest between two bulbs, each bulb has a band of
+# columns that can be left out without a loose end.
 HANG = 15
 wire = base.copy()
 wire[HANG:] = 0

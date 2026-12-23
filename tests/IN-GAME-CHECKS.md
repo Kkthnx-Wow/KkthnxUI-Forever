@@ -87,7 +87,9 @@ Run `/console scriptErrors 1` and `/console taintLog 1` first; check `Logs/taint
 - Spirit healers from the data: Elwynn 39.4, 60.5 and Durotar/Tirisfal/Eastern Plaguelands sample spots.
 - Die anywhere else, take the spirit healer's resurrection: that graveyard gets a pin at once and stays after /reload (`/dump KkthnxUIDB.spiritHealers`).
 - While dead, open the map: `/dump C_DeathInfo.GetGraveyardsForMap(C_Map.GetBestMapForUnit("player"))`. If it lists graveyards on Forever, they show as pins too; note the result either way.
-- Check the factions marked N: Innkeeper Zizplink (Powderfuse Port, Riverglades) and Caitir Flinthew (Mount Hyjal 15.7, 50.5). If one only serves one side, fix the letter in Tools/service-npcs.csv and rerun `python Tools/service-pins.py 1.60.1.71346`.
+- Trainers and innkeepers without a recorded spot (`Module.ServiceGaps`): with QuestieDB on, Ironforge shows its trainers a moment after the map first opens. With QuestieDB off, talk to one, open the map: it has a pin, and `/dump KkthnxUIDB.serviceSpots` lists it after /reload.
+- A cook or fisherman who only sells things gets no pin from talking to them. Opening a trainer's window does it.
+- Compare a few QuestieDB graveyards with the ones you see as a ghost. Some may be Classic's spots.
 
 ## Use Font in Blizzard Windows (General, off by default)
 - Pick a font other than Normal under General > Font, turn this on, reload. Quest log, mail, character sheet, tooltips and zone text change typeface; their text still fits (sizes unchanged).
@@ -511,3 +513,154 @@ The addon side is tested with a fake clock. How the game refills power is taken 
 - Options: point at the track of a slider, a dropdown and a greyed checkbox. Each shows its tooltip, and nothing glows on the greyed one.
 - Sell Junk while moving a grey item: it is sold a moment later, and chat counts it once.
 - German, French or Russian client: no cut or overlapping labels on the bag buttons and in the installer.
+
+## Quest tracker (2026-12-22)
+
+- Turn on Quest Tracker in `/kk` and reload. The tracked quests stand below the minimap, and Blizzard's quest list and header are gone.
+- Track quests of two zones. The zone you are in is on top. Click a zone: it folds, shows how many quests it holds and how many are ready, and is still folded after `/reload`. Click the "Quests" header: everything folds.
+- Kill or loot for a quest: the count changes, its line flashes once, and the color moves from grey over gold to green.
+- Icons: a finished quest has a question mark, a failed one a cross, a timed one an hourglass. Compare a dungeon, an elite, a class and a profession quest with the quest log. Among plain quests, killing shows a sword, collecting a bag, finding or speaking with someone a speech bubble, and a place to visit a pin. Track a kill quest too, or finding and speaking show a sword.
+- Background and Border on: the box holds the header, the list and the scroll bar, and item buttons stand outside it. Fold everything: it closes around the header. Change Backdrop Opacity here and Backdrop Color on General: both show at once. With both right action bars up it does not touch them.
+- Current Zone Only: walk into the next zone. The list changes with you and the header still counts every quest.
+- Point at a quest: the tooltip tells what it asks for, stands clear of the item buttons and goes with the mouse, also in combat.
+- A finished quest says where to turn it in. Compare the line with the quest log.
+- Track a quest and a recipe: nothing of Blizzard's runs through our list. With quests from four zones the list ends above the recipe and scrolls.
+- Look at arrows, chevrons, locks and gears in the options, bags and bars: the new icons are sharp and none is cut.
+- Click a quest: the quest log opens on it. Shift-click: it is no longer tracked. Right-click: the game's own menu. Shift-click with the chat box open: the quest link goes in. This also proves that Blizzard's unseen title still takes a click with its mouse turned off.
+- Point at the empty space where Blizzard's quest list was: no tooltip, no highlight, and a click goes to the world.
+- Track a quest with a usable item. Use it from the button in and out of combat, and watch its cooldown and count.
+- In combat with an item button up: counts keep changing, nothing moves, folding is refused with the game's own message. Accept or turn in a quest in combat: it is dimmed or missing until the fight ends, then the list is right.
+- `/reload` in the middle of a fight: the tracker comes up when the fight ends.
+- Click a quest right after a fight without moving the mouse: it opens as before.
+- A timed quest that is not tracked still has the game's own timer box. A tracked one counts down in our list.
+- At 1440p set Font Size to 11, then 14, and say whether they differ: the game may draw small fonts larger at a low UI scale.
+- In Warsong Gulch the flag carrier frames stand left of the tracker.
+- The item button stands left of the list and the titles stay in line with their zone. Drag the tracker to the left edge of the screen in Move UI: the button moves inside.
+- Track 25 quests: the wheel scrolls, no item button hangs outside the list. Zooming the camera with the wheel works everywhere else.
+- Enter an instance or a scenario: Blizzard's scenario block still shows in its place and has its mouse. The list starts below it.
+- A quest that completes on the spot: Blizzard's "click to complete" box shows above our list, not over it, and the list moves up again once it is gone.
+- Taint: `/console taintLog 2`, `/reload`, then quest, fight, open the map and the quest log, and enter an instance. `/reload` and read `Logs/taint.log`: no KkthnxUI line with ObjectiveTracker or QuestMapFrame.
+- Then the same with `/kkdebug tracker` on, which hooks the tracker and so is a pass of its own: `/kkdebug dump tracker` lists no key written by KkthnxUI. Turn both off again.
+- Turn on Questie's tracker and reload: ours is gone and Blizzard's is as Questie leaves it.
+- With Background and Border on and a list long enough to scroll: the box ends 12 below the last quest at every step of the wheel.
+- Maximum Height 150, in a scenario: quests still show below the scenario.
+
+## Quest tracker, round two (2026-12-23)
+
+- Point at a quest: the tooltip shows its experience and money as the quest log does, and the distance. In a group with someone on the same quest it lists their progress. Leave the mouse there for a while: no line disappears.
+- Click a quest's icon: the arrow and the map point at it and the line at its left edge shows. Click again: both are gone. Right-click and Shift-click on the icon do what they do on the title. In combat the click is refused with the game's own message.
+- Right-click the "Quests" header: try every entry. A switch changed there shows in the open options window too. Track This Zone's Quests stops at 25 with the game's own message.
+- Ready Quests First: finish a quest, and it moves to the top of its zone.
+- Objectives, "Failed" and "Ready to turn in" stand in from the title, with Quest Icons on and off. A wrapped line keeps the indent, and the counts still end at the right edge.
+- Fold Other Zones: walk into the next zone. It opens and the others fold. Open one by hand and `/reload`: it stays open. With an item button up in a fight it waits for the end.
+- Show Distance: numbers change as you walk, titles do not jump. A timed quest shows its countdown there. Compare one distance with the game's arrow.
+- Repeat the taint check above after clicking icons and using the header's menu, then open the map in combat.
+
+## Quest log count (2026-12-22)
+
+- Open the map with the quest log: "Quests: 29/40" is centred in its box. Open it again after a fight and after `/reload` in a fight.
+
+## Divider lines (2026-12-22)
+
+- Options pages and cards, About, the Game Menu, the bags above the money, the info panels, the AFK screen, the underlined chat tab and the quest tracker: each line has round ends and touches no text or button.
+- Look at a very short and a very long line at UI scale 0.64 and 1.0: the ends keep their shape and only the middle is longer.
+- The tracker's line follows the border color. The scroll bars of the tracker and the info panel are round at both ends.
+- Character and guild panels: headings have 3 above their line and 6 below it, and no text touches the scroll bar.
+- Target arrows: all seven styles at sizes 15, 20 and 28, both tips the same distance from the bar.
+
+## Whole addon review (2026-12-22)
+
+- Have someone invite you, type `/afk` while the invite is up: the AFK screen waits, and the invite is still there. Answer it: the screen opens within ten seconds.
+- Bar 2 set to 8 buttons with a spell left in slot 9: its key casts nothing. The same on bar 1 in a stance or form.
+- Turn bar 3 off with spells in it and reload: its keys cast nothing. Turn it on and reload: they work again.
+- Train two ranks of a spell at once with a low rank also on the bars: the high one is replaced, the low one stays.
+- Target a mob that channels: the cast bar is green on the plate and on the target frame.
+- Bags open with the keyring or the reagent window beside them, Alt-Z twice: all of them are back.
+- `/kk chat`, accept, then the question about the reload. In the installer it is asked only at the end.
+- `/console taintLog 1`, then `/reload` in a fight with nameplates on: no "action blocked" message naming KkthnxUI. If there is one, it comes from the plate size in oUF.
+- After a fight: `/run local f=CreateFrame("Frame") f:RegisterEvent("PLAYER_REGEN_ENABLED") f:SetScript("OnEvent",function() print(KkthnxUI[1].CombatRestricted()) end)`. False is what we expect.
+- Default places at UI scale 0.7 and 1.0 with nothing moved: bars, minimap, unit frames and micro menu stand 6 from the edges and touch nothing.
+- Move UI: its panel, the popup for one frame and the names of the points fit in your language.
+
+## Second polish round (2026-12-22)
+
+- `/kk install`: walk every page. Buttons and dots stand 12 from the edges, cards and tabs 6 inside their frame, and no text touches a border.
+- `/kk bank` with more items than fit: a round scroll bar stands to the right of the grid, clear of the last column. Same in the bag section manager with a long list.
+- Profiles page: labels, boxes and buttons share one left edge. A name too long for its row shows whole in a tooltip.
+- Icon chips in the setup window are navy like the rest, not grey.
+- AFK screen on a small window: the fact label ends in dots and never runs into the button beside it.
+- Hunter with seven or more aspects: use Eyes of the Beast. The aspect bar goes away and the possess buttons stand alone.
+- Quest tracker on, Move UI open: the boss and arena boxes do not overlap.
+- Bags open, loot or move a stack, merge two, use the last of one: counts, borders and faded quest items are right each time.
+
+## Gold star on new quests (2026-12-23)
+
+- Track Halikor's Hoof (dropped in Durotar) or any Zephras Isle quest beside an old one: only the new one has a star, level with the text at font sizes 11, 12 and 20.
+- Its tooltip in the tracker says it is new in Forever.
+- Talk to an NPC with old and new quests, in a gossip window and in a greeting: the star stands after the level when Quest Levels at NPCs is on, and no title is cut off.
+- Open a quest from the map's quest log: one star on its title, also after picking another quest and coming back.
+- Star New Quests off: the tracker drops it at once, the NPC windows when they are drawn again. Quest levels stay.
+
+## Quest pins on the map (1.1.25)
+- With Questie on and its available quests shown: none of ours. Turn Questie's off and reopen the map: ours appear.
+- Open Durotar, Orgrimmar and Zephras Isle: a yellow "!" just above each giver, trainer and innkeeper pins still visible under it, gold glow on pins with a Forever quest.
+- Point at a pin: titles fill in after a moment when the game has to load them. Click: waypoint at the giver.
+- Accept a quest, hand one in, level up: the pins follow. Open and close the map in a fight: no "Interface action failed".
+- With QuestieDB: a few seconds after the first map opens more pins appear, without a stutter.
+- `/dump C_Map.GetAreaInfo(1637), C_Map.GetMapInfo(1454).name` and the same for 1519 and 1453: each pair must read the same, or QuestieDB's givers are missing in that city.
+
+## Whole UI review fixes (2026-12-23)
+
+- Healer in a party: Renew, Rejuvenation or Power Word: Shield on someone, out of combat first, then in a fight. The dot is in its corner both times, also at rank 2 or higher, and leaves with the buff. Two members at once. Then in a raid.
+- `/run print(C_Secrets.ShouldSpellAuraBeSecret(774), C_Secrets.ShouldSpellAuraBeSecret(139))` in a fight.
+- Only My Debuffs on: a mob shows yours alone, a friend you target shows all, and so do you. Start and end a duel with the target kept.
+- Plate health text: a percent in a fight, nothing at full health.
+- Caster and Melee Colors: a neutral mob stays yellow until it attacks.
+- A macro `/run print(SecureCmdOptionParse("[btn:1] left; other"))` by click and by key: left both times. An ordinary spell by key, with key down on and off.
+- `/pull 30` in a group: 20, 10, 5 to 1.
+- Options, a side panel with a list open: Escape three times closes list, panel, window. Then walk with the keyboard while a side panel is open.
+- Custom nameplate colors: Add Target, the name shows, long names end in dots.
+- Quest item in the tracker: Shift-click with a chat box open links it and does not use it, a click uses it, a click in a fight uses it.
+- Battleground queue pops: the window is styled and both buttons work.
+- Death log: school colors match the combat text.
+- Loot roll at bar height 20: buttons are easy to hit.
+- Warlock: sacrifice a demon, no demon reminder. Hunter without Trueshot Aura: no reminder for it.
+- Flyout on an action bar: buttons stand 6 apart.
+
+## Own Aura Watch list, hidden buffs, tracker in instances (2026-12-23)
+
+- Unitframes, Aura Watch Spells: the list of your class is there. Your Buffs, pick one: it gets a row, and in a party its dot appears on your frame without a reload.
+- Click the small frame in the row, change the place and Only Your Own. Click the color. Both show on the party frame at once.
+- Add a spell by the ID of its lowest rank and cast a higher one. Within a few seconds of adding it the dot lights for that rank too. No stutter in those seconds.
+- Have the buff in a fight: the dot stays. Change the list in a fight: the dots follow when it ends, without an error.
+- Move UI or `/kk proctest` with party frames shown: the sample dots match the list.
+- Remove every entry: no dots. Right-click the row: the class list is back.
+- Auras, Hidden Buffs: pick a buff. It leaves the display by the minimap, in a fight too, and comes back when removed.
+- Quest tracker, In Dungeons and Raids on Fold: enter a dungeon, it folds. A click on the header opens it. Leave: it is as it was. Hide in a battleground: nothing of it is left on screen.
+
+## Aura filters per frame, nameplate health text (2026-12-23)
+
+- Target frame, Debuffs on Enemies on Only Your Own: hit a mob together with someone. Only your debuffs show. On All, everyone's do.
+- Target frame, Buffs on Friends on What You Can Cast: target a buffed player. Only buffs your class can give stay. Target an enemy and back: each keeps its own rule, in a fight too.
+- Buffs on Enemies on What Your Group Can Dispel: target a mob with a Magic buff, with and without someone who can remove it in the group.
+- Player frame, Debuffs Shown on What Your Group Can Dispel: a poison shows only when the group can cure it.
+- Party, Debuffs Shown on All while Group Dispel Debuffs Only is on, then reload: the party shows every debuff, the raid does not.
+- Nameplates, Health Text Format on Both: the text fits the bar on a mob with five digits of health, in a fight too. Health Text at Full Health: an unhurt mob has it, and it goes when the option does.
+- A timed quest running, tracker on Hide in dungeons: no timer box inside, and the time is back outside.
+
+## Reputation, talent group profiles (2026-12-23)
+
+- Follow Reputation Gains: hand in a city quest that pays several factions. The bar (or its tooltip below the highest level) shows the city that paid most, without flicker.
+- Two talent groups: give each a profile on the Profiles page. Change talents, out of a fight: one question, and Accept reloads into the right profile. Log out and in on each: no question.
+- With one talent group the page says so and shows no buttons.
+- Nameplates, Health Text Format on Current: the number is shortened the same way as on the target frame.
+
+## Improvement pass (2026-12-23)
+
+- Reload with no enemy nameplates in sight, type `/kkdebug plates`, run into a pack of five or more, type it again and read "Slowest frames". No frame should hold more than one row build. All debuffs show within a moment.
+- Rogue or druid, combo points on nameplates on: target a friendly player, start a duel without a new target, build points. The row appears, and goes when the duel ends.
+- A friend invites you, withdraws at once and invites again: the second one is accepted. Try it right away and after ten seconds.
+- Chat keyword in another case than typed, with an accented letter: it is colored and the line keeps its own capitals.
+- Russian client: bag search for a word that starts an item name, in lower case, finds it. Point at a few players: the level line has the UI's look and the class.
+- Hunter with a second rank of an aspect: its button is on the aspect bar and marked while the aspect is up.
+- Two characters with the UI's combat text off: turn the game's damage numbers off on one and on for the other. Each keeps its own after logging in and out.

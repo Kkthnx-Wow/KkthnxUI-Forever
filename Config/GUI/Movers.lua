@@ -2,8 +2,8 @@
 	Addon: KkthnxUI
 	File: Config/GUI/Movers.lua
 	Purpose:
-		The Movers panel. Toggle move mode, reset everything, or find and reset a
-		single mover from a scrollable list. Registered as a custom GUI panel.
+		The Move UI page: toggle move mode, reset everything, or find and reset a
+		single mover from a scrollable list.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -15,7 +15,6 @@ local MakeButton = K.CreateButton
 GUI.CustomPanels = GUI.CustomPanels or {}
 
 function GUI.CustomPanels.Movers(parent)
-	-- The window already titles the page, so the panel starts with its controls.
 	local toggle = MakeButton(parent, L["Toggle Move Mode"], 160)
 	toggle:SetPoint("TOPLEFT", 12, -8)
 	toggle:SetScript("OnClick", function()
@@ -32,11 +31,11 @@ function GUI.CustomPanels.Movers(parent)
 	local listHeader = parent:CreateFontString(nil, "OVERLAY")
 	K.SetFont(listHeader, 12, "OUTLINE")
 	listHeader:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
-	listHeader:SetPoint("TOPLEFT", toggle, "BOTTOMLEFT", 0, -16)
+	listHeader:SetPoint("TOPLEFT", toggle, "BOTTOMLEFT", 0, -18)
 	listHeader:SetText(L["Individual Frames"])
 
-	-- Rows are rebuilt every time the panel is shown, so a mover created after the
-	-- window first opened still appears. Rows are pooled so reopening costs nothing.
+	-- Rebuilt every time the panel is shown, so a mover created after the window
+	-- first opened still appears.
 	local rows = {}
 
 	local function AcquireRow(index)
@@ -54,7 +53,7 @@ function GUI.CustomPanels.Movers(parent)
 
 		row.Label = row:CreateFontString(nil, "OVERLAY")
 		K.SetFont(row.Label, 12)
-		row.Label:SetPoint("LEFT", 8, 0)
+		row.Label:SetPoint("LEFT", 6, 0)
 
 		row.Reset = MakeButton(row, L["Reset"], 80)
 		row.Reset:SetPoint("RIGHT", -6, 0)
@@ -77,14 +76,14 @@ function GUI.CustomPanels.Movers(parent)
 
 	local function Populate()
 		local list = K.GetMoverList()
-		local y = -8
+		local y = -6
 		for index, entry in ipairs(list) do
 			local row = AcquireRow(index)
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", listHeader, "BOTTOMLEFT", 0, y)
 			row.moverKey = entry.key
 			row.Label:SetText(entry.label)
-			-- Bordered rows keep the 6px gap used between bordered neighbours.
+			-- 26 tall rows, 6 apart.
 			y = y - 32
 		end
 		for index = #list + 1, #rows do

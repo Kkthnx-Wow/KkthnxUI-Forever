@@ -2,14 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/QuestDone.lua
 	Purpose:
-		Quest items no quest still needs: a quest starter whose quest is already
-		done, or a "Quest Item" no quest in the log asks for. The bag fades them
-		and the search word "done" finds them. Nothing is ever sold, moved or
-		deleted for it, the player decides.
+		Quest items no quest still needs: a quest starter whose quest is already done,
+		or a "Quest Item" no quest in the log asks for. The bag fades them and the
+		search word "done" finds them. Nothing is sold, moved or deleted for it.
 
 		What the log still needs comes from two places: the items each quest owns
-		(what abandoning it would take away, C_QuestLog.GetAbandonQuestItems) and
-		the objective lines, which name the items to collect ("Gnoll Paw: 3/8").
+		(what abandoning it would take away, C_QuestLog.GetAbandonQuestItems) and the
+		objective lines, which name the items to collect ("Gnoll Paw: 3/8").
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -34,14 +33,12 @@ Module.QuestDone = QuestDone
 -- Enum.ItemBind.Quest, the "Quest Item" binding.
 local BIND_QUEST = 4
 
--- What the quest log needs, rebuilt when it goes stale. known stays false until
--- the log has been read once after login, so a log that has not reached the
--- client yet never makes every quest item look finished.
+-- What the quest log needs. known stays false until the log has been read once
+-- after login, so a log that has not reached the client yet never makes every
+-- quest item look finished.
 local needs = { owned = {}, lines = {}, known = false }
 
--- ---------------------------------------------------------------------------
 -- Pure classification
--- ---------------------------------------------------------------------------
 
 -- item: { itemID, name, quest = ItemQuestInfo or nil, bindType }
 -- log: { owned = { itemID = true }, lines = { "objective text" }, known = bool }
@@ -83,14 +80,12 @@ function QuestDone.Classify(item, log, completed)
 	return true
 end
 
--- ---------------------------------------------------------------------------
 -- Reading the quest log
--- ---------------------------------------------------------------------------
 
 -- Two halves go stale apart. The objective lines change on every kill or loot
--- tick and are cheap to read. The items each quest owns only change when a
--- quest is accepted, removed or turned in, and reading them moves the game's
--- quest selection, so that sweep runs only then, and only with the bags open.
+-- and are cheap to read. Reading the items each quest owns moves the game's
+-- quest selection, so that runs only when the set of quests changed and the
+-- bags are open.
 local linesStale, ownedStale = true, true
 -- How long after a refused sweep (combat, the abandon prompt) to try again.
 QuestDone.RETRY = 2
@@ -160,8 +155,7 @@ local function CanAskOwnedItems()
 	return QL("SetSelectedQuest") and QL("GetSelectedQuest") and QL("SetAbandonQuest") and QL("GetAbandonQuestItems") and true or false
 end
 
--- The usable item a quest shows on the tracker (GetQuestLogSpecialItemInfo).
--- No state is touched, so this is read on every pass.
+-- The usable item a quest shows on the tracker. Reading it touches no state.
 local function SpecialItem(index)
 	if not GetQuestLogSpecialItemInfo then
 		return nil
@@ -199,9 +193,9 @@ local function ReadOwned(quests)
 	local abandoning = QL("GetAbandonQuest") and QL("GetAbandonQuest")() or nil
 	local owned = {}
 	local ok, err = pcall(SweepOwned, quests, owned)
-	-- Always put back what the player had picked, error or not. A leftover
-	-- abandon target with nothing pending is the same state the game's own
-	-- abandon step (QuestMapQuestOptions_AbandonQuest) leaves behind.
+	-- Put back what the player had picked, error or not. A leftover abandon target
+	-- with nothing pending is the state the game's own abandon step
+	-- (QuestMapQuestOptions_AbandonQuest) leaves behind too.
 	local selectQuest, setAbandon = QL("SetSelectedQuest"), QL("SetAbandonQuest")
 	if type(abandoning) == "number" and abandoning > 0 then
 		selectQuest(abandoning)
@@ -228,21 +222,21 @@ function QuestDone.Rebuild()
 	if ownedStale then
 		ReadOwned(quests)
 	end
-	-- Usable quest items join the owned list each pass, even when the sweep had
-	-- to wait, so a quest's own tracker item is never taken for finished.
+	-- Added on each pass, even when the sweep had to wait, so a quest's own
+	-- tracker item is never taken for finished.
 	for _, quest in ipairs(quests) do
 		local itemID = SpecialItem(quest.index)
 		if itemID then
 			needs.owned[itemID] = true
 		end
 	end
-	-- Only a fresh owned list makes "nothing asks for it" mean anything. Until
-	-- then every quest-bound item reads as needed.
+	-- Without a fresh owned list, "nothing asks for it" means nothing, so every
+	-- quest-bound item reads as needed.
 	needs.known = not ownedStale
 end
 
--- When the owned items could not be asked for. While that stands, one read a
--- frame is enough, since a relayout asks for every quest item in the bags.
+-- When the owned items could not be asked for. One read a frame is then enough,
+-- since a relayout asks for every quest item in the bags.
 local refusedAt
 
 -- lines: objective text changed; owned: the set of quests changed.
@@ -286,7 +280,7 @@ function Module:IsQuestItemDone(bag, slot, info, quest)
 	return QuestDone.Classify({ itemID = itemID, name = name, quest = quest, bindType = bindType }, needs, Completed)
 end
 
--- The fade on the bag buttons, read by ApplySearch in Core.lua.
+-- Read by ApplySearch in Core.lua.
 function Module:ShouldFadeQuestDone()
 	return C.Bags.FadeQuestDone == true
 end
@@ -315,8 +309,8 @@ function Module:SetupQuestDone()
 	self:RegisterEvent("QUEST_TURNED_IN", function()
 		Refresh()
 	end)
-	-- Objective ticks only touch the cheap half. They move no item, so only the
-	-- fade and a running search look again, once for a burst.
+	-- Objective ticks move no item, so only the fade and a running search look
+	-- again.
 	local function LookAgain()
 		Module:DropSearchFacts()
 	end

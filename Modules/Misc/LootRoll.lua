@@ -2,31 +2,19 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/LootRoll.lua
 	Purpose:
-		Compact group loot rolls. One slim row per roll: the item icon, its name in
-		its quality colour, the time left as the row's fill, and Need, Greed and
-		Pass buttons on the right (Transmog in place of Greed when the game offers
-		it, Disenchant only when it is allowed). Rows stack from a mover.
+		Compact group loot rolls, one slim row per roll, stacked from a mover.
 
-		The game's own roll frames are left running so its bookkeeping stays
-		intact (the queue past four rolls, the bind on pickup confirm, cancels).
-		They are only made invisible and unclickable. Their container is a managed
-		bottom frame, so it is never reparented or resized from here, which would
-		run the managed layout under our taint.
+		The game's own roll frames keep running so its bookkeeping stays intact
+		(the queue past four rolls, the bind on pickup confirm, cancels). They are
+		only made invisible and unclickable. Their container is a managed bottom
+		frame, so it is never reparented or resized from here, which would run the
+		managed layout under our taint. A row stays up until the game cancels the
+		roll, so declining the bind on pickup confirm leaves the roll open.
 
-		Rolling calls RollOnLoot, the same call the game's buttons make. A row
-		stays up until the game cancels the roll, so declining the bind on pickup
-		confirm leaves the roll open, as it does on the stock frames.
-
-		The group's side of each roll (Roll Results): who picked Need, Greed,
-		Transmog, Disenchant or Pass, as a count on each button and the names,
-		class coloured with their roll numbers, in the button's tooltip, then the
-		winner where the BoP tag sits. Two sources, both event driven and read
-		only while a row is up:
-			- the game's loot chat lines (CHAT_MSG_LOOT). Their patterns are built
-			  from the client's own LOOT_ROLL_* strings, so every language reads
-			  the same way, positional (%2$s) forms included.
-			- the Loot History (LOOT_HISTORY_UPDATE_DROP, C_LootHistory), which
-			  lists every player's pick, roll and the winner for a drop.
+		Roll Results shows what the group picked, from two sources:
+		- the loot chat lines (CHAT_MSG_LOOT), matched with the client's own
+		  LOOT_ROLL_* strings, so every language reads the same way
+		- the Loot History (LOOT_HISTORY_UPDATE_DROP, C_LootHistory)
 		The game cancels your roll once you have picked, while the others are
 		still choosing. With results on, the row then stays, its buttons shut,
 		until the winner is known or its time has run out.
@@ -118,9 +106,7 @@ local function QualityColor(quality)
 	return 1, 1, 1
 end
 
--- ---------------------------------------------------------------------------
--- Roll results: what the group picked (pure, exposed on the module for tests)
--- ---------------------------------------------------------------------------
+-- Roll results
 
 -- Choices a button counts. Greed and Transmog share one: each player gets one
 -- or the other from the game, by whether they know the appearance, so a row's
@@ -141,10 +127,9 @@ local CHOICE_LABEL = {
 	pass = _G.PASS,
 }
 
--- The client's loot roll chat strings. What a line means is read from the
--- string's name: ROLLED_ lines carry a roll number, WON lines a winner,
--- ALL_PASSED ends the roll, the rest are picks; _SELF and YOU_ lines are about
--- you. A string this client does not have is skipped.
+-- The client's loot roll chat strings, read by name: ROLLED_ lines carry a roll
+-- number, WON lines a winner, ALL_PASSED ends the roll, the rest are picks. _SELF
+-- and YOU_ lines are about you. A string this client lacks is skipped.
 local CHAT_STRINGS = {
 	"LOOT_ROLL_NEED",
 	"LOOT_ROLL_NEED_SELF",
@@ -204,12 +189,11 @@ local function Classify(key)
 	return kind, choice, mine and true or false
 end
 
--- A format string ("%s has selected Need for: %s") as an anchored Lua pattern.
--- slots[n] says what the n-th capture is: its argument number, so a language
+-- Turns a format string ("%s has selected Need for: %s") into an anchored Lua
+-- pattern. slots[n] holds the argument number of the n-th capture, so a language
 -- that reorders them (%2$s) still reads right, and whether it is a number. A
--- hyperlink inside the format (the Loot History link at the start of most of
--- these) matches any link and captures nothing. Also returns how much literal
--- text the format has, to try the most specific forms first.
+-- hyperlink in the format matches any link and captures nothing. Also returns how
+-- much literal text there is, to try the most specific forms first.
 function Module.CompileFormat(fmt)
 	if type(fmt) ~= "string" or IsSecret(fmt) or fmt == "" then
 		return nil
@@ -286,10 +270,9 @@ function Module.BuildMatchers()
 	return list
 end
 
--- One loot chat line, read: { kind, choice, name, link, roll }, or nil when it
--- is not a roll line (or is secret). me is your own name, for the _SELF lines.
--- The item is the capture holding a link, the roll the number with the lowest
--- argument number, the player the other text.
+-- One loot chat line as { kind, choice, name, link, roll }, or nil when it is
+-- secret or not a roll line. me is your own name, for the _SELF lines. The roll
+-- is the number with the lowest argument number.
 function Module.ParseLootLine(msg, me)
 	if IsSecret(msg) or type(msg) ~= "string" or not msg:find("|H", 1, true) then
 		return nil
@@ -520,12 +503,12 @@ function Module.FindRowForLine(list, line)
 	return first
 end
 
--- The row a Loot History drop is about. A drop is tied to the oldest row of
--- its item not tied to another drop yet, and stays tied to it.
--- Drops whose row has gone stay out, or a late update of one would name its winner
+-- Drops whose row has gone. A late update of one would otherwise name its winner
 -- on a second copy still being rolled for.
 local doneDrops = {}
 
+-- A drop is tied to the oldest row of its item not tied to another drop yet, and
+-- stays tied to it.
 function Module.FindRowForDrop(list, dropKey, link)
 	if doneDrops[dropKey] then
 		return nil
@@ -582,9 +565,7 @@ end
 
 local WINNER_MARK = "|A:lootroll-icon-checkmark:12:12|a"
 
--- ---------------------------------------------------------------------------
 -- Layout
--- ---------------------------------------------------------------------------
 
 -- Rows grow away from the screen edge the mover is nearest, so the column never
 -- runs off screen.
@@ -604,9 +585,7 @@ local function Layout()
 	K.LootRollActive = #rows > 0
 end
 
--- ---------------------------------------------------------------------------
 -- Row scripts
--- ---------------------------------------------------------------------------
 
 local function IconEnter(icon)
 	local row = icon:GetParent()
@@ -646,7 +625,7 @@ local function AddPickers(row, rollType)
 	for _, entry in ipairs(list) do
 		local left = NameText(entry)
 		if labelOther and entry.choice ~= shown and CHOICE_LABEL[entry.choice] then
-			left = left .. " |cff999999(" .. CHOICE_LABEL[entry.choice] .. ")|r"
+			left = left .. " " .. K.ColorHex("muted") .. "(" .. CHOICE_LABEL[entry.choice] .. ")|r"
 		end
 		local right = entry.roll and tostring(entry.roll) or ""
 		if row.tally.winner == entry.key then
@@ -715,9 +694,7 @@ local function RowUpdate(row, elapsed)
 	row.spark:SetShown(left > 0)
 end
 
--- ---------------------------------------------------------------------------
 -- Row factory
--- ---------------------------------------------------------------------------
 
 local function CreateRollButton(row, rollType)
 	local art = BUTTON_ART[rollType]
@@ -743,13 +720,28 @@ local function CreateRollButton(row, rollType)
 	return button
 end
 
+-- The winner or the bind note, held to a part of the bar so a long name cannot
+-- push the item's own off it.
+local BIND_SHARE = 0.4
+local function SetNote(row, text)
+	local note = row.bind
+	note:SetWidth(0)
+	note:SetText(text)
+	local width, room = note:GetStringWidth(), C.Loot.RollWidth * BIND_SHARE
+	if not IsSecret(width) and width > room then
+		note:SetWidth(room)
+	end
+end
+
 local function SizeRow(row)
 	local width, height = C.Loot.RollWidth, C.Loot.RollHeight
 	row:SetSize(width, height)
 	row.icon:SetSize(height, height)
 	K.SetSpark(row.spark, height, true)
 	for _, button in next, row.buttons do
-		button:SetSize(height - 4, height - 4)
+		-- Under 18 they are hard to hit, so on the lowest bar they fill it.
+		local size = math.max(18, height - 4)
+		button:SetSize(size, size)
 	end
 end
 
@@ -817,13 +809,15 @@ local function CreateRow()
 
 	local bind = timer:CreateFontString(nil, "OVERLAY")
 	K.SetFont(bind, 11, K.FontOutlineStyle())
-	bind:SetPoint("RIGHT", row.buttons[NEED], "LEFT", -4, 0)
+	bind:SetPoint("RIGHT", row.buttons[NEED], "LEFT", -6, 0)
+	bind:SetJustifyH("RIGHT")
+	bind:SetWordWrap(false)
 	row.bind = bind
 
 	local name = timer:CreateFontString(nil, "OVERLAY")
 	K.SetFont(name, 12, K.FontOutlineStyle())
-	name:SetPoint("LEFT", timer, "LEFT", 4, 0)
-	name:SetPoint("RIGHT", bind, "LEFT", -4, 0)
+	name:SetPoint("LEFT", timer, "LEFT", 6, 0)
+	name:SetPoint("RIGHT", bind, "LEFT", -6, 0)
 	name:SetJustifyH("LEFT")
 	name:SetWordWrap(false)
 	row.name = name
@@ -857,9 +851,7 @@ function Module:ApplySettings()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Roll lifecycle
--- ---------------------------------------------------------------------------
 
 local function SetButton(button, allowed, reason)
 	button:Show()
@@ -964,10 +956,10 @@ local function RefreshResults(row)
 
 	local result = Module.TallyResult(tally)
 	if result == "allpassed" then
-		row.bind:SetText(L["All passed"])
-		row.bind:SetTextColor(0.6, 0.6, 0.6)
+		SetNote(row, L["All passed"])
+		row.bind:SetTextColor(K.Colors.text[1], K.Colors.text[2], K.Colors.text[3])
 	elseif result then
-		row.bind:SetText(WINNER_MARK .. NameText(result) .. (result.roll and (" " .. result.roll) or ""))
+		SetNote(row, WINNER_MARK .. NameText(result) .. (result.roll and (" " .. result.roll) or ""))
 		row.bind:SetTextColor(1, 1, 1)
 	end
 	if result and row.closed and not row.holding and not row.fake then
@@ -989,12 +981,9 @@ local function ShutRow(row)
 	end
 end
 
--- Item level for gear only. Cloth and potions have a level too, but it means
--- nothing on a roll. An item the client has not loaded yet fills in once it
--- arrives, if the row still shows that roll.
--- retried is set on the call made after the load, so a level that stays nil or
--- secret once loaded ends there instead of asking for a load that has already
--- happened, over and over.
+-- Gear only, since the level of cloth or a potion means nothing on a roll. An
+-- item not loaded yet fills in once it arrives, if the row still shows that roll.
+-- retried marks that second call, so a level that stays nil or secret ends there.
 local function SetItemLevel(row, link, r, g, b, retried)
 	row.level:SetText("")
 	if not (link and GetDetailedItemLevelInfo) or (IsEquippableItem and not IsEquippableItem(link)) then
@@ -1055,7 +1044,7 @@ local function AddRoll(rollID, rollTime, fake)
 	SetItemLevel(row, link, r, g, b)
 	row.name:SetText(name)
 	row.name:SetTextColor(r, g, b)
-	row.bind:SetText(bindOnPickUp and L["BoP"] or "")
+	SetNote(row, bindOnPickUp and L["BoP"] or "")
 	row.bind:SetTextColor(K.Colors.highlight[1], K.Colors.highlight[2], K.Colors.highlight[3])
 
 	local duration = rollTime
@@ -1167,9 +1156,7 @@ function Module:PLAYER_ENTERING_WORLD()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- The game's roll frames
--- ---------------------------------------------------------------------------
 
 -- Invisible and unclickable, but still shown as far as the game is concerned,
 -- so its own events keep clearing them. Hiding them outright would unregister
@@ -1196,14 +1183,11 @@ local function MuteBlizzardRolls()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Test rolls (/kkroll)
--- ---------------------------------------------------------------------------
+-- Test rolls
 
 -- Fake rolls to check the rows without a group. Their ids are negative so they
--- can never meet a real one, and their buttons print instead of rolling. The
--- items are real ones from the game, picked to cover every quality, the longest
--- names, a stack, and each set of buttons. left is how full the timer starts.
+-- can never meet a real one, and their buttons print instead of rolling. left is
+-- how full the timer starts.
 local TEST_ITEMS = {
 	{ id = 19019, need = true, left = 0.95 }, -- legendary, very long name
 	{ id = 17076, need = true, de = true, left = 0.8 }, -- epic with Disenchant
@@ -1327,9 +1311,7 @@ local function RollSlash(msg)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Enable
--- ---------------------------------------------------------------------------
 
 local function RegisterResults(self)
 	self:RegisterEvent("CHAT_MSG_LOOT")

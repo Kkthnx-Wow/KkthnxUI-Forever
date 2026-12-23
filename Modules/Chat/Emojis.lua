@@ -2,10 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Emojis.lua
 	Purpose:
-		Swap :shortcodes: and classic emoticons like :) or <3 for small inline
-		icons in player chat. Built on a message filter like the keyword
-		highlighter, so links are never reached into and nothing secure is touched.
-		Copy Chat turns the icons back into text through RestoreEmojis.
+		Swaps :shortcodes: and emoticons such as :) or <3 for inline icons in
+		player chat, with a message filter that leaves links alone. Copy Chat
+		turns the icons back into text through RestoreEmojis.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -26,9 +25,8 @@ local IsSecret = K.IsSecret
 
 local FOLDER = K.MediaFolder .. "Chat\\Emojis\\"
 
--- { text, texture file }. Matched as whole words only, so "xD" inside a longer
--- word or ":p" inside a URL is left alone. A word may end in . , ! or ? and
--- still match, so "nice :)." works.
+-- { text, texture file }. Whole words only, so "xD" inside a longer word or ":p"
+-- inside a URL is left alone. A trailing . , ! or ? is allowed.
 local DEFINITIONS = {
 	-- Shortcodes
 	{ ":smile:", "Grinning_Face_with_Big_Eyes" },
@@ -138,19 +136,30 @@ local DEFINITIONS = {
 }
 
 local EVENTS = {
-	"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE",
-	"CHAT_MSG_GUILD", "CHAT_MSG_GUILD_DISCORD", "CHAT_MSG_OFFICER",
-	"CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
-	"CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
-	"CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER",
-	"CHAT_MSG_CHANNEL", "CHAT_MSG_COMMUNITIES_CHANNEL",
-	"CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM",
-	"CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM",
-	"CHAT_MSG_AFK", "CHAT_MSG_DND",
+	"CHAT_MSG_SAY",
+	"CHAT_MSG_YELL",
+	"CHAT_MSG_EMOTE",
+	"CHAT_MSG_GUILD",
+	"CHAT_MSG_GUILD_DISCORD",
+	"CHAT_MSG_OFFICER",
+	"CHAT_MSG_PARTY",
+	"CHAT_MSG_PARTY_LEADER",
+	"CHAT_MSG_RAID",
+	"CHAT_MSG_RAID_LEADER",
+	"CHAT_MSG_RAID_WARNING",
+	"CHAT_MSG_INSTANCE_CHAT",
+	"CHAT_MSG_INSTANCE_CHAT_LEADER",
+	"CHAT_MSG_CHANNEL",
+	"CHAT_MSG_COMMUNITIES_CHANNEL",
+	"CHAT_MSG_WHISPER",
+	"CHAT_MSG_WHISPER_INFORM",
+	"CHAT_MSG_BN_WHISPER",
+	"CHAT_MSG_BN_WHISPER_INFORM",
+	"CHAT_MSG_AFK",
+	"CHAT_MSG_DND",
 }
 
--- Word -> finished replacement string, built once. A hash lookup per word keeps
--- the cost flat however many emoticons there are.
+-- Word -> replacement string. One lookup per word, however many emoticons.
 local replacements = {}
 -- Texture file -> the shortest text that makes it, for Copy Chat.
 local textByFile = {}
@@ -158,7 +167,7 @@ local textByFile = {}
 local function Build()
 	for _, def in ipairs(DEFINITIONS) do
 		local text, file = def[1], def[2]
-		-- Height 0 sizes the icon to the chat font, so it follows the font size option.
+		-- Height 0 sizes the icon to the chat font.
 		replacements[text] = "|T" .. FOLDER .. file .. ".tga:0|t"
 		local known = textByFile[file]
 		if not known or #text < #known then
@@ -172,7 +181,7 @@ local function ReplaceWord(word)
 	if hit then
 		return hit
 	end
-	-- Allow trailing sentence punctuation after the emoticon.
+	-- Sentence punctuation may follow the emoticon.
 	local core, tail = match(word, "^(.-)([%.,!%?]+)$")
 	hit = core and replacements[core]
 	if hit then
@@ -184,16 +193,15 @@ local function Replace(segment)
 	return (gsub(segment, "%S+", ReplaceWord))
 end
 
--- Every emoticon above has one of these characters, or is xD. A line with none
--- of them, most of Trade, skips the word by word pass. The filter runs once per
--- chat window showing the line, so this check pays off several times over.
+-- Every emoticon above has one of these characters, or is xD. Most Trade lines
+-- have none and skip the word by word pass, which runs once per chat window.
 local function MayHaveEmoji(message)
 	return find(message, "[:;=<>_]") or find(message, "[xX]D")
 end
 
 local function Filter(_, _, message, ...)
 	-- A plain false leaves the line as it was, without Blizzard copying the
-	-- payload again for the filters after this one.
+	-- payload again for the next filters.
 	if not C.Chat.Emojis or type(message) ~= "string" or IsSecret(message) or not MayHaveEmoji(message) then
 		return false
 	end
@@ -204,7 +212,7 @@ local function Filter(_, _, message, ...)
 	return false, replaced, ...
 end
 
--- Emoji icons for text shown outside the chat frame, such as our chat bubbles.
+-- For text outside the chat frame, such as our chat bubbles.
 function Module.Emojify(text)
 	if not C.Chat.Emojis or not next(replacements) then
 		return text
@@ -212,9 +220,9 @@ function Module.Emojify(text)
 	return Module.OutsideLinks(text, Replace)
 end
 
--- Turn each icon back into text for Copy Chat. Forever prints an empty hyperlink
--- as raw code, so the icon carries no hidden copy of what was typed. Several
--- emoticons share one icon, so this gives the shortest form, :) for :-).
+-- Forever prints an empty hyperlink as raw code, so the icon cannot carry a
+-- hidden copy of what was typed. Emoticons that share an icon come back as the
+-- shortest one, :) for :-).
 function Module.RestoreEmojis(text)
 	return (gsub(text, "|T[^|]-Chat\\Emojis\\([^|]-)%.tga:0|t", function(file)
 		return textByFile[file]

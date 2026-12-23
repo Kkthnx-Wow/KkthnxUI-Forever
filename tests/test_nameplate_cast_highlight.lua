@@ -25,7 +25,15 @@ end
 
 local PARTS = {}
 for _, key in ipairs({
-	"Castbar", "IconHolder", "Shield", "Text", "Time", "TargetText", "KKUI_Shadow", "KKUI_Background", "ForceUpdate",
+	"Castbar",
+	"IconHolder",
+	"Shield",
+	"Text",
+	"Time",
+	"TargetText",
+	"KKUI_Shadow",
+	"KKUI_Background",
+	"ForceUpdate",
 	"MinionBadge",
 }) do
 	PARTS[key] = true
@@ -44,10 +52,12 @@ env.PlayerIsSpellTarget = function(unit)
 	aimedAsked = aimedAsked + 1
 	return aimed
 end
-env.C_Spell = { IsSpellImportant = function(id)
-	importantAsked = importantAsked + 1
-	return important[id]
-end }
+env.C_Spell = {
+	IsSpellImportant = function(id)
+		importantAsked = importantAsked + 1
+		return important[id]
+	end,
+}
 env.UnitName = function()
 	return nil
 end
@@ -124,9 +134,7 @@ local function Purple(cast)
 	return Seen(cast, "__importantGlow")
 end
 
--- ---------------------------------------------------------------------------
 -- Plain answers
--- ---------------------------------------------------------------------------
 
 local cast, plate = NewCast()
 important[10], important[20], important[SECRET_ID] = false, true, SECRET_YES
@@ -143,9 +151,7 @@ cast:PostCastStart("nameplate1", 20, false)
 check(Red(cast) == 1 and Purple(cast) == 0, "red wins when it is both")
 check(made == 2, "each glow is built once")
 
--- ---------------------------------------------------------------------------
 -- Secret answers
--- ---------------------------------------------------------------------------
 
 cast, plate = NewCast()
 for _, case in ipairs({
@@ -168,9 +174,7 @@ check(other.__aimedGlow and other.__importantGlow, "a secret no is handed on, no
 check(Red(other) == 0 and Purple(other) == 0, "and shows nothing")
 falseIsSecret = false
 
--- ---------------------------------------------------------------------------
 -- The caster changes target
--- ---------------------------------------------------------------------------
 
 aimed, important[SECRET_ID] = SECRET_NO, SECRET_YES
 cast:PostCastStart("nameplate1", SECRET_ID, false)
@@ -183,9 +187,7 @@ NP.UpdateAimedGlow(cast, "nameplate1")
 check(Red(cast) == 0 and Purple(cast) == 1, "turning away gives the purple one back")
 check(importantAsked == before, "the spell itself is not asked about again")
 
--- ---------------------------------------------------------------------------
 -- Stop, failure and reuse
--- ---------------------------------------------------------------------------
 
 for _, name in ipairs({ "PostCastStop", "PostCastFail", "PostCastInterrupted" }) do
 	for _, target in ipairs({ SECRET_YES, SECRET_NO }) do
@@ -206,9 +208,7 @@ cast:PostCastStart("nameplate1", 20, false)
 check(Purple(cast) == 1, "a readable no lets the purple glow through again")
 check(cast.__aimedGlow:GetParent() == cast and cast.__importantGlow:GetParent() == cast, "both hide with the bar")
 
--- ---------------------------------------------------------------------------
 -- Options
--- ---------------------------------------------------------------------------
 
 local forced = 0
 cast.ForceUpdate = function(self)
@@ -242,9 +242,7 @@ other = NewCast()
 other:PostCastStart("nameplate1", SECRET_ID, false)
 check(made == 0, "with both off nothing is built")
 
--- ---------------------------------------------------------------------------
--- The event behind it, on a whole plate
--- ---------------------------------------------------------------------------
+-- On a whole plate
 
 env.AuraUtil = { AuraFilters = { CrowdControl = "CROWD_CONTROL", Dispellable = "DISPELLABLE" } }
 env.C_UnitAuras = { AddPrivateAuraAnchor = function() end }
@@ -252,9 +250,30 @@ env.IsInInstance = function()
 	return false
 end
 for _, key in ipairs({
-	"Health", "HealthText", "ExecuteTint", "ExecuteMark", "Name", "NameStrip", "NameHover", "NameSelect", "NameShadow",
-	"GuildName", "Classification", "QuestIcon", "QuestCount", "QuestHolder", "ClassIcon", "PrivateAuras", "KKUI_Debuffs",
-	"KKUI_Buffs", "KKUI_CrowdControl", "KKUIAuras", "Power", "TargetArrows", "PostUpdate", "RaidTargetIndicator",
+	"Health",
+	"HealthText",
+	"ExecuteTint",
+	"ExecuteMark",
+	"Name",
+	"NameStrip",
+	"NameHover",
+	"NameSelect",
+	"NameShadow",
+	"GuildName",
+	"Classification",
+	"QuestIcon",
+	"QuestCount",
+	"QuestHolder",
+	"ClassIcon",
+	"PrivateAuras",
+	"KKUI_Debuffs",
+	"KKUI_Buffs",
+	"KKUI_CrowdControl",
+	"KKUIAuras",
+	"Power",
+	"TargetArrows",
+	"PostUpdate",
+	"RaidTargetIndicator",
 }) do
 	PARTS[key] = true
 end

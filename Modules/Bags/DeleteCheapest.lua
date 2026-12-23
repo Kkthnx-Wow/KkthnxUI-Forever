@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/DeleteCheapest.lua
 	Purpose:
-		A one-shot bag action for a full bag in the field: find the lowest value
-		grey (or player-flagged) item and, after a confirm, delete it to free a slot.
-		Handy when a drop cannot fit and there is no vendor nearby.
+		Finds the lowest value gray (or player-flagged) item and, after a confirm,
+		deletes it to free a slot when a drop does not fit and no vendor is near.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -30,9 +29,8 @@ local format = string.format
 
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
 
--- Walk the bags for the cheapest sellable item that reads as junk, either grey or
--- flagged by the player. A starred item is never offered, nor a grey in an
--- equipment set. Returns the slot and its total value.
+-- The cheapest sellable item that is gray or flagged as junk, and its total
+-- value. A starred item is never offered, nor a gray one in an equipment set.
 function Module:FindCheapestJunk()
 	local best, bestPrice
 	for _, bag in ipairs(self.BagIDs) do
@@ -71,15 +69,14 @@ function Module:DeleteCheapestJunk()
 		return
 	end
 	K.Confirm(format(L["Delete %s\nworth %s?"], item.link, CoinString(price or 0)), function()
-		-- Re-check combat. The dialog stays open across a pull, and the pickup and
-		-- delete pair is blocked once the player is in combat.
+		-- The dialog stays open across a pull, and the pickup and delete pair is
+		-- blocked in combat.
 		if InCombatLockdown() then
 			return
 		end
-		-- The bags can change while the dialog is up (a sort, loot onto the same
-		-- stack, a move), and an item already on the cursor would be swapped into
-		-- the slot. Only delete when the slot still holds the stack that was named
-		-- and priced, unlocked, and the cursor was empty.
+		-- The bags can change while the dialog is up, and an item already on the
+		-- cursor would be swapped into the slot. The slot must still hold the stack
+		-- that was named and priced.
 		local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
 		if not info or info.hyperlink ~= item.link or info.stackCount ~= item.count or info.isLocked or GetCursorInfo() then
 			K.Print(L["Your bags changed, nothing was deleted."])
@@ -98,8 +95,8 @@ function Module:DeleteCheapestJunk()
 		if _G.DeleteCursorItem then
 			_G.DeleteCursorItem()
 		end
-		-- The delete is restricted. Should the game ever refuse it, the item must
-		-- not stay on the cursor, where the next click could drop it.
+		-- The delete is restricted. If the game refuses it, the item must not stay on
+		-- the cursor, where the next click could drop it.
 		C_Timer.After(0.5, function()
 			local held, heldID = GetCursorInfo()
 			if held == "item" and heldID == info.itemID then

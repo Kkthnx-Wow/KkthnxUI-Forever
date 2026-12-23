@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-	<!-- Widgets first (defines K.GUI), then extras, schema, custom panels, window. -->
+	<!-- Widgets first: it defines K.GUI. -->
 	<Script file="Widgets.lua" />
 	<Script file="State.lua" />
 	<Script file="ExtraGUI.lua" />
 	<Script file="ListEditor.lua" />
+	<Script file="AuraWatchEditor.lua" />
 	<Script file="Schema.lua" />
 	<Script file="WhatsNew.lua" />
 	<Script file="About.lua" />

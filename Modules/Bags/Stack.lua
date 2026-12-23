@@ -2,13 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Stack.lua
 	Purpose:
-		Top up partial stacks of the same item so two half stacks stop taking two
-		slots (Merge Duplicate Stacks only hides that on screen). A few moves per
-		round, a short beat apart, re-reading the bags between rounds. It never
-		runs in combat, with something on the cursor, during a trade, the mail or
-		the auction house (a split stack there is meant to stay split), while a
-		sort is settling or while search matches are being sent. If a slot no
-		longer holds what the round planned on, the run stops.
+		Tops up partial stacks of the same item so two half stacks stop taking two
+		slots (Merge Duplicate Stacks only hides that on screen). It makes a few moves
+		per round and reads the bags again between rounds. It never runs in combat,
+		with something on the cursor, during a trade, the mail or the auction house (a
+		split stack there is meant to stay split), while a sort is settling or while
+		items are being sent or sold.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -30,19 +29,16 @@ local Stack = {}
 Module.Stack = Stack
 
 Stack.ROUND_MOVES = 4
-Stack.DELAY = 0.35 -- seconds between rounds, time for the server to answer
-Stack.MAX_ROUNDS = 25 -- a backstop, a full bag settles well before this
+Stack.DELAY = 0.35 -- seconds between rounds, for the server to answer
+Stack.MAX_ROUNDS = 25 -- a full bag settles well before this
 Stack.SORT_SETTLE = 3 -- seconds a sort keeps the merger away
 
--- ---------------------------------------------------------------------------
--- Pure planning
--- ---------------------------------------------------------------------------
+-- Planning
 
--- slots: list of { bag, slot, key, count, max, locked } in bag order, key being
--- what decides that two stacks can merge (the item link). Returns one round of
--- moves { from = entry, to = entry, amount }: the last partial stack of an item
--- onto its first, the second last onto the second, and so on. Each slot takes
--- part in one move at most, the client locks both ends until the server answers.
+-- slots is a list of { bag, slot, key, count, max, locked } in bag order, with
+-- the item link as key. Returns moves { from = entry, to = entry, amount }, the
+-- last partial stack of an item onto its first and so on. A slot takes part in
+-- one move at most, since the client locks both ends until the server answers.
 function Stack.PlanRound(slots, limit)
 	limit = limit or Stack.ROUND_MOVES
 	local byKey, order = {}, {}
@@ -75,14 +71,11 @@ function Stack.PlanRound(slots, limit)
 	return moves
 end
 
--- Whether any merge is left at all.
 function Stack.HasWork(slots)
 	return #Stack.PlanRound(slots, 1) > 0
 end
 
--- ---------------------------------------------------------------------------
 -- Reading the bags
--- ---------------------------------------------------------------------------
 
 local function MaxStack(itemID)
 	if C_Item.GetItemMaxStackSizeByID then
@@ -116,9 +109,7 @@ function Module:ReadStackSlots(bags)
 	return out
 end
 
--- ---------------------------------------------------------------------------
 -- Running
--- ---------------------------------------------------------------------------
 
 -- Why a merge cannot run now, or nil.
 function Module:StackBlocked()
@@ -159,7 +150,7 @@ local function Round()
 	if not running then
 		return
 	end
-	-- A bank merge ends with the bank. Its containers cannot be touched once closed.
+	-- The bank's containers cannot be touched once it is closed.
 	local bankGone = running.isBank and not (Module.Windows and Module.Windows.bank)
 	if bankGone or Module:StackBlocked() or running.rounds >= Stack.MAX_ROUNDS then
 		running = nil
@@ -172,7 +163,7 @@ local function Round()
 		return
 	end
 	for _, move in ipairs(moves) do
-		-- The bag moved under us (loot, the player, a sort): stop, nothing half done.
+		-- The bag changed since the plan (loot, the player, a sort).
 		if not (StillThere(move.from) and StillThere(move.to)) or GetCursorInfo() then
 			running = nil
 			return
@@ -191,8 +182,8 @@ function Module:IsStacking()
 	return running ~= nil
 end
 
--- Start merging the given bags (the inventory by default). A run already going
--- carries on.
+-- Merges the given bags, the inventory by default. A run already going carries
+-- on.
 function Module:MergeStacks(bags, isBank)
 	if running or self:StackBlocked() then
 		return
@@ -220,8 +211,7 @@ function Module:SetupStack()
 			Module.sortingUntil = GetTime() + Stack.SORT_SETTLE
 		end)
 	end
-	-- Opening the bags merges right away when the option is on, a beat later so
-	-- the window has settled.
+	-- A short wait, so the window has settled.
 	if self.OpenBags then
 		hooksecurefunc(self, "OpenBags", function()
 			if C.Bags.StackOnOpen then

@@ -34,7 +34,14 @@ check(GUI.IsHolidaySeason() == false, "November has none")
 
 -- Out of season nothing is built and the window keeps its normal clamp.
 local clamp
-local window = { GetFrameLevel = function() return 5 end, SetClampRectInsets = function(_, ...) clamp = { ... } end }
+local window = {
+	GetFrameLevel = function()
+		return 5
+	end,
+	SetClampRectInsets = function(_, ...)
+		clamp = { ... }
+	end,
+}
 GUI.AddHolidayDecor(window)
 check(clamp == nil, "out of season the window is left alone")
 
@@ -42,29 +49,69 @@ check(clamp == nil, "out of season the window is left alone")
 local function Frame(level, w, h)
 	local f = realCreateFrame("Frame")
 	f.level, f.w, f.h, f.textures = level, w or 900, h or 600, {}
-	function f:GetFrameLevel() return self.level end
-	function f:SetFrameLevel(n) self.level = n end
-	function f:GetWidth() return self.w end
-	function f:GetHeight() return self.h end
-	function f:GetLeft() return 100 end
-	function f:GetTop() return 800 end
-	function f:GetEffectiveScale() return 0.5 end
-	function f:SetScript(name, fn) self[name] = fn end
-	function f:SetShown(v) self.shownNow = v and true or false end
+	function f:GetFrameLevel()
+		return self.level
+	end
+	function f:SetFrameLevel(n)
+		self.level = n
+	end
+	function f:GetWidth()
+		return self.w
+	end
+	function f:GetHeight()
+		return self.h
+	end
+	function f:GetLeft()
+		return 100
+	end
+	function f:GetTop()
+		return 800
+	end
+	function f:GetEffectiveScale()
+		return 0.5
+	end
+	function f:SetScript(name, fn)
+		self[name] = fn
+	end
+	function f:SetShown(v)
+		self.shownNow = v and true or false
+	end
 	function f:CreateTexture()
 		local t = {}
-		function t:SetTexture(v) self.file = v end
-		function t:SetSize(v) self.size = v end
-		function t:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
-		function t:SetAlpha(v) self.alpha = v end
-		function t:SetRotation(v) self.rotation = v end
-		function t:SetShown(v) self.shown = v end
-		function t:Show() self.shown = true end
-		function t:Hide() self.shown = false end
-		function t:SetHeight(v) self.height = v end
+		function t:SetTexture(v)
+			self.file = v
+		end
+		function t:SetSize(v)
+			self.size = v
+		end
+		function t:SetPoint(_, _, _, x, y)
+			self.x, self.y = x, y
+		end
+		function t:SetAlpha(v)
+			self.alpha = v
+		end
+		function t:SetRotation(v)
+			self.rotation = v
+		end
+		function t:SetShown(v)
+			self.shown = v
+		end
+		function t:Show()
+			self.shown = true
+		end
+		function t:Hide()
+			self.shown = false
+		end
+		function t:SetHeight(v)
+			self.height = v
+		end
 		function t:SetWidth() end
-		function t:SetTexCoord(_, right) self.right = right end
-		function t:SetParent(v) self.parent = v end
+		function t:SetTexCoord(_, right)
+			self.right = right
+		end
+		function t:SetParent(v)
+			self.parent = v
+		end
 		function t:ClearAllPoints() end
 		function t:SetAllPoints() end
 		self.textures[#self.textures + 1] = t
@@ -116,7 +163,11 @@ end
 check(inside, "five minutes on, every flake is still in the window")
 local low, high = 0, 0
 for _, t in ipairs(snow.textures) do
-	if -t.y < 300 then high = high + 1 else low = low + 1 end
+	if -t.y < 300 then
+		high = high + 1
+	else
+		low = low + 1
+	end
 end
 check(low > 12 and high > 12, "and still spread from top to bottom: " .. high .. "/" .. low)
 local before = snow.textures[1].y

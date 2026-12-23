@@ -2,11 +2,10 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/RankUpgrade.lua
 	Purpose:
-		When a new rank of a spell is learned, swap it into every action slot that
-		still holds a lower rank of the same spell. Slots are only touched out of
-		combat, so a rank learned mid-fight waits until combat ends. Slots that
-		already hold the new rank (or that the game upgraded itself) are left
-		alone, so this is a no-op wherever the game does the job.
+		When a new rank of a spell is learned, swaps it into the action slots that
+		hold the highest lower rank of it. Slots are only touched out of combat,
+		so a rank learned mid-fight waits until combat ends. Slots the game
+		upgraded itself are left alone.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -26,12 +25,12 @@ local issecretvalue = issecretvalue
 local next = next
 local tonumber = tonumber
 
--- Main bar pages, the multibars and the form bonus bars all live below this.
--- Slots past what the client has simply report no action.
+-- Main bar pages, the multibars and the form bonus bars all sit below this.
+-- Slots past what the client has report no action.
 local LAST_SLOT = 252
 local MAX_RETRIES = 3
 
--- New spell IDs waiting for a safe moment, mapped to how often we retried.
+-- New spell IDs waiting for a safe moment, with the number of retries.
 local pending = {}
 
 local function RankOf(spellID)
@@ -41,20 +40,23 @@ local function RankOf(spellID)
 	return subtext and tonumber(subtext:match("%d+")) or nil
 end
 
--- The rank of another rank of this spell sitting in the slot, if there is one.
+-- The rank of this spell sitting in the slot, if there is one. The second return
+-- is true when it is the same spell but its rank has not loaded yet.
 local function SlotRank(slot, newID, name)
 	local actionType, id = GetActionInfo(slot)
-	if actionType ~= "spell" or (issecretvalue and issecretvalue(id)) or not id or id == newID then
+	if actionType ~= "spell" or (issecretvalue and issecretvalue(id)) or not id then
 		return nil
 	end
-	if C_Spell.GetSpellName(id) ~= name then
+	if id ~= newID and C_Spell.GetSpellName(id) ~= name then
 		return nil
 	end
-	return RankOf(id)
+	local rank = RankOf(id)
+	return rank, rank == nil
 end
 
--- Returns true when the spell was fully handled and can leave the queue.
-local function UpgradeSlots(newID)
+-- Returns true when the spell was fully handled and can leave the queue. On the
+-- last try a slot that still has no readable rank is passed over.
+local function UpgradeSlots(newID, isLastTry)
 	if not IsSpellKnown(newID) then
 		return true
 	end
@@ -66,15 +68,27 @@ local function UpgradeSlots(newID)
 	end
 
 	-- Only the highest lower rank on the bars is replaced. Anything below it was
-	-- kept there on purpose, a downrank heal for one.
-	local best = 0
+	-- kept there on purpose, such as a downrank heal. Two ranks learned at once
+	-- can come in either order, so nothing is replaced once a higher rank than
+	-- this is there.
+	local best, onBars = 0, false
 	for slot = 1, LAST_SLOT do
-		local rank = SlotRank(slot, newID, name)
-		if rank and rank < newRank and rank > best then
-			best = rank
+		local rank, isUnread = SlotRank(slot, newID, name)
+		if isUnread and not isLastTry then
+			return false
+		end
+		if rank then
+			if rank > newRank then
+				return true
+			elseif rank == newRank then
+				onBars = true
+			elseif rank > best then
+				best = rank
+			end
 		end
 	end
-	if best == 0 then
+	-- With this rank on the bars already, only the one right below it is old.
+	if best == 0 or (onBars and best < newRank - 1) then
 		return true
 	end
 
@@ -97,7 +111,9 @@ local function QueueRetry()
 	end)
 end
 
-function Module:ProcessRankUpgrades()
+-- Tries are only counted by the timer, which calls without an event. The spell
+-- events come in bursts and would use up all tries before the ranks have loaded.
+function Module:ProcessRankUpgrades(event)
 	if not next(pending) or InCombatLockdown() then
 		return
 	end
@@ -109,12 +125,13 @@ function Module:ProcessRankUpgrades()
 
 	local retry = false
 	for spellID, tries in next, pending do
-		if UpgradeSlots(spellID) then
-			pending[spellID] = nil
-		elseif tries >= MAX_RETRIES then
+		local isLastTry = not event and tries >= MAX_RETRIES
+		if UpgradeSlots(spellID, isLastTry) or isLastTry then
 			pending[spellID] = nil
 		else
-			pending[spellID] = tries + 1
+			if not event then
+				pending[spellID] = tries + 1
+			end
 			retry = true
 		end
 	end
@@ -137,4 +154,5 @@ function Module:SetupRankUpgrade()
 	-- data and spellbook are settled.
 	self:RegisterEvent("SPELLS_CHANGED", "ProcessRankUpgrades")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", "ProcessRankUpgrades")
+	self:RegisterEvent("SPELL_TEXT_UPDATE", "ProcessRankUpgrades")
 end

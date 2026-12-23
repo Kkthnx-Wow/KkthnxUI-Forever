@@ -2,15 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Elements/Castbar.lua
 	Purpose:
-		Castbars. The player, target, and focus bars are detached and get their
-		own mover, the way the original KkthnxUI placed them. Boss and group bars
-		stay attached above their unit.
+		Castbars. The player, target and focus bars are detached with a mover of their
+		own. Boss and group bars stay attached above their unit.
 
-		Midnight notes: cast progress is driven by the client through
-		SetTimerDuration and a DurationObject, so nothing here does start/end
-		arithmetic. "Can I interrupt this" arrives as a possibly secret boolean.
-		A secret one goes to the bar texture through SetVertexColorFromBoolean
-		(see Recolor), and only a plain one is tested with an if.
+		The client drives the progress through SetTimerDuration and a DurationObject,
+		so nothing here does start and end arithmetic. Whether a cast can be
+		interrupted may be a secret boolean. K.ColorCastBar colors the bar for both
+		kinds.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -24,22 +22,17 @@ local UnitChannelInfo = UnitChannelInfo
 local IsSecret = K.IsSecret
 local GetNetStats = GetNetStats
 
--- Blizzard's cast colour language from Core/Palette.lua, gold for a cast, green
--- for a channel, silver grey for one you cannot interrupt (paired with the
--- padlock), and red when a cast is interrupted or fails.
+-- The cast colors in Core/Palette.lua: gold for a cast, green for a channel,
+-- silver gray for one you cannot interrupt, red for one interrupted or failed.
 local CAST_COLOR = K.CastColors.cast
 local FAIL_COLOR = K.CastColors.fail
 local IsChanneling = K.IsChanneling
 
--- ---------------------------------------------------------------------------
 -- Callbacks
--- ---------------------------------------------------------------------------
 
--- Pushback, taken from how far the end of the cast has moved since it started.
--- A hit pushes a cast's end later and pulls a channel's end earlier. The client
--- also hands out a delay value, but Blizzard's own castbar never reads it, so
--- whether it counts one hit or all of them is unknown. The end time is not in
--- doubt. Only the player's own cast is readable, every other unit's is secret.
+-- How far the end of the cast has moved since it started: later for a cast,
+-- earlier for a channel. Whether the client's own delay value counts one hit or
+-- all of them is unknown. Only the player's own cast is readable.
 local PUSHBACK_MIN_MS = 50 -- below this it is rounding, not a hit
 
 local function CastEnd(unit)
@@ -76,14 +69,11 @@ local function UpdatePushback(self, unit, isStart)
 	end
 end
 
--- oUF sizes the latency zone as latency over the cast's length and caps it at the
--- bar, but a cast whose start and end read the same (seen on the Lesser Arcane
--- Amalgamation item cast) makes that 0 / 0, a NaN that slips past the cap. The
--- zone then covered the whole bar and ran out past the icon. Runs after oUF has
--- sized it, so anything that is not a real width inside the bar is put right.
--- Under 1ms of latency (a local realm reads 0) there is nothing to show. oUF
--- sets a width of 0 then, which a texture does not treat as empty, so the zone
--- drew anyway.
+-- Runs after oUF has sized the latency zone. A cast whose start and end read
+-- the same (the Lesser Arcane Amalgamation item cast) makes that width 0 / 0, a
+-- NaN that slips past oUF's cap. Under 1 ms of latency (a local realm reads 0)
+-- oUF sets a width of 0, which a texture does not treat as empty, so the zone
+-- is hidden.
 local function ClampSafeZone(self)
 	local safe = self.SafeZone
 	if not safe then
@@ -104,9 +94,8 @@ end
 
 local function OnCastStart(self, unit, _, notInterruptible)
 	ClampSafeZone(self)
-	-- Clear the interrupted state a previous cast may have left behind, and switch the
-	-- duration binding back on since an interrupt turns it off to stop the old cast
-	-- counting down.
+	-- An interrupt turns the duration binding off to stop the old cast counting
+	-- down.
 	self.__failed = nil
 	self.__channel = IsChanneling(unit)
 	if self.Time and self.Time.binding then
@@ -121,8 +110,7 @@ local function OnCastStart(self, unit, _, notInterruptible)
 	end
 end
 
--- Pushback moves the cast's end, so the ticks are placed again and the pushback
--- readout is updated.
+-- Pushback moves the cast's end, so the ticks are placed again.
 local function OnCastUpdate(self, unit)
 	if self.__ticks then
 		Module.ChannelTicks.Update(self, unit, false)
@@ -142,9 +130,8 @@ local function OnCastStop(self)
 	end
 end
 
--- The cast flipped between interruptible and not while running. Only the colour
--- changes. It must not clear the failed state, or an interrupted bar still on screen
--- for its hold time would start counting again.
+-- Must not clear the failed state, or an interrupted bar still on screen for
+-- its hold time would start counting again.
 local function OnCastInterruptible(self, _, _, notInterruptible)
 	if self.__failed then
 		return
@@ -155,34 +142,26 @@ end
 local function OnCastFail(self)
 	OnCastStop(self)
 	self:SetStatusBarColor(FAIL_COLOR[1], FAIL_COLOR[2], FAIL_COLOR[3])
-	-- Freeze the timer for the failed hold. oUF keeps the bar up for timeToHold and
-	-- re-runs the time text during it, so a flag blocks those updates and the number
-	-- stops instead of ticking on.
+	-- oUF keeps the bar up for timeToHold. The flag holds back recolors meanwhile.
 	self.__failed = true
 	if self.Time then
-		-- The timer text is not written by us. oUF hands the font string to a client
-		-- side duration binding, which keeps counting the original cast down even
-		-- after it was interrupted, straight over anything we set. Switching the
-		-- binding off is what actually stops it, and it is oUF's own mechanism, the
-		-- same call it makes when the element is disabled.
+		-- oUF hands the font string to a client side duration binding, which keeps
+		-- counting the original cast down over anything set here. Switching it off
+		-- stops it, the same call oUF makes when the element is disabled.
 		if self.Time.binding then
 			self.Time.binding:SetEnabled(false)
 		end
 		self.Time:SetText("")
 	end
-	-- Fill the bar so a stopped cast reads as stopped rather than frozen part way
-	-- through, the same way the other UIs show an interrupt.
+	-- Full, so a stopped cast reads as stopped and not frozen part way through.
 	self:SetMinMaxValues(0, 1)
 	self:SetValue(1)
 end
 
--- ---------------------------------------------------------------------------
 -- Construction
--- ---------------------------------------------------------------------------
 
--- Parented to the bar rather than the holder so oUF hiding the bar takes the
--- icon with it. Sticking out past the bar's edge is fine, children are not
--- clipped to their parent.
+-- Parented to the bar and not the holder, so oUF hiding the bar takes the icon
+-- with it.
 local function AddIcon(cast, side, gradient)
 	local holder = CreateFrame("Frame", nil, cast)
 	if side == "right" then
@@ -207,11 +186,9 @@ local function AddIcon(cast, side, gradient)
 	return holder
 end
 
--- Set every part of a bar up for the settings as they are now, at login and after
--- a change. A part an option turns on is made the first time it is wanted. A part
--- switched off is hidden and taken off the bar, so oUF leaves it alone. The timer
--- is the exception, oUF ties it to the cast only as the bar is enabled, so it is
--- always there and only hidden.
+-- Runs at login and after a change. A part is made when first wanted. One
+-- switched off is hidden and taken off the bar, so oUF leaves it alone. The
+-- timer is only hidden, as oUF ties it to the cast when the bar is enabled.
 local function ConfigureBar(cast)
 	local db, opts = C.Unitframe.Castbar, cast.__opts
 	local height = opts.height
@@ -224,7 +201,7 @@ local function ConfigureBar(cast)
 	local shield = cast.Shield
 	if shield then
 		local lock = height * 1.1
-		shield:SetSize(lock * (63 / 76), lock) -- keep the atlas aspect ratio
+		shield:SetSize(lock * (63 / 76), lock) -- the atlas aspect ratio
 	end
 
 	local spark = cast.__spark
@@ -258,8 +235,8 @@ local function ConfigureBar(cast)
 	local push = cast.__push
 	if opts.pushback and db.ShowPushback then
 		if not push then
-			-- Red seconds just left of the timer. Not named Delay, which oUF would
-			-- write from its own delay sum on every frame.
+			-- Not named Delay, which oUF would write from its own delay sum on every
+			-- frame.
 			push = Module.NewText(cast, fontSize - 1)
 			local red = K.Colors.negative
 			push:SetTextColor(red[1], red[2], red[3])
@@ -283,7 +260,6 @@ local function ConfigureBar(cast)
 		cast.Pushback, cast.__pushEnd = nil, nil
 	end
 
-	-- Keep the spell name from running under the timer.
 	name:ClearAllPoints()
 	name:SetPoint("LEFT", cast, "LEFT", 4, 0)
 	if nameEnd == cast then
@@ -305,8 +281,8 @@ local function ConfigureBar(cast)
 	local safe = cast.__safe
 	if opts.latency and db.ShowLatency then
 		if not safe then
-			-- Drawn with the bar's own texture so it reads as part of the bar, not a
-			-- flat block, and kept under the overlay layer so the timer stays readable.
+			-- The bar's own texture, so it reads as part of the bar. Under the overlay
+			-- layer, so the timer stays readable.
 			safe = cast:CreateTexture(nil, "ARTWORK", nil, 2)
 			K.SetTextureAsset(safe, Module.Texture())
 			local red = K.Colors.negative
@@ -343,10 +319,8 @@ local function ConfigureBar(cast)
 end
 
 -- A group member who leaves the client's sight in the middle of a cast sends no
--- stop event, and the frame stays, so the full bar covered the name until the
--- next cast. While a bar is up the unit is asked now and then, and a bar whose
--- unit has had no cast for longer than a stopped one is held goes away. The
--- frame is a child of the bar, so it runs only while the bar shows.
+-- stop event. A bar whose unit has had no cast for longer than a stopped one is
+-- held goes away. A child of the bar, so it runs only while the bar shows.
 local LOST_CAST_CHECK = 0.5
 
 local function WatchForLostCast(self, cast)
@@ -390,25 +364,20 @@ local function CreateBar(self, parent, opts)
 	cast.__opts = opts
 	cast:SetStatusBarTexture(Module.Texture())
 	cast:SetStatusBarColor(CAST_COLOR[1], CAST_COLOR[2], CAST_COLOR[3])
-	-- Same blue gradient backdrop as the health and power bars so the empty part of
-	-- the castbar matches the rest of the frame instead of reading flat black.
 	K.CreateGradientBackground(cast, 0.9)
 	K.CreateBorder(cast)
 
-	-- The hold keeps a stopped cast up in red for a moment. Without one oUF hid the
-	-- bar the frame after a kick, so the fail colour was never seen.
+	-- timeToHold keeps a stopped cast up in red. Without it oUF hides the bar the
+	-- frame after a kick, and the fail color is never seen.
 	cast.PostCastStart = OnCastStart
-	-- Same colouring when a cast flips interruptible mid-cast (a kick immunity
-	-- dropping, say).
+	-- A cast can turn interruptible while it runs, say when a kick immunity drops.
 	cast.PostCastInterruptible = OnCastInterruptible
 	cast.PostCastFail = OnCastFail
 	cast.PostCastInterrupted = OnCastFail
 
 	WatchForLostCast(self, cast)
 
-	-- A padlock over the bar while the cast cannot be interrupted (with the grey
-	-- bar colour from OnCastStart). oUF drives its alpha from notInterruptible, so
-	-- it only shows on non-interruptible casts. Replaces the stock shield art.
+	-- oUF drives the padlock's alpha from notInterruptible.
 	if opts.shield then
 		local shield = cast:CreateTexture(nil, "OVERLAY")
 		shield:SetAtlas("UI-CharacterCreate-PadLock", false)
@@ -431,18 +400,18 @@ local function CreateBar(self, parent, opts)
 	return cast
 end
 
--- The width and height a detached bar is set to. size names its pair of settings.
+-- size names the pair of settings.
 local function DetachedSize(size)
 	local db = C.Unitframe.Castbar
 	return db[size .. "Width"], db[size .. "Height"]
 end
 
--- The bar, its holder and its mover at the size they are set to.
 local function SizeDetached(cast)
 	local width, height = DetachedSize(cast.__size)
 	local total = C.Unitframe.Castbar.ShowIcon and (width + height + Module.GAP) or width
 	cast.Holder:SetSize(total, height)
-	-- oUF sizes the latency zone as a cast starts, so a running one is scaled along.
+	-- oUF sizes the latency zone as a cast starts, so a running one is scaled
+	-- along.
 	local safe, before = cast.SafeZone, cast:GetWidth()
 	if safe and before and before > 0 and before ~= width then
 		safe:SetWidth(safe:GetWidth() * width / before)
@@ -455,7 +424,6 @@ local function SizeDetached(cast)
 	return total, height
 end
 
--- Live change of a frame's castbar, whichever kind it has.
 function Module.ConfigureCastbar(self)
 	local cast = self.Castbar
 	if not cast or not cast.__opts then
@@ -481,25 +449,21 @@ function Module.ConfigureCastbar(self)
 	end
 end
 
--- The player and target bars sit centred between the player and target frames.
--- The target bar is level with the target's health bar and the player bar sits
--- PLAYER_DROP under it. Their default widths fill the gap between the frames,
--- icon included, 6 short of each. 320 is the frame bottom the player and target
--- movers default to in Core.lua.
+-- Both bars sit centered between the player and target frames, the target's
+-- level with the target's health bar and the player's PLAYER_DROP under it. 320
+-- is the frame bottom both frames default to in Core.lua.
 local FRAME_BOTTOM = 320
 local PLAYER_DROP = 18
 function Module.CastColumn()
 	local db = C.Unitframe.Castbar
 	local power = Module.PowerHeight(Module.Config("Target"))
 	local top = FRAME_BOTTOM + (power > 0 and (power + Module.GAP) or 0)
-	-- Player bar bottom, target bar bottom.
 	return top - PLAYER_DROP - db.PlayerHeight, top
 end
 
--- A free floating castbar. The bar and its icon live inside a holder parented to
--- UIParent, which is what the mover grabs. Detaching from the unit frame also
--- means the bar keeps its own alpha and visibility.
--- size is "Player", "Target" or "Focus", the settings it takes its size from.
+-- The bar and its icon live in a holder on UIParent, which the mover grabs, so
+-- the bar keeps its own alpha and visibility. size is "Player", "Target" or
+-- "Focus", the settings it takes its size from.
 function Build.DetachedCastbar(self, key, label, size, point, iconSide)
 	if not C.Unitframe.Castbar.Enable then
 		return
@@ -516,7 +480,6 @@ function Build.DetachedCastbar(self, key, label, size, point, iconSide)
 		pushback = own,
 		shield = true,
 	})
-	-- The icon's room in the holder is on the other side.
 	local side = iconSide == "right" and "LEFT" or "RIGHT"
 	cast:SetPoint(side, holder, side, 0, 0)
 	cast.Holder = holder
@@ -524,15 +487,9 @@ function Build.DetachedCastbar(self, key, label, size, point, iconSide)
 	local totalWidth
 	totalWidth, height = SizeDetached(cast)
 
-	-- Drop a target mid cast and no stop event ever arrives, because the unit is
-	-- simply gone rather than finishing or being interrupted. oUF cannot help there
-	-- either. UpdateAllElements returns early once the unit stops existing. So its
-	-- OnUpdate just keeps running with the cast still flagged as in progress, and a
-	-- detached bar sits on UIParent where nothing hides it, ticking forever (#146).
-	--
-	-- Hiding the bar stops that OnUpdate dead, and the next cast start shows it
-	-- again. Only the bar is touched, never the holder, the holder is an empty
-	-- positioning box for the mover, and everything with art hangs off the bar.
+	-- A target dropped mid cast sends no stop event, and oUF's UpdateAllElements
+	-- returns early once the unit is gone, so a bar on UIParent would tick forever
+	-- (#146). Hiding it stops its OnUpdate until the next cast.
 	self:HookScript("OnHide", function()
 		cast:Hide()
 	end)
@@ -541,7 +498,7 @@ function Build.DetachedCastbar(self, key, label, size, point, iconSide)
 	return cast
 end
 
--- Fade the name and level strips, text and gradient both, in or out.
+-- The strips are the text and the gradient behind it.
 local function SetLabelsShown(self, shown)
 	local alpha = shown and 1 or 0
 	for _, label in ipairs({ self.Name or false, self.LevelText or false }) do
@@ -556,11 +513,8 @@ local function SetLabelsShown(self, shown)
 	end
 end
 
--- A castbar on the name row, spanning the full width (portrait included) so a
--- compact frame keeps its own bar without a hanging icon. Its own background
--- and border, a square spell icon in its own slot beside the bar, name and timer.
--- side is the portrait side ("right" puts the icon slot on the right, matching a
--- right-hand portrait), defaulting to a left-hand slot.
+-- A castbar on the name row, as wide as the frame with its portrait. The spell
+-- icon has a slot of its own on the portrait side, left by default.
 function Build.TopCastbar(self, height, side)
 	if not C.Unitframe.Castbar.Enable or not self.Health then
 		return
@@ -568,8 +522,7 @@ function Build.TopCastbar(self, height, side)
 	height = height or 16
 	local rightSide = side == "right"
 
-	-- The icon is part of the bar's shape here, so it stays whatever Show Cast Icon
-	-- says.
+	-- The icon is part of the bar's shape here, whatever Show Cast Icon says.
 	local cast = CreateBar(self, self, {
 		height = height,
 		iconSide = side,
@@ -577,12 +530,9 @@ function Build.TopCastbar(self, height, side)
 		fontSize = 11,
 		timerGap = -4,
 	})
-	-- The bar leaves a square-plus-gap for the icon on the portrait side and spans to
-	-- the other edge of the frame, a small gap above the top.
 	local outer = self.PortraitHolder or self
-	-- On the name row, the gap rule clear of the health bar. Lifted above the
-	-- strips it stood so close to the frame above that it read as that frame's
-	-- cast. The strips it covers fade out while it runs, see below.
+	-- On the name row. Above the strips it stood so close to the next frame that
+	-- it read as that frame's cast.
 	local y = Module.GAP
 	if rightSide then
 		cast:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, y)
@@ -591,8 +541,8 @@ function Build.TopCastbar(self, height, side)
 		cast:SetPoint("BOTTOMLEFT", outer, "TOPLEFT", height + Module.GAP, y)
 		cast:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", 0, y)
 	end
-	-- The name and level strips sit under the bar, so they fade out while it
-	-- shows, or their ends and the name peek out around it.
+	-- The bar covers the name and level strips, whose ends would peek out around
+	-- it.
 	cast:HookScript("OnShow", function()
 		SetLabelsShown(self, false)
 	end)

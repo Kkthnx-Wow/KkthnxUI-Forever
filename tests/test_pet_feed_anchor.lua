@@ -1,9 +1,6 @@
 -- The hunter pet feed row (UnitFrames/Elements/PetFeed.lua) holds secure food
 -- buttons, and the game refuses to place a protected frame whose anchors lead,
--- through any frame in between, to a texture or a font string: "Cannot anchor
--- protected frames to regions". The row once hung from the happiness icon (a
--- texture), so the first click on the icon failed on every food button (seen
--- in game on 1.60.1, KkthnxUI 1.1.15).
+-- through any frame in between, to a texture or a font string.
 
 local env = sandbox.env
 local REGIONS = { Texture = true, FontString = true, MaskTexture = true, Line = true }

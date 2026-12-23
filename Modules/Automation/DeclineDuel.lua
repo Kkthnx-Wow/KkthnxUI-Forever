@@ -2,12 +2,10 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/DeclineDuel.lua
 	Purpose:
-		Turn away duel requests, hide the popup, and say who was declined, once
-		per player every few minutes so repeated requests stay out of chat. The
-		event registers once and the handler checks its toggle when it fires, so
-		switching it on or off needs no reload. Duels to the death, on hardcore
-		realms, have an event and popups of their own. Forever has no pet battles,
-		so there are no pet duels to turn away.
+		Turns away duel requests, hides the popup and says who was declined, once per
+		player every few minutes. Duels to the death, on hardcore realms, have an
+		event and popups of their own. Forever has no pet battles, so there are no pet
+		duels to turn away.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]

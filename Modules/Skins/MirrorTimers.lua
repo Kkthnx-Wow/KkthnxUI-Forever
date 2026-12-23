@@ -2,14 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/MirrorTimers.lua
 	Purpose:
-		Restyle the game's breath, fatigue and feign death bars to match the rest
-		of the UI: our bar texture, background and border, a colour per timer,
-		the label on the left of the bar and the seconds left on the right. The
-		battleground and arena start countdown bar gets the same look.
+		Restyle the game's breath, fatigue and feign death bars: our bar
+		texture, background and border, a color per timer, the label on the left
+		and the seconds on the right. The battleground and arena start countdown
+		bar gets the same look.
 
-		The bars stay Blizzard's own. The container is an Edit Mode system, so it
-		is left where Edit Mode puts it and is never moved from here, and all the
-		state this skin keeps lives in local tables, not on Blizzard's frames.
+		The container is an Edit Mode system, so it is never moved from here.
+		State lives in local tables, not on Blizzard's frames.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -24,9 +23,9 @@ local hooksecurefunc = hooksecurefunc
 
 local BAR_HEIGHT = 16
 
--- The client draws these timers with its castbar art, the standard gold fill for
--- fatigue and release, the channel green for Feign Death and a light blue for
--- breath. Ours follow that, using the shared cast colours.
+-- The client draws these timers with its castbar art: the standard gold fill
+-- for fatigue and release, the channel green for Feign Death and a light blue
+-- for breath. Ours follow that with the shared cast colors.
 local COLORS = {
 	BREATH = { 0.25, 0.6, 1 },
 	EXHAUSTION = K.CastColors.cast,
@@ -37,12 +36,11 @@ local FALLBACK = K.CastColors.noInterrupt
 
 local styled = {}
 local timeTexts = {}
--- The last whole second shown per bar. Blizzard updates the value every frame,
--- so the text is only rewritten when the second changes.
+-- Blizzard updates the value every frame, so the text is only rewritten when
+-- the second changes.
 local shownSecond = {}
 
--- Our texture and the timer's colour, after Blizzard's Setup has put its own
--- castbar art back.
+-- Runs after Blizzard's Setup, which puts its own castbar art back.
 local function Restyle(frame)
 	local bar = frame.StatusBar
 	if not bar then
@@ -68,8 +66,7 @@ local function UpdateTime(frame)
 	text:SetText(second and format("%d", second) or "")
 end
 
--- A dark plate behind a bar and our border around it. Made here and not with
--- K.CreateBackground, which keeps a key on the frame, and the border is told to
+-- Not K.CreateBackground, which keeps a key on the frame. The border is told to
 -- keep off the frame too.
 local function AddBarBackdrop(bar)
 	local bg = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -125,8 +122,7 @@ end
 
 -- The battleground and arena start countdown (TimerTracker). Blizzard builds a
 -- bar only when a countdown starts and reuses it after, so each new one is
--- styled from a post hook. Only the bar's own art is touched, its position,
--- fades and the big numbers stay Blizzard's.
+-- styled from a post hook. Position, fades and the big numbers stay Blizzard's.
 local function StyleStartTimer(timer)
 	local bar = timer and timer.bar
 	if not bar or styled[timer] then

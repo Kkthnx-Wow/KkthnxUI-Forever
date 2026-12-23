@@ -1,12 +1,10 @@
--- QoL review fixes, part two: the kept "not eligible to kick" error goes
--- through the shared pattern builder, the durability warning follows a new
--- threshold at once, and the fishing bar does nothing while no pole is in hand.
+-- The kept "not eligible to kick" error goes through the shared pattern
+-- builder, the durability warning follows a new threshold at once, and the
+-- fishing bar does nothing while no pole is in hand.
 
 local env = sandbox.env
 
--- ---------------------------------------------------------------------------
 -- Fakes
--- ---------------------------------------------------------------------------
 
 env.Enum = {
 	ItemClass = { Weapon = 2 },
@@ -96,9 +94,7 @@ sandbox:load("Modules/QoL/Durability.lua")
 sandbox:load("Modules/QoL/FishingBar.lua")
 local QoL = sandbox:module("QoL")
 
--- ---------------------------------------------------------------------------
 -- Hide errors
--- ---------------------------------------------------------------------------
 
 QoL:SetupHideErrors()
 sandbox:fire("UI_ERROR_MESSAGE", 1, "Bob is not eligible to be kicked (yet).")
@@ -112,9 +108,7 @@ QoL:SetupHideErrors()
 sandbox:fire("UI_ERROR_MESSAGE", 1, "Bob is not eligible")
 check(#shownErrors == 1, "a reordered format string keeps nothing")
 
--- ---------------------------------------------------------------------------
--- Durability: the threshold slider applies at once
--- ---------------------------------------------------------------------------
+-- Durability threshold
 
 check(type(QoL.RefreshDurability) == "function", "the threshold has a live refresh")
 C.QoL.LowDurability = true
@@ -134,9 +128,7 @@ C.QoL.DurabilityThreshold = 60
 QoL:RefreshDurability()
 check(alert and not alert.frame:IsShown(), "with the warning off the slider changes nothing")
 
--- ---------------------------------------------------------------------------
--- Fishing bar: idle without a pole
--- ---------------------------------------------------------------------------
+-- Fishing bar without a pole
 
 C.QoL.FishingBar = true
 fishing.bags[6530] = 3 -- Nightcrawlers

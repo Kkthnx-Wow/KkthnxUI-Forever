@@ -2,11 +2,11 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/Gossip.lua
 	Purpose:
-		Click through a lone gossip option so single-step NPCs do not need a second
-		click. Skipped when the NPC is a quest giver, a taxi node, or inside a dungeon or raid,
-		and for an option the game shows as locked or unavailable. A short chain is
-		followed, but never more than a few pages or the same option twice, so an
-		NPC that loops back to itself cannot keep clicking.
+		Clicks through a lone gossip option so single-step NPCs do not need a second
+		click. Skipped for quest givers and taxi nodes, inside a dungeon or raid, and
+		for an option the game shows as locked or unavailable. A short chain is
+		followed, but never more than a few pages or the same option twice, so an NPC
+		that loops back to itself cannot keep clicking.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -35,14 +35,14 @@ function Module:HandleGossipSkip()
 		return
 	end
 
-	-- Leave taxi nodes to the flight-map, never auto-click those.
+	-- Taxi nodes are left to the flight map.
 	if C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType and Enum.PlayerInteractionType then
 		if C_PlayerInteractionManager.IsInteractingWithNpcOfType(Enum.PlayerInteractionType.TaxiNode) then
 			return
 		end
 	end
 
-	-- A quest giver whose quests were left alone, let you read them.
+	-- Quests that were left alone are yours to read.
 	if (C_GossipInfo.GetNumActiveQuests() + C_GossipInfo.GetNumAvailableQuests()) > 0 then
 		return
 	end
@@ -79,8 +79,7 @@ function Module:HandleGossipSkip()
 		return
 	end
 
-	-- In a dungeon or raid a lone option is often an event, an escort or a pull
-	-- trigger, so leave it.
+	-- In a dungeon or raid a lone option is often an event, an escort or a pull.
 	local _, instanceType = GetInstanceInfo()
 	if instanceType == "raid" or instanceType == "party" then
 		return

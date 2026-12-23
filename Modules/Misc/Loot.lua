@@ -2,15 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/Loot.lua
 	Purpose:
-		Our own compact loot window in place of the stock pick-up list. Each item is
-		one clean row: a quality bordered icon, the name in its quality colour, a
-		stack count, a coin and quest marker where they belong, and the window edge
-		lit to the best item in the pile. It follows the loot-under-mouse setting,
-		moves with a mover, and closes itself the way the default window does.
+		Our own compact loot window in place of the stock one. It follows the
+		loot-under-mouse setting, moves with a mover, and closes itself the way
+		the default window does.
 
-		Only the manual list is replaced. Group loot rolls (need, greed, pass) have
-		their own file, LootRoll.lua. With master loot on, the stock window is used:
-		its assign menu reads the slot from that window and nowhere else.
+		Only the manual list is replaced. Group loot rolls (need, greed, pass)
+		have their own file, LootRoll.lua. With master loot on, the stock window
+		is used: its assign menu reads the slot from that window and nowhere else.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -55,8 +53,8 @@ local BAG_ICON = 136511 -- Interface\PaperDoll\UI-PaperDoll-Slot-Bag, used for a
 
 local frame
 
--- Name colour for an item quality. Unlike the border every quality keeps its own
--- colour, grey junk included, and a missing one reads as common like the game's.
+-- Name color for an item quality. Unlike the border every quality keeps its own
+-- color, gray junk included, and a missing one reads as common like the game's.
 local function NameColor(quality)
 	if IsSecret(quality) or not quality then
 		quality = Enum.ItemQuality and Enum.ItemQuality.Common or 1
@@ -70,9 +68,7 @@ local function NameColor(quality)
 	return 1, 1, 1
 end
 
--- ---------------------------------------------------------------------------
 -- Row scripts
--- ---------------------------------------------------------------------------
 
 local function SlotEnter(slot)
 	local id = slot:GetID()
@@ -108,9 +104,7 @@ local function SlotClick(slot)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Rows
--- ---------------------------------------------------------------------------
 
 local function SizeSlot(slot)
 	local size = C.Loot.IconSize
@@ -191,9 +185,7 @@ local function AnchorSlots()
 	frame:SetHeight(max(shown * (size + 4) + 8, size + 8))
 end
 
--- ---------------------------------------------------------------------------
 -- Events
--- ---------------------------------------------------------------------------
 
 local Populate
 
@@ -257,8 +249,8 @@ function Populate()
 				slot.count:SetShown(quantity and quantity > 1)
 				slot.count:SetText(quantity and quantity > 1 and quantity or "")
 
-				-- A quest item that starts a quest shows the bang, plain quest items just
-				-- keep the quality edge.
+				-- A quest item that starts a quest shows the bang, plain quest
+				-- items keep the quality edge.
 				slot.quest:SetShown(questID and not isActive and true or false)
 				if questID or isQuestItem then
 					K.SetBorderColor(slot.iconFrame.KKUI_Border, K.Colors.gold[1], K.Colors.gold[2], K.Colors.gold[3])
@@ -439,10 +431,6 @@ local function UpdateOwner()
 	end
 end
 Module.UpdateLootOwner = UpdateOwner
-
--- ---------------------------------------------------------------------------
--- Enable
--- ---------------------------------------------------------------------------
 
 function Module:OnEnable()
 	if not C.Loot.Enable then

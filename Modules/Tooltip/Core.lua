@@ -2,11 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/Core.lua
 	Purpose:
-		The Tooltip module entry point. Creates the module and, on enable, wires up
-		the sibling files: skinning (Skin.lua), the health bar (HealthBar.lua), the
-		movable anchor (Anchor.lua), the unit enrichments (UnitInfo.lua), the
-		inspect / id add-ons (Inspect.lua, IDs.lua), the bag and bank count
-		(ItemCount.lua), title icons (Icons.lua) and mount sources (MountSource.lua).
+		Creates the Tooltip module, sets up the other files in this folder on
+		enable and holds the readers for tooltip data and auras that they share.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -17,8 +14,8 @@ local pcall = pcall
 local IsSecret = K.IsSecret
 local canaccesstable = _G.canaccesstable
 
--- The tooltip data a post call is handed, or nil. In combat the table itself can
--- be out of reach, and indexing one then errors.
+-- Returns nil when the table is secret or out of reach. In combat indexing such a
+-- table errors.
 function Module.ReadableData(data)
 	if IsSecret(data) or type(data) ~= "table" or (canaccesstable and canaccesstable(data) == false) then
 		return nil
@@ -26,15 +23,13 @@ function Module.ReadableData(data)
 	return data
 end
 
--- Every aura setter (SetUnitAura, SetUnitBuff, SetUnitDebuff and their
--- ByAuraInstanceID forms, which the buff frame uses whenever a button has an
--- instance id) makes UnitAura tooltip data. So the files that read auras use
--- one UnitAura post call, not a hook per setter. data.id is the aura's spell
--- id. When it is missing, the aura is read again from the getter's arguments.
+-- Every aura setter (SetUnitAura, SetUnitBuff, SetUnitDebuff and the
+-- ByAuraInstanceID forms) makes UnitAura tooltip data, so one UnitAura post call
+-- covers them all. data.id is the aura's spell ID. When it is missing, the aura
+-- is read again from the getter's arguments.
 local AURA_FILTER = { GetUnitAura = false, GetUnitBuff = "HELPFUL", GetUnitDebuff = "HARMFUL" }
 
--- Returns the spell id and the unit of an aura tooltip, each nil when it is
--- unknown or secret.
+-- Returns the spell ID and the unit, each nil when unknown or secret.
 function Module.ReadTooltipAura(tt, data)
 	local info = tt.GetProcessingTooltipInfo and tt:GetProcessingTooltipInfo()
 	local args = info and info.getterArgs
@@ -42,8 +37,8 @@ function Module.ReadTooltipAura(tt, data)
 	if IsSecret(unit) then
 		unit = nil
 	end
-	-- The id can be secret too, and a secret is never compared, so the lookup by
-	-- aura below only runs when the id is plainly missing.
+	-- A secret ID is never compared, so the lookup by aura only runs when the ID
+	-- is plainly missing.
 	data = Module.ReadableData(data)
 	local spellID = data and data.id
 	local idSecret = IsSecret(spellID)
@@ -62,7 +57,7 @@ function Module.ReadTooltipAura(tt, data)
 			end
 			aura = K.GetAuraData(unit, key, filter or extra)
 		elseif getter:find("ByAuraInstanceID", 1, true) and C_UnitAuras and C_UnitAuras.GetAuraDataByAuraInstanceID then
-			-- Throws on a secret aura while tainted, so never called bare.
+			-- Throws on a secret aura while tainted, so it needs pcall.
 			local ok, result = pcall(C_UnitAuras.GetAuraDataByAuraInstanceID, unit, key)
 			aura = ok and result or nil
 		end
@@ -76,9 +71,9 @@ function Module.ReadTooltipAura(tt, data)
 	return spellID, unit
 end
 
--- Mount journal index for a spell, or false. Cached for the session, since a
--- hovered unit frame rebuilds its tooltip several times a second and each
--- rebuild asks about every buff.
+-- Mount journal index for a spell, or false. Cached, since a hovered unit frame
+-- rebuilds its tooltip several times a second and each rebuild asks about every
+-- buff.
 local mountBySpell = {}
 
 function Module.MountFromSpell(spellID)
@@ -124,8 +119,9 @@ function Module:OnEnable()
 	if self.SetupGatherSkill then
 		self:SetupGatherSkill()
 	end
-	-- With the mouse on someone during a reload, the game shows its tooltip before
-	-- ours is set up, and that one stayed up in the game's own look and place.
+	-- With the mouse on someone during a reload, the game shows its tooltip
+	-- before ours is set up, and that one would stay in the game's own look and
+	-- place.
 	local tooltip = _G.GameTooltip
 	if tooltip and tooltip:IsShown() then
 		tooltip:Hide()

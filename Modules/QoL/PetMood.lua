@@ -3,15 +3,12 @@
 	File: Modules/QoL/PetMood.lua
 	Purpose:
 		Flash one line in the middle of the screen when a hunter's pet drops to
-		Unhappy, with the damage it now does, so a hungry pet is noticed before
-		it starts losing loyalty. An option warns at Content too.
+		Unhappy, with the damage it now does. An option warns at Content too.
 
 		It only speaks when the mood goes down. The mood at login, after a
 		reload and when a pet is called or swapped is learned without a word. A
-		drop during a fight waits for the fight to end, and is dropped if the pet
-		was fed in the meantime. Each mood warns at most once every ten minutes.
-		The lasting reminder is the Feed Pet icon in Reminders and the face on
-		the pet frame; this is only the moment it changes.
+		drop during a fight waits for the end and is dropped if the pet was fed
+		in the meantime. Each mood warns at most once every ten minutes.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -55,7 +52,7 @@ local function Warn(happiness, damage)
 	alert:Flash(format(style[4], damage or 100), style[1], style[2], style[3])
 end
 
--- Note the mood without a word: login, reload, a pet called or swapped.
+-- Without a warning, for login, reload and a pet called or swapped.
 local function Learn()
 	held = nil
 	last = Happiness()
@@ -87,7 +84,7 @@ local function OnCombatEnd()
 		return
 	end
 	local happiness, damage = Happiness()
-	-- Fed during the fight, or the pet is gone: nothing to say.
+	-- Fed during the fight, or the pet is gone.
 	if happiness and happiness <= held and Wanted(happiness) then
 		Warn(happiness, damage)
 	end
@@ -98,11 +95,11 @@ function Module:SetupPetMoodAlert()
 	if K.Class ~= "HUNTER" or not (C_PetInfo and C_PetInfo.GetPetHappiness) then
 		return
 	end
-	-- Below the other centre alerts: the -Combat text shows on the same event
-	-- as a warning held through a fight.
+	-- Below the other center alerts, since the -Combat text shows on the same
+	-- event as a warning held through a fight.
 	alert = self:RegisterAlert("PetMoodAlert", L["Pet Mood Alert"], "CENTER", 90)
 	self:RegisterEvent("UNIT_HAPPINESS", OnHappiness)
-	-- Not RegisterUnitEvent: the module's unit frame for UNIT_PET is shared
+	-- Not RegisterUnitEvent. The module's unit frame for UNIT_PET is shared
 	-- with Reminders, and a narrower unit list here would replace its own.
 	self:RegisterEvent("UNIT_PET", OnPetChanged)
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", Learn)

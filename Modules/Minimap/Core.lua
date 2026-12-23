@@ -2,14 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Minimap/Core.lua
 	Purpose:
-		A square, bordered minimap. Owns the frame setup (mover, border, square
-		mask), the Blizzard clutter cleanup, and mouse wheel zoom, then hands off
-		to the sibling files for the datatexts, right-click menu, and button
-		collector. Written flavor aware so it degrades gracefully where some frames
-		do not exist.
+		A square, bordered minimap: mover, border, square mask, cleanup of
+		Blizzard's extras, mouse wheel zoom and volume. The sibling files add the
+		datatexts, the right-click menu and the button collector.
 -----------------------------------------------------------------------------]]
 
-local K, C = KkthnxUI[1], KkthnxUI[2]
+local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("Minimap")
 
@@ -25,8 +23,8 @@ local tonumber = tonumber
 local Minimap = _G.Minimap
 
 -- Addons that put buttons or pins on the map ask this global for its shape. The
--- shape is set at login and stays until a reload, like the mask. With our map
--- off, another addon's answer is passed on.
+-- shape is set at login and stays until a reload, like the mask. With our map off,
+-- another addon's answer is passed on.
 local mapShape
 local settled = false
 local otherShape = _G.GetMinimapShape
@@ -41,8 +39,7 @@ function _G.GetMinimapShape()
 	return otherShape and otherShape() or "ROUND"
 end
 
--- Reparent a frame offscreen only if it exists on this client. A hidden parent
--- keeps it gone even when Blizzard tries to re-show it.
+-- A hidden parent keeps a frame gone even when Blizzard shows it again.
 local function Banish(frame)
 	if not frame then
 		return
@@ -53,43 +50,41 @@ local function Banish(frame)
 	end
 end
 
--- Pin down every leftover Blizzard piece, we render our own location and time.
 local function HideBlizzardBits()
-	-- The calendar button is hidden but keeps its events: it writes the reminder
+	-- Hidden but keeps its events, because the calendar button writes the reminder
 	-- of a calendar event to the chat.
 	if _G.GameTimeFrame then
 		_G.GameTimeFrame:SetParent(K.HiddenParent)
 	end
-	Banish(_G.TimeManagerClockButton) -- clock
+	Banish(_G.TimeManagerClockButton)
 	Banish(_G.MinimapCompassTexture)
 	-- The rotated-map ring, shown by Blizzard's UpdateMinimapConfig.
 	Banish(_G.MinimapCompassTextureUnderlay)
-	-- The addon compartment is hidden but keeps its events: it builds its list of
-	-- addons on PLAYER_ENTERING_WORLD, and our right-click menu offers that list.
+	-- Hidden but keeps its events. The addon compartment builds its list of addons
+	-- on PLAYER_ENTERING_WORLD, and our right-click menu offers that list.
 	if _G.AddonCompartmentFrame then
 		_G.AddonCompartmentFrame:SetParent(K.HiddenParent)
 	end
-	-- Retail hangs the zoom buttons off the map itself. The old MinimapZoomIn and
-	-- MinimapZoomOut globals are gone, so banishing those did nothing.
+	-- The zoom buttons hang off the map itself on this client.
 	Banish(Minimap.ZoomIn)
 	Banish(Minimap.ZoomOut)
 
 	local cluster = _G.MinimapCluster
 	if cluster then
 		Banish(cluster.ZoneTextButton)
-		-- WoW Forever adds a day and night cycle badge (a sun or moon in a round frame)
-		-- on the map corner. It sits on top of our border, so it goes with the rest.
+		-- WoW Forever's day and night badge (a sun or moon in a round frame) sits
+		-- on top of our border.
 		Banish(cluster.DielFrame)
 		cluster:EnableMouse(false)
-		-- Keep the tracking button around for its menu logic but take it off the
-		-- map. We drive tracking from our own right-click menu instead.
+		-- Off the map but kept for its menu logic. Our right-click menu drives
+		-- tracking.
 		if cluster.Tracking then
 			cluster.Tracking:SetScale(0.0001)
 			cluster.Tracking:SetAlpha(0)
 			cluster.Tracking:EnableMouse(false)
 		end
 	end
-	-- Kill the archaeology and quest "blob" rings Blizzard paints over the map.
+	-- The archaeology and quest "blob" rings Blizzard paints over the map
 	if Minimap.SetArchBlobRingScalar then
 		Minimap:SetArchBlobRingScalar(0)
 	end
@@ -104,16 +99,15 @@ local function HideBlizzardBits()
 	end
 end
 
--- The LFG/queue eye floats at a stock spot off the minimap. Pin it to the
--- bottom-right corner and hold it there (the client re-anchors it as queues come
--- and go), and point its status popup off the button so it opens cleanly.
+-- The client re-anchors the LFG/queue eye as queues come and go, so hold it in the
+-- bottom right corner. Its status popup is pointed off the button.
 local function TidyQueueStatus()
 	local button = _G.QueueStatusButton
 	if not button then
 		return
 	end
 	button:SetParent(Minimap)
-	-- The re-entry guard is a local, nothing is written onto Blizzard's frame.
+	-- The re-entry guard is a local, so nothing is written onto Blizzard's frame.
 	local anchoring = false
 	local function reanchor()
 		if anchoring then
@@ -128,9 +122,9 @@ local function TidyQueueStatus()
 	reanchor()
 	hooksecurefunc(button, "SetPoint", reanchor)
 
-	-- The client re-anchors the popup from QueueStatusFrameMixin:UpdatePosition, which
-	-- the micro menu container calls on every layout pass, and again each time the
-	-- button is hovered, so a one time anchor is lost. Re-apply after both.
+	-- QueueStatusFrameMixin:UpdatePosition re-anchors the popup. The micro menu
+	-- container calls it on every layout pass, and it runs again on each hover of
+	-- the button, so re-apply after both.
 	local popup = _G.QueueStatusFrame
 	if popup then
 		local pinning
@@ -140,7 +134,7 @@ local function TidyQueueStatus()
 			end
 			pinning = true
 			popup:ClearAllPoints()
-			popup:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", 0, 4)
+			popup:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", 0, 6)
 			pinning = false
 		end
 		PinPopup()
@@ -151,21 +145,17 @@ local function TidyQueueStatus()
 	end
 end
 
--- The instance difficulty flag and the mail indicator both hang off
--- MinimapCluster, which we hide most of, so out of the box they sit against the
--- stock border rather than our square map.
---
--- Blizzard re-anchors both from two places, MinimapCluster:SetHeaderUnderneath
--- flips them when the header moves, and the global MiniMapIndicatorFrame_UpdatePosition
--- re-points the indicator frame whenever the tracking button shows or hides. So
--- pinning once is not enough, both re-anchor paths get a hook.
+-- The instance difficulty flag and the mail indicator hang off MinimapCluster and
+-- sit against the stock border. Blizzard re-anchors both from two places, so both
+-- get a hook: MinimapCluster:SetHeaderUnderneath, when the header moves, and the
+-- global MiniMapIndicatorFrame_UpdatePosition, when the tracking button shows or
+-- hides.
 function Module:TidyIndicators()
 	local cluster = _G.MinimapCluster
 	if not cluster then
 		return
 	end
 
-	-- Difficulty flag, top right of the map.
 	local difficulty = cluster.InstanceDifficulty
 	if difficulty then
 		local anchoring = false
@@ -183,8 +173,8 @@ function Module:TidyIndicators()
 		self.PinDifficulty = PinDifficulty
 	end
 
-	-- Mail (and the crafting order indicator beside it) sit just above the clock,
-	-- falling back to the bottom of the map when the clock is switched off.
+	-- Mail, and the crafting order indicator beside it, sit above the clock, or at
+	-- the bottom of the map without one.
 	local indicator = cluster.IndicatorFrame
 	if indicator then
 		local anchoring = false
@@ -196,7 +186,7 @@ function Module:TidyIndicators()
 			indicator:ClearAllPoints()
 			local clock = Module.clock
 			if clock and clock:IsShown() then
-				indicator:SetPoint("BOTTOM", clock, "TOP", 0, 4)
+				indicator:SetPoint("BOTTOM", clock, "TOP", 0, 6)
 			else
 				indicator:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, 6)
 			end
@@ -210,7 +200,6 @@ function Module:TidyIndicators()
 		self.PinIndicator = PinIndicator
 	end
 
-	-- Both are flipped and re-pointed when the header side changes.
 	if cluster.SetHeaderUnderneath then
 		hooksecurefunc(cluster, "SetHeaderUnderneath", function()
 			if self.PinDifficulty then
@@ -223,21 +212,14 @@ function Module:TidyIndicators()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Zoom via mouse wheel
--- ---------------------------------------------------------------------------
+-- Zoom and volume
 
--- Shared timer that snaps the zoom back out after a spell of no wheel input, so
--- the map does not sit zoomed in forever. Disabled when the delay is 0.
+-- Snaps the zoom back out after a spell of no wheel input. Off when the delay is 0.
 local zoomResetTimer
 
--- ---------------------------------------------------------------------------
--- Volume on Ctrl + wheel
--- ---------------------------------------------------------------------------
-
--- Ctrl with the wheel over the map turns the game's master volume up or down in
--- steps of 5, or 1 with Shift held as well. The new level shows large in the
--- middle of the map and fades away a moment later.
+-- Ctrl with the wheel over the map changes the master volume in steps of 5, or 1
+-- with Shift held as well. The new level shows in the middle of the map and fades
+-- away.
 local VOLUME_CVAR = "Sound_MasterVolume"
 local volumeText, volumeFade
 
@@ -276,7 +258,7 @@ local function ChangeVolume(delta)
 	if not volumeText then
 		BuildVolumeText()
 	end
-	-- Muted reads red, quiet (under 30) reads orange, the rest plain.
+	-- Muted reads red, under 30 orange.
 	local color = percent == 0 and K.Colors.negative or (percent < 30 and K.Colors.warning or K.Colors.text)
 	volumeText:SetTextColor(color[1], color[2], color[3])
 	volumeText:SetFormattedText("%s %d%%", _G.VOLUME or "Volume", percent)
@@ -313,10 +295,8 @@ local function OnMouseWheel(_, delta)
 end
 
 -- The hybrid minimap (archaeology digsites and the like) draws over the minimap
--- with its own circular canvas, so out of the box it ignores our wheel zoom and
--- keeps a round shape that clashes with our square map. Match it to ours, wheel
--- zoom on the canvas and a square mask. Loaded on demand, so this runs once its
--- addon is present.
+-- with its own round canvas and ignores our wheel zoom. It gets both the zoom and
+-- the square mask. Loaded on demand, so this runs once its addon is present.
 function Module:SetupHybridMinimap()
 	local hybrid = _G.HybridMinimap
 	if not hybrid then
@@ -331,12 +311,10 @@ function Module:SetupHybridMinimap()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Settings that apply at once
--- ---------------------------------------------------------------------------
+-- Live settings
 
--- The map's mover, set once the map is built, and the hover watch behind Fade
--- Until Hover, nil while that option was off at load.
+-- The map's mover, set once the map is built, and the hover watch behind Fade Until
+-- Hover, nil while that option was off at load.
 local mapMover, fadeWatch
 local appliedSize
 
@@ -352,15 +330,15 @@ local function ApplySize()
 	appliedSize = size
 	Minimap:SetSize(size, size)
 	mapMover:SetSize(size, size)
-	-- A zoom step and back, in case the client keeps the map picture it drew for
-	-- the old size.
+	-- A zoom step and back, in case the client keeps the picture it drew for the
+	-- old size.
 	local zoom = Minimap:GetZoom()
 	Minimap:SetZoom(zoom > 0 and zoom - 1 or 1)
 	Minimap:SetZoom(zoom)
 end
 
--- The player buffs, which are secure, hang off the map by default, so none of
--- this may run in combat.
+-- The player buffs are secure and hang off the map by default, so none of this may
+-- run in combat.
 local function ApplyNow()
 	if InCombatLockdown() then
 		K.DeferCombat("MinimapSettings", ApplyNow)
@@ -373,7 +351,7 @@ local function ApplyNow()
 	Module:ApplyLocation()
 	Module:ApplyClock()
 	Module:ApplyPerformance()
-	-- After the performance readout, since the coordinates sit under it.
+	-- After the performance readout, because the coordinates sit under it.
 	Module:ApplyCoords()
 	-- The mail icon sits above the clock, or on the map's edge without one.
 	if Module.PinIndicator then
@@ -388,17 +366,13 @@ local function ApplyNow()
 	end
 end
 
--- Called by the options after a change. A slider calls this on every step, so
--- a burst is applied once a frame.
+-- Called by the options after a change. A slider calls this on every step, so a
+-- burst is applied once a frame.
 function Module:ApplySettings()
 	if mapMover then
 		K.Coalesce("Minimap.Settings", 0, ApplyNow)
 	end
 end
-
--- ---------------------------------------------------------------------------
--- Enable
--- ---------------------------------------------------------------------------
 
 function Module:OnEnable()
 	settled = true
@@ -410,9 +384,8 @@ function Module:OnEnable()
 	local size = db.Size
 	mapShape = db.Square and "SQUARE" or "ROUND"
 
-	-- Square mask for a clean bordered look. Blizzard puts its round mask back
-	-- every time Rotate Minimap is changed (UpdateMinimapConfig), so it is set
-	-- again after that runs.
+	-- Blizzard puts its round mask back every time Rotate Minimap is changed
+	-- (UpdateMinimapConfig), so it is set again after that runs.
 	if db.Square and Minimap.SetMaskTexture then
 		Minimap:SetMaskTexture(C.Media.Textures.White8x8)
 		local cluster = _G.MinimapCluster
@@ -425,9 +398,9 @@ function Module:OnEnable()
 
 	Minimap:SetSize(size, size)
 
-	-- The map is still inside Blizzard's minimap container, which Edit Mode's
-	-- minimap Size setting scales. Our size and mover decide how big it is, so
-	-- the map takes the opposite scale and stays the size the mover shows.
+	-- Edit Mode's minimap Size setting scales Blizzard's container, which the map
+	-- is still inside. The map takes the opposite scale, so it stays the size the
+	-- mover shows.
 	local container = _G.MinimapCluster and _G.MinimapCluster.MinimapContainer
 	local function KeepSize()
 		local scale = container and container:GetScale() or 1
@@ -442,30 +415,26 @@ function Module:OnEnable()
 		end
 	end
 
-	-- Position through a mover so it lands where the user put it, defaulting to
-	-- the top right corner like the original layout.
-	local mover = K.CreateMover(Minimap, "Minimap", "Minimap", { "TOPRIGHT", UIParent, "TOPRIGHT", -4, -4 }, size, size)
+	local mover = K.CreateMover(Minimap, "Minimap", L["Minimap"], { "TOPRIGHT", UIParent, "TOPRIGHT", -6, -6 }, size, size)
 	Minimap:ClearAllPoints()
 	Minimap:SetPoint("TOPRIGHT", mover)
 	mapMover, appliedSize = mover, size
 
-	-- Border in the KkthnxUI style, optional.
 	if db.ShowBorder ~= false then
 		-- Kept off the frame: Minimap is Blizzard's, so no field goes on it.
 		K.CreateBorder(Minimap, nil, nil, true)
 	end
 
-	-- Mouse wheel zoom, the right-click menu is wired up in Tracking.lua.
+	-- The right-click menu is wired up in Tracking.lua.
 	Minimap:EnableMouseWheel(true)
 	Minimap:SetScript("OnMouseWheel", OnMouseWheel)
 	if self.SetupClickMenu then
 		self:SetupClickMenu()
 	end
 
-	-- Fade the map out until you hover it, so it sits quietly when you are not
-	-- reading it. The shared hover poll (Core/HoverWatch.lua) asks the map and the
-	-- button flyout, which sits outside the map and fades with it as a child, and
-	-- the alpha is only written when hover flips.
+	-- The shared hover poll (Core/HoverWatch.lua) asks the map and the button
+	-- flyout, which sits outside the map and fades with it as a child. The alpha is
+	-- only written when hover flips.
 	if db.MouseoverFade then
 		fadeWatch = K.WatchHover(function()
 			if Minimap:IsMouseOver() then
@@ -478,11 +447,10 @@ function Module:OnEnable()
 		end)
 	end
 
-	-- Strip the leftover Blizzard clutter (calendar, clock, zone text, compass).
 	HideBlizzardBits()
 	TidyQueueStatus()
 
-	-- Datatexts, built in Location.lua and Time.lua.
+	-- Built in Location.lua and Time.lua.
 	if self.CreateLocation then
 		self:CreateLocation()
 	end
@@ -496,22 +464,19 @@ function Module:OnEnable()
 		self:CreatePerformance()
 	end
 
-	-- After the datatexts, since the mail indicator anchors above the clock.
+	-- After the datatexts, because the mail indicator anchors above the clock.
 	self:TidyIndicators()
 
-	-- Corral stray addon minimap buttons into a tidy hover panel.
 	if db.CollectButtons and self.CollectButtons then
 		self:CollectButtons()
 	end
 
-	-- Everything clickable on the map now exists, so keep it above the overlay
-	-- that takes the right click (Tracking.lua).
+	-- Everything clickable on the map now exists, so lift it above the overlay that
+	-- takes the right click (Tracking.lua).
 	if self.RaiseOverClicker then
 		self:RaiseOverClicker()
 	end
 
-	-- Match the hybrid (digsite) minimap to ours. It is load-on-demand, so style it
-	-- now if present, otherwise wait for its addon.
 	K.OnAddOnLoaded("Blizzard_HybridMinimap", function()
 		Module:SetupHybridMinimap()
 	end)

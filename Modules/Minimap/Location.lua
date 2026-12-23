@@ -2,8 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Minimap/Location.lua
 	Purpose:
-		The zone-name datatext across the top of the minimap, coloured by the
-		zone's PvP status.
+		The zone name across the top of the minimap, colored by the zone's PvP
+		status.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -36,7 +36,6 @@ function Module:UpdateLocation()
 	local color = pvp and PVP_COLOR[pvp] or K.Colors.gold
 	text:SetTextColor(color[1], color[2], color[3])
 
-	-- Hide the strip where there is no zone name to sit on.
 	if self.locationShade then
 		self.locationShade:SetShown(zone ~= "" and text:IsShown())
 	end
@@ -54,9 +53,8 @@ function Module:CreateLocation()
 	loc:SetWordWrap(false)
 	self.location = loc
 
-	-- The same strip the other map readouts wear. The label is already clamped to
-	-- the map width, so a 4px pad each side lands the strip flush with the map edges
-	-- without bleeding past them, however long the zone name is.
+	-- The label is already clamped to the map width, so a 4px pad each side lands
+	-- the strip flush with the map edges.
 	local shade = K.CreateTextShade(Minimap, "ARTWORK", 6)
 	shade:SetRegion(loc, 4, 2)
 	shade:SetColor(K.StripColor[1], K.StripColor[2], K.StripColor[3], K.GradientAlpha.strip)
@@ -70,8 +68,7 @@ function Module:CreateLocation()
 	self:UpdateLocation()
 end
 
--- Text size, width and on or off from the options. Built the first time it is
--- switched on.
+-- Applies the options. Built the first time it is switched on.
 function Module:ApplyLocation()
 	local loc = self.location
 	if not loc then

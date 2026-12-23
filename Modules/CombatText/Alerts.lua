@@ -5,9 +5,9 @@
 		Cooldown ready and combat enter and leave messages in the Alerts area, and a
 		low health warning under them.
 
-		Health is a secret value, so nothing here can tell that it is low. The
-		warning is always there and a curve turns the health into its alpha:
-		shown below the chosen percentage, invisible above it.
+		Health is a secret value, so nothing here can tell that it is low. The warning
+		is always there and a curve turns the health into its alpha: shown below the
+		chosen percentage, invisible above it.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -27,13 +27,12 @@ local IsSecret = K.IsSecret
 local next = next
 local pairs = pairs
 
--- Used when the cooldown info has no isActive or no isOnGCD: a readable cooldown
--- longer than this is a real one, shorter reads are the global cooldown.
+-- Seconds. Used when the cooldown info has no isActive or no isOnGCD: anything
+-- longer is a real cooldown, shorter is the global one.
 local GCD_LIMIT = 1.5
--- How often a cooling spell is looked at in between events, which may not come
--- when a cooldown simply runs out.
+-- Seconds between looks at a cooling spell. No event is certain to come when a
+-- cooldown runs out.
 local POLL = 0.25
--- How long the Test button shows the low health warning.
 local PREVIEW_TIME = 3
 
 local watched = {}
@@ -54,7 +53,7 @@ local function OnCombatStart()
 	end
 end
 
--- Dying also ends combat; "-Combat" over a corpse tells the player nothing.
+-- Dying also ends combat, and "-Combat" over a corpse tells the player nothing.
 local function OnCombatEnd()
 	if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
 		return
@@ -64,8 +63,8 @@ local function OnCombatEnd()
 	end
 end
 
--- Health fraction to alpha, with a steep ramp at the threshold rather than a
--- step, so it does not matter how a step curve snaps.
+-- Health fraction to alpha, with a steep ramp at the threshold and not a step,
+-- so it does not matter how a step curve snaps.
 local function LowHealthCurve()
 	local percent = C.CombatText.LowHealthPercent
 	if curvePercent ~= percent and C_CurveUtil and C_CurveUtil.CreateCurve and Enum.LuaCurveType then
@@ -98,7 +97,7 @@ local function UpdateLowHealth()
 	warning:Show()
 end
 
--- Crit sized, just below the spot where the alerts start.
+-- Below the spot where the alerts start.
 function Module:RefreshLowHealth()
 	local area = self.Areas and self.Areas.Alerts
 	if not area then
@@ -136,8 +135,7 @@ local function ResolveList()
 	end
 end
 
--- Read the comma separated spell IDs again, only when the text changed. A
--- spell still listed keeps its cooling state; one no longer listed is forgotten.
+-- A spell still listed keeps its cooling state.
 function Module:RefreshCooldownList()
 	local text = C.CombatText.CooldownList or ""
 	if text == listText then
@@ -171,12 +169,10 @@ local function Ready(id)
 	end
 end
 
--- In combat the cooldown's times are secret, but isActive and isOnGCD are
--- documented as never secret (isOnGCD is guarded anyway, in case a build
--- differs). A spell is cooling while its own cooldown is active, and ready once
--- it is not, or only the global cooldown is left. Without isOnGCD an active read
--- could be just the global cooldown, so the duration decides, and an unreadable
--- one leaves the spell as it was. A client without isActive uses the duration too.
+-- isActive and isOnGCD are documented as never secret, unlike the times
+-- (isOnGCD is guarded in case a build differs). Without either the duration
+-- decides, as an active read could be the global cooldown. nil leaves the spell
+-- as it was.
 local function IsCooling(info)
 	local active = info.isActive
 	if IsReadable(active) then
@@ -246,8 +242,7 @@ function Module:SetupAlerts()
 	-- A cooldown that ended while the module was off is not announced now.
 	wipe(cooling)
 	self:RefreshCooldownList()
-	-- The list may not have changed, but the spells known may have while the
-	-- module was off.
+	-- The known spells may have changed while the module was off.
 	ResolveList()
 	self:RegisterEvent("PLAYER_REGEN_DISABLED", OnCombatStart)
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", OnCombatEnd)

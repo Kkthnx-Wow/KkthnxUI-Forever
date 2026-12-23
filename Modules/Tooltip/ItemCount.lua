@@ -2,14 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/ItemCount.lua
 	Purpose:
-		Tell the player how many of an item they hold, in the bags and in the bank,
-		at the bottom of the item tooltip. Only shown when it adds something: more
-		than one in the bags, or any in the bank. The bank count is the difference
-		between the total and the bag count, so it follows whatever the client
-		counts as bank on this build.
+		Shows how many of an item you hold at the bottom of its tooltip, when
+		there is more than one in the bags or any in the bank. The bank count is
+		the total minus the bags, so it follows whatever the client counts as
+		bank.
 
-		Below it, the other characters on this realm that hold the item, from what
-		the bags remember of them (Bags/Storage.lua).
+		Below it are the other characters on this realm that hold the item, from
+		Bags/Storage.lua.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -35,7 +34,7 @@ local function PlacesText(row, storage)
 		end
 	end
 	if #parts == 1 then
-		-- The one place holds them all, so its number would only repeat the total.
+		-- One place holds them all, so its number would repeat the total.
 		parts[1] = parts[1]:match("^(.-) %d+$")
 	end
 	return row.total .. "  " .. K.ColorText("muted", tconcat(parts, "  "))

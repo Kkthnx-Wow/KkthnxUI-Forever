@@ -2,12 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Auras/Core.lua
 	Purpose:
-		The player buff and debuff display by the minimap. Built on Blizzard's
-		Midnight CustomAuraContainer intrinsic (via K.CreateAuraContainer), since
-		12.1 no longer lets an addon read auras from tainted code. Blizzard renders
-		the buttons untainted and we style them through the wrapper. If the
-		intrinsic is unavailable we leave Blizzard's own buff frames in place so
-		the player still sees their auras.
+		The player's buffs and debuffs by the minimap. Addon code cannot read auras
+		in combat, so this uses Blizzard's CustomAuraContainer intrinsic
+		(K.CreateAuraContainer): Blizzard renders the buttons untainted and the
+		wrapper styles them.
+
+		Without the intrinsic, Blizzard's own buff frames stay in place.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -20,15 +20,9 @@ local InCombatLockdown = InCombatLockdown
 local ipairs = ipairs
 local unpack = unpack
 
--- ---------------------------------------------------------------------------
--- Hide the Blizzard aura frames
--- ---------------------------------------------------------------------------
-
--- The stock buff and debuff frames are Edit Mode systems. Reparenting them,
--- unregistering their events and writing into them all reach code that Edit Mode
--- runs later, and unregistering leaves fields unset that it then reads. So they
--- are only hidden, and put back to hidden from a post hook when Blizzard shows
--- them again. Neither frame is protected.
+-- The stock frames are Edit Mode systems. Reparenting them, unregistering their
+-- events or writing into them reaches code Edit Mode runs later, so they are
+-- only hidden, and hidden again from a post hook. Neither frame is protected.
 function Module:HideBlizzard()
 	for _, name in ipairs({ "BuffFrame", "DebuffFrame" }) do
 		local frame = _G[name]
@@ -50,14 +44,11 @@ function Module:HideBlizzard()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Enable
--- ---------------------------------------------------------------------------
+-- Aura blocks
 
--- The Sort Order option, mapped to Blizzard's own aura comparators so the
--- container sorts in its own secure code. Default puts your own auras first,
--- then keeps the order they were gained. Time and Name drop the "yours first"
--- step and sort purely by time left (untimed last) or by name.
+-- The Sort Order option as Blizzard's own comparators, so the container sorts
+-- in secure code. Default puts your own auras first, then keeps the order they
+-- were gained. Time (untimed last) and Name drop the "yours first" step.
 local SORT_METHODS = {
 	Default = "Default",
 	Time = "ExpirationOnly",
@@ -72,10 +63,9 @@ local function SortFor(db)
 	return method, direction
 end
 
--- Both blocks as built: container, holder, mover, slot key, icon size and the
--- mover's default point. The size is the one from login, because Blizzard hands
--- out the buttons and each is drawn at the size its container was made with.
--- Everything laid out around the icons uses this size and not the option.
+-- The blocks as built. size is the one from login: Blizzard hands out the
+-- buttons and draws each at the size its container was made with, so the layout
+-- uses it and not the option.
 local blocks = {}
 
 local function LayoutFor(size)
@@ -94,13 +84,15 @@ local function BlockSize(size)
 	return db.PerRow * (size + db.Spacing), 2 * (size + K.AuraTimerLineSpacing(size, db.Spacing))
 end
 
--- The debuffs start this far under the buff block.
-local function DebuffOffset()
-	return -(C.Auras.Spacing + 42)
+-- The debuffs start this far under the buff block, which leaves room for a third
+-- row of buffs at any icon size.
+local function DebuffOffset(buffSize)
+	local spacing = C.Auras.Spacing
+	return -(spacing + buffSize + K.AuraTimerLineSpacing(buffSize, spacing))
 end
 
--- Put a mover nobody has moved back on its default after the default changed. A
--- moved one is pinned to the screen and not to the default's frame, so it stays.
+-- Put an unmoved mover on its default after the default changed. A moved one is
+-- pinned to the screen and not to the default's frame, so it stays.
 function Module:FollowDefault(mover, point)
 	local _, relative = mover:GetPoint(1)
 	if relative and relative == point[2] and relative ~= UIParent then
@@ -109,9 +101,9 @@ function Module:FollowDefault(mover, point)
 	end
 end
 
--- One movable aura block. A fixed-size holder carries the mover grab box, and the
--- (dynamically sized) container hangs off the holder's top-right corner, growing
--- left then down.
+-- The holder has a fixed size and carries the mover. The container changes
+-- size, so it hangs off the holder's top right corner and grows left, then
+-- down.
 local function BuildBlock(key, label, filter, size, point, cancel)
 	local db = C.Auras
 	local lineSpacing = K.AuraTimerLineSpacing(size, db.Spacing)
@@ -135,10 +127,9 @@ local function BuildBlock(key, label, filter, size, point, cancel)
 		growthV = "Down",
 		unit = "player",
 		dispelBorder = filter == "HARMFUL",
-		-- Debuffs also get the raid-frame dispel-school badge in the corner.
 		dispelIcon = filter == "HARMFUL",
-		-- The initializer reads cancel at the top level, so it must live here and not
-		-- only on the slot, or right-click cancel is never wired onto the buttons.
+		-- The initializer reads cancel here and not from the slot. Without it
+		-- right-click cancel is never wired onto the buttons.
 		cancel = cancel,
 		slots = {
 			{ key = slotKey, filter = filter, max = 40, cancel = cancel, sortMethod = sortMethod, sortDirection = sortDirection },
@@ -146,6 +137,20 @@ local function BuildBlock(key, label, filter, size, point, cancel)
 	})
 	blocks[#blocks + 1] = { container = container, holder = holder, mover = mover, slotKey = slotKey, size = size, point = point }
 	return container
+end
+
+-- Every rank of the Hidden Buffs list. An empty table, as nil would not clear a
+-- filter that is set.
+local function BuffFilters()
+	return { excludeSpellIDs = K.SpellRankSet(C.Auras.HiddenBuffs, Module.ApplyHiddenBuffs) }
+end
+
+-- Also called when the ranks of a spell have been looked up.
+function Module.ApplyHiddenBuffs()
+	local container = Module.Buffs
+	if container and container.SetAuraGroupCandidateFilters then
+		K.SafeCall(container.SetAuraGroupCandidateFilters, container, "buffs", BuffFilters())
+	end
 end
 
 -- The containers hold secure buttons, so none of this may run in combat.
@@ -162,7 +167,7 @@ local function ApplyNow()
 		if block.mover then
 			block.mover:SetSize(width, height)
 			if block.slotKey == "debuffs" and block.point[2] == _G.KKUI_PlayerBuffsAnchor then
-				block.point[5] = DebuffOffset()
+				block.point[5] = DebuffOffset(blocks[1].size)
 				Module:FollowDefault(block.mover, block.point)
 			end
 		end
@@ -175,12 +180,12 @@ local function ApplyNow()
 			end
 		end
 	end
+	Module.ApplyHiddenBuffs()
 	Module:ApplyEnchantLayout()
 	Module:RefreshPreview()
 end
 
--- Called by the options after a change. A slider calls this on every step, so
--- a burst is applied once a frame.
+-- A slider calls this on every step, so a burst is applied once a frame.
 function Module:ApplySettings()
 	if blocks[1] then
 		K.Coalesce("Auras.Settings", 0, ApplyNow)
@@ -195,21 +200,21 @@ function Module:OnEnable()
 	local db = C.Auras
 	local minimap = _G.Minimap or UIParent
 
-	-- Buffs to the left of the minimap, debuffs stacked directly below the buff
-	-- block (right edges aligned), both movable.
 	self.Buffs = BuildBlock("PlayerBuffs", L["Player Buffs"], "HELPFUL", db.BuffSize, { "TOPRIGHT", minimap, "TOPLEFT", -6, 0 }, true)
 
 	local buffs = _G.KKUI_PlayerBuffsAnchor
-	local debuffPoint = buffs and { "TOPRIGHT", buffs, "BOTTOMRIGHT", 0, DebuffOffset() } or { "TOPRIGHT", minimap, "BOTTOMRIGHT", 0, -6 }
+	local debuffPoint = buffs and { "TOPRIGHT", buffs, "BOTTOMRIGHT", 0, DebuffOffset(db.BuffSize) } or { "TOPRIGHT", minimap, "BOTTOMRIGHT", 0, -6 }
 	self.Debuffs = BuildBlock("PlayerDebuffs", L["Player Debuffs"], "HARMFUL", db.DebuffSize, debuffPoint, false)
 
-	-- Only take over Blizzard's own aura frames when ours actually built, so a
-	-- client without the intrinsic still shows buffs the default way.
+	if self.Buffs and C.Auras.HiddenBuffs ~= "" then
+		self.ApplyHiddenBuffs()
+	end
+
+	-- A client without the intrinsic keeps Blizzard's frames.
 	if self.Buffs and self.Debuffs then
 		self:HideBlizzard()
 	end
 
-	-- Temporary weapon enchants live in their own small row (WeaponEnchant.lua).
 	if self.SetupWeaponEnchants then
 		self:SetupWeaponEnchants()
 	end

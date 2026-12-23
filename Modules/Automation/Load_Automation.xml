@@ -10,7 +10,7 @@
 	<Script file="AutoAccept.lua" />
 	<Script file="BattlegroundRelease.lua" />
 	<Script file="WhisperInvite.lua" />
-	<!-- Hands-off questing: the shared helpers first, then the per-stage handlers. -->
+	<!-- Questing: the shared helpers first, then one file per stage. -->
 	<Script file="Quest.lua" />
 	<Script file="QuestExceptions.lua" />
 	<Script file="Accept.lua" />

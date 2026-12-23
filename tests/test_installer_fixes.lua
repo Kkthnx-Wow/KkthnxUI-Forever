@@ -86,9 +86,8 @@ local window = Installer.frame
 check(window:IsShown(), "and opens after it")
 check(window:IsClampedToScreen(), "it stays on the screen")
 
--- ---------------------------------------------------------------------------
 -- What closes it
--- ---------------------------------------------------------------------------
+
 local listed
 for _, name in ipairs(env.UISpecialFrames) do
 	listed = listed or name == "KKUI_Installer"
@@ -110,9 +109,8 @@ check(Installer:IsInstalled(), "which counts as done")
 check(#printed == 1 and printed[1]:find("/kk install", 1, true), "and one line says how to open it again")
 check(#asked == 0, "with nothing changed no reload is offered")
 
--- ---------------------------------------------------------------------------
 -- The steps
--- ---------------------------------------------------------------------------
+
 local function Button(step, text)
 	for _, frame in ipairs(sandbox.frames) do
 		local label = G.rawget(frame, "Text")
@@ -218,7 +216,7 @@ check(C.Nameplate.Enable == false and K.GUI.pendingCount == pending + 1, "turnin
 Tick(plates, true)
 check(C.Nameplate.Enable == true and K.GUI.pendingCount == pending, "and turning it back on does not")
 
--- Health colour
+-- Health color
 Click(4, L["Class"])
 check(C.Unitframe.HealthColor == "Class" and Chosen(4, L["Class"]), "the health color can be picked")
 check(K.GUI.pendingCount == pending + 1, "and waits for the reload")
@@ -245,9 +243,8 @@ accept()
 check(installs == 2 and tonumber(env.GetCVar("autoLootDefault")) == 1, "then sets up the chat and Auto Loot")
 check(Installer.current == 6, "and ends on the last step")
 
--- ---------------------------------------------------------------------------
--- Closing with a change, and opening again
--- ---------------------------------------------------------------------------
+-- Closing and reopening
+
 local before = #asked
 Installer:ShowStep(4)
 Installer:Close()
@@ -268,9 +265,8 @@ local _, label = G.debug.getupvalue(theme, Upvalue(theme, "done"))
 local shown = label:GetText()
 check(shown:find(L["Class Color"], 1, true), "and shows the theme in use now")
 
--- ---------------------------------------------------------------------------
--- Moving frames with setup open, and Escape after a fight
--- ---------------------------------------------------------------------------
+-- Move UI and Escape
+
 Installer:ShowStep(3)
 env.KkthnxUIDB.movers = {}
 K.ToggleMovers(false)

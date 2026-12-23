@@ -2,13 +2,11 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Tags.lua
 	Purpose:
-		Custom oUF text tags. Bar values are not here on purpose: health and power
-		can be secret numbers, so those are driven straight into SetFormattedText
-		from the bar's PostUpdate (see Elements/Texts.lua).
+		Custom oUF text tags. Health and power can be secret numbers, so those values
+		are not tags (see Elements/Texts.lua).
 
-		A tag may return a secret string, oUF handles that. What a tag must never
-		do is measure or slice one, so every string operation below is gated on a
-		secret check first.
+		A tag may return a secret string, which oUF handles, but must never measure or
+		slice one. Every string operation below checks for a secret first.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -42,22 +40,18 @@ local format = string.format
 local nameConsts = Constants and Constants.CharacterNameSeparatorConsts
 local SURNAME_SEPARATOR = nameConsts and nameConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
 
--- ---------------------------------------------------------------------------
--- Name
--- ---------------------------------------------------------------------------
+-- Names
 
--- Colour prefix for a name. oUF ships [raidcolor], but that only knows about
--- players, so every NPC comes out white and a hostile mob reads the same as a
--- quest giver. This covers reactions as well, and greys out anyone who has
--- dropped connection.
+-- oUF's [raidcolor] only knows about players, so every NPC comes out white.
+-- This covers reactions as well, and grays out anyone who has dropped
+-- connection.
 oUF.Tags.Methods["kkui:namecolor"] = function(unit)
 	if not C.Unitframe.NameColor then
 		return ""
 	end
 
-	-- When the health fill already carries the class/reaction colour, keep the
-	-- name white so the two do not double up. The Dark and Gradient fills do not
-	-- carry it, so their names stay coloured.
+	-- The Class fill already carries the color, so the name stays white. The Dark
+	-- and Gradient fills do not.
 	if C.Unitframe.HealthColor == "Class" then
 		return ""
 	end
@@ -67,7 +61,7 @@ oUF.Tags.Methods["kkui:namecolor"] = function(unit)
 	end
 
 	-- Either flag can be a secret boolean on restricted units, and testing one
-	-- throws. Such a name stays uncoloured, as UnitBorderColor in Bars.lua does.
+	-- throws. Such a name stays uncolored, as UnitBorderColor in Bars.lua does.
 	local isPlayer = UnitIsPlayer(unit)
 	local isAI = UnitInPartyIsAI(unit)
 	if IsSecret(isPlayer) or IsSecret(isAI) then
@@ -76,8 +70,8 @@ oUF.Tags.Methods["kkui:namecolor"] = function(unit)
 
 	local color
 	if isPlayer or isAI then
-		-- The class token can be a Midnight secret value, which cannot be used as
-		-- a table key. Fall back to the client's own class color lookup.
+		-- A secret class token cannot be used as a table key, so the client looks the
+		-- color up.
 		local _, class = UnitClass(unit)
 		if IsSecret(class) then
 			color = C_ClassColor.GetClassColor(class)
@@ -85,8 +79,6 @@ oUF.Tags.Methods["kkui:namecolor"] = function(unit)
 			color = oUF.colors.class[class]
 		end
 	else
-		-- Reaction is likewise secret for hostile units, so only index our table
-		-- with a plain value.
 		local reaction = K.UnitReactionIndex(unit)
 		if reaction then
 			color = oUF.colors.reaction[reaction]
@@ -97,14 +89,9 @@ oUF.Tags.Methods["kkui:namecolor"] = function(unit)
 end
 oUF.Tags.Events["kkui:namecolor"] = "UNIT_NAME_UPDATE UNIT_FACTION UNIT_CONNECTION"
 
--- Trim long names to a character count. Every name font string is also width
--- bounded, so the client already ellipsizes on its own, this is the extra cap
--- for players who want short names on wide frames.
---
--- Byte level string.sub would cut a multibyte character in half and render as a
--- broken glyph, so this needs the UTF8 helpers. If they are missing, hand back
--- the full name and let the width bound do the work rather than error on every
--- roster update.
+-- Every name is also bounded by its width, so this is the extra cap for short
+-- names on wide frames. Byte level string.sub would cut a multibyte character
+-- in half. Without the UTF8 helpers the full name is returned.
 local function TrimName(name, limit, ellipsis)
 	local utf8len, utf8sub = string.utf8len, string.utf8sub
 	if limit > 0 and utf8len and utf8sub and utf8len(name) > limit then
@@ -113,9 +100,9 @@ local function TrimName(name, limit, ellipsis)
 	return name
 end
 
--- The name to show, with the surname unless First Name Only is set. NPCs and
--- players without a surname have no second value. The name passed in is already
--- known not to be secret, and a secret surname cannot be joined, so it is left off.
+-- The name passed in is already known not to be secret. NPCs and players
+-- without a surname have no second value, and a secret surname cannot be
+-- joined, so it is left off.
 local function FullName(name, surname)
 	if C.Unitframe.FirstNameOnly or IsSecret(surname) or not surname or surname == "" then
 		return name
@@ -123,8 +110,8 @@ local function FullName(name, surname)
 	return name .. SURNAME_SEPARATOR .. surname
 end
 
--- The party and raid name rules, shared with config mode so a made up name is
--- cut exactly the way a real one would be. Callers pass a plain string.
+-- Shared with config mode, so a made up name is cut the way a real one would
+-- be. Callers pass a plain string.
 function K.FormatPartyName(name)
 	local limit = C.Unitframe.Party.NameLength or 0
 	if limit <= 0 then
@@ -133,7 +120,7 @@ function K.FormatPartyName(name)
 	return TrimName(name, limit, true)
 end
 
--- The shared name rule used by every other frame, boss included.
+-- The rule of every other frame, boss included.
 function K.FormatName(name)
 	return TrimName(name, C.Unitframe.NameLength or 0, true)
 end
@@ -147,8 +134,7 @@ oUF.Tags.Methods["kkui:name"] = function(unit)
 	if not name then
 		return ""
 	end
-	-- Restricted identities arrive as secret strings. Nothing here can measure or
-	-- slice one, so pass it straight through.
+	-- A restricted name is a secret string and passes through uncut.
 	if IsSecret(name) then
 		return name
 	end
@@ -157,8 +143,7 @@ oUF.Tags.Methods["kkui:name"] = function(unit)
 end
 oUF.Tags.Events["kkui:name"] = "UNIT_NAME_UPDATE"
 
--- The first name alone, whatever First Name Only says. The small frames have no
--- room for a surname.
+-- The small frames have no room for a surname, whatever First Name Only says.
 oUF.Tags.Methods["kkui:firstname"] = function(unit)
 	local name = UnitName(unit)
 	if not name then
@@ -171,7 +156,7 @@ oUF.Tags.Methods["kkui:firstname"] = function(unit)
 end
 oUF.Tags.Events["kkui:firstname"] = "UNIT_NAME_UPDATE"
 
--- Party name with its own length. Zero follows the shared Name Length.
+-- Zero follows the shared Name Length.
 oUF.Tags.Methods["kkui:nameparty"] = function(unit)
 	local name, surname = UnitName(unit)
 	if not name then
@@ -184,8 +169,7 @@ oUF.Tags.Methods["kkui:nameparty"] = function(unit)
 end
 oUF.Tags.Events["kkui:nameparty"] = "UNIT_NAME_UPDATE"
 
--- Short name for the narrow raid frames, the first few characters, no ellipsis,
--- so a whole group reads cleanly at a glance.
+-- For the narrow raid frames: the first few characters, no ellipsis.
 oUF.Tags.Methods["kkui:nameshort"] = function(unit)
 	local name = UnitName(unit)
 	if not name then
@@ -200,13 +184,10 @@ oUF.Tags.Methods["kkui:nameshort"] = function(unit)
 end
 oUF.Tags.Events["kkui:nameshort"] = "UNIT_NAME_UPDATE"
 
--- ---------------------------------------------------------------------------
 -- Status
--- ---------------------------------------------------------------------------
 
--- Both flags carry SecretInChatMessagingLockdown, so the booleans themselves can
--- be secret. Nothing useful to show in that case, and branching on one would
--- error, so bail out.
+-- Both flags carry SecretInChatMessagingLockdown, so the booleans themselves
+-- can be secret, and branching on one would error.
 oUF.Tags.Methods["kkui:afkdnd"] = function(unit)
 	local afk, dnd = UnitIsAFK(unit), UnitIsDND(unit)
 	if IsSecret(afk) or IsSecret(dnd) then
@@ -222,10 +203,10 @@ oUF.Tags.Methods["kkui:afkdnd"] = function(unit)
 end
 oUF.Tags.Events["kkui:afkdnd"] = "PLAYER_FLAGS_CHANGED"
 
--- Level plus the classification shorthand, so "82+" reads as an elite.
+-- Level plus the classification shorthand, so "60+" reads as an elite.
 oUF.Tags.Methods["kkui:level"] = function(unit)
 	-- Either can come back secret on a restricted unit, and a secret cannot be
-	-- compared, so those fall back the same way an unknown level does.
+	-- compared.
 	local level = UnitEffectiveLevel(unit)
 	if IsSecret(level) or not level or level <= 0 then
 		return "??"
@@ -247,21 +228,20 @@ oUF.Tags.Methods["kkui:level"] = function(unit)
 end
 oUF.Tags.Events["kkui:level"] = "UNIT_LEVEL PLAYER_LEVEL_UP UNIT_CLASSIFICATION_CHANGED"
 
--- Level colour by difficulty, for units you can attack. Uses the same helper as
--- the nameplates and tooltip so all three agree, and the server's difficulty
--- rating where oUF's [difficulty] only compares levels.
+-- For units you can attack. The same helper as on the nameplates and tooltip,
+-- with the server's difficulty rating where oUF's [difficulty] only compares
+-- levels.
 oUF.Tags.Methods["kkui:difficulty"] = function(unit)
 	local color = K.UnitDifficultyColor(unit)
 	return color and K.RGBToHex(color.r, color.g, color.b) or ""
 end
 oUF.Tags.Events["kkui:difficulty"] = "UNIT_LEVEL PLAYER_LEVEL_UP UNIT_FACTION"
 
--- The smart level, on every frame but your own. It speaks up only when the number
--- tells you something:
---   your own level        nothing, unless the unit is elite, rare or a boss
---   any other level       the number, coloured by difficulty if you can attack
---   too high or unknown   ??
---   corpse, small pet     nothing, their level means nothing
+-- The level on every frame but your own, shown when the number says something:
+--   your own level       nothing, unless the unit is elite, rare or a boss
+--   any other level      the number, colored by difficulty if you can attack
+--   too high or unknown  ??
+--   corpse, small pet    nothing, their level means nothing
 local MARKED = { worldboss = true, rareelite = true, elite = true, rare = true }
 
 local function HasNoLevel(unit)
@@ -283,7 +263,6 @@ oUF.Tags.Methods["kkui:smartlevel"] = function(unit)
 end
 oUF.Tags.Events["kkui:smartlevel"] = "UNIT_LEVEL PLAYER_LEVEL_UP UNIT_CLASSIFICATION_CHANGED UNIT_FACTION"
 
--- Your own level on the player frame.
 oUF.Tags.Methods["kkui:playerlevel"] = function()
 	if C.Unitframe.Player.HideMaxLevel and K.IsAtLevelCap() then
 		return ""
@@ -292,14 +271,11 @@ oUF.Tags.Methods["kkui:playerlevel"] = function()
 end
 oUF.Tags.Events["kkui:playerlevel"] = "UNIT_LEVEL PLAYER_LEVEL_UP"
 
--- ---------------------------------------------------------------------------
 -- Threat
--- ---------------------------------------------------------------------------
 
 -- Your share of the target's threat, 100 meaning you have or are about to pull
--- it, coloured by the game's threat state. Alone with no pet it is always 100,
--- so it only shows in a group or with a pet. The game can hand back secret
--- threat values (a boss target, for one), and then nothing is shown.
+-- it. Alone with no pet it is always 100, so it needs a group or a pet. Secret
+-- threat values (a boss target, for one) show nothing.
 oUF.Tags.Methods["kkui:threat"] = function(unit)
 	if not IsInGroup() and not UnitExists("pet") then
 		return ""

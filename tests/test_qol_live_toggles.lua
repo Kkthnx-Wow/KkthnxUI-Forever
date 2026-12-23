@@ -10,7 +10,6 @@ env.SetCVar = function(name, value)
 	cvars[name] = value
 end
 env.SetCVarBitfield = function() end
-env.MainHelpPlateButtonMixin = { ShowTooltip = function() end }
 env.HelpTip = {
 	Show = function() end,
 	framePool = {
@@ -19,7 +18,6 @@ env.HelpTip = {
 		end,
 	},
 }
-env.ShowUIPanel = function() end
 
 -- Quest Levels
 env.C_QuestLog = {
@@ -38,20 +36,14 @@ env.GetQuestID = function()
 end
 env.QuestFrameGreetingPanel_OnShow = function() end
 env.QuestInfo_Display = function() end
-env.ScrollBoxListMixin = { Event = { OnInitializedFrame = "OnInitializedFrame" } }
-local gossipCallbacks = 0
-local gossipCallback
-env.GossipFrame = {
-	GreetingPanel = {
-		ScrollBox = {
-			RegisterCallback = function(_, _, fn, owner)
-				gossipCallbacks = gossipCallbacks + 1
-				gossipCallback = function(...)
-					return fn(owner, ...)
-				end
-			end,
-		},
-	},
+local updated = 0
+env.GossipAvailableQuestButtonMixin = {
+	UpdateTitleForQuest = function()
+		updated = updated + 1
+	end,
+	Setup = function(self)
+		self:UpdateTitleForQuest()
+	end,
 }
 
 -- Flight Times: one flight master at A with a direct route to B.
@@ -117,51 +109,49 @@ local function set(key, value)
 	Module:ApplyFeature(key)
 end
 
--- ---------------------------------------------------------------------------
 -- Hide Tutorials
--- ---------------------------------------------------------------------------
 
-local button = sandbox:newFrame("Button")
-button.ShowTooltip = env.MainHelpPlateButtonMixin.ShowTooltip
-button.EnableMouse = function(self, on)
-	self.mouse = on
+-- One tip on screen, as Blizzard's pool hands it out.
+local tip = sandbox:newFrame("Frame")
+local function ShowTip()
+	tip:Show()
+	env.HelpTip:Show()
 end
-local panel = sandbox:newFrame("Frame")
-panel.GetChildren = function()
-	return button
+env.HelpTip.framePool.EnumerateActive = function()
+	local done = not tip:IsShown()
+	return function()
+		if not done then
+			done = true
+			return tip
+		end
+	end
 end
 
 set("HideTips", true)
 check(Module:IsFeatureRunning("HideTips"), "Hide Tutorials starts live")
 check(cvars.showTutorials == "0", "tutorials are switched off")
-local showUIPanel = env.ShowUIPanel
-env.ShowUIPanel(panel)
+local showTip = env.HelpTip.Show
+ShowTip()
 sandbox:runTimers()
-check(button:GetAlpha() == 0 and button.mouse == false, "a help button on a shown panel is hidden")
+check(not tip:IsShown(), "a tip that pops up is closed")
 
 set("HideTips", false)
-check(button:GetAlpha() == 1 and button.mouse == true, "turning it off gives the help button back")
-env.ShowUIPanel(panel)
+ShowTip()
 sandbox:runTimers()
-check(button:GetAlpha() == 1, "off, a shown panel is left alone")
+check(tip:IsShown(), "off, a tip stays")
 
--- A scan queued just before the switch is dropped.
+-- A pass queued right before the switch is dropped.
 set("HideTips", true)
-env.ShowUIPanel(panel)
+ShowTip()
 set("HideTips", false)
 sandbox:runTimers()
-check(button:GetAlpha() == 1, "a pending scan does not run after the switch off")
+check(tip:IsShown(), "a pending pass does not run after the switch off")
 
 set("HideTips", true)
-check(env.ShowUIPanel == showUIPanel, "switching on again does not hook a second time")
-env.ShowUIPanel(panel)
-sandbox:runTimers()
-check(button:GetAlpha() == 0, "on again, help buttons are hidden again")
+check(env.HelpTip.Show == showTip, "switching on again does not hook a second time")
 set("HideTips", false)
 
--- ---------------------------------------------------------------------------
 -- Quest Levels
--- ---------------------------------------------------------------------------
 
 local header = sandbox:newFrame("FontString", "QuestInfoTitleHeader")
 sandbox:newFrame("Frame", "QuestInfoFrame")
@@ -172,32 +162,26 @@ header:SetText("Title")
 env.QuestInfo_Display()
 check(header:GetText() == "[12] Title", "the quest text title gets its level: " .. tostring(header:GetText()))
 
-local updated = 0
-local gossipButton = {
-	UpdateTitleForQuest = function()
-		updated = updated + 1
-	end,
-}
-local elementData = { availableQuestButton = true, info = { questID = 5, questLevel = 12, title = "Q" } }
-gossipCallback(gossipButton, elementData)
-check(updated == 1, "a gossip quest gets its level")
+local gossipButton = env.GossipAvailableQuestButtonMixin
+local info = { questID = 5, questLevel = 12, title = "Q" }
+gossipButton:Setup(info)
+check(updated == 2, "a gossip quest gets its level")
 
 set("QuestLevels", false)
 header:SetText("Other")
 env.QuestInfo_Display()
 check(header:GetText() == "Other", "off, the title is left as the game set it")
-gossipCallback(gossipButton, elementData)
-check(updated == 1, "off, gossip quests are left alone")
+gossipButton:Setup(info)
+check(updated == 3, "off, gossip quests are left alone")
 
 set("QuestLevels", true)
-check(gossipCallbacks == 1, "the gossip list callback is registered once")
+gossipButton:Setup(info)
+check(updated == 5, "on again, a gossip quest gets its level once")
 env.QuestInfo_Display()
 check(header:GetText() == "[12] Other", "on again, titles get their level")
 set("QuestLevels", false)
 
--- ---------------------------------------------------------------------------
 -- Flight Times
--- ---------------------------------------------------------------------------
 
 set("FlightTimes", true)
 local bar = env.KKUI_FlightBar

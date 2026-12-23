@@ -50,11 +50,11 @@ local QuestLogPushQuest = QuestLogPushQuest
 local QuestFlagsPVP = QuestFlagsPVP
 local StaticPopup_Hide = StaticPopup_Hide
 
--- Quests offered and completed through a gossip window. Returns true when a
--- quest was picked, so the gossip skip leaves the window alone.
+-- Quests offered and completed through a gossip window. Returns true when the
+-- window lists any quest, so the gossip skip leaves it alone.
 function Module:HandleGossipQuests()
 	-- A quest on hold (full bags, not enough gold) is passed over, so the next one
-	-- in the list still gets its turn instead of the window retrying the first.
+	-- in the list gets its turn.
 	for _, quest in next, C_GossipInfo.GetActiveQuests() do
 		if not IsSecret(quest.isComplete) and quest.isComplete and self:ShouldTurnIn(quest.questID, quest.frequency, quest.repeatable or false) and self:TryAction("select", quest.questID) then
 			C_GossipInfo.SelectActiveQuest(quest.questID)
@@ -70,13 +70,12 @@ function Module:HandleGossipQuests()
 		end
 	end
 
-	-- Quests are listed but none was picked, so the gossip skip must leave this
-	-- window alone too.
+	-- Quests that were listed but not picked still keep the gossip skip away.
 	return (C_GossipInfo.GetNumActiveQuests() + C_GossipInfo.GetNumAvailableQuests()) > 0
 end
 
--- Fired for both quest gossip and plain gossip. Deal with quests first, then let
--- the gossip file decide whether to click through a lone gossip option.
+-- Fires for quests and plain gossip alike. Quests go first, then the gossip
+-- file decides whether to click through a lone option.
 function Module:OnGossipShow()
 	if not self:CanAutomate(true) then
 		return
@@ -122,7 +121,7 @@ function Module:OnQuestDetail()
 	end
 
 	if QuestGetAutoAccept() then
-		-- Already accepted by the game, the page is only a notice.
+		-- Already accepted by the game. The page is only a notice.
 		AcknowledgeAutoAcceptQuest()
 		RemoveAutoQuestPopUp(questID)
 		return
@@ -152,8 +151,7 @@ function Module:OnQuestDetail()
 end
 
 -- Popups in the objective tracker for quests offered or finished away from an
--- NPC. The popup stays until the quest is dealt with, so each one is opened
--- only once rather than on every quest log update.
+-- NPC. One stays until its quest is dealt with, so each is opened only once.
 local handledPopups = {}
 
 function Module:OnQuestLogUpdate()
@@ -188,9 +186,8 @@ local function FirstName(name)
 	return type(name) == "string" and not IsSecret(name) and name:match("^[^%s%-]+") or nil
 end
 
--- The event only names the player, so the name is looked up in the group. Every
--- member it could be has to be known. Compared by first name, since the formats
--- differ between events.
+-- The event only gives a name, so the group is searched for it, by first name
+-- since the formats differ between events. Every match has to be known.
 local function StartedByFriend(name)
 	local first = FirstName(name)
 	local found = false
@@ -210,8 +207,7 @@ local function StartedByFriend(name)
 end
 
 -- A party member starting an escort or similar asks everyone to confirm. The
--- quest goes through the same tests as any other (log full, grey, repeatable),
--- and Blizzard's own confirm popup is closed once it is answered.
+-- quest goes through the same tests as any other (log full, gray, repeatable).
 function Module:OnQuestAcceptConfirm(_, name, _, questID)
 	if not (C.AutoQuest.Accept and C.AutoQuest.SharedQuests) or self:IsPaused() then
 		return

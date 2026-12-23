@@ -2,15 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/BreathWarning.lua
 	Purpose:
-		Warn before drowning or dying of fatigue. While the breath or fatigue timer
-		is draining and has less than the chosen number of seconds left, a pulsing
-		countdown sits in the middle of the screen, with the raid warning sound when
-		it first appears and again at the last five seconds.
+		Warn before drowning or dying of fatigue. A pulsing countdown shows in
+		the middle of the screen below the chosen number of seconds, with the
+		raid warning sound when it appears and again at the last five seconds.
 
-		Driven by the game's mirror timer events. The countdown is read on a short
-		ticker that only exists while one of those timers is draining, so nothing
-		runs on dry land. A timer that starts filling back up (you surfaced, or
-		walked back from the deep sea) drops the warning at once.
+		Driven by the game's mirror timer events. The ticker that reads the
+		countdown only exists while one of those timers drains. A timer that
+		starts filling back up drops the warning at once.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -28,11 +26,10 @@ local GetMirrorTimerProgress = GetMirrorTimerProgress
 local PlaySound = PlaySound
 local C_Timer = C_Timer
 
--- Blizzard's mirror timer frame reads three slots the same way.
+-- Blizzard's mirror timer frame also reads three slots.
 local MIRROR_TIMERS = 3
 
--- The timers worth a warning. Feign Death also uses a mirror timer, but running
--- out of it is harmless.
+-- Feign Death also uses a mirror timer, but running out of it is harmless.
 local WATCHED = {
 	BREATH = true,
 	EXHAUSTION = true,
@@ -43,7 +40,7 @@ local LAST_CALL = 5
 
 local alert
 local ticker
--- Per timer: the progress read last tick, and which sounds have played.
+-- Per timer: the progress read last tick and which sounds have played.
 local state = {}
 
 local function Label(timer, seconds)
@@ -102,14 +99,12 @@ local function Tick()
 end
 
 local function Watch(timer, value, scale, paused)
-	-- A negative scale drains, a positive one fills. A paused timer is not
-	-- running down.
+	-- A negative scale drains, a positive one fills.
 	if scale and scale < 0 and not (paused and paused ~= 0) then
 		if not state[timer] then
-			-- Progress can read 0 in the same frame the timer starts, which looked
-			-- like a nearly empty bar and then like one filling back up. Start
-			-- from the value the game handed over and let the ticker do the
-			-- first read, as the default breath bar does.
+			-- Progress can read 0 in the frame the timer starts, which would look
+			-- like a bar filling back up on the next tick. Start from the event's
+			-- value and let the ticker do the first read, as the default bar does.
 			state[timer] = { last = type(value) == "number" and value or nil }
 		end
 		if not ticker then
@@ -121,8 +116,8 @@ local function Watch(timer, value, scale, paused)
 	end
 end
 
--- A reload or zone change while under water starts the event chain again
--- without a fresh MIRROR_TIMER_START, so the running timers are read here.
+-- A reload or zone change under water does not send MIRROR_TIMER_START again,
+-- so the running timers are read here.
 local function ReadRunning()
 	for i = 1, MIRROR_TIMERS do
 		local timer, value, _, scale, paused = GetMirrorTimerInfo(i)
@@ -145,7 +140,7 @@ local function OnEvent(_, event, timer, ...)
 			state[timer] = nil
 			Tick()
 		else
-			-- Running again. The pause event carries no scale, so read it.
+			-- The pause event carries no scale, so read it.
 			ReadRunning()
 		end
 	else

@@ -157,4 +157,17 @@ objectives[1][1] = 1
 look()
 check(#sent == 1, "an objective without a total is told when it is done")
 
+-- Steps made while the progress lines are off are not told later.
+C.QoL.QuestProgress = "EVERY"
+fresh({ { 0, 9 } })
+C.QoL.QuestProgress = "OFF"
+objectives[1][1] = 5
+look()
+C.QoL.QuestProgress = "EVERY"
+look()
+check(#sent == 0, "switched on again, it does not tell what happened while off")
+objectives[1][1] = 6
+look()
+check(#sent == 1, "the next step is told")
+
 check(#sandbox.errors == 0, "no errors: " .. tostring(sandbox.errors[1]))

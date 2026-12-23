@@ -2,13 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/MountSource.lua
 	Purpose:
-		Hold Shift over another player's mount buff and the tooltip gains the
-		mount's collection status and where it drops, so you can tell at a glance
-		whether the mount someone is riding is one you still need.
-
-		Reads the aura's spell id from the structured aura data behind the tooltip
-		(never the visible text) and guards every value against Midnight secrets,
-		so an instanced aura tooltip cannot error here.
+		Hold Shift over another player's mount buff to see whether you have the
+		mount and where it comes from. The spell ID comes from the tooltip's aura
+		data, never from the visible text.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -28,8 +24,7 @@ local COLLECTED = COLLECTED
 local NOT_COLLECTED = NOT_COLLECTED
 local SOURCE = SOURCE
 
--- spell id -> { source, index }, with false cached for non-mount spells so the
--- journal is never re-queried for the same aura.
+-- spell ID -> { source, index }, or false for a spell that is no mount.
 local mountCache = {}
 
 local function MountInfoBySpell(spell)
@@ -48,12 +43,12 @@ local function MountInfoBySpell(spell)
 end
 
 local function IsCollected(info)
-	-- 11th return of GetMountInfoByID is isCollected.
+	-- The 11th return is isCollected.
 	return select(11, C_MountJournal.GetMountInfoByID(info.index)) and true or false
 end
 
--- Scan the tooltip's left texts for a line, so the source block is added once.
--- The secret guard comes first. String ops throw on a secret line.
+-- Keeps the source block from being added twice. The secret test comes first,
+-- since string functions throw on a secret line.
 local function HasLine(tt, text)
 	for i = 1, tt:NumLines() do
 		local line = _G[tt:GetName() .. "TextLeft" .. i]
@@ -76,7 +71,6 @@ local function AddSourceLines(tt, info)
 	end
 end
 
--- Annotate only while Shift is held over another player (not yourself).
 local function HandleAura(tt, unit, spellID)
 	if not C.Tooltip.ShowMountSource then
 		return
@@ -87,8 +81,8 @@ local function HandleAura(tt, unit, spellID)
 	if not IsShiftKeyDown() or not unit then
 		return
 	end
-	-- UnitIsUnit is secret while unit comparison is restricted. Treat unreadable
-	-- as "not me", which just means the line is offered rather than skipped.
+	-- UnitIsUnit is secret while unit comparison is restricted. That counts as
+	-- someone else, so the line is still offered.
 	local isSelf = UnitIsUnit(unit, "player")
 	if not UnitIsPlayer(unit) or (not IsSecret(isSelf) and isSelf) then
 		return
@@ -110,8 +104,8 @@ function Module:SetupMountSource()
 	self.mountSourceHooked = true
 
 	-- One post call for every aura setter (see Module.ReadTooltipAura). It runs
-	-- before Blizzard shows the tooltip, which sizes it to the added lines, so
-	-- it must not Show the tooltip itself.
+	-- before Blizzard shows and sizes the tooltip, so it must not call Show
+	-- itself.
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.UnitAura, function(tt, data)
 		if tt ~= _G.GameTooltip or tt:IsForbidden() then
 			return

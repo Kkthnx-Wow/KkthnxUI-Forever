@@ -3,24 +3,19 @@
 	File: Modules/Misc/CursorTrail.lua
 	Purpose:
 		A trail behind the mouse pointer, so the cursor stays findable in a busy
-		fight. Three looks share one engine:
+		fight. Off by default. Three looks share one engine:
 		  Ribbon     one continuous stroke that tapers and fades
 		  Particles  glows dropped along the path that drift and twinkle
 		  Comet      a ribbon with a glow on the pointer and sparks shed along it
 		A glow can sit on the pointer itself in any look.
 
-		Points are dropped along the path and left where they land, then aged
-		out. Spacing is measured from the last point rather than the last frame,
-		so a slow drag still places points, and a fast flick is filled in so the
-		line has no gaps.
+		Points are spaced from the last point rather than the last frame, so a
+		slow drag still places them, and the gap a fast flick leaves is filled in.
 
-		The ribbon is made of Line regions, one per pair of neighbouring points,
-		anchored once when the point is placed. Only the newest piece, from the
-		last point to the pointer, moves each frame. Everything else per frame is
-		alpha, thickness and colour. All widgets come from fixed pools made on
-		enable, no table or closure is built per frame, and the whole loop stops
-		once the pointer is still and the last of the trail has faded. Off by
-		default.
+		The ribbon is one Line region per pair of points, anchored once. Per frame
+		only the newest piece moves, the rest is alpha, thickness and color.
+		Widgets come from fixed pools made on enable, no table or closure is built
+		per frame, and the loop stops once the trail has faded.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -56,7 +51,7 @@ local holder, watcher, ticker
 -- Point ring. Plain arrays rather than a table per point.
 local px, py, born = {}, {}, {}
 local capacity, live, head = 0, 0, 0
--- Ribbon pieces. Lines[i] joins point i to the point before it in the same stroke.
+-- A ribbon piece, lines[i], joins point i to the point before it in the same stroke.
 local lines, joined = {}, {}
 local headLine
 -- Particles, one per point, with a drift velocity and a twinkle phase.
@@ -83,7 +78,7 @@ local function Suppressed()
 	if hideTurning and (looking or turning) then
 		-- Dragging the camera always holds a mouse button. With neither down, a
 		-- stop event was missed (released outside the window, an alt-tab), so the
-		-- trail comes back instead of staying hidden until the next loading screen.
+		-- trail comes back.
 		if IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton") then
 			return true
 		end
@@ -92,9 +87,9 @@ local function Suppressed()
 	if combatOnly and not UnitAffectingCombat("player") then
 		return true
 	end
-	-- Blizzard's /fstack asks every region under the cursor for its anchor points,
-	-- and a Line has none, so each trail line threw "Wrong object type" there. The
-	-- trail steps aside while that tool is open.
+	-- Blizzard's /fstack asks every region under the cursor for its anchor
+	-- points. A Line has none and throws "Wrong object type", so the trail steps
+	-- aside.
 	local frameStack = _G.FrameStackTooltip
 	if frameStack and frameStack:IsShown() then
 		return true
@@ -120,7 +115,7 @@ local function Clear()
 	holder:Hide()
 end
 
--- Colour at a point in the trail's life, head colour to tail colour.
+-- Color at a point in the trail's life, head color to tail color.
 local function Tint(region, t)
 	if fade then
 		region:SetVertexColor(r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t)
@@ -226,7 +221,7 @@ local function Paint(now)
 		end
 	end
 
-	-- Retire dead points off the tail end so live stays honest.
+	-- Retire dead points off the tail end.
 	while live > 0 do
 		local oldest = (head - live) % capacity + 1
 		if now - born[oldest] < lifetime then
@@ -452,13 +447,10 @@ function Module:PLAYER_REGEN_DISABLED()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Settings
--- ---------------------------------------------------------------------------
 
--- Everything except the pool size applies live, the look, the art, the colours
--- and the timings. The trail is cleared so a change never leaves half a stroke
--- drawn the old way.
+-- Everything except the pool size applies live. The trail is cleared so a change
+-- never leaves half a stroke drawn the old way.
 function Module:ApplySettings()
 	if not holder then
 		return
@@ -542,7 +534,7 @@ function Module:OnEnable()
 	holder:EnableMouse(false)
 	holder:Hide()
 
-	-- Every widget the trail can use is made here, once. The art and colour are
+	-- Every widget the trail can use is made here, once. The art and color are
 	-- set by ApplySettings, so a live change re-skins the same pools.
 	for i = 1, capacity do
 		local line = holder:CreateLine(nil, "ARTWORK")

@@ -4,7 +4,7 @@
 	<Script file="Button.lua" />
 	<Script file="Secure.lua" />
 	<Script file="Flyout.lua" />
-	<!-- Update before Events: the event handlers call straight into it. -->
+	<!-- Update before Events: the event handlers call into it. -->
 	<Script file="Update.lua" />
 	<Script file="Events.lua" />
 </Ui>

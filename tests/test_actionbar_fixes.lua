@@ -1,6 +1,6 @@
 -- Action bar fixes: stance keys, pet range and attack flash, keys and clicks on
 -- the aspect bar, the possess cancel button, a Fade Out of Combat bar while a
--- spell is dragged, and how the game's own bar controller is quietened.
+-- spell is dragged, and quieting the game's own bar controller.
 
 local env = sandbox.env
 
@@ -12,9 +12,11 @@ env.GetBindingText = function(key)
 	return key or ""
 end
 env.RANGE_INDICATOR = "*"
-env.ACTIONBAR_HOTKEY_FONT_COLOR = { GetRGB = function()
-	return 0.6, 0.6, 0.6
-end }
+env.ACTIONBAR_HOTKEY_FONT_COLOR = {
+	GetRGB = function()
+		return 0.6, 0.6, 0.6
+	end,
+}
 env.NUM_PET_ACTION_SLOTS, env.NUM_POSSESS_SLOTS, env.TOOLTIP_UPDATE_TIME = 10, 2, 0.2
 local overrides = {}
 env.SetOverrideBindingClick = function(owner, _, key, name, mouse)
@@ -132,9 +134,7 @@ local function Fire(event, ...)
 	sandbox:fire(event, ...)
 end
 
--- ---------------------------------------------------------------------------
--- Stance bar: the bound keys are written on the buttons
--- ---------------------------------------------------------------------------
+-- Stance bar keys
 
 keys.SHAPESHIFTBUTTON1 = "SHIFT-F"
 AB:CreateStanceBar()
@@ -145,9 +145,7 @@ keys.SHAPESHIFTBUTTON1, keys.SHAPESHIFTBUTTON2 = nil, "G"
 Fire("UPDATE_BINDINGS")
 check(stance1.HotKey:GetText() == "" and stance2.HotKey:GetText() == "G", "a changed binding changes the text")
 
--- ---------------------------------------------------------------------------
--- Pet bar: range and the attack flash
--- ---------------------------------------------------------------------------
+-- Pet range and flash
 
 local RED = C.ActionBar.RangeColor
 local function Is(region, color)
@@ -221,9 +219,7 @@ if type(AB.UpdatePetRange) == "function" then
 	pet = {}
 end
 
--- ---------------------------------------------------------------------------
--- Possess bar: the cancel button works again after an early landing
--- ---------------------------------------------------------------------------
+-- Possess cancel button
 
 AB:CreatePossessBar()
 local cancel = env.PossessButton2
@@ -238,9 +234,7 @@ sandbox.inCombat = false
 Fire("PLAYER_REGEN_ENABLED")
 check(cancel:IsEnabled(), "but as soon as the fight ends")
 
--- ---------------------------------------------------------------------------
--- A bar that fades out of combat is there while something is dragged
--- ---------------------------------------------------------------------------
+-- Dragging on a faded bar
 
 local fading = env.CreateFrame("Frame", "FadeTestBar", env.UIParent)
 fading.buttons = {}
@@ -261,9 +255,7 @@ check(Settle(fading) == 1, "a dragged spell brings it up")
 Fire("ACTIONBAR_HIDEGRID")
 check(Settle(fading) == 0, "and it hides again after the drop")
 
--- ---------------------------------------------------------------------------
--- Aspect bar: keys go in as key presses, the mouse casts on release
--- ---------------------------------------------------------------------------
+-- Aspect bar input
 
 K.Class = "HUNTER"
 env.C_Spell = {
@@ -303,9 +295,7 @@ keys[command] = nil
 AB:ReassignBindings()
 check(overrides.F5 == nil, "an unbound key is let go")
 
--- ---------------------------------------------------------------------------
--- Quest item button: the same clicks and the same key routing
--- ---------------------------------------------------------------------------
+-- Quest item button
 
 do
 	local QUEST = "CLICK KKUI_QuestItemButton:LeftButton"
@@ -341,9 +331,7 @@ do
 	check(overrides.F10 and not overrides.F9, "it follows once the fight is over")
 end
 
--- ---------------------------------------------------------------------------
 -- The game's bar controller
--- ---------------------------------------------------------------------------
 
 local function Recorder(name, events)
 	local frame = env.CreateFrame("Frame", name, env.UIParent)
@@ -364,14 +352,34 @@ local function Recorder(name, events)
 	end
 end
 local controller, ControllerCalls = Recorder("ActionBarController", {
-	"PLAYER_ENTERING_WORLD", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UNIT_DISPLAYPOWER",
-	"UPDATE_VEHICLE_ACTIONBAR", "UPDATE_OVERRIDE_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS",
-	"UPDATE_SHAPESHIFT_USABLE", "UPDATE_INVENTORY_ALERTS", "UPDATE_POSSESS_BAR", "UPDATE_EXTRA_ACTIONBAR",
-	"ACTIONBAR_SHOW_BOTTOMLEFT", "PET_BATTLE_CLOSE", "PET_BATTLE_OPENING_START", "SETTINGS_LOADED",
+	"PLAYER_ENTERING_WORLD",
+	"ACTIONBAR_PAGE_CHANGED",
+	"UPDATE_BONUS_ACTIONBAR",
+	"UNIT_DISPLAYPOWER",
+	"UPDATE_VEHICLE_ACTIONBAR",
+	"UPDATE_OVERRIDE_ACTIONBAR",
+	"UPDATE_SHAPESHIFT_FORM",
+	"UPDATE_SHAPESHIFT_FORMS",
+	"UPDATE_SHAPESHIFT_USABLE",
+	"UPDATE_INVENTORY_ALERTS",
+	"UPDATE_POSSESS_BAR",
+	"UPDATE_EXTRA_ACTIONBAR",
+	"ACTIONBAR_SHOW_BOTTOMLEFT",
+	"PET_BATTLE_CLOSE",
+	"PET_BATTLE_OPENING_START",
+	"SETTINGS_LOADED",
 })
 local broadcaster, BroadcasterCalls = Recorder("ActionBarButtonEventsFrame", {
-	"PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "GAME_PAD_ACTIVE_CHANGED", "UPDATE_SHAPESHIFT_FORM",
-	"ACTIONBAR_UPDATE_COOLDOWN", "PET_BAR_UPDATE", "UNIT_FLAGS", "UNIT_AURA", "PLAYER_MOUNT_DISPLAY_CHANGED",
+	"PLAYER_ENTERING_WORLD",
+	"ACTIONBAR_SLOT_CHANGED",
+	"UPDATE_BINDINGS",
+	"GAME_PAD_ACTIVE_CHANGED",
+	"UPDATE_SHAPESHIFT_FORM",
+	"ACTIONBAR_UPDATE_COOLDOWN",
+	"PET_BAR_UPDATE",
+	"UNIT_FLAGS",
+	"UNIT_AURA",
+	"PLAYER_MOUNT_DISPLAY_CHANGED",
 })
 rawset(broadcaster, "frames", {})
 env.ActionBarActionEventsFrame = false

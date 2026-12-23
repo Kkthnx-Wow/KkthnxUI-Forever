@@ -3,23 +3,20 @@
 	File: Config/GUI/ListEditor.lua
 	Purpose:
 		A list setting (spell IDs, NPC IDs or plain words) shown as one button on
-		its page, with the entry count, that opens the side flyout. The flyout
-		has an entry box with a live preview, an Add button, and one row per entry
-		with its icon, name, ID and a remove button.
-
-		The setting itself stays the comma separated text it always was, so the
-		modules that read it, profiles and import and export are unchanged.
+		its page, with the entry count, that opens the side flyout to edit it. The
+		setting itself is comma separated text.
 
 		Control fields, besides the usual label, path, tooltip, dependsOn, apply:
-		  entry   "spell", "npc", "word" or "item"
-		  name    flyout key, unique per list
-		  help    one line at the top of the flyout
-		  get/set optional, read and write the text somewhere other than a config
-		          path (the restock list is kept per character, not per profile)
+		entry   "spell", "npc", "word", "item" or "itemid"
+		name    flyout key, unique per list
+		help    one line at the top of the flyout
+		pick    for spells: a button that adds one of the buffs on you
+		page    builds another page than the one here, see AuraWatchEditor.lua
+		get/set optional, read and write the text somewhere other than a config
+		        path (the restock list is kept per character, not per profile)
 
-		Item entries carry an amount and are stored as "itemID:count". Adding an
-		item that is already listed changes its amount in place. An item can be
-		dragged onto the entry box as well as typed by ID.
+		An "item" entry carries an amount and is stored as "itemID:count". Adding
+		it again changes the amount. An "itemid" entry has no amount.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -44,7 +41,7 @@ local tonumber = tonumber
 local tostring = tostring
 local tconcat = table.concat
 local strmatch = string.match
-local strlower = string.lower
+local strlower = K.Lower
 local format = string.format
 local gmatch = string.gmatch
 
@@ -52,18 +49,14 @@ local WIDTH = 268
 -- Tall enough that the remove buttons of two rows do not touch.
 local ROW_HEIGHT = 26
 local ICON_SIZE = 20
--- Space between bordered neighbours, the UI's gap rule.
 local GAP = 6
-local QUESTION_ICON = 134400 -- the game's question mark icon
+local QUESTION_ICON = 134400
 
--- ---------------------------------------------------------------------------
--- The stored text and the list it holds
--- ---------------------------------------------------------------------------
+-- Stored text
 
--- Entries in the order they were written, without repeats. IDs are numbers,
--- words keep their case but repeat checks ignore it.
--- Item entries are "id:count" strings. The ID is what makes two entries the
--- same item.
+-- Entries keep their order, without repeats. IDs are numbers, items are "id:count"
+-- strings and the ID alone decides a repeat. Words keep their case, but repeat
+-- checks ignore it.
 local MAX_ITEM_COUNT = 1000
 
 local function ItemParts(value)
@@ -117,7 +110,6 @@ local function Join(list)
 	return tconcat(out, ", ")
 end
 
--- The stored text, from the control's own getter or its config path.
 local function ReadText(control)
 	if control.get then
 		return control.get()
@@ -126,6 +118,9 @@ local function ReadText(control)
 end
 
 function GUI.CountEntries(text, entry)
+	if entry == "watch" then
+		return #K.ReadAuraWatch(text)
+	end
 	return #Parse(text, entry)
 end
 
@@ -133,16 +128,14 @@ local function Count(control)
 	return GUI.CountEntries(ReadText(control), control.entry)
 end
 
--- ---------------------------------------------------------------------------
 -- Names and icons
--- ---------------------------------------------------------------------------
 
--- Spells the client had not loaded yet are asked for once, and the list redraws
+-- Spells the client has not loaded yet are asked for once, and the list redraws
 -- when they arrive.
 local requested = {}
 
-local function SpellLabel(id, onLoaded)
-	if C_Spell.DoesSpellExist and not C_Spell.DoesSpellExist(id) then
+function GUI.SpellLabel(id, onLoaded)
+	if not K.IsSpellID(id) or (C_Spell.DoesSpellExist and not C_Spell.DoesSpellExist(id)) then
 		return nil, QUESTION_ICON
 	end
 	local info = C_Spell.GetSpellInfo(id)
@@ -157,8 +150,47 @@ local function SpellLabel(id, onLoaded)
 	return nil, QUESTION_ICON
 end
 
--- The game has no lookup from an NPC ID to its name, so names are kept from
--- when an NPC is added by targeting it or from /kk questblock.
+local SpellLabel = GUI.SpellLabel
+
+-- The game hides your buffs from addons during a fight.
+local MENU_HEIGHT = 480
+
+function GUI.OpenBuffMenu(owner, onPick)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) or K.MenuBlocked() then
+		return
+	end
+	local buffs, seen = {}, {}
+	for index = 1, 40 do
+		local data = K.GetAuraData("player", index, "HELPFUL")
+		if not data then
+			break
+		end
+		local id, name = data.spellId, data.name
+		if not (IsSecret(id) or IsSecret(name)) and id and name and not seen[name] then
+			seen[name] = true
+			buffs[#buffs + 1] = { id = id, name = name, icon = data.icon }
+		end
+	end
+	table.sort(buffs, function(a, b)
+		return a.name < b.name
+	end)
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:SetScrollMode(MENU_HEIGHT)
+		root:CreateTitle(L["Your Buffs"])
+		if #buffs == 0 then
+			root:CreateButton(K.AurasSecret() and L["The game hides your buffs from addons right now."] or L["You have no buffs."]):SetEnabled(false)
+		end
+		for _, buff in ipairs(buffs) do
+			local icon = not IsSecret(buff.icon) and buff.icon or QUESTION_ICON
+			root:CreateButton(format("|T%s:16:16:0:0:64:64:5:59:5:59|t %s", icon, buff.name), function()
+				onPick(buff.id)
+			end)
+		end
+	end)
+end
+
+-- The game has no lookup from an NPC ID to its name, so names are kept from when an
+-- NPC is added by targeting it or from /kk questblock.
 local function NPCNames()
 	KkthnxUIDB.npcNames = KkthnxUIDB.npcNames or {}
 	return KkthnxUIDB.npcNames
@@ -170,11 +202,14 @@ function K.RememberNPCName(id, name)
 	end
 end
 
--- Portraits. The game draws a 2D portrait from a creature display ID, and
--- has no lookup from an NPC ID to that either, so it is read once from a hidden
--- model and kept with the name. A unit (your target, the NPC you talk to) gives
--- it at once. A typed ID is loaded into the model and read a moment later, one
--- at a time, and stays without a portrait if the client does not know it.
+function K.GetNPCName(id)
+	return NPCNames()[id]
+end
+
+-- The game draws a 2D portrait from a creature display ID, and has no lookup from
+-- an NPC ID to that. A unit (your target, the NPC you talk to) gives it at once. A
+-- typed ID is loaded into a hidden model and read a moment later, one at a time. It
+-- stays without a portrait if the client does not know it.
 local function NPCDisplays()
 	KkthnxUIDB.npcDisplay = KkthnxUIDB.npcDisplay or {}
 	return KkthnxUIDB.npcDisplay
@@ -236,8 +271,7 @@ local function LookUpDisplays(onFound)
 	end)
 end
 
--- Tried once per NPC per session, so an ID the client cannot load is not asked
--- for on every redraw.
+-- Tried once per NPC per session, not on every redraw.
 local tried = {}
 local function NPCPortrait(id, onFound)
 	local display = NPCDisplays()[id]
@@ -263,8 +297,10 @@ local function TargetNPC()
 	return tonumber(id), UnitName("target")
 end
 
--- An item's icon comes at once from the client's item list, its name only once
--- the item is cached, so a missing one is asked for and the list redraws.
+K.GetTargetNPC = TargetNPC
+
+-- The client knows an item's icon at once, but its name only once the item is
+-- cached. A missing one is asked for and the list redraws.
 local itemRequested = {}
 
 local function ItemLabel(id, onLoaded)
@@ -283,21 +319,21 @@ local function ItemLabel(id, onLoaded)
 	return nil, icon or QUESTION_ICON
 end
 
--- Name and icon for one entry. A missing name reads as the ID alone.
+-- A missing name reads as the ID alone.
 local function Describe(entry, value, onLoaded)
 	if entry == "spell" then
 		return SpellLabel(value, onLoaded)
 	elseif entry == "item" then
 		return ItemLabel((ItemParts(value)), onLoaded)
+	elseif entry == "itemid" then
+		return ItemLabel(value, onLoaded)
 	elseif entry == "npc" then
 		return NPCNames()[value], nil
 	end
 	return value, nil
 end
 
--- ---------------------------------------------------------------------------
--- Small pieces
--- ---------------------------------------------------------------------------
+-- Buttons and boxes
 
 local MakeButton = K.CreateButton
 
@@ -311,10 +347,6 @@ local function MakeText(parent, size, color)
 	text:SetWordWrap(false)
 	return text
 end
-
--- ---------------------------------------------------------------------------
--- The flyout page
--- ---------------------------------------------------------------------------
 
 local function BuildPage(parent, control, onChanged)
 	local entry = control.entry
@@ -338,8 +370,9 @@ local function BuildPage(parent, control, onChanged)
 		return box
 	end
 
-	-- The entry row fills the page width with an even gap between its parts.
-	local edit = MakeEdit((entry == "npc" or entry == "item") and (entry == "npc" and 102 or 122) or 192)
+	-- Two kinds of list have a second button behind Add.
+	local second = entry == "npc" or control.pick
+	local edit = MakeEdit(second and 102 or entry == "item" and 122 or 192)
 	edit:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -12)
 	edit:SetNumeric(numeric)
 	-- Long numbers save as 1.2e+14 and split into bogus IDs when read back.
@@ -347,7 +380,6 @@ local function BuildPage(parent, control, onChanged)
 		edit:SetMaxLetters(10)
 	end
 
-	-- Items take an amount beside the ID.
 	local amount
 	if entry == "item" then
 		amount = MakeEdit(64)
@@ -357,21 +389,20 @@ local function BuildPage(parent, control, onChanged)
 		amount:SetText(tostring(control.defaultCount or 20))
 	end
 
-	local add = MakeButton(parent, L["Add"], entry == "npc" and 62 or 70)
+	local add = MakeButton(parent, L["Add"], second and 62 or 70)
 	add:SetPoint("LEFT", amount or edit, "RIGHT", GAP, 0)
 
 	local target
-	if entry == "npc" then
-		target = MakeButton(parent, L["Add Target"], 92)
+	if second then
+		target = MakeButton(parent, control.pick and L["Your Buffs"] or L["Add Target"], 92)
 		target:SetPoint("LEFT", add, "RIGHT", GAP, 0)
 	end
 	-- Labels that widened the buttons take the room from the box.
-	local grown = add:GetWidth() - (entry == "npc" and 62 or 70) + (target and target:GetWidth() - 92 or 0)
+	local grown = add:GetWidth() - (second and 62 or 70) + (target and target:GetWidth() - 92 or 0)
 	if grown > 0 then
 		edit:SetWidth(math.max(60, edit:GetWidth() - grown))
 	end
 
-	-- What the typed entry is, or why it cannot be added.
 	local previewIcon = parent:CreateTexture(nil, "ARTWORK")
 	previewIcon:SetSize(16, 16)
 	previewIcon:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", 0, -6)
@@ -403,8 +434,7 @@ local function BuildPage(parent, control, onChanged)
 		Refresh()
 	end
 
-	-- Two entries name the same thing: the same ID, the same word in any case,
-	-- or the same item whatever its amount.
+	-- The same ID, the same item whatever its amount, or the same word in any case.
 	local function Same(a, b)
 		if entry == "item" then
 			return ItemParts(a) == ItemParts(b)
@@ -425,7 +455,7 @@ local function BuildPage(parent, control, onChanged)
 		Store(list)
 	end
 
-	-- Rows are made once and reused, so redrawing does not leave frames behind.
+	-- Rows are reused, so redrawing does not leave frames behind.
 	local function GetRow(i)
 		local row = rows[i]
 		if row then
@@ -441,8 +471,8 @@ local function BuildPage(parent, control, onChanged)
 		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		row.icon = icon
 
-		-- NPCs have no icon, so their row shows the creature's portrait on a
-		-- dark square, which stays empty if the client cannot draw it.
+		-- NPCs have no icon, so the row shows the creature's portrait on a dark
+		-- square, empty if the client cannot draw it.
 		if entry == "npc" then
 			local plate = CreateFrame("Frame", nil, row)
 			plate:SetSize(ICON_SIZE, ICON_SIZE)
@@ -457,7 +487,7 @@ local function BuildPage(parent, control, onChanged)
 
 		local remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
 		K.SkinCloseButton(remove)
-		remove:SetSize(18, 18)
+		remove:SetSize(20, 20)
 		remove:SetPoint("RIGHT")
 		remove:SetScript("OnClick", function()
 			Remove(row.value)
@@ -507,6 +537,9 @@ local function BuildPage(parent, control, onChanged)
 				local id, count = ItemParts(value)
 				row.name:SetText(name or format("%s %d", L["Item"], id or 0))
 				row.id:SetText("x" .. (count or 0))
+			elseif entry == "itemid" then
+				row.name:SetText(name or format("%s %d", L["Item"], value))
+				row.id:SetText(value)
 			elseif numeric then
 				row.name:SetText(name or (entry == "npc" and L["Unknown NPC"] or L["Unknown spell"]))
 				row.id:SetText(value)
@@ -547,7 +580,7 @@ local function BuildPage(parent, control, onChanged)
 			else
 				ShowPreview(L["No spell with that ID."], nil, true)
 			end
-		elseif entry == "item" then
+		elseif entry == "item" or entry == "itemid" then
 			local id = tonumber(text)
 			local name, icon = ItemLabel(id, UpdatePreview)
 			if name or icon then
@@ -568,11 +601,12 @@ local function BuildPage(parent, control, onChanged)
 			return
 		end
 		-- A spell the client has not loaded yet still exists, it only lacks a name.
-		if entry == "spell" and not (C_Spell.DoesSpellExist and C_Spell.DoesSpellExist(value) or SpellLabel(value)) then
+		if entry == "spell" and not (K.IsSpellID(value) and C_Spell.DoesSpellExist and C_Spell.DoesSpellExist(value) or SpellLabel(value)) then
 			ShowPreview(L["No spell with that ID."], nil, true)
 			return
 		end
-		if entry == "item" and not (C_Item.GetItemInfoInstant(ItemParts(value) or 0)) then
+		local itemID = entry == "item" and (ItemParts(value) or 0) or entry == "itemid" and value
+		if itemID and not (C_Item.GetItemInfoInstant(itemID)) then
 			ShowPreview(L["No item with that ID."], nil, true)
 			return
 		end
@@ -581,9 +615,15 @@ local function BuildPage(parent, control, onChanged)
 			K.RememberNPCDisplay(value, "target")
 		end
 		local list = Parse(ReadText(control), entry)
+		for _, other in ipairs(entry ~= "item" and list or {}) do
+			if Same(other, value) then
+				ShowPreview(L["Already in the list."], nil, true)
+				return
+			end
+		end
 		list[#list + 1] = value
-		-- Parse again to drop a repeat the same way a typed list would. An item
-		-- already listed keeps its place and takes the new amount.
+		-- Parsed again to drop a repeat. An item already listed keeps its place and
+		-- takes the new amount.
 		Store(Parse(Join(list), entry))
 		edit:SetText("")
 		ShowPreview("")
@@ -619,13 +659,14 @@ local function BuildPage(parent, control, onChanged)
 		amount:SetScript("OnTabPressed", function()
 			edit:SetFocus()
 		end)
-		-- An item dropped on the entry box fills in its ID.
+	end
+	if entry == "item" or entry == "itemid" then
 		local function TakeCursorItem()
 			local kind, itemID = GetCursorInfo()
 			if kind == "item" and itemID then
 				ClearCursor()
-				edit:SetText(tostring(itemID))
-				amount:SetFocus()
+				edit:SetText(tostring(itemID));
+				(amount or edit):SetFocus()
 			end
 		end
 		edit:SetScript("OnReceiveDrag", TakeCursorItem)
@@ -633,7 +674,11 @@ local function BuildPage(parent, control, onChanged)
 	end
 	edit:HookScript("OnTextChanged", UpdatePreview)
 	if target then
-		target:SetScript("OnClick", function()
+		target:SetScript("OnClick", function(self)
+			if control.pick then
+				GUI.OpenBuffMenu(self, Add)
+				return
+			end
 			local id, name = TargetNPC()
 			if not id then
 				ShowPreview(L["Target an NPC first."], nil, true)
@@ -643,18 +688,14 @@ local function BuildPage(parent, control, onChanged)
 		end)
 	end
 
-	-- /kk questblock and a profile switch change the list while the page is
-	-- built, so it redraws whenever it opens.
+	-- /kk questblock and a profile switch can change the list while it is closed.
 	parent:GetParent():GetParent():HookScript("OnShow", Refresh)
 	Refresh()
 	return Refresh
 end
 
--- ---------------------------------------------------------------------------
--- The row on the page
--- ---------------------------------------------------------------------------
+-- Page row
 
--- The gear from the UI icon sheet, tinted for each state.
 local COG_SIZE = 16
 local COG_Y = 0
 local COG_COLORS = { hover = K.Colors.accent, pressed = K.Colors.accent, disabled = K.Colors.disabled }
@@ -672,9 +713,7 @@ local function CountText(control)
 	return count == 1 and L["1 entry"] or format(L["%d entries"], count)
 end
 
--- One row with the setting's name, how many entries it holds, and a cog. The
--- whole row opens the list, so it is an easy target, and the cog lights while
--- the pointer is on it.
+-- The whole row opens the list, so it is an easy target.
 function GUI.CreateListButton(parent, control)
 	local row = CreateFrame("Button", nil, parent)
 	row:SetSize(control.width or 260, 26)
@@ -687,22 +726,16 @@ function GUI.CreateListButton(parent, control)
 	local count = row:CreateFontString(nil, "OVERLAY")
 	K.SetFont(count, 11)
 	count:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
-	count:SetPoint("LEFT", label, "RIGHT", 8, 0)
+	count:SetPoint("LEFT", label, "RIGHT", 6, 0)
 
-	-- A faint plate behind the whole row while the pointer is on it, so it reads
-	-- as one clickable thing.
 	local hover = row:CreateTexture(nil, "BACKGROUND")
-	hover:SetPoint("TOPLEFT", row, "TOPLEFT", -4, 0)
+	hover:SetPoint("TOPLEFT", row, "TOPLEFT", -6, 0)
 	hover:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
 	hover:SetColorTexture(K.Colors.raised[1], K.Colors.raised[2], K.Colors.raised[3], 0.6)
 	hover:Hide()
 
-	-- Quiet grey at rest, the accent on hover and while held, and the disabled
-	-- grey when the setting it needs is off.
 	local cog = row:CreateTexture(nil, "ARTWORK")
-	-- Right after the count, where the eye already is, rather than out at the
-	-- far edge of the row.
-	cog:SetPoint("LEFT", count, "RIGHT", 4, COG_Y)
+	cog:SetPoint("LEFT", count, "RIGHT", 6, COG_Y)
 	GUI.SetCogIcon(cog)
 
 	local function CogState(state)
@@ -738,7 +771,7 @@ function GUI.CreateListButton(parent, control)
 		end
 	end)
 
-	-- The flyout this row opens, once it has been opened, and its redraw.
+	-- The flyout once it has been opened, and its redraw.
 	local flyout, redraw
 	row:SetScript("OnClick", function(_, button)
 		-- Right click is the reset, hooked on by AttachTooltip below.
@@ -746,7 +779,7 @@ function GUI.CreateListButton(parent, control)
 			return
 		end
 		local extra = GUI.CreateExtraGUI(control.name, control.label, function(child)
-			redraw = BuildPage(child, control, UpdateText)
+			redraw = (control.page or BuildPage)(child, control, UpdateText)
 		end)
 		flyout = extra
 		if extra:IsShown() then
@@ -760,15 +793,15 @@ function GUI.CreateListButton(parent, control)
 	end)
 	row:SetScript("OnShow", UpdateText)
 
-	-- A reset or an undo also redraws the list while it is open.
+	-- A reset or an undo redraws the open list too.
 	GUI.AttachTooltip(row, control, function()
 		UpdateText()
 		if redraw and flyout and flyout:IsShown() then
 			redraw()
 		end
 	end)
-	-- Greys out with the setting it needs, and still shows its tooltip while
-	-- disabled so the player can read which setting that is.
+	-- The tooltip names the setting the row needs, so it has to work while
+	-- disabled.
 	row:SetMotionScriptsWhileDisabled(true)
 	row.KKUI_LockAnchor = cog
 	row.KKUI_SetEnabled = function(enabled)
@@ -778,8 +811,7 @@ function GUI.CreateListButton(parent, control)
 		count:SetAlpha(alpha)
 		cog:SetAlpha(alpha)
 		CogState(not enabled and "disabled" or nil)
-		-- An open list would stay editable while its feature is off, unlike every
-		-- other greyed control, so it closes with the row.
+		-- An open list would stay editable while its feature is off.
 		if not enabled and flyout then
 			flyout:Hide()
 		end

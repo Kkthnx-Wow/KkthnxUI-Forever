@@ -2,40 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Extras.lua
 	Purpose:
-		Small chat helpers that each stand alone.
+		Small chat helpers that each stand alone: sent lines remembered across
+		logins, /tt (whisper your target), /gr (your group, whichever kind),
+		/find, short system lines, coin icons, grouped "You have learned" lines,
+		channel colors kept by name, and levels and icons on names.
 
-		Sent lines are remembered across logins, so the up and down arrows in the
-		edit box reach back into the last session. Secure commands are never kept.
-
-		/tt and a message whispers your target. On its own it opens the chat box
-		on a whisper to them.
-
-		/gr and a message goes to the group you are in, whichever kind it is.
-
-		/find and a word lists the matching lines of the chat window you are
-		looking at in the copy window.
-
-		The longer scrollback option and /cls were removed. SetMaxLines and
-		Clear called from addon code replace the chat window's line list under the
-		addon's taint. Blizzard's battleground join and leave summary then prints
-		into that list from its OnUpdate, turns tainted, and fails every frame when
-		it next walks its player table, which spammed "players have joined the
-		battle" and the "iterate a table" error.
-
-		Loot, money, currency and experience lines can be shortened, for example
-		"Loot: [Linen Cloth] x2" in place of the full sentence. The patterns are
-		built from the game's own text, so they follow the client language, and a
-		line that does not match is left as it was. Reputation, skill, quest,
-		AFK and DND, friend and exploration lines are shortened the same way.
-
-		Money in loot and reward lines can be drawn with coin icons, whether or
-		not the line is shortened. A burst of "You have learned" lines from a
-		trainer can be printed as one line.
-
-		Channel colours are remembered by channel name. The game keeps colours by
-		channel number, and numbers move between sessions, so the colour you gave
-		Trade can land on another channel. When a channel turns up under a new
-		number its colour is put back.
+		Do not call SetMaxLines or Clear on a chat window. Both replace its line
+		list under our taint. Blizzard's battleground join and leave summary
+		prints into that list from its OnUpdate, turns tainted and then fails
+		every frame on its player table ("iterate a table").
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -75,18 +50,15 @@ local C_Texture = C_Texture
 local IsSecret = K.IsSecret
 
 local NUM_FRAMES = Constants.ChatFrameConstants.MaxChatWindows
--- The chat edit boxes hold 32 lines of history, so keeping more only saved
--- lines the arrow keys could never reach. Read from the box when it is there.
+-- What the chat edit boxes hold. Read from the box when it is there.
 local SENT_LIMIT = 32
 
--- Saved under the character key. The old "FirstName - Realm" key was shared by
--- every character with that first name on Forever. An entry still under it is
--- dropped, since it may belong to another character.
+-- On Forever every character with the same first name shared the old "FirstName -
+-- Realm" key. An entry under it is dropped, since it may belong to another
+-- character.
 local CharKey = K.DropLegacyCharEntry
 
--- ---------------------------------------------------------------------------
 -- Sent line memory
--- ---------------------------------------------------------------------------
 
 local sentLines
 local restoringSent, sentReady = false, false
@@ -112,7 +84,7 @@ local function RememberSent(_, text)
 	end
 end
 
--- The saved lines, oldest first so the newest is one arrow press away.
+-- Oldest first, so the newest is one arrow press away.
 local function FillHistory(editBox)
 	restoringSent = true
 	for _, line in ipairs(sentLines) do
@@ -123,8 +95,8 @@ local function FillHistory(editBox)
 	restoringSent = false
 end
 
--- Gives an edit box the saved lines and remembers what is sent from it. Every
--- window has its own box and its own history. Also called for each whisper window as it is styled.
+-- Every window has its own box and history. Also called for each whisper window
+-- as it is styled.
 function Module:AttachSentLines(editBox)
 	if not sentReady or not editBox or editBox.KKUI_SentLines or not editBox.AddHistoryLine then
 		return
@@ -154,7 +126,7 @@ local function SetupSentMemory()
 	if type(boxLines) == "number" and boxLines > 0 then
 		SENT_LIMIT = boxLines
 	end
-	-- Lists saved under the old, larger limit are trimmed to the newest lines.
+	-- Lists saved under an older, larger limit.
 	while #sentLines > SENT_LIMIT do
 		tremove(sentLines, 1)
 	end
@@ -165,8 +137,7 @@ local function SetupSentMemory()
 	end
 end
 
--- With the option off, the lines this character had saved are dropped, so
--- turning it off also forgets them.
+-- Turning the option off also forgets this character's saved lines.
 local function ForgetSentLines()
 	local db = _G.KkthnxUIDB
 	if type(db) ~= "table" or type(db.chatSent) ~= "table" then
@@ -178,13 +149,9 @@ local function ForgetSentLines()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Finding lines
--- ---------------------------------------------------------------------------
-
 local function SetupFindCommand()
-	-- /find words: the lines in the window you are looking at that contain them,
-	-- in the copy window, where they can be read, scrolled and copied.
+	-- Searches the window you are looking at and lists the hits in the copy
+	-- window.
 	_G.SLASH_KKUI_FINDCHAT1 = "/find"
 	_G.SlashCmdList.KKUI_FINDCHAT = function(msg)
 		msg = msg and msg:match("^%s*(.-)%s*$") or ""
@@ -196,13 +163,9 @@ local function SetupFindCommand()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Whisper your target
--- ---------------------------------------------------------------------------
-
--- The target's name as a whisper needs it. First names are not unique on
--- Forever, so the surname is joined on. nil when there is no player targeted or
--- the game hides the name.
+-- The target's name as a whisper needs it. First names are not unique on Forever,
+-- so the surname is joined on. Returns nil without a player target or when the
+-- name is secret.
 local function TargetWhisperName()
 	local isPlayer = UnitIsPlayer("target")
 	if IsSecret(isPlayer) or not isPlayer then
@@ -229,23 +192,19 @@ local function SetupTellTarget()
 			return
 		end
 		msg = msg and msg:match("^%s*(.-)%s*$") or ""
-		-- Addons cannot send while the game locks chat, so the whisper is left in
+		-- Addons cannot send while the game locks chat, so the whisper stays in
 		-- the chat box for the player to send.
 		if msg ~= "" and not C_ChatInfo.InChatMessagingLockdown() then
 			C_ChatInfo.SendChatMessage(msg, "WHISPER", nil, name)
 			return
 		end
 		-- The game clears and closes the chat box right after a slash command, so
-		-- it is opened again on the next frame.
+		-- it opens again on the next frame.
 		C_Timer.After(0, function()
 			_G.ChatFrameUtil.SendTellWithMessage(name, msg, _G.SELECTED_DOCK_FRAME)
 		end)
 	end
 end
-
--- ---------------------------------------------------------------------------
--- Whatever group you are in
--- ---------------------------------------------------------------------------
 
 local function SetupGroupChat()
 	_G.SLASH_KKUI_GROUPCHAT1 = "/gr"
@@ -260,20 +219,18 @@ local function SetupGroupChat()
 			C_ChatInfo.SendChatMessage(msg, chatType)
 			return
 		end
-		-- As with /tt, left in the chat box when addons cannot send.
+		-- As with /tt.
 		C_Timer.After(0, function()
 			_G.ChatFrameUtil.OpenChat(_G["SLASH_" .. chatType .. "1"] .. " " .. msg, _G.SELECTED_DOCK_FRAME)
 		end)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Short system lines
--- ---------------------------------------------------------------------------
 
--- A string with numbered arguments gives no pattern, and its lines stay long.
--- The reputation bonus lines print the bonus as %.1f, which FormatToPattern
--- does not know, so it is read as text here.
+-- The reputation bonus lines use %.1f, which FormatToPattern does not know, so it
+-- is read as text. A string with numbered arguments gives no pattern and its
+-- lines stay long.
 local function Compile(global)
 	local text = _G[global]
 	if type(text) == "string" then
@@ -282,10 +239,10 @@ local function Compile(global)
 	return K.FormatToPattern(text)
 end
 
--- Tried in order, the longer forms first, since "You receive loot: %s" would
--- also take a line meant for "You receive loot: %sx%d". The quest complete
--- line is only "%s completed.", which reads almost anything, so it goes last.
--- Templates without words are not translated.
+-- Tried in order, longer forms first, since "You receive loot: %s" also matches a
+-- line meant for "You receive loot: %sx%d". "%s completed." matches almost
+-- anything, so it goes last. The third value marks a template without words,
+-- which is not translated.
 local RULES = {
 	{ "FACTION_STANDING_INCREASED_BONUS", "+%2$s %1$s (+%3$s)", true },
 	{ "FACTION_STANDING_INCREASED_ACH_BONUS", "+%2$s %1$s (+%3$s)", true },
@@ -301,7 +258,7 @@ local RULES = {
 	{ "CLEARED_AFK", "No longer AFK" },
 	{ "MARKED_DND", "DND: %s" },
 	{ "CLEARED_DND", "No longer DND" },
-	-- The name stays a player link, so it can still be clicked to whisper.
+	-- The name stays a player link, so a click still whispers.
 	{ "ERR_FRIEND_ONLINE_SS", "|Hplayer:%1$s|h[%2$s]|h online" },
 	{ "ERR_FRIEND_OFFLINE_S", "%s offline" },
 	{ "ERR_ZONE_EXPLORED_XP", "Discovered: %s (+%s XP)" },
@@ -331,9 +288,8 @@ local RULES = {
 
 local compiled
 
--- Lua 5.1 format has no numbered arguments, so the reordered templates are
--- filled by hand. Filled by hand in every case, so a translation with more
--- %s than the line has captures gets blanks instead of an error.
+-- Lua 5.1 format has no numbered arguments. Filling by hand also gives blanks
+-- instead of an error when a translation has more %s than the line has captures.
 local function Fill(template, ...)
 	local args = { ... }
 	if template:find("%$") then
@@ -349,8 +305,8 @@ local function Fill(template, ...)
 end
 
 local function ShortText(msg)
-	-- Captures go straight into locals, so a line that matches no rule, which
-	-- is most of them, makes no table. Five is the most any rule captures.
+	-- Captures go into locals, so the many lines without a match make no table.
+	-- Five is the most any rule captures.
 	for _, rule in ipairs(compiled) do
 		local a, b, c, d, e = match(msg, rule[1])
 		if a then
@@ -360,20 +316,17 @@ local function ShortText(msg)
 	return nil
 end
 
--- ---------------------------------------------------------------------------
 -- Coin icons
--- ---------------------------------------------------------------------------
 
--- Money in these lines is the game's "%d Gold" strings joined by commas or
--- spaces. Each amount gets the coin picture after its number, and the commas
--- between coins go, since the pictures already set them apart.
+-- The game writes money as "%d Gold" strings joined by commas or spaces. Each
+-- amount gets the coin icon after its number, and the commas between coins go.
 local COINS = {
 	{ "GOLD_AMOUNT", "Coin_Gold.tga" },
 	{ "SILVER_AMOUNT", "Coin_Silver.tga" },
 	{ "COPPER_AMOUNT", "Coin_Copper.tga" },
 }
 
--- The game's amount string for each coin picture, to turn it back into words.
+-- For turning a coin icon back into words.
 local COIN_WORDS = {
 	Gold = "GOLD_AMOUNT",
 	Silver = "SILVER_AMOUNT",
@@ -386,12 +339,15 @@ local function BuildCoins()
 	coinPatterns = {}
 	for _, coin in ipairs(COINS) do
 		local text = _G[coin[1]]
-		-- A client without the string, or with one that has no number in it,
-		-- keeps that coin as text.
+		-- Without a usable string that coin stays text.
 		if type(text) == "string" and not IsSecret(text) and (text:find("%%d") or text:find("%%s")) then
 			local pattern = gsub(text, "%%[ds]", "\001")
 			pattern = gsub(pattern, "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 			pattern = gsub(pattern, "\001", "(%%d+)")
+			-- The word has to end there, so "10 Goldthorn" is not money.
+			if pattern:find("%a$") then
+				pattern = pattern .. "%f[%A]"
+			end
 			coinPatterns[#coinPatterns + 1] = { pattern, "%1|T" .. K.MediaFolder .. "Textures\\" .. coin[2] .. ":0|t" }
 		end
 	end
@@ -418,8 +374,8 @@ local function CoinText(text)
 end
 Module.CoinText = CoinText
 
--- Copy Chat and /find drop every texture, so a coin line would read as bare
--- numbers. Each "5<gold picture>" goes back to the game's "5 Gold".
+-- Copy Chat and /find drop every texture, which would leave bare numbers, so
+-- "5<gold icon>" goes back to the game's "5 Gold".
 local function CoinWords(count, kind)
 	local text = _G[COIN_WORDS[kind]]
 	if type(text) ~= "string" or IsSecret(text) then
@@ -435,34 +391,29 @@ function Module.RestoreCoins(text)
 	return (gsub(text, "(%d+)|T[^|]-Coin_(%a+)%.tga:0|t", CoinWords))
 end
 
--- ---------------------------------------------------------------------------
--- The rewrite filter
--- ---------------------------------------------------------------------------
+-- Rewrite filter
 
--- Money turns up in looted coins and splits, and in quest rewards.
+-- Looted coins and splits, and quest rewards.
 local COIN_EVENTS = {
 	CHAT_MSG_MONEY = true,
 	CHAT_MSG_SYSTEM = true,
 }
 
--- Short lines and coin icons are one filter, so the order is fixed: the line
--- is shortened first and the money in the result gets its icons. Two filters
--- would each see the other's output. On loot lines the link filters
--- (LinkInfo.lua) have already run, so the link can carry an icon in front and
--- an item level inside its brackets. That only works because K.FormatToPattern
--- turns each %s into a loose (.-): a tighter capture would stop loot lines
--- shortening.
+-- Short lines and coin icons share one filter to fix the order: shorten first,
+-- then add the icons. The link filters (LinkInfo.lua) have already run, so a loot
+-- link can carry an icon and an item level. It still matches because
+-- K.FormatToPattern turns each %s into a loose (.-).
 local function Rewrite(frame, event, msg, ...)
 	if type(msg) ~= "string" or IsSecret(msg) then
 		return false
 	end
-	-- A whisper window keeps only the system lines about its own player, and finds
-	-- them by their full text.
+	-- A whisper window finds the system lines about its own player by their full
+	-- text.
 	if event == "CHAT_MSG_SYSTEM" and frame and frame.privateMessageList then
 		return false
 	end
 	local db = C.Chat
-	-- With short lines off, coins are only looked for where money turns up.
+	-- With short lines off, only events with money matter.
 	if not db.ShortLines and not COIN_EVENTS[event] then
 		return false
 	end
@@ -499,14 +450,11 @@ local function SetupRewrite()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Learned spells
--- ---------------------------------------------------------------------------
 
--- A trainer visit prints a line per spell. Those lines are held back and,
--- once none has come for half a second, printed as one: "Learned: [a], [b]".
--- Every chat window that shows system lines runs the filter for the same line,
--- so each window keeps its own list and gets its own combined line.
+-- A trainer visit prints a line per spell. They are held until none has come for
+-- LEARN_DELAY and printed as one: "Learned: [a], [b]". The filter runs once per
+-- chat window, so each window keeps its own list.
 local LEARN_DELAY = 0.5
 
 local LEARN_RULES = {
@@ -550,7 +498,6 @@ local function Hold(frame, kind, name)
 		list = {}
 		lists[kind] = list
 	end
-	-- A spell the window already holds is not listed twice.
 	for _, held in ipairs(list) do
 		if held == name then
 			return
@@ -563,8 +510,8 @@ local function GroupLearned(frame, _, msg)
 	if not C.Chat.GroupLearned or type(msg) ~= "string" or IsSecret(msg) then
 		return false
 	end
-	-- A whisper window drops these lines by itself, after the filters. Held and
-	-- printed by us they would show up in it.
+	-- A whisper window drops these lines itself, after the filters. Lines held
+	-- and printed by us would show up in it.
 	if frame and frame.privateMessageList then
 		return false
 	end
@@ -572,8 +519,7 @@ local function GroupLearned(frame, _, msg)
 		local name = match(msg, rule[1])
 		if name then
 			Hold(frame or _G.DEFAULT_CHAT_FRAME, rule[2], name)
-			-- Each line starts the wait again, and only the timer of the last
-			-- line in the burst prints.
+			-- Each line starts the wait again, and only the last timer prints.
 			learnBurst = learnBurst + 1
 			local burst = learnBurst
 			C_Timer.After(LEARN_DELAY, function()
@@ -600,14 +546,12 @@ local function SetupGroupLearned()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Channel colours by name
--- ---------------------------------------------------------------------------
+-- Channel colors
 
 local channelColors
 
--- "General - Elwynn Forest" and "General - Westfall" are the same channel to
--- the player, so the zone part is left off the key.
+-- "General - Elwynn Forest" and "General - Westfall" are the same channel to the
+-- player, so the zone is left off.
 local function ChannelKey(name)
 	if type(name) ~= "string" or IsSecret(name) or name == "" then
 		return nil
@@ -626,17 +570,17 @@ local function ForEachChannel(callback)
 	end
 end
 
--- The colour comes from the event itself. ChatTypeInfo is only updated by the
--- chat frame's own handler, which may run after ours.
+-- The color comes from the event: ChatTypeInfo is updated by the chat frame's own
+-- handler, which may run after ours.
 local function SaveColor(key, r, g, b)
 	if type(r) == "number" and type(g) == "number" and type(b) == "number" then
 		channelColors[key] = { r, g, b }
 	end
 end
 
--- Put each known channel's colour back on whatever number it has now. A channel
--- seen for the first time keeps the colour the game gave it, and that becomes
--- its remembered colour.
+-- The game keeps colors by channel number, and numbers move between sessions. A
+-- channel seen for the first time keeps the color it has, and that one is
+-- remembered.
 local function ApplyColors()
 	ForEachChannel(function(id, key)
 		local saved = channelColors[key]
@@ -657,16 +601,14 @@ end
 
 local function OnColorEvent(_, event, chatType, r, g, b)
 	if event == "UPDATE_CHAT_COLOR" then
-		-- A colour picked in the chat settings, remembered under the channel's
-		-- name so it follows the channel to its next number. The game also sends
-		-- this while loading its colours by number at login, which is exactly the
-		-- mix-up being undone, so only a change made with the colour picker open
-		-- counts as the player's choice.
+		-- The game also sends this while it loads its colors by number at login.
+		-- Only a change made with the color picker open counts as the player's
+		-- choice.
 		local picker = _G.ColorPickerFrame
 		if not (picker and picker:IsShown()) then
 			return
 		end
-		-- Blizzard upper-cases the type before using it, so the match does too.
+		-- Blizzard upper-cases the type before using it.
 		local id = type(chatType) == "string" and not IsSecret(chatType) and tonumber(match(strupper(chatType), "^CHANNEL(%d+)$"))
 		if id then
 			local name = select(2, _G.GetChannelName(id))
@@ -694,20 +636,15 @@ local function SetupChannelColors()
 	QueueApply()
 end
 
--- ---------------------------------------------------------------------------
 -- Levels and icons on names
--- ---------------------------------------------------------------------------
 
--- A player's level in front of their name, [42:Bob], coloured by how it
--- compares to yours, and optionally their race and class icons in front of the
--- brackets. The icons come from the sender's GUID, which the game can describe
--- for anyone who speaks. The level comes from the same call when the game fills
--- it in, and otherwise from the players it tells us about: your group, your
--- guild, your friends, and anyone you target or point at. A name with nothing
--- to add is left as it is.
---
--- Everything is keyed by GUID, read from the chat line itself, so two players
--- with the same first name never swap levels.
+-- A player's level in front of the name, [42:Bob], in its difficulty color, with
+-- optional race and class icons before the brackets. The level is remembered from
+-- your group, guild, friends, target and mouseover. GetPlayerInfoByGUID gives the
+-- icons, and the level of anyone else when the game fills it in.
+
+-- Keyed by the GUID of the chat line, so two players with the same first name
+-- never swap levels.
 local MAX_KNOWN = 2000
 local levels, knownCount = {}, 0
 
@@ -740,7 +677,7 @@ local function ReadGroup()
 	end
 end
 
--- The roster walk is not documented for this client, so it may be missing.
+-- GetGuildRosterInfo is not documented for this client.
 local function ReadGuild()
 	if not GetGuildRosterInfo then
 		return
@@ -762,11 +699,11 @@ end
 
 local function OnLevelEvent(_, event, unit)
 	if event == "PLAYER_LEVEL_UP" then
-		-- The new level is in the event. UnitLevel can still give the old one here.
+		-- UnitLevel can still give the old level here, so it comes from the
+		-- event.
 		Remember(UnitGUID("player"), unit)
 	elseif event == "GUILD_ROSTER_UPDATE" then
-		-- Roster updates come in bursts and a big guild is a long walk, so a burst
-		-- is read once.
+		-- Roster updates come in bursts and a big guild is a long walk.
 		K.Coalesce("Chat.ReadGuild", 2, ReadGuild)
 	elseif event == "FRIENDLIST_UPDATE" then
 		ReadFriends()
@@ -789,8 +726,8 @@ local function LevelText(level)
 	return tostring(level)
 end
 
--- Atlas markup for an icon the client has, or nil. "0:0" sizes it to the line's
--- text. Looked up once per atlas name.
+-- Atlas markup, or nil when the client lacks the atlas. "0:0" sizes the icon to
+-- the line's text.
 local iconMarkup = {}
 local function AtlasIcon(atlas)
 	local markup = iconMarkup[atlas]
@@ -801,13 +738,13 @@ local function AtlasIcon(atlas)
 	return markup or nil
 end
 
--- The class picture sized to the line's text (K.ClassIconMarkup, Core/Palette.lua).
+-- Size 0 follows the line's text.
 local function ClassIcon(class)
 	return K.ClassIconMarkup(class, 0)
 end
 
--- Sex 3 is female, everything else uses the male art. GetRaceAtlas maps the
--- few race tokens whose art has a shorter name, such as Scourge to undead.
+-- Sex 3 is female. GetRaceAtlas maps the race tokens whose art has another name,
+-- such as Scourge to undead.
 local function RaceIcon(race, sex)
 	if not _G.GetRaceAtlas then
 		return nil
@@ -815,10 +752,9 @@ local function RaceIcon(race, sex)
 	return AtlasIcon(_G.GetRaceAtlas(race:lower(), sex == 3 and "female" or "male"))
 end
 
--- Everything the game says about a sender. The level is the last value and
--- may be missing, so it only counts when the last value is a number. Read from
--- the values themselves rather than a table: a nil in the middle (no realm)
--- makes a table's length unreliable, and this runs for every name in chat.
+-- The level is the last value of GetPlayerInfoByGUID and may be missing. Read
+-- from the arguments: a nil in the middle (no realm) makes a table's length
+-- unreliable, and this runs for every name in chat.
 local function PickInfo(...)
 	local count = select("#", ...)
 	if count == 0 then
@@ -862,8 +798,7 @@ local function Decorate(data, display)
 	local db = C.Chat
 	local class, race, sex, known = SenderInfo(guid)
 	local level = db.NameLevels and (levels[guid] or known) or nil
-	-- Each icon is followed by a space, the same gap the last one leaves before
-	-- the name, so the two icons do not touch.
+	-- A space after each icon keeps the two apart.
 	local icons = ""
 	local raceIcon = db.NameRaceIcon and race and RaceIcon(race, sex)
 	if raceIcon then
@@ -878,15 +813,13 @@ local function Decorate(data, display)
 	end
 
 	local name = level and (LevelText(level) .. ":" .. inner) or inner
-	-- The icons go in front of the link, not inside it. Inside, the client drew
-	-- only one of the two when race and class were both on. In plain text both
-	-- draw side by side.
+	-- The icons go in front of the link: inside it the client draws only one of
+	-- the two.
 	return icons .. "|Hplayer:" .. data .. "|h[" .. name .. "]|h"
 end
 
--- Rewrites the player names in one stored chat line. Used by the chat window's
--- line rewrite in Core.lua, after the line is stored, so nothing runs inside
--- Blizzard's own chat handling.
+-- Called by the line rewrite in Core.lua after the line is stored, so nothing
+-- runs inside Blizzard's own chat handling.
 function Module.DecorateNames(text)
 	if not text:find("|Hplayer:", 1, true) then
 		return text
@@ -906,8 +839,6 @@ local function SetupNameLevels()
 	end
 end
 
--- ---------------------------------------------------------------------------
-
 local extrasReady = false
 
 function Module:SetupExtras()
@@ -925,7 +856,7 @@ function Module:SetupExtras()
 	self:UpdateExtras()
 end
 
--- Also called when one of these two options changes.
+-- Also called when ChannelColorMemory or NameLevels changes.
 function Module:UpdateExtras()
 	if not extrasReady then
 		return

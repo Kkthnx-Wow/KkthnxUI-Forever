@@ -1,9 +1,6 @@
--- Unit frame options that apply without a reload (UnitFrames/Live.lua). The whole
--- addon logs in three times: once with the defaults and the new settings changed
--- live, once with the new settings there from the start, and once more the other
--- way round. Sizes, anchors, texts and aura rows have to come out the same either
--- way. After that: combat, secret auras, settings that still wait for a reload,
--- saved mover spots, and the test frames.
+-- Unit frame options that apply without a reload (UnitFrames/Live.lua).
+-- Changing them live and logging in with them set must give the same frames, in
+-- both directions. Also combat, secret auras, saved movers and the test frames.
 
 local G = getfenv(0)
 local WoWAPI = G.require("wowapi")
@@ -169,9 +166,7 @@ local function Change(sb, settings)
 	check(#sb.errors == before, "applies clean: " .. tostring(sb.errors[#sb.errors]))
 end
 
--- ---------------------------------------------------------------------------
--- What the frames look like, as a flat list of facts
--- ---------------------------------------------------------------------------
+-- Frame facts
 
 local PARTS = { "Health", "Power", "PortraitHolder", "Name", "LevelText", "Castbar", "KKUI_Buffs", "KKUI_Debuffs", "KKUI_BigDefensive" }
 local CAST_PARTS = { "IconHolder", "Text", "Time", "Spark", "SafeZone", "Pushback", "Shield", "Holder" }
@@ -319,31 +314,73 @@ local function Same(got, want, label)
 	check(count == 0, label .. " (" .. count .. " differences)")
 end
 
--- ---------------------------------------------------------------------------
 -- Live and login agree
--- ---------------------------------------------------------------------------
 
 local NEW = {
-	["Unitframe.Player.Width"] = 260, ["Unitframe.Player.Height"] = 50, ["Unitframe.Player.PowerHeight"] = 8,
-	["Unitframe.Target.Width"] = 240, ["Unitframe.Target.Height"] = 44, ["Unitframe.Target.PowerHeight"] = 22,
-	["Unitframe.Focus.Width"] = 180, ["Unitframe.Focus.Height"] = 30,
-	["Unitframe.Pet.Width"] = 130, ["Unitframe.Pet.Height"] = 26, ["Unitframe.TargetOfTarget.Width"] = 120,
-	["Unitframe.Boss.Width"] = 200, ["Unitframe.Boss.Height"] = 36, ["Unitframe.Boss.Spacing"] = 14, ["Unitframe.Boss.PowerHeight"] = 12,
-	["Unitframe.Arena.Width"] = 190, ["Unitframe.Arena.Height"] = 28, ["Unitframe.Arena.Spacing"] = 3,
-	["Unitframe.Party.Width"] = 210, ["Unitframe.Party.Height"] = 40, ["Unitframe.Party.PowerHeight"] = 10,
-	["Unitframe.Party.Spacing"] = 20, ["Unitframe.Party.HealthText"] = "Percent",
-	["Unitframe.Raid.Width"] = 100, ["Unitframe.Raid.Height"] = 46, ["Unitframe.Raid.PowerHeight"] = 7, ["Unitframe.Raid.PowerGap"] = 3,
-	["Unitframe.Raid.Spacing"] = 9, ["Unitframe.Raid.BigRaidHeight"] = 20, ["Unitframe.Raid.HealthText"] = "Deficit",
-	["Unitframe.Raid.DebuffSize"] = 22, ["Unitframe.Raid.DebuffCount"] = 2,
-	["Unitframe.Auras.BuffSize"] = 22, ["Unitframe.Auras.DebuffSize"] = 34, ["Unitframe.Auras.PerRow"] = 5, ["Unitframe.Auras.Spacing"] = 3,
-	["Unitframe.Auras.NumBuffs"] = 9, ["Unitframe.Auras.NumDebuffs"] = 11, ["Unitframe.Auras.OnlyPlayerDebuffs"] = true,
-	["Unitframe.Castbar.ShowIcon"] = false, ["Unitframe.Castbar.ShowTimer"] = false, ["Unitframe.Castbar.ShowSpark"] = false,
-	["Unitframe.Castbar.ShowLatency"] = false, ["Unitframe.Castbar.ShowTicks"] = false, ["Unitframe.Castbar.ShowPushback"] = false,
-	["Unitframe.Castbar.TimeToHold"] = 1.5, ["Unitframe.Castbar.PlayerWidth"] = 300, ["Unitframe.Castbar.PlayerHeight"] = 30,
-	["Unitframe.Castbar.TargetWidth"] = 260, ["Unitframe.Castbar.TargetHeight"] = 18,
-	["Unitframe.Castbar.FocusWidth"] = 200, ["Unitframe.Castbar.FocusHeight"] = 26,
-	["Unitframe.ClassPower.Height"] = 20, ["Unitframe.ClassPower.Spacing"] = 2,
-	["Unitframe.HealthFormat"] = "None", ["Unitframe.PowerFormat"] = "Percent",
+	["Unitframe.Player.Width"] = 260,
+	["Unitframe.Player.Height"] = 50,
+	["Unitframe.Player.PowerHeight"] = 8,
+	["Unitframe.Target.Width"] = 240,
+	["Unitframe.Target.Height"] = 44,
+	["Unitframe.Target.PowerHeight"] = 22,
+	["Unitframe.Focus.Width"] = 180,
+	["Unitframe.Focus.Height"] = 30,
+	["Unitframe.Pet.Width"] = 130,
+	["Unitframe.Pet.Height"] = 26,
+	["Unitframe.TargetOfTarget.Width"] = 120,
+	["Unitframe.Boss.Width"] = 200,
+	["Unitframe.Boss.Height"] = 36,
+	["Unitframe.Boss.Spacing"] = 14,
+	["Unitframe.Boss.PowerHeight"] = 12,
+	["Unitframe.Arena.Width"] = 190,
+	["Unitframe.Arena.Height"] = 28,
+	["Unitframe.Arena.Spacing"] = 3,
+	["Unitframe.Party.Width"] = 210,
+	["Unitframe.Party.Height"] = 40,
+	["Unitframe.Party.PowerHeight"] = 10,
+	["Unitframe.Party.Spacing"] = 20,
+	["Unitframe.Party.HealthText"] = "Percent",
+	["Unitframe.Raid.Width"] = 100,
+	["Unitframe.Raid.Height"] = 46,
+	["Unitframe.Raid.PowerHeight"] = 7,
+	["Unitframe.Raid.PowerGap"] = 3,
+	["Unitframe.Raid.Spacing"] = 9,
+	["Unitframe.Raid.BigRaidHeight"] = 20,
+	["Unitframe.Raid.HealthText"] = "Deficit",
+	["Unitframe.Raid.DebuffSize"] = 22,
+	["Unitframe.Raid.DebuffCount"] = 2,
+	["Unitframe.Auras.BuffSize"] = 22,
+	["Unitframe.Auras.DebuffSize"] = 34,
+	["Unitframe.Auras.PerRow"] = 5,
+	["Unitframe.Auras.Spacing"] = 3,
+	["Unitframe.Auras.NumBuffs"] = 9,
+	["Unitframe.Auras.NumDebuffs"] = 11,
+	["Unitframe.Auras.OnlyPlayerDebuffs"] = true,
+	["Unitframe.Castbar.ShowIcon"] = false,
+	["Unitframe.Castbar.ShowTimer"] = false,
+	["Unitframe.Castbar.ShowSpark"] = false,
+	["Unitframe.Castbar.ShowLatency"] = false,
+	["Unitframe.Castbar.ShowTicks"] = false,
+	["Unitframe.Castbar.ShowPushback"] = false,
+	["Unitframe.Castbar.TimeToHold"] = 1.5,
+	["Unitframe.Castbar.PlayerWidth"] = 300,
+	["Unitframe.Castbar.PlayerHeight"] = 30,
+	["Unitframe.Castbar.TargetWidth"] = 260,
+	["Unitframe.Castbar.TargetHeight"] = 18,
+	["Unitframe.Castbar.FocusWidth"] = 200,
+	["Unitframe.Castbar.FocusHeight"] = 26,
+	["Unitframe.ClassPower.Height"] = 20,
+	["Unitframe.ClassPower.Spacing"] = 2,
+	["Unitframe.Player.BuffFilter"] = "Mine",
+	["Unitframe.Player.DebuffFilter"] = "Dispel",
+	["Unitframe.Target.BuffFilter"] = "Castable",
+	["Unitframe.Target.EnemyBuffFilter"] = "Dispel",
+	["Unitframe.Target.DebuffFilter"] = "Dispel",
+	["Unitframe.Focus.EnemyDebuffFilter"] = "All",
+	["Unitframe.Boss.EnemyDebuffFilter"] = "All",
+	["Unitframe.Arena.EnemyDebuffFilter"] = "All",
+	["Unitframe.HealthFormat"] = "None",
+	["Unitframe.PowerFormat"] = "Percent",
 	["Unitframe.Smooth"] = false,
 }
 
@@ -378,9 +415,7 @@ for _, class in ipairs({ "ROGUE", "SHAMAN" }) do
 	Same(Describe(plain), before, class .. ": and back again")
 end
 
--- ---------------------------------------------------------------------------
--- Combat, secret auras, waiting settings
--- ---------------------------------------------------------------------------
+-- Combat and waiting settings
 
 local function Is(got, want, label)
 	check(got == want, label .. " (wanted " .. tostring(want) .. ", got " .. tostring(got) .. ")")
@@ -460,9 +495,7 @@ check(M:NeedsReload("Raid", "Height"), "below the big raid height the second set
 local small, big = M.RaidHeaders[1]:GetAttribute("child1"), M.BigRaidHeaders[1]:GetAttribute("child1")
 Is(big:GetHeight(), small:GetHeight(), "and is never taller than the normal one")
 
--- ---------------------------------------------------------------------------
 -- The smaller options
--- ---------------------------------------------------------------------------
 
 Change(sb, { ["Unitframe.RangeAlpha"] = 0.7 })
 Is(target.Range.outsideAlpha, 0.7, "range fade opacity")
@@ -472,9 +505,7 @@ Change(sb, { ["Unitframe.ThreatHealthColor"] = other })
 Change(sb, { ["Unitframe.ThreatHealthColor"] = not other })
 Is(target.__events.UNIT_THREAT_LIST_UPDATE, threat, "the threat event goes on and off again")
 
--- ---------------------------------------------------------------------------
 -- The test frames
--- ---------------------------------------------------------------------------
 
 M:ToggleTest("party")
 sb:runTimers()
@@ -511,9 +542,7 @@ M:ToggleTest()
 sb:runTimers()
 check(not first:IsShown(), "and all of it goes away")
 
--- ---------------------------------------------------------------------------
--- Found in review
--- ---------------------------------------------------------------------------
+-- Special cases
 
 -- Missing Health is hidden at full health by its alpha. An unrelated change must
 -- not bring it back.
@@ -660,9 +689,8 @@ for _, each in ipairs({ sb, off }) do
 	check(#each.errors == 0, "no errors: " .. tostring(each.errors[1]))
 end
 
--- ---------------------------------------------------------------------------
--- Main tanks, raid pets, group icons, the PvP timer
--- ---------------------------------------------------------------------------
+-- Tanks, pets, icons, timer
+
 do
 	local raid = Login(nil, "ROGUE")
 	local U = raid.M

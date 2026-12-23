@@ -54,9 +54,7 @@ local MAX_SOURCES = 6
 local SOURCE_INDENT = 12
 local MAX_CHARACTERS = 8
 
--- ---------------------------------------------------------------------------
 -- Recording
--- ---------------------------------------------------------------------------
 
 local SOURCES = {
 	loot = L["Loot"],
@@ -214,9 +212,7 @@ local function OnMoney()
 	Module:RefreshPanel()
 end
 
--- ---------------------------------------------------------------------------
 -- The panel
--- ---------------------------------------------------------------------------
 
 local Character = { width = 300, maxRows = 60 }
 
@@ -434,9 +430,7 @@ function Module:GoldList()
 	return {}, 0
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 local function Prune(tracker)
 	local oldest = date(DATE, DayAt(KEEP_DAYS))

@@ -16,9 +16,7 @@ sandbox:load("Modules/Misc/MoveFrames.lua")
 local M = sandbox:module("MoveFrames")
 check(type(M) == "table" and type(M.NextScale) == "function", "MoveFrames module exposes its helpers")
 
--- ---------------------------------------------------------------------------
 -- Wheel steps
--- ---------------------------------------------------------------------------
 
 local function near(a, b)
 	return math.abs(a - b) < 1e-9
@@ -31,9 +29,7 @@ check(near(M.NextScale(0.5, -1), 0.5) and near(M.NextScale(0.52, -1), 0.5), "nev
 check(near(M.NextScale(nil, 1), 1.05) and near(M.NextScale(0, -1), 0.95), "no scale reads as Blizzard's own size")
 check(near(M.NextScale(1, 3), 1.05), "a fast wheel still moves one step per notch")
 
--- ---------------------------------------------------------------------------
--- Corners survive a rescale
--- ---------------------------------------------------------------------------
+-- Corners after a rescale
 
 local corner = M.ScreenCorner(100, 700, 0.8)
 check(corner and near(corner[1], 80) and near(corner[2], 560), "corner in screen units")
@@ -43,9 +39,7 @@ x, y = M.CornerOffsets(corner, 0.8)
 check(near(x, 100) and near(y, 700), "and come back at the old scale")
 check(M.ScreenCorner(nil, 700, 1) == nil and M.ScreenCorner(1, 2, 0) == nil, "a frame with no position has no corner")
 
--- ---------------------------------------------------------------------------
--- Our anchor or Blizzard's
--- ---------------------------------------------------------------------------
+-- Whose anchor
 
 local UIParent = env.UIParent
 check(M.IsOwnAnchor("TOPLEFT", UIParent, "BOTTOMLEFT", 80, 560, { 80, 560 }), "the anchor we set is ours")
@@ -54,9 +48,7 @@ check(not M.IsOwnAnchor("TOPLEFT", UIParent, "TOPLEFT", 16, -116, { 80, 560 }), 
 check(not M.IsOwnAnchor("TOPLEFT", UIParent, "BOTTOMLEFT", 300, 400, { 80, 560 }), "the same kind of anchor elsewhere is not ours")
 check(not M.IsOwnAnchor("TOPLEFT", UIParent, "BOTTOMLEFT", 80, 560, nil), "never anchored by us, never ours")
 
--- ---------------------------------------------------------------------------
 -- Frame paths
--- ---------------------------------------------------------------------------
 
 local window = sandbox.newFrame(sandbox, "Frame", "KKTestWindow", UIParent)
 window.Header = sandbox.newFrame(sandbox, "Frame", nil, window)
@@ -67,10 +59,7 @@ check(M.Resolve("KKTestWindow.Missing") == nil, "a missing key gives nothing")
 env.KKNotAFrame = { foo = 1 }
 check(M.Resolve("KKNotAFrame") == nil, "a table that is not a frame gives nothing")
 
--- ---------------------------------------------------------------------------
--- The wheel is only taken while Ctrl is held, and never from a window that
--- already uses it
--- ---------------------------------------------------------------------------
+-- Ctrl + wheel capture
 
 local function wheelFrame(name, script)
 	local f = sandbox.newFrame(sandbox, "Frame", name, UIParent)

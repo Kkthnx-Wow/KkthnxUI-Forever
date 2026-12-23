@@ -2,14 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/BattlegroundRelease.lua
 	Purpose:
-		Release your spirit as soon as you die in a battleground, so you join the
-		next spirit healer wave instead of missing it while you reach for the
-		button.
+		Releases your spirit when you die in a battleground, so you do not miss the
+		next spirit healer wave.
 
-		Only in battlegrounds, never arenas, dungeons or the open world. Never
-		when the client offers a way to come back where you fell (a soulstone,
-		a reincarnation and the like), so one is never thrown away. Holding Shift
-		as you die keeps you on the ground for that death.
+		Never in arenas, dungeons or the open world, and never when the client offers
+		a way to come back where you fell (a soulstone, a reincarnation). Holding
+		Shift as you die keeps you on the ground for that death.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -24,7 +22,7 @@ local RepopMe = RepopMe
 local UnitIsDead = UnitIsDead
 local UnitIsGhost = UnitIsGhost
 
--- A beat after death, so the self resurrect choices are known before we look.
+-- A short wait after death, so the self resurrect choices are known.
 local DELAY = 0.5
 
 local function CanComeBack()

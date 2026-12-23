@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Config/GUI/Profiles.lua
 	Purpose:
-		The Profiles panel. Create, switch, copy, delete, and reset profiles.
-		Registered as a custom panel so the window renders it in place of a
-		schema driven layout. Most actions prompt a reload to apply cleanly.
+		The Profiles page: create, switch, copy, delete, reset, import and export
+		profiles, and pick one per talent group. Most actions ask for a reload.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -32,8 +31,8 @@ local function SetProfileFlag(key, on)
 	end
 end
 
--- Whether this character is set to load another profile on the next reload,
--- and the footer kept in step with that.
+-- Whether this character loads another profile on the next reload. The footer is
+-- kept in step with that.
 local function SyncSwitchFlag()
 	local switched = K:GetPendingProfileName() ~= K:GetActiveProfileName()
 	SetProfileFlag("profileSwitch", switched)
@@ -54,20 +53,17 @@ local function AskReload(isSwitch)
 end
 
 function GUI.CustomPanels.Profiles(parent)
-	-- The window already titles the page, so the panel starts with its contents.
 	local current = parent:CreateFontString(nil, "OVERLAY")
 	K.SetFont(current, 12)
 	current:SetPoint("TOPLEFT", 12, -8)
 
-	-- The list of profile rows is refreshed whenever profiles change.
 	local listHolder = CreateFrame("Frame", nil, parent)
 	listHolder:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, -12)
 	listHolder:SetSize(450, 10)
-	-- Rows are made once and reused, so a click that refreshes the list does not
-	-- leave a set of hidden frames and skinned buttons behind every time.
+	-- Rows are reused, so a refresh leaves no hidden frames behind.
 	local rows = {}
 
-	local Refresh
+	local Refresh, UpdateGroups
 
 	local function AcquireRow(index)
 		local row = rows[index]
@@ -81,13 +77,22 @@ function GUI.CustomPanels.Profiles(parent)
 
 		local label = row:CreateFontString(nil, "OVERLAY")
 		K.SetFont(label, 12)
-		label:SetPoint("LEFT", 8, 0)
+		label:SetPoint("LEFT", 6, 0)
 		label:SetJustifyH("LEFT")
 		label:SetWordWrap(false)
 		row.Label = label
+		row:EnableMouse(true)
+		row:SetScript("OnEnter", function(self)
+			if self.Label:IsTruncated() then
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(self.name, 1, 1, 1)
+				GameTooltip:Show()
+			end
+		end)
+		row:SetScript("OnLeave", GameTooltip_Hide)
 
 		local del = MakeButton(row, L["Delete"], 60)
-		del:SetPoint("RIGHT", -8, 0)
+		del:SetPoint("RIGHT", -6, 0)
 		del:SetScript("OnClick", function()
 			local name = row.name
 			K.Confirm(format(L["Delete the profile %s?"], name), function()
@@ -161,7 +166,7 @@ function GUI.CustomPanels.Profiles(parent)
 			row.name = name
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", 0, y)
-			-- 28 tall rows, 6 apart like every bordered neighbour.
+			-- 28 tall rows, 6 apart.
 			y = y - 34
 			row.Label:SetText(name)
 			row.Delete:SetEnabled(name ~= active)
@@ -173,18 +178,19 @@ function GUI.CustomPanels.Profiles(parent)
 			rows[index]:Hide()
 		end
 		listHolder:SetHeight(-y + 4)
-		parent:SetHeight(math.max(520, 330 - y))
+		local count = K.NumTalentGroups()
+		parent:SetHeight(250 - y + (count > 1 and count * 28 + 12 or 0))
+		UpdateGroups()
 	end
 
-	-- Create a new profile from a text box.
 	local createLabel = parent:CreateFontString(nil, "OVERLAY")
 	K.SetFont(createLabel, 12)
-	createLabel:SetPoint("TOPLEFT", listHolder, "BOTTOMLEFT", 0, -20)
+	createLabel:SetPoint("TOPLEFT", listHolder, "BOTTOMLEFT", 0, -18)
 	createLabel:SetText(L["New profile name"])
 
 	local edit = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
 	edit:SetSize(200, 22)
-	edit:SetPoint("TOPLEFT", createLabel, "BOTTOMLEFT", 6, -6)
+	edit:SetPoint("TOPLEFT", createLabel, "BOTTOMLEFT", 0, -6)
 	edit:SetAutoFocus(false)
 	edit:SetMaxLetters(32)
 	K.SkinEditBox(edit)
@@ -192,12 +198,11 @@ function GUI.CustomPanels.Profiles(parent)
 	local create = MakeButton(parent, L["Create"], 90)
 	create:SetPoint("LEFT", edit, "RIGHT", 6, 0)
 
-	-- Problems show here beside the box. Chat sits behind the window, where a
-	-- message is easy to miss.
+	-- Problems show beside the box, because chat sits behind the window.
 	local createStatus = parent:CreateFontString(nil, "OVERLAY")
 	K.SetFont(createStatus, 11)
 	createStatus:SetTextColor(K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
-	createStatus:SetPoint("LEFT", create, "RIGHT", 10, 0)
+	createStatus:SetPoint("LEFT", create, "RIGHT", 12, 0)
 
 	local function Create()
 		local name = strtrim(edit:GetText())
@@ -218,9 +223,8 @@ function GUI.CustomPanels.Profiles(parent)
 		createStatus:SetText("")
 	end)
 
-	-- Bring a profile in from text. The pasted string is checked first, so a bad
-	-- one is reported in the import window before any name is asked for. A name
-	-- that is taken asks again instead of dropping the pasted text.
+	-- The pasted text is checked first, so a bad one is reported before any name is
+	-- asked for. A name that is taken asks again instead of dropping the text.
 	local function AskName(text, question, default)
 		K.Prompt(question, default, function(name)
 			name = strtrim(name or "")
@@ -242,13 +246,13 @@ function GUI.CustomPanels.Profiles(parent)
 	end
 
 	local import = MakeButton(parent, L["Import Profile"], 180)
-	import:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", -6, -16)
+	import:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", 0, -18)
 	import:SetScript("OnClick", function()
 		K.ShowImportBox(L["Import Profile"], function(text)
 			local ok, err = K:CheckProfileString(text)
 			if not ok then
-				-- Returning a message keeps the import window open with the
-				-- pasted text, and shows the message there.
+				-- Returning a message shows it in the import window, which stays
+				-- open with the pasted text.
 				return L[err]
 			end
 			AskName(text, L["Name for the imported profile"], L["Imported"])
@@ -265,5 +269,84 @@ function GUI.CustomPanels.Profiles(parent)
 		end)
 	end)
 
+	local groupTitle = parent:CreateFontString(nil, "OVERLAY")
+	K.SetFont(groupTitle, 12)
+	groupTitle:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -24)
+	groupTitle:SetText(L["Profile per talent group"])
+
+	local groupNote = parent:CreateFontString(nil, "OVERLAY")
+	K.SetFont(groupNote, 11)
+	groupNote:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
+	groupNote:SetPoint("TOPLEFT", groupTitle, "BOTTOMLEFT", 0, -6)
+	groupNote:SetWidth(450)
+	groupNote:SetJustifyH("LEFT")
+
+	local groups = {}
+	local function OpenGroupMenu(button)
+		if not (MenuUtil and MenuUtil.CreateContextMenu) or K.MenuBlocked() then
+			return
+		end
+		local group = button.group
+		MenuUtil.CreateContextMenu(button, function(_, root)
+			root:SetScrollMode(480)
+			local function Choice(label, name)
+				root:CreateRadio(label, function()
+					return K:GetSpecProfile(group) == name
+				end, function()
+					K:SetSpecProfile(group, name)
+					SyncSwitchFlag()
+					Refresh()
+				end)
+			end
+			Choice(L["No profile of its own"], nil)
+			local names = K:ListProfiles()
+			table.sort(names)
+			for _, name in ipairs(names) do
+				Choice(name, name)
+			end
+		end)
+	end
+
+	UpdateGroups = function()
+		local count = K.NumTalentGroups()
+		groupNote:SetText(count > 1 and L["When you change talents, the UI offers to reload with that group's profile."] or L["This character has only one talent group."])
+		for group = 1, count > 1 and count or 0 do
+			local row = groups[group]
+			if not row then
+				row = { Label = parent:CreateFontString(nil, "OVERLAY"), Button = MakeButton(parent, "", 220) }
+				K.SetFont(row.Label, 12)
+				row.Button.group = group
+				row.Button:SetPoint("TOPLEFT", groupNote, "BOTTOMLEFT", 200, -12 - (group - 1) * 28)
+				row.Label:SetPoint("LEFT", row.Button, "LEFT", -200, 0)
+				row.Label:SetWidth(194)
+				row.Label:SetJustifyH("LEFT")
+				row.Button:SetScript("OnClick", OpenGroupMenu)
+				-- A long name ends in dots, with the whole of it in the tooltip.
+				local text = row.Button:GetFontString()
+				text:SetWidth(208)
+				text:SetWordWrap(false)
+				row.Button:HookScript("OnEnter", function(self)
+					if text:IsTruncated() then
+						GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+						GameTooltip:SetText(self:GetText(), 1, 1, 1)
+						GameTooltip:Show()
+					end
+				end)
+				row.Button:HookScript("OnLeave", GameTooltip_Hide)
+				groups[group] = row
+			end
+			local isActive = group == K.ActiveTalentGroup()
+			row.Label:SetText(format(isActive and L["Talent group %d (active)"] or L["Talent group %d"], group))
+			row.Button:SetText(K:GetSpecProfile(group) or L["No profile of its own"])
+		end
+	end
+
 	Refresh()
+	-- The talents may have changed since the page was last open.
+	parent.KKUI_Refresh = Refresh
+	K:GetModule("SpecProfiles"):RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED", function()
+		if parent:IsVisible() then
+			Refresh()
+		end
+	end)
 end

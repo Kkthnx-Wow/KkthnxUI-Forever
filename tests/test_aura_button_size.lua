@@ -1,7 +1,6 @@
--- An aura button the engine makes in a fight has no size of its own, and the
--- client refuses ours then. Without one nothing on it is drawn, which left holes
--- in long aura rows. So the size comes from a template, and what is still left to
--- do waits until the client allows it.
+-- An aura button the engine makes in a fight has no size, the client refuses
+-- ours then, and without one nothing on it is drawn. So the size comes from a
+-- template, and the rest of the setup waits until the client allows it.
 local env = sandbox.env
 
 env.CustomAuraContainerAuraProcessingPolicy = { ProcessAura = 1 }
@@ -148,3 +147,50 @@ for _, piece in ipairs(art) do
 end
 env.Enum.CustomAuraButtonDispelTypeTextureStyle = false
 check(K.CreateDispelOverlay(env.UIParent, bar) == nil, "a client without it is left to the old way")
+
+-- Places for a single aura, such as the healer's corner dots: the game picks the
+-- aura by spell ID, so the dot keeps working in a fight.
+combat, secret = false, false
+local slots, refuse = {}, false
+env.CreateFrame = function(kind, ...)
+	local frame = makeFrame(kind, ...)
+	if kind == "AuraContainer" then
+		frame.AddAuraSlot = function(_, key, filter, opts)
+			assert(not refuse, "refused")
+			slots[key] = { filter = filter, opts = opts }
+		end
+		frame.SetEnabled = function(_, on)
+			frame.isOn = on
+		end
+	end
+	return frame
+end
+sandbox:load("Core/AuraContainer.lua")
+local built = 0
+local function Slots()
+	return K.CreateAuraSlots(env.UIParent, {
+		{
+			key = "renew",
+			filter = "HELPFUL|PLAYER",
+			candidateFilters = { includeSpellIDs = { [139] = true, [6074] = true } },
+			look = { size = 8, point = { "TOPLEFT", bar, "TOPLEFT", 2, -2 } },
+			build = function()
+				built = built + 1
+			end,
+		},
+	})
+end
+local container = Slots()
+check(container and container.isOn, "the container is made and switched on")
+check(slots.renew and slots.renew.filter == "HELPFUL|PLAYER" and slots.renew.opts.candidateFilters.includeSpellIDs[6074], "the slot takes your own copy of any listed rank")
+local dotButton, place = sandbox.newFrame(sandbox, "Button"), nil
+dotButton.SetPoint = function(_, ...)
+	place = { ... }
+end
+slots.renew.opts.initializeFrame(dotButton)
+check(built == 1 and place and place[2] == bar, "its art is built and it sits on the bar")
+refuse = true
+env.geterrorhandler = function()
+	return function() end
+end
+check(Slots() == nil, "a client that refuses gets nil, so the caller can fall back")

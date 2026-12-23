@@ -76,9 +76,8 @@ for _, file in ipairs({ "Keywords", "Extras" }) do
 end
 local Chat = K:GetModule("Chat")
 
--- ---------------------------------------------------------------------------
 -- Chat setup
--- ---------------------------------------------------------------------------
+
 local frames = {}
 env.CHAT_FRAMES = {}
 for i = 1, 3 do
@@ -151,9 +150,8 @@ cvars.chatStyle, defaults.chatStyle = "classic", "im"
 Chat:InstallChat()
 check(cvars.chatStyle == "classic", "one the player chose stays")
 
--- ---------------------------------------------------------------------------
 -- Whisper windows
--- ---------------------------------------------------------------------------
+
 C.Chat.GroupLearned, C.Chat.ShortLines, C.Chat.CoinIcons = true, true, false
 C.Chat.RememberSent, C.Chat.ChannelColorMemory, C.Chat.NameLevels = false, false, false
 Chat:SetupExtras()
@@ -186,9 +184,8 @@ check(#whisper.out == 0, "and not in a whisper window")
 local online = "|Hplayer:Mary Hill|h[Mary Hill]|h has come online."
 check(System(whisper, online) == online, "a whisper window gets the online line as the game wrote it")
 
--- ---------------------------------------------------------------------------
 -- Keywords
--- ---------------------------------------------------------------------------
+
 C.Chat.KeywordCount, C.Chat.KeywordList = false, "skull, mary, trade"
 Chat:SetupKeywords()
 local keyword = filters.CHAT_MSG_CHANNEL[#filters.CHAT_MSG_CHANNEL]
@@ -224,9 +221,19 @@ local letters = Say(showing, "CHAT_MSG_PARTY", "alpha r c", "Bob Roe")
 local plain = letters:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[%w_]+:", ""):gsub("|r", "")
 check(plain == "alpha r c", "single letter keywords do not break the color codes: " .. tostring(plain))
 
--- ---------------------------------------------------------------------------
+-- Letters of two bytes match in either case, and the line keeps its own.
+C.Chat.KeywordList = "анна, élan"
+Chat:SetupKeywords()
+local function Shown(text)
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", "<"):gsub("|cn[%w_]+:", "<"):gsub("|r", ">"))
+end
+local russian = Shown(Say(showing, "CHAT_MSG_PARTY", "Привет, Анна и АННА, Аннабель", "Bob Roe"))
+check(russian == "Привет, <Анна> и <АННА>, Аннабель", "a Cyrillic keyword: " .. russian)
+local french = Shown(Say(showing, "CHAT_MSG_PARTY", "QUEL Élan!", "Bob Roe"))
+check(french == "QUEL <Élan>!", "an accented keyword: " .. french)
+
 -- The chat skin off
--- ---------------------------------------------------------------------------
+
 C.Chat.Enable, C.Chat.Timestamps = true, true
 Chat:UpdateTimestamps()
 local ours = cvars.showTimestamps
@@ -241,9 +248,8 @@ cvars.showTimestamps = ours
 Chat:UpdateTimestamps()
 check(cvars.showTimestamps == ours, "even when it is the one we use")
 
--- ---------------------------------------------------------------------------
--- Sent lines in a whisper window the game uses again
--- ---------------------------------------------------------------------------
+-- Reused whisper windows
+
 C.Chat.RememberSent = true
 Chat:SetupExtras()
 local function Box()

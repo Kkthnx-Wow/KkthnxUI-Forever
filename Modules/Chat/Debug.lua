@@ -2,15 +2,10 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Debug.lua
 	Purpose:
-		Instrumentation for the chat window moving itself on a zone change.
-
-		Several rounds of hooking the functions we assumed were responsible did
-		not hold, so this records who actually touches the geometry rather than
-		guessing again. It watches the chat frame, our holder, the dock, and every
-		Blizzard entry point that restores chat geometry.
-
-		Off until switched on, and the stream engine does the rest. See
-		Core/Debug.lua.
+		Records who touches the chat window's position and size when it moves on a
+		zone change: the chat frame, our holder, the dock and every Blizzard
+		function that restores chat geometry. Off until switched on. The stream
+		engine is in Core/Debug.lua.
 
 			/kkdebug chat
 			teleport
@@ -21,12 +16,11 @@ local K = KkthnxUI[1]
 
 local Module = K:NewModule("ChatDebug")
 
--- Registered at load rather than on enable, so the stream is listed by /kkdebug
--- even if something later in setup fails.
+-- Registered at load, so /kkdebug lists the stream even if later setup fails.
 local stream = K.Debug.Register("chat", "Chat window position and size")
 
 -- The hooks sit on functions the game calls all the time and cannot be taken off
--- again, so they go on only once somebody asks for them.
+-- again, so they go on only when somebody asks for them.
 local installed = false
 
 function stream:Setup()
@@ -38,8 +32,8 @@ function stream:Setup()
 	stream:Watch(chat, "ChatFrame1")
 	stream:Watch(_G.GeneralDockManager, "Dock")
 
-	-- The chat stays anchored to the holder while its resolved position changes,
-	-- so the holder and the mover under it are what actually need watching.
+	-- The chat stays anchored to the holder, so its position also changes when
+	-- the holder or the mover under it moves.
 	local holder = _G.KKUI_ChatHolder
 	local mover = holder and holder.KKUI_Mover
 	if holder then
@@ -53,8 +47,8 @@ function stream:Setup()
 		stream:Log("WARNING: no mover on the holder, mover is unwatched")
 	end
 
-	-- Blizzard's own restore paths. Any of these firing right before the window
-	-- lands somewhere new names the culprit.
+	-- Blizzard's restore paths. One that fires right before the window lands
+	-- somewhere new is the cause.
 	for _, name in ipairs({
 		"FCF_RestorePositionAndDimensions",
 		"FCF_SavePositionAndDimensions",
@@ -76,8 +70,7 @@ function stream:Setup()
 	stream:WatchMethod(chat, "UpdateSystemSettingWidth", "Chat:UpdateSystemSettingWidth")
 	stream:WatchMethod(chat, "UpdateSystemSettingHeight", "Chat:UpdateSystemSettingHeight")
 
-	-- Snapshot the resolved rect on everything that brackets a zone change, so
-	-- the log has a before and an after either side of whatever moved it.
+	-- Everything around a zone change, so the log has a before and an after.
 	stream:Events({
 		"PLAYER_LEAVING_WORLD",
 		"PLAYER_ENTERING_WORLD",
@@ -89,9 +82,8 @@ function stream:Setup()
 		"EDIT_MODE_LAYOUTS_UPDATED",
 	}, chat)
 
-	-- Snapshot the whole chain on the same events, since the last log showed the
-	-- chat anchored correctly while its resolved position still changed, which can
-	-- only mean something above it in the chain moved.
+	-- The holder and the mover too: the chat can be anchored correctly while
+	-- something above it in the chain moves.
 	local chain = CreateFrame("Frame")
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "LOADING_SCREEN_DISABLED", "EDIT_MODE_LAYOUTS_UPDATED", "PLAYER_LEAVING_WORLD" }) do
 		chain:RegisterEvent(event)
@@ -99,7 +91,7 @@ function stream:Setup()
 	chain:SetScript("OnEvent", function(_, event)
 		stream:Snapshot(_G.KKUI_ChatHolder, event .. " holder")
 		stream:Snapshot(_G.KKUI_ChatHolder and _G.KKUI_ChatHolder.KKUI_Mover, event .. " mover")
-		-- The settled reads are the ones that say where things really are.
+		-- The settled reads show where things really are.
 		stream:SnapshotSettled(_G.KKUI_ChatHolder, event .. " holder")
 		stream:SnapshotSettled(_G.GeneralDockManager, event .. " dock")
 	end)

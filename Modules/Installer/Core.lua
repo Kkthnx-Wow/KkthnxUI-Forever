@@ -2,13 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/Installer/Core.lua
 	Purpose:
-		A first-run setup wizard. Its steps walk a new user through the addon: which
-		parts to use, the chat and frame layout, a theme and a few helpers. Quick
-		Setup on the first page does the usual ones at once. Nothing is changed
-		until the user clicks something, so the defaults stay non-destructive. The
-		switches are the ones of the options window, so both always agree. Completion is stored per character in
-		KkthnxUIDB, so it only pops up once. Re-run any time with /kk install.
-		Built with our own border, gradient, and palette.
+		The first-run setup window. Its steps cover the parts to use, chat and
+		frame layout, a theme and a few helpers, and Quick Setup on the first page
+		does the usual ones at once. Nothing changes until the user clicks
+		something.
+
+		The switches are the ones of the options window, so both always agree.
+		Completion is stored per character in KkthnxUIDB. /kk install opens it
+		again.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -41,38 +42,37 @@ local wipe = wipe
 local C_Timer = C_Timer
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
-
--- Ready-check tick used for the "Applied" confirmations.
-local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
 local SetCVar = SetCVar
 local InCombatLockdown = InCombatLockdown
 local hooksecurefunc = hooksecurefunc
 local ReloadUI = ReloadUI
 
+-- The ready check tick, for the "Applied" confirmations.
+local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
+
 -- The width inside a step.
-local PANEL_W = 464
--- The UI's gap between bordered neighbours.
+local PANEL_W = 470
+-- The UI's gap between bordered neighbors.
 local GAP = 6
 
 local accent = K.Colors.accent
 local gold = K.Colors.gold
 local silver = K.Colors.silver
 
--- Game settings offered on the Automation step, each with its own checkbox. The
--- quick ones are part of Quick Setup.
--- Nameplate class colours are not offered here, since our plates follow the
--- addon's own Class Colored Health option and ignore the game's setting.
+-- Game settings on the Automation step. The quick ones are part of Quick Setup.
+-- Nameplate class colors are missing on purpose: our plates follow the addon's
+-- own Class Colored Health option and ignore the game's setting.
 local CVAR_TWEAKS = {
 	{ key = "autoloot", cvar = "autoLootDefault", value = 1, quick = true, label = L["Auto Loot"] },
 	-- 2.0 is the top of the game's own Max Camera Distance slider on this client.
-	-- Applied through our own option, which never lowers a higher value, keeps the
-	-- old one to put back, and then shows as on in the options window.
+	-- Our own option applies it: it never lowers a higher value and keeps the old
+	-- one to put back.
 	{ key = "camera", cvar = "cameraDistanceMaxZoomFactor", value = 2.0, atLeast = true, option = { "QoL", "MaxCameraDistance" }, method = "UpdateCameraDistance", quick = true, label = L["Max Camera Distance"] },
-	-- Forever only has the _v2 combat text settings, the old name does not exist.
+	-- Forever only has the _v2 combat text settings.
 	{ key = "combatText", cvar = "floatingCombatTextCombatDamage_v2", value = 1, label = L["Floating Combat Text"] },
 }
 
--- Whether the game already has a tweak's value, or a better one.
+-- True for a better value too.
 local function TweakIsOn(tweak)
 	local current = tonumber(GetCVar(tweak.cvar))
 	if not current then
@@ -81,7 +81,7 @@ local function TweakIsOn(tweak)
 	return current == tweak.value or (tweak.atLeast and current > tweak.value) or false
 end
 
--- Turns a tweak on or off. Returns whether the game took it.
+-- Returns whether the game took it.
 local function ApplyTweak(tweak, on)
 	if tweak.option then
 		K:SetConfig({ tweak.option[1], tweak.option[2] }, on)
@@ -91,20 +91,19 @@ local function ApplyTweak(tweak, on)
 		end
 		return TweakIsOn(tweak) == on
 	end
-	-- SetCVar reports whether the game took the value.
 	local ok, success = pcall(SetCVar, tweak.cvar, on and tweak.value or 0)
 	return ok and success and true or false
 end
 
--- Whether the game has more than a tweak asks for by itself, so there is nothing
--- of ours to turn off.
+-- True when the game has the value or more by itself, so there is nothing of ours
+-- to turn off.
 local function TweakIsTheGames(tweak)
 	local option = tweak.option
 	return option and TweakIsOn(tweak) and not (C[option[1]] and C[option[1]][option[2]]) or false
 end
 
--- The choices that are only drawn in full after a reload, as one text to compare
--- with what they were when this session loaded.
+-- The choices that need a reload to be drawn in full, as one text to compare with
+-- the one from login.
 local function ReloadChoices()
 	local general, chat = C.General or {}, C.Chat or {}
 	local color = general.BorderColor or {}
@@ -114,11 +113,11 @@ local loadedChoices, loadedStyle
 
 -- Whether something chosen here or in the options window waits for a reload.
 local function NeedsReload()
-	return ReloadChoices() ~= loadedChoices or (K.GUI.pendingCount or 0) > 0
+	local chat = K:GetModule("Chat", true)
+	return ReloadChoices() ~= loadedChoices or (K.GUI.pendingCount or 0) > 0 or (chat and chat.setupNeedsReload) or false
 end
 
--- The options window's page and setting for a path, for its texts and its way of
--- applying a change.
+-- Returns the options window's control and page for a path.
 local function FindOption(path)
 	for _, page in ipairs(K.GUI.schema) do
 		for _, control in ipairs(page.controls or {}) do
@@ -129,9 +128,22 @@ local function FindOption(path)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Small skinned widgets
--- ---------------------------------------------------------------------------
+-- Set the way the options window does, so the change shows and can be undone
+-- there.
+local function SetOption(path, value)
+	local control = FindOption(path)
+	if not control then
+		K:SetConfig(path, value)
+		return
+	end
+	K.GUI.ApplyChange(control, value)
+	local refresh = K.GUI.refreshers[control]
+	if refresh then
+		refresh(value)
+	end
+end
+
+-- Widgets
 
 local function Header(parent, size, text, color)
 	local fs = parent:CreateFontString(nil, "OVERLAY")
@@ -160,10 +172,9 @@ local function Button(parent, width, text, onClick)
 	K.SetFont(b.Text, 13, K.FontOutlineStyle())
 	b.Text:SetPoint("CENTER")
 	b.Text:SetText(text)
-	-- Longer in other languages.
+	-- Texts are longer in other languages.
 	b:SetWidth(math.max(width, math.ceil(b.Text:GetStringWidth() or 0) + 20))
-	-- Handed to the button so the skin finds it and colours it for rest, hover
-	-- and disabled like every other skinned button.
+	-- The skin colors the font string it finds on the button.
 	b:SetFontString(b.Text)
 	b:SetScript("OnClick", onClick)
 	K.SkinButton(b)
@@ -171,7 +182,7 @@ local function Button(parent, width, text, onClick)
 end
 
 -- One of a few choices, drawn like the step list: the one in use is pushed in.
--- The swatch shows a colour on its left.
+-- The swatch shows a color on the left.
 local function Choice(parent, width, text, onClick, swatch)
 	local b = CreateFrame("Button", nil, parent)
 	b.Text = b:CreateFontString(nil, "OVERLAY")
@@ -196,10 +207,10 @@ local function SetChosen(button, chosen)
 	K.GUI.PaintStateButton(button)
 end
 
--- A note level with the button it follows, in the room left of the panel's edge.
+-- A note level with its button, as wide as the panel leaves room.
 local function PlaceNote(note, button, used)
-	note:SetPoint("LEFT", button, "RIGHT", 10, 0)
-	note:SetWidth(PANEL_W - used - 10)
+	note:SetPoint("LEFT", button, "RIGHT", 12, 0)
+	note:SetWidth(PANEL_W - used - 12)
 	note:SetJustifyH("LEFT")
 end
 
@@ -209,16 +220,16 @@ local function Check(parent, text, checked)
 	K.SkinCheckBox(cb)
 	local label = cb:CreateFontString(nil, "OVERLAY")
 	K.SetFont(label, 12, K.FontOutlineStyle())
-	label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+	label:SetPoint("LEFT", cb, "RIGHT", 6, 0)
 	label:SetTextColor(silver[1], silver[2], silver[3])
 	label:SetText(text)
 	cb.label = label
-	K.ClickableLabel(cb, label, 4)
+	K.ClickableLabel(cb, label, 6)
 	return cb
 end
 
--- A game icon in a small framed square, the same chip the options window puts
--- beside each page. A full path is drawn whole, a bare icon name is trimmed.
+-- The chip the options window puts beside each page. A full path is drawn whole,
+-- a bare icon name is trimmed.
 local function IconChip(parent, icon)
 	local chip = K.CreateIconChip(parent, 24)
 	local tex = chip.Icon
@@ -263,7 +274,7 @@ local function OptionCheck(parent, path, text, icon)
 			parent.Refresh()
 		end
 	end)
-	-- Shows what is set now, greyed while the switch above it is off.
+	-- Shows what is set now, grayed out while the switch above it is off.
 	function cb:Read()
 		self:SetChecked(K.GUI.GetValue(control.path) and true or false)
 		local usable = not control.dependsOn or K.GUI.GetValue(control.dependsOn) and true or false
@@ -293,9 +304,7 @@ local COMMANDS = {
 	{ "/kk install", L["Open this setup again"] },
 }
 
--- ---------------------------------------------------------------------------
 -- Steps
--- ---------------------------------------------------------------------------
 
 local STEPS = {
 	{
@@ -305,20 +314,19 @@ local STEPS = {
 			local logo = panel:CreateTexture(nil, "ARTWORK")
 			logo:SetSize(48, 48)
 			logo:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
-			-- The Forever icon keeps its gold frame, so it is shown whole.
+			-- The Forever icon keeps its gold frame.
 			logo:SetTexture(K.MediaFolder .. "KkthnxUI_Forever_Icon.tga")
 
 			local title = Header(panel, 18, K.BrandText())
-			title:SetPoint("LEFT", logo, "RIGHT", 10, 8)
+			title:SetPoint("LEFT", logo, "RIGHT", 12, 8)
 			local ver = Header(panel, 11, K.Version .. " (" .. K.Build .. ")", silver)
-			ver:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+			ver:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
 
 			local body = Body(panel, L["Go through the steps to choose what you want, or let Quick Setup do the usual ones. A step you skip changes nothing."])
-			body:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -14)
+			body:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -12)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
-			-- What the addon replaces, two by two. Each card is a chip, a title and
-			-- a short description, so the page can be read at a glance.
+			-- What the addon replaces, as cards two by two.
 			local FEATURES = {
 				{ icon = "Achievement_Character_Human_Male", title = L["Frames & Nameplates"], text = L["Player, target, party and raid frames with threat, auras and class resources."] },
 				{ icon = "INV_Misc_EngGizmos_30", title = L["Action Bars"], text = L["Eight paged bars plus pet, stance and possess bars, all movable."] },
@@ -326,7 +334,7 @@ local STEPS = {
 				{ icon = "Trade_Engineering", title = L["Automation & Tools"], text = L["Quest and vendor automation, rare alerts and a movable minimap."] },
 			}
 			local grid = CreateFrame("Frame", nil, panel)
-			grid:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -14)
+			grid:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -12)
 			grid:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 			grid:SetHeight(78 * 2 + GAP)
 			local cards = {}
@@ -336,10 +344,10 @@ local STEPS = {
 				K.CreateBorder(card)
 
 				local chip = IconChip(card, feature.icon)
-				chip:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -8)
+				chip:SetPoint("TOPLEFT", card, "TOPLEFT", 6, -6)
 
 				local name = Header(card, 12, feature.title, accent)
-				name:SetPoint("LEFT", chip, "RIGHT", 8, 0)
+				name:SetPoint("LEFT", chip, "RIGHT", 6, 0)
 				name:SetJustifyH("LEFT")
 				name:SetWordWrap(false)
 				K.ShrinkToAskedSize(name, 12)
@@ -350,9 +358,8 @@ local STEPS = {
 				card.Name, card.Line = name, line
 				cards[i] = card
 			end
-			-- Two columns sharing the width with the UI's 6px gap. Widths follow the
-			-- grid, which only knows its size once the window has laid out. The height
-			-- follows the longest text: 38 above it for the chip, 8 below.
+			-- The grid only knows its width once the window has laid out. The
+			-- height follows the longest text: 36 above it for the chip, 6 below.
 			local laidOut
 			grid:SetScript("OnSizeChanged", function(self, width)
 				if width == laidOut then
@@ -362,9 +369,9 @@ local STEPS = {
 				local w = (width - GAP) / 2
 				local height = 78
 				for _, card in ipairs(cards) do
-					card.Name:SetWidth(w - 48)
-					card.Line:SetWidth(w - 16)
-					height = max(height, ceil(card.Line:GetStringHeight() or 0) + 46)
+					card.Name:SetWidth(w - 42)
+					card.Line:SetWidth(w - 12)
+					height = max(height, ceil(card.Line:GetStringHeight() or 0) + 42)
 				end
 				for i, card in ipairs(cards) do
 					local col, row = (i - 1) % 2, floor((i - 1) / 2)
@@ -394,7 +401,7 @@ local STEPS = {
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 
 			local body = Body(panel, L["Choose which parts KkthnxUI replaces. A part you turn off keeps the game's own look. This counts for every character that uses this profile."])
-			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
 			panel.checks = {}
@@ -404,7 +411,7 @@ local STEPS = {
 				local _, page = FindOption(path)
 				local cb = OptionCheck(panel, path, page.title, page.icon:match("[^/\\]+$"))
 				local col, row = floor((i - 1) / half), (i - 1) % half
-				cb:SetPoint("TOPLEFT", body, "BOTTOMLEFT", col * (PANEL_W / 2), -18 - row * 32)
+				cb:SetPoint("TOPLEFT", body, "BOTTOMLEFT", col * (PANEL_W / 2), -18 - row * 30)
 				panel.checks[i] = cb
 			end
 
@@ -427,24 +434,24 @@ local STEPS = {
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 
 			local body = Body(panel, L["Set up the chat windows, and put frames you moved back in their default place. Both ask first."])
-			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
 			local chatDone = Header(panel, 12, "", gold)
 			local chat = Button(panel, 150, L["Apply Chat Setup"], function()
-				-- Asks first, and reports back once the tabs are in place.
+				-- Asks first and reports back once the tabs are in place.
 				K.InstallChat(function()
 					chatDone:SetText(CHECK .. " " .. K.ColorText("positive", L["Applied"]))
 				end)
 			end)
 			chat:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -20)
-			chatDone:SetPoint("LEFT", chat, "RIGHT", 10, 0)
+			chatDone:SetPoint("LEFT", chat, "RIGHT", 12, 0)
 
 			local layoutDone = Header(panel, 12, "", gold)
 			local layout
 			layout = Button(panel, 150, L["Apply UI Layout"], function()
-				-- Clears every saved position, so it asks first. Combat refuses
-				-- the reset, and the label says so instead of claiming success.
+				-- This clears every saved position, so it asks first. The reset
+				-- is refused in combat, and the label says so.
 				K.Confirm(L["Put every frame back in its default place? This affects every character that uses this profile."], function()
 					if K.ResetMovers() then
 						layout:SetEnabled(false)
@@ -457,13 +464,12 @@ local STEPS = {
 			layout:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -12)
 			PlaceNote(layoutDone, layout, layout:GetWidth())
 
-			-- The chat look, the same choice as Chat Style in the options. It is
-			-- built when the chat loads, so it lands with the reload at the end.
+			-- The same choice as Chat Style in the options.
 			local styleTitle = Header(panel, 13, L["Chat Style"], accent)
-			styleTitle:SetPoint("TOPLEFT", layout, "BOTTOMLEFT", 0, -22)
+			styleTitle:SetPoint("TOPLEFT", layout, "BOTTOMLEFT", 0, -24)
 
 			local styleBody = Body(panel, L["Gradient is a soft fade with class-colored lines. Panel gives the chat window, edit box, side buttons and channel bar the same background and border as the rest of the UI."])
-			styleBody:SetPoint("TOPLEFT", styleTitle, "BOTTOMLEFT", 0, -8)
+			styleBody:SetPoint("TOPLEFT", styleTitle, "BOTTOMLEFT", 0, -6)
 			styleBody:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
 			local styles = {
@@ -472,7 +478,8 @@ local STEPS = {
 			}
 			local styleDone = Header(panel, 12, "")
 			local styleButtons = {}
-			-- The look is built when the chat loads, so another one waits.
+			-- The look is built when the chat loads, so a new one waits for the
+			-- reload.
 			local function ShowStyle(value)
 				local text = ""
 				-- Nothing draws the look while the chat page is turned off.
@@ -492,12 +499,12 @@ local STEPS = {
 			local used = 0
 			for i, style in ipairs(styles) do
 				local b = Choice(panel, 120, style.label, function()
-					K:SetConfig({ "Chat", "Style" }, style.value)
+					SetOption({ "Chat", "Style" }, style.value)
 					ShowStyle(style.value)
 				end)
 				styleButtons[i] = b
 				if i == 1 then
-					b:SetPoint("TOPLEFT", styleBody, "BOTTOMLEFT", 0, -14)
+					b:SetPoint("TOPLEFT", styleBody, "BOTTOMLEFT", 0, -12)
 				else
 					b:SetPoint("LEFT", last, "RIGHT", GAP, 0)
 				end
@@ -510,7 +517,6 @@ local STEPS = {
 				local moved = K.HasSavedPositions()
 				layout:SetEnabled(moved)
 				layoutDone:SetText(moved and "" or K.ColorText("muted", L["Every frame is already in its default place."]))
-				-- Show what is set now, so skipping the choice is a clear default.
 				ShowStyle(C.Chat and C.Chat.Style or "Gradient")
 			end
 			panel.Refresh = function()
@@ -529,13 +535,12 @@ local STEPS = {
 			local title = Header(panel, 15, L["Theme"], accent)
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 
-			local body = Body(panel, L["Pick a color for every border. It changes straight away, and the options window can fine tune it later under General."])
-			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+			local body = Body(panel, L["Pick a color for every border. Most change straight away, the last few after a reload. The options window can fine tune it later under General."])
+			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
-			-- Each theme writes both switches, so picking one always replaces the last
-			-- instead of mixing with it. Forever Gold comes before the class colour,
-			-- which is each character's own and not a fixed colour.
+			-- Each theme writes both switches, so picking one always replaces the
+			-- last.
 			local cc = K.ClassColor
 			local themes = {
 				{ label = L["Default"], gold = false, class = false, color = { 1, 1, 1, 1 }, swatch = { 1, 1, 1 } },
@@ -546,9 +551,8 @@ local STEPS = {
 			local done = Header(panel, 12, "", gold)
 			local buttons = {}
 
-			-- Mark the theme in use when the step opens, as the chat style step
-			-- does, so a player who already picked one sees it. A border color
-			-- set in the options that matches none of these reads as Custom.
+			-- Marks the theme in use. A border color set in the options that
+			-- matches none of these reads as Custom.
 			local function SameColor(a, b)
 				return type(a) == "table" and abs((a[1] or 0) - b[1]) < 0.01 and abs((a[2] or 0) - b[2]) < 0.01 and abs((a[3] or 0) - b[3]) < 0.01
 			end
@@ -579,11 +583,11 @@ local STEPS = {
 			local last
 			for i, theme in ipairs(themes) do
 				local b = Choice(panel, 170, theme.label, function()
-					K:SetConfig({ "General", "ForeverGold" }, theme.gold)
-					K:SetConfig({ "General", "ClassBorder" }, theme.class)
+					SetOption({ "General", "ForeverGold" }, theme.gold)
+					SetOption({ "General", "ClassBorder" }, theme.class)
 					if theme.color then
 						local c = theme.color
-						K:SetConfig({ "General", "BorderColor" }, { c[1], c[2], c[3], c[4] })
+						SetOption({ "General", "BorderColor" }, { c[1], c[2], c[3], c[4] })
 					end
 					K.RefreshBorderColors()
 					panel.Refresh()
@@ -596,10 +600,10 @@ local STEPS = {
 				end
 				last = b
 			end
-			done:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -14)
+			done:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
 
-			-- The health bars, the other colour everyone looks at. The same choice
-			-- as Health Color in the options, which has two more looks.
+			-- The same choice as Health Color in the options, which has two more
+			-- looks.
 			local control = FindOption({ "Unitframe", "HealthColor" })
 			local healthTitle = Header(panel, 13, L["Health Color"], accent)
 			healthTitle:SetPoint("TOPLEFT", done, "BOTTOMLEFT", 0, -24)
@@ -619,7 +623,7 @@ local STEPS = {
 				if lastHealth then
 					b:SetPoint("LEFT", lastHealth, "RIGHT", GAP, 0)
 				else
-					b:SetPoint("TOPLEFT", healthTitle, "BOTTOMLEFT", 0, -10)
+					b:SetPoint("TOPLEFT", healthTitle, "BOTTOMLEFT", 0, -12)
 				end
 				lastHealth = b
 				health[i] = b
@@ -644,10 +648,10 @@ local STEPS = {
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 
 			local body = Body(panel, L["What the UI does for you. A box shows what is set now and works as soon as you click it."])
-			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
-			-- Rows are one checkbox tall with room for the next one's label.
+			-- One checkbox tall, with room for the next one's label.
 			local ROW = 26
 			panel.helpers = {}
 			for i, helper in ipairs(HELPERS) do
@@ -666,7 +670,7 @@ local STEPS = {
 				cb.tweak = tweak
 				panel.checks[i] = cb
 				cb.State = Header(cb, 11, "")
-				cb.State:SetPoint("LEFT", cb.label, "RIGHT", 8, 0)
+				cb.State:SetPoint("LEFT", cb.label, "RIGHT", 6, 0)
 				cb:SetScript("OnClick", function(self)
 					local text = ""
 					if InCombatLockdown() then
@@ -685,8 +689,8 @@ local STEPS = {
 				for _, cb in ipairs(panel.helpers) do
 					cb:Read()
 				end
-				-- Combat Text turns the game's floating numbers off while it is on,
-				-- so the tweak that turns them on is not offered then.
+				-- Combat Text turns the game's floating numbers off while it is
+				-- on, so this tweak is not offered then.
 				local shown = 0
 				for _, cb in ipairs(panel.checks) do
 					local offered = not (cb.tweak.key == "combatText" and C.CombatText and C.CombatText.Enable)
@@ -713,11 +717,11 @@ local STEPS = {
 			title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 
 			local body = Body(panel, "")
-			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+			body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
 			body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
 			local tips = Header(panel, 13, L["Good to know"], accent)
-			tips:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -22)
+			tips:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -24)
 			for i, command in ipairs(COMMANDS) do
 				local name = Header(panel, 12, command[1], gold)
 				name:SetPoint("TOPLEFT", tips, "BOTTOMLEFT", 0, -12 - (i - 1) * 22)
@@ -739,13 +743,11 @@ local STEPS = {
 	},
 }
 
--- ---------------------------------------------------------------------------
--- Frame + navigation
--- ---------------------------------------------------------------------------
+-- Window and navigation
 
-local MARGIN = 16
+local MARGIN = 12
 local SIDEBAR_W = 190
-local NAV_H = 60
+local NAV_H = 48
 
 function Module:GetPanel(index)
 	if self.panels[index] then
@@ -776,8 +778,8 @@ function Module:ShowStep(index)
 		K.GUI.PaintStateButton(tab)
 	end
 
-	-- Dots: the open step in the accent, steps already seen in a dim accent,
-	-- the rest in the disabled grey.
+	-- The open step in the accent, steps already seen in a dim accent, the rest
+	-- in the disabled gray.
 	self.visited[index] = true
 	local dim = K.Colors.disabled
 	for i, dot in ipairs(self.frame.dots) do
@@ -815,8 +817,8 @@ function Module:Open()
 	self:ShowStep(1)
 end
 
--- The X and Escape, the only ways to close the window early. That counts as done,
--- so a player who skips setup is not shown it again at every login.
+-- The X and Escape. Closing early counts as done, so a player who skips setup
+-- does not see it again at every login.
 function Module:Close()
 	if not self.frame or not self.frame:IsShown() then
 		return
@@ -832,7 +834,7 @@ function Module:Close()
 	end
 end
 
--- The first showing on a character. It waits for a fight to end.
+-- Waits for a fight to end.
 function Module:OpenFirst()
 	if self:IsInstalled() then
 		return
@@ -855,8 +857,7 @@ function Module:Finish()
 	end
 end
 
--- The usual choices at once: the chat windows, which asks first, and the game
--- settings most players want. It ends on the last step.
+-- Sets up the chat windows, which asks first, and the quick game settings.
 function Module:QuickSetup()
 	local function Rest()
 		if InCombatLockdown() then
@@ -876,8 +877,8 @@ function Module:QuickSetup()
 	K.InstallChat(Rest)
 end
 
--- A fight hides the window, which would cover it, and brings it back on the same
--- step. That does not count as closing it.
+-- The window would cover a fight. It comes back on the same step, and this does
+-- not count as closing it.
 local function HideForFight()
 	local f = Module.frame
 	if f and f:IsShown() then
@@ -903,9 +904,8 @@ function Module:BuildFrame()
 	K.CreateGradientBackground(f)
 	K.CreateBorder(f)
 	f:Hide()
-	-- Not in UISpecialFrames. The game hides everything in that list on a loading
-	-- screen, on death, on losing control and when a cinematic starts, and setup
-	-- would be gone before the player had finished it.
+	-- Not in UISpecialFrames: the game hides everything in that list on a loading
+	-- screen, on death, on losing control and when a cinematic starts.
 	K.TakeEscape(f, function()
 		Module:Close()
 	end)
@@ -914,7 +914,7 @@ function Module:BuildFrame()
 	self.visited = {}
 
 	local title = Header(f, 15, K.BrandText() .. "  " .. L["Setup"], nil)
-	title:SetPoint("TOP", f, "TOP", 0, -14)
+	title:SetPoint("TOP", f, "TOP", 0, -10)
 
 	local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
@@ -924,7 +924,6 @@ function Module:BuildFrame()
 	K.SkinCloseButton(close)
 	K.RegisterGamepadFrame(f, close)
 
-	-- Sidebar with the steps.
 	local nav = CreateFrame("Frame", nil, f)
 	nav:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -44)
 	nav:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, NAV_H)
@@ -932,15 +931,14 @@ function Module:BuildFrame()
 	K.CreateBackground(nav, K.Colors.panel[1], K.Colors.panel[2], K.Colors.panel[3], 0.85)
 	K.CreateBorder(nav)
 
-	-- Step buttons drawn the way the options window draws its page list: the
-	-- same skinned button, icon chip, hover glow and pushed-in open step.
+	-- Drawn like the page list of the options window.
 	local GUI = K.GUI
 	f.tabs = {}
 	local TAB_H = 30
 	for i, step in ipairs(STEPS) do
 		local tab = CreateFrame("Button", nil, nav)
-		tab:SetSize(SIDEBAR_W - 16, TAB_H)
-		tab:SetPoint("TOPLEFT", nav, "TOPLEFT", 8, -8 - (i - 1) * (TAB_H + GAP))
+		tab:SetSize(SIDEBAR_W - 12, TAB_H)
+		tab:SetPoint("TOPLEFT", nav, "TOPLEFT", 6, -6 - (i - 1) * (TAB_H + GAP))
 		GUI.SetupStateButton(tab)
 
 		local chip = IconChip(tab, step.icon)
@@ -948,7 +946,7 @@ function Module:BuildFrame()
 
 		tab.Text = tab:CreateFontString(nil, "OVERLAY")
 		K.SetFont(tab.Text, 12)
-		tab.Text:SetPoint("LEFT", chip, "RIGHT", 8, 0)
+		tab.Text:SetPoint("LEFT", chip, "RIGHT", 6, 0)
 		tab.Text:SetPoint("RIGHT", tab, "RIGHT", -6, 0)
 		tab.Text:SetJustifyH("LEFT")
 		tab.Text:SetWordWrap(false)
@@ -961,15 +959,13 @@ function Module:BuildFrame()
 		f.tabs[i] = tab
 	end
 
-	-- Content area to the right of the sidebar.
 	local content = CreateFrame("Frame", nil, f)
-	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", 10, 0)
+	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", 12, 0)
 	content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, NAV_H)
 	K.CreateBackground(content, K.Colors.panel[1], K.Colors.panel[2], K.Colors.panel[3], 0.85)
 	K.CreateBorder(content)
 	self.content = content
 
-	-- Back / Next along the bottom right.
 	f.next = Button(f, 150, L["Next"], function()
 		if Module.current >= #STEPS then
 			Module:Finish()
@@ -981,39 +977,34 @@ function Module:BuildFrame()
 	f.next.Text:SetText(L["Finish & Reload"])
 	f.next:SetWidth(max(f.next:GetWidth(), ceil(f.next.Text:GetStringWidth() or 0) + 20))
 	f.next.Text:SetText(L["Next"])
-	f.next:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 16)
+	f.next:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 12)
 
 	f.back = Button(f, 90, L["Back"], function()
 		Module:ShowStep(Module.current - 1)
 	end)
 	f.back:SetPoint("RIGHT", f.next, "LEFT", -6, 0)
 
-	-- A dot per step along the bottom left, lined up with the buttons, and the
-	-- step count beside them. The step list already names every step, so a
-	-- full progress bar said the same thing twice.
+	-- A dot per step at the bottom left, lined up with the buttons, and the step
+	-- count beside them.
 	local DOT = 10
 	f.dots = {}
 	for i = 1, #STEPS do
 		local dot = f:CreateTexture(nil, "ARTWORK")
 		dot:SetSize(DOT, DOT)
-		dot:SetPoint("LEFT", f, "BOTTOMLEFT", 16 + (i - 1) * (DOT + GAP), 28)
+		dot:SetPoint("LEFT", f, "BOTTOMLEFT", 12 + (i - 1) * (DOT + GAP), 24)
 		f.dots[i] = dot
 	end
 	f.stepText = f:CreateFontString(nil, "OVERLAY")
 	K.SetFont(f.stepText, 11, K.FontOutlineStyle())
 	f.stepText:SetTextColor(silver[1], silver[2], silver[3])
-	f.stepText:SetPoint("LEFT", f.dots[#STEPS], "RIGHT", 10, 0)
+	f.stepText:SetPoint("LEFT", f.dots[#STEPS], "RIGHT", 12, 0)
 end
 
--- ---------------------------------------------------------------------------
--- Completion state + lifecycle
--- ---------------------------------------------------------------------------
+-- Completion
 
--- Setup runs once per character, since the chat windows and several game
--- settings it applies are saved per character. Any recorded version counts as
--- done, so an update does not put the window back on screen. /kk install
--- reopens it. installedVersion stays account wide for the What's New baseline.
--- The key is the one the profiles use, and Core/Config.lua moves old records.
+-- Setup runs once per character, since the chat windows and several game settings
+-- are saved per character. Any recorded version counts as done, so an update does
+-- not open the window. The key is the one the profiles use.
 local function CharKey()
 	return K.GetCharKey()
 end
@@ -1025,15 +1016,15 @@ end
 
 function Module:MarkInstalled()
 	KkthnxUIDB = KkthnxUIDB or {}
+	-- Account wide, for the What's New baseline.
 	KkthnxUIDB.installedVersion = K.Version
 	KkthnxUIDB.installedChars = KkthnxUIDB.installedChars or {}
 	KkthnxUIDB.installedChars[CharKey()] = K.Version
 end
 
--- /kk installinfo prints what the first-run check sees, so a report of the
--- wizard not showing on a character can be read from chat. /kk installreset
--- also forgets this character, so the wizard shows again on the next login.
--- Developer output, so it stays in English.
+-- /kk installinfo prints what the first-run check sees. /kk installreset also
+-- forgets this character, so the wizard shows on the next login. Developer
+-- output, so it stays in English.
 function Module:Debug(reset)
 	local key = CharKey()
 	if reset and KkthnxUIDB and KkthnxUIDB.installedChars then
@@ -1058,14 +1049,13 @@ function Module:Debug(reset)
 	self:PrintApplied()
 end
 
--- What the setup steps leave behind, read back from the game, so a report can
--- show which parts took and which did not.
+-- Read back from the game, so a report shows which parts took.
 local CHAT_CVARS = { "chatMouseScroll", "chatStyle", "whisperMode" }
 
 function Module:PrintApplied()
 	local general = C.General or {}
 	local bc = general.BorderColor or {}
-	K.Print(format("Theme  Forever Gold %s  border colour %.2f %.2f %.2f", tostring(general.ForeverGold), bc[1] or 0, bc[2] or 0, bc[3] or 0))
+	K.Print(format("Theme  Forever Gold %s  border color %.2f %.2f %.2f", tostring(general.ForeverGold), bc[1] or 0, bc[2] or 0, bc[3] or 0))
 
 	local tweaks = {}
 	for _, tweak in ipairs(CVAR_TWEAKS) do
@@ -1086,7 +1076,6 @@ function Module:PrintApplied()
 	end
 	K.Print("Joined channels  " .. (#joined > 0 and concat(joined, ", ") or "none"))
 
-	-- Every chat window that is shown or docked, with what it receives.
 	for i = 1, Constants.ChatFrameConstants.MaxChatWindows do
 		local name, _, _, _, _, _, shown, _, docked = GetChatWindowInfo(i)
 		if name and name ~= "" and (shown or docked) then
@@ -1103,7 +1092,6 @@ function Module:PrintApplied()
 end
 
 function Module:OnEnable()
-	-- Expose for the slash command.
 	K.OpenInstaller = function()
 		Module:Open()
 	end
@@ -1114,8 +1102,7 @@ function Module:OnEnable()
 	end
 
 	-- A new character's intro cinematic starts a few seconds into the first
-	-- login. The window waits for it to end. Both callbacks fire from the game's
-	-- cinematic frame.
+	-- login, and the window waits for it to end.
 	if EventRegistry then
 		EventRegistry:RegisterCallback("CinematicFrame.CinematicStarting", function()
 			Module.cinematicPlaying = true
@@ -1131,7 +1118,7 @@ function Module:OnEnable()
 		end, Module)
 	end
 
-	-- Let the login settle, then greet a first-time user.
+	-- Let the login settle first.
 	C_Timer.After(3, function()
 		if Module:IsInstalled() then
 			return

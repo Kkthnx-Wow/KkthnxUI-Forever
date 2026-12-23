@@ -2,25 +2,19 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Elements/Range.lua
 	Purpose:
-		Fade a unit frame while its unit is out of reach.
+		Fades a unit frame while its unit is out of reach. oUF's Range element only
+		looks at party members, so this replaces its update for every unit:
+		  group members  the game's group range check (about 40 yards)
+		  enemies        any of your attack spells, or duel distance
+		  friends        your healing or buff spells
+		  anything else  follow distance, outside combat only
 
-		oUF's Range element only ever looks at party members, so a target, focus,
-		boss or raid member outside your own subgroup was always drawn at full
-		alpha. This replaces its update with one that works for every unit:
-			group members   the game's group range check (about 40 yards)
-			enemies         your own attack spells: in range of any of them,
-			                or within duel distance (a hunter in melee)
-			friends         your own healing or buff spells
-			anything else   follow distance, outside combat only
-		A check that cannot be answered counts as in range, so a frame never
-		fades on a guess.
+		A check that cannot be answered counts as in range.
 
-		Range has no event for most units, so the frames that use it are polled
-		together on one short ticker that only runs while at least one of them is
-		shown, and the alpha is only touched when the answer changes. A group
-		member is left to the game's range event (UNIT_IN_RANGE_UPDATE, which
-		oUF registers) once the group check answers for it. With a secret answer
-		that lasts until combat ends.
+		Most units have no range event, so one short ticker polls the frames while any
+		is shown. A group member is left to UNIT_IN_RANGE_UPDATE, which oUF registers,
+		once the group check answers. With a secret answer that lasts until combat
+		ends.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -52,8 +46,8 @@ local FOLLOW = 4
 -- Index 3 is duel distance, about 10 yards.
 local DUEL = 3
 
--- Spells asked for friendly units, lowest rank. A unit counts as in range when any
--- known one reaches it. Enemies use K.HarmProbes, which the nameplates share.
+-- Lowest ranks. A unit is in range when any known one reaches it. Enemies use
+-- K.HarmProbes, which the nameplates share.
 local HELP = {
 	DRUID = { 5185, 774 }, -- Healing Touch, Rejuvenation
 	MAGE = { 1459 }, -- Arcane Intellect
@@ -96,12 +90,11 @@ local function Probe(list, unit)
 	end
 end
 
--- Returns inRange, a secret flag when the game will only hand back a secret
--- answer, which is then passed straight to SetAlphaFromBoolean, and a flag for
--- an answer the game's range event will keep up to date on its own.
+-- Returns inRange, whether it is secret and must go straight to
+-- SetAlphaFromBoolean, and whether the game's range event will keep it up to
+-- date.
 local function UnitRange(unit)
-	-- UnitIsUnit can be secret for compound tokens like targettarget, which this
-	-- poll covers, so its answer is only used when it can be read.
+	-- UnitIsUnit can be secret for compound tokens like targettarget.
 	local isPlayer = UnitIsUnit(unit, "player")
 	if not UnitExists(unit) or (not IsSecret(isPlayer) and isPlayer) or not UnitIsConnected(unit) then
 		return true
@@ -109,8 +102,6 @@ local function UnitRange(unit)
 
 	if UnitPlayerOrPetInParty(unit) or UnitPlayerOrPetInRaid(unit) then
 		local inRange, checked = UnitInRange(unit)
-		-- Both returns can be secret, so either one being secret hands the
-		-- game's answer straight through instead of reading it here.
 		if IsSecret(inRange) or IsSecret(checked) then
 			return inRange, true, IsGroupToken(unit)
 		end
@@ -119,17 +110,16 @@ local function UnitRange(unit)
 		end
 	end
 
-	-- Both can be secret for the compound tokens this poll covers. A secret answer
-	-- counts as unknown, which falls through to the distance check below.
+	-- Both can be secret for compound tokens. A secret answer counts as unknown
+	-- and falls through to the distance check below.
 	local canAttack = UnitCanAttack("player", unit)
 	local canAssist = not IsSecret(canAttack) and not canAttack and UnitCanAssist("player", unit)
 	local result
 	if not IsSecret(canAttack) and canAttack then
 		result = Probe(K.HarmProbes(), unit)
-		-- A probe can miss a unit that is too close rather than too far, like Auto
-		-- Shot inside its minimum range for a hunter without Wing Clip yet. The
-		-- game still answers distance checks on enemies in combat (only friendly
-		-- ones are held back), so a unit inside duel range counts as in range.
+		-- A probe can also fail on a unit that is too close, like Auto Shot inside
+		-- its minimum range for a hunter without Wing Clip. The game still answers
+		-- distance checks on enemies in combat (only friendly ones are held back).
 		if result == false then
 			local close = CheckInteractDistance(unit, DUEL)
 			if not IsSecret(close) and close then
@@ -160,17 +150,15 @@ local function Override(self)
 		return
 	end
 	-- oUF replaces the frame's OnShow script after the style runs, so a hook there
-	-- is lost. Its own show and unit updates come through here instead, which is
-	-- where the poll is woken after it went to sleep with nothing on screen.
+	-- is lost. Its show and unit updates come through here, which wakes the poll.
 	StartPolling()
 	local inRange, secret, byEvent = UnitRange(unit)
-	-- A model over the health bar keeps its own alpha whatever its parents do,
-	-- so it is faded here alongside the frame.
+	-- A model over the health bar keeps its own alpha whatever its parents do.
 	local model = self.__kkuiOverlayAlpha and self.Portrait
 	if secret then
-		-- The game's own answer. For a group token it sends UNIT_IN_RANGE_UPDATE
-		-- when that changes, so the poll leaves the frame to the event until
-		-- combat ends. A target or focus from the group gets no event and is polled.
+		-- A group token gets UNIT_IN_RANGE_UPDATE when this changes, so the poll
+		-- leaves the frame alone until combat ends. A target or focus from the group
+		-- gets no event and is polled.
 		element.__state = nil
 		element.__byEvent = byEvent or nil
 		self:SetAlphaFromBoolean(inRange, element.insideAlpha, element.outsideAlpha)
@@ -180,9 +168,8 @@ local function Override(self)
 		end
 		return
 	end
-	-- The poll skips a frame the range event already covers. The event comes
-	-- through here too, so a member who drops out of the group check (another
-	-- zone) is handed back to the poll on that update.
+	-- The event comes through here too, so a member who drops out of the group
+	-- check (another zone) is handed back to the poll on that update.
 	element.__byEvent = byEvent or nil
 	-- Only on a change. Setting the alpha every poll made 3D portraits flicker.
 	if element.__state ~= inRange then
@@ -194,9 +181,7 @@ local function Override(self)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Polling
--- ---------------------------------------------------------------------------
 
 local frames = {}
 local ticker
@@ -224,15 +209,14 @@ function StartPolling()
 	end
 end
 
--- Hand every frame back to the poll after combat, in case the answer stopped
--- being secret without a range event to say so.
+-- Runs after combat, in case the answer stopped being secret without a range
+-- event to say so.
 local function ResumePolling()
 	for frame in next, frames do
 		frame.Range.__byEvent = nil
 	end
 end
 
--- A new out of range opacity, put on right away.
 function Module.ConfigureRange(self)
 	local element = self.Range
 	if not element then
@@ -247,9 +231,7 @@ end
 
 local probeWatcher
 
--- Fade a frame while its unit is out of range, so an unreachable target or group
--- member reads as dimmed. oUF still owns the element and its events, this only
--- changes how the answer is worked out.
+-- oUF still owns the element and its events. Only the update is replaced.
 function Build.Range(self)
 	if not C.Unitframe.RangeFade then
 		return

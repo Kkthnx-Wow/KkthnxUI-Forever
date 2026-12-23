@@ -2,22 +2,17 @@
 	Addon: KkthnxUI
 	File: Core/Movers.lua
 	Purpose:
-		Placement system. Anything the user can drag gets a mover: an invisible
-		frame of the same size that the real widget anchors to. Moving the mover
-		moves the widget, and only the mover position is saved.
+		Anything the user can drag gets a mover: an invisible frame of the
+		same size that the real widget anchors to. Only the mover position is
+		saved, per profile, as an offset from an anchor point on UIParent. A
+		frame pinned by the corner it lives near stays put across resolution
+		and scale changes.
 
-		Dragging is hand rolled rather than StartMoving so we can snap to the
-		screen, to other movers and to the grid, with live guides and live
-		coordinates. Positions are stored per profile as an offset from a chosen
-		anchor point on UIParent, so a frame pinned by the corner it lives near
-		stays put across resolution and scale changes. The anchor point is
-		editable from the nudge popup.
-
-		Snapping only looks at movers near the one being dragged, so snap lines
-		stay sparse and a drag does not jump from line to line. A snap also holds until the cursor
-		has clearly left it, so a box does not flicker on a boundary. Every edge
-		lands on a whole physical pixel, so a box never shimmers or shifts when it
-		is let go.
+		Dragging does not use StartMoving, so a box can snap to the screen,
+		the grid and movers near it, with live guides and coordinates. A snap
+		holds until the cursor has clearly left it, and every edge lands on a
+		whole physical pixel, so a box never flickers or shifts when it is let
+		go.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -43,26 +38,26 @@ local IsControlKeyDown = IsControlKeyDown
 local GetTime = GetTime
 local UIParent = UIParent
 
-local movers = {}      -- key -> mover frame
-local moverOrder = {}  -- creation order, for deterministic reset
+local movers = {} -- key -> mover frame
+local moverOrder = {} -- creation order, for deterministic reset
 local editing = false
 local panel
 
-local SNAP = 8          -- distance that catches a snap, in UIParent units
-local RELEASE = 12      -- distance that lets a held snap go
-local NEAR = 48         -- a mover offers snap lines only within this gap
-local GAP = 6           -- spacing snap between neighbours, the unit frame gap
+local SNAP = 8 -- distance that catches a snap, in UIParent units
+local RELEASE = 12 -- distance that lets a held snap go
+local NEAR = 48 -- a mover offers snap lines only within this gap
+local GAP = 6 -- spacing snap between neighbors, the unit frame gap
 local GRID_STEPS = { 8, 16, 32, 64 }
 local UNDO_LIMIT = 50
 
--- Frame levels while editing. Boxes are stacked by size, the smallest on top, so
--- a small box inside a large one can always be reached. The hovered box goes
--- above all of them.
+-- Frame levels while editing. Boxes are stacked by size, the smallest on top,
+-- so a small box inside a large one can be reached. The hovered box goes above
+-- all.
 local BASE_LEVEL = 10
 local HOVER_LEVEL = 2000
 
--- Assigned by the popup section further down, so a drag or a nudge can push live
--- numbers into an open popup instead of leaving it showing stale ones.
+-- Assigned by the popup section further down, so a drag or a nudge can push
+-- live numbers into an open popup.
 local NotifyPopup = function() end
 local popup, popupTarget -- the nudge popup and the mover it edits, built further down
 local RefreshPanel = function() end
@@ -71,16 +66,14 @@ local P = K.Colors
 local THEME = {
 	coords = P.highlight, -- coordinate text and titles
 	grid = { P.accent[1], P.accent[2], P.accent[3], 0.12 }, -- grid lines
-	center = { P.accent[1], P.accent[2], P.accent[3], 0.45 }, -- centre cross
+	center = { P.accent[1], P.accent[2], P.accent[3], 0.45 }, -- center cross
 	backdrop = { P.panel[1], P.panel[2], P.panel[3], 0.88 }, -- mover fill
 	flash = { P.highlight[1], P.highlight[2], P.highlight[3], 1 }, -- hover / locate flash
 	guide = { P.positive[1], P.positive[2], P.positive[3], 1 }, -- snap guides and snapped target
-	rest = { 1, 1, 1, 1 }, -- resting border colour
+	rest = { 1, 1, 1, 1 }, -- resting border color
 }
 
--- ---------------------------------------------------------------------------
 -- Storage
--- ---------------------------------------------------------------------------
 
 local function Store()
 	if type(KkthnxUIDB.movers) ~= "table" then
@@ -95,7 +88,7 @@ local function Store()
 	return store
 end
 
--- Account wide placement preferences. Snapping on or off, the grid and its step.
+-- Account wide: snapping on or off, the grid and its step.
 local function Options()
 	local db = KkthnxUIDB.moverOptions
 	if not db then
@@ -105,7 +98,7 @@ local function Options()
 	return db
 end
 
--- One physical pixel in UIParent units. Read live, since the UI scale can change.
+-- Read live, since the UI scale can change.
 local function PixelSize()
 	local mult = K.Pixel and K.Pixel.mult
 	if not mult or mult <= 0 then
@@ -119,14 +112,14 @@ local function PixelRound(value)
 	return floor(value / px + 0.5) * px
 end
 
--- Offsets are kept exact. Rounding them to whole numbers put the centre of an
--- odd sized box on a half pixel, which is why a box shifted when it was let go.
--- Only float noise is trimmed.
+-- Offsets are kept exact and only float noise is trimmed. Whole numbers would
+-- put the center of an odd sized box on a half pixel, and the box would shift
+-- when it is let go.
 local function Trim(value)
 	return floor(value * 10000 + 0.5) / 10000
 end
 
--- Whole numbers read as whole numbers, a half pixel keeps its one decimal.
+-- Whole numbers show as whole numbers, a half pixel keeps its one decimal.
 local function FormatOffset(value)
 	if abs(value - floor(value + 0.5)) < 0.05 then
 		return format("%d", floor(value + 0.5))
@@ -134,10 +127,20 @@ local function FormatOffset(value)
 	return format("%.1f", value)
 end
 
--- The anchor points a mover can be pinned by, in the order the popup cycles them.
+-- In the order the popup cycles them.
 local ANCHOR_POINTS = { "CENTER", "TOP", "BOTTOM", "LEFT", "RIGHT", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+local POINT_NAMES = {
+	CENTER = L["Center"],
+	TOP = L["Top"],
+	BOTTOM = L["Bottom"],
+	LEFT = L["Left"],
+	RIGHT = L["Right"],
+	TOPLEFT = L["Top Left"],
+	TOPRIGHT = L["Top Right"],
+	BOTTOMLEFT = L["Bottom Left"],
+	BOTTOMRIGHT = L["Bottom Right"],
+}
 
--- Screen coordinates of one named point on a frame.
 local function PointCoords(frame, point)
 	local left, bottom = frame:GetLeft(), frame:GetBottom()
 	local width, height = frame:GetWidth(), frame:GetHeight()
@@ -158,9 +161,8 @@ local function PointCoords(frame, point)
 	return x, y
 end
 
--- Where a mover sits right now, measured from one of UIParent's points. Anchoring
--- a frame by the corner it lives near keeps it put when the resolution or the UI
--- scale changes, which a centre-relative offset does not.
+-- Measured from one of UIParent's points. A frame anchored by the corner it
+-- lives near stays put when the resolution or the UI scale changes.
 local function OffsetFor(mover, point)
 	local mx, my = PointCoords(mover, point)
 	local ux, uy = PointCoords(UIParent, point)
@@ -170,11 +172,9 @@ local function OffsetFor(mover, point)
 	return Trim(mx - ux), Trim(my - uy)
 end
 
--- Read a saved position. Older profiles stored a bare { x, y } pair, which always
--- meant a centre anchor, so those are read back as CENTER.
--- A hand edited or damaged save can hold NaN, infinity or a point name SetPoint
--- rejects. Place pulls a far offset back on screen but cannot fix those, so such
--- an entry is ignored and the default position is used instead.
+-- Older profiles stored a bare { x, y } pair, which means a center anchor. A
+-- hand edited or damaged save can hold NaN, infinity or a point name SetPoint
+-- rejects, so such an entry is ignored and the default position is used.
 local ANCHORS = K.ValidAnchors
 local Finite = K.IsFinite
 
@@ -195,8 +195,7 @@ local function SavedFor(mover)
 	return point, x, y
 end
 
--- The screen point a mover sits closest to, by which third of the screen its
--- centre is in.
+-- By which third of the screen the mover's center is in.
 local function NearestPoint(mover)
 	local cx, cy = mover:GetCenter()
 	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
@@ -209,11 +208,9 @@ local function NearestPoint(mover)
 	return point ~= "" and point or "CENTER"
 end
 
--- The point a mover is currently pinned by, its saved one, else the one its
--- default position declared. A default that hangs off another frame (focus sits
--- relative to the player frame) names a point on that frame, not on the screen,
--- and reading it as a screen point gave offsets like -1710 from the far corner.
--- Those are pinned by the screen point they sit nearest instead.
+-- The saved point, else the one its default declares. A default that hangs off
+-- another frame (focus, off the player frame) names a point on that frame and
+-- not on the screen, so those use the nearest screen point.
 local function CurrentPoint(mover)
 	local point = SavedFor(mover)
 	if point then
@@ -226,9 +223,9 @@ local function CurrentPoint(mover)
 	return (default and default[1]) or "CENTER"
 end
 
--- A frame can ask to hear when its mover has been put somewhere new, by setting
--- mover.OnMoved. It is called a frame later, once the frame has followed the
--- mover and its own position can be read.
+-- A frame can set mover.OnMoved to hear when its mover was put somewhere new.
+-- Called a frame later, once the frame has followed the mover and its own
+-- position can be read.
 local function NotifyMoved(mover)
 	local callback = mover.OnMoved
 	if callback then
@@ -238,22 +235,20 @@ local function NotifyMoved(mover)
 	end
 end
 
--- Current position as an offset from the point this mover is pinned by.
 local function CurrentOffset(mover)
 	return OffsetFor(mover, CurrentPoint(mover))
 end
 
--- One shared name tag for whichever mover is under the mouse or being dragged:
--- its full name and its live offset. A box too small for its own label still gets
--- named this way, and the numbers are read fresh on every change so they cannot
--- disagree with the nudge popup.
+-- One shared name tag for whichever mover is under the mouse or being dragged,
+-- with its full name and live offset. It also names boxes too small for a
+-- label.
 local tag, tagOwner
 local function ShowTag(mover)
 	if not tag then
 		tag = CreateFrame("Frame", nil, UIParent)
 		tag:SetFrameStrata("TOOLTIP")
 		tag:SetHeight(18)
-		K.CreateBackdrop(tag, { 0.05, 0.04, 0.03, 0.95 })
+		K.CreateBackdrop(tag, { P.panel[1], P.panel[2], P.panel[3], 0.95 })
 		tag.Text = tag:CreateFontString(nil, "OVERLAY")
 		K.SetFont(tag.Text, 11, K.FontOutlineStyle())
 		tag.Text:SetPoint("CENTER")
@@ -261,18 +256,18 @@ local function ShowTag(mover)
 	end
 	local x, y = CurrentOffset(mover)
 	local c = THEME.coords
-	tag.Text:SetFormattedText("%s  %s%s  %s, %s|r", mover.moverLabel, K.RGBToHex(c), CurrentPoint(mover), FormatOffset(x), FormatOffset(y))
+	tag.Text:SetFormattedText("%s  %s%s  %s, %s|r", mover.moverLabel, K.RGBToHex(c), POINT_NAMES[CurrentPoint(mover)], FormatOffset(x), FormatOffset(y))
 	tag:SetWidth(tag.Text:GetStringWidth() + 14)
 	-- Above the box, or below it when the box is against the top of the screen.
-	-- Only re-anchored when that choice or the owner changes.
+	-- Only anchored again when that choice or the owner changes.
 	local top = mover:GetTop()
-	local below = top and top > UIParent:GetHeight() - 26 or false
+	local below = top and top > UIParent:GetHeight() - 30 or false
 	if tagOwner ~= mover or tag.__below ~= below then
 		tag:ClearAllPoints()
 		if below then
-			tag:SetPoint("TOP", mover, "BOTTOM", 0, -4)
+			tag:SetPoint("TOP", mover, "BOTTOM", 0, -6)
 		else
-			tag:SetPoint("BOTTOM", mover, "TOP", 0, 4)
+			tag:SetPoint("BOTTOM", mover, "TOP", 0, 6)
 		end
 		tag.__below = below
 	end
@@ -287,19 +282,15 @@ local function HideTag(mover)
 	end
 end
 
--- Refresh the tag only if it is this mover's.
 local function UpdateTag(mover)
 	if tag and tagOwner == mover and tag:IsShown() then
 		ShowTag(mover)
 	end
 end
 
--- Put a mover at an offset, then pull its bottom left corner onto a whole
--- physical pixel. A typed number, a centre anchor on an odd sized box, or a UI
--- scale that is not pixel perfect would otherwise leave the edges between pixels.
--- A position saved on a bigger screen or a smaller UI scale, or a typed 99999,
--- would leave the box off screen with nothing to drag it back by. The box is
--- pulled inside the screen, left and bottom edges first when it is bigger.
+-- How far to pull a box back inside the screen, left and bottom edges first
+-- when it is bigger. A position saved on a bigger screen or a smaller UI scale,
+-- or a typed 99999, would leave it with nothing to drag it back by.
 local function OnScreenShift(left, bottom, right, top)
 	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
 	if not (width and height and width > 0 and height > 0) then
@@ -321,6 +312,8 @@ local function OnScreenShift(left, bottom, right, top)
 	return dx, dy
 end
 
+-- Ends on a whole physical pixel: a typed number, a center anchor on an odd
+-- sized box or an odd UI scale would leave the edges between pixels.
 local function Place(mover, point, offsetX, offsetY)
 	mover:ClearAllPoints()
 	mover:SetPoint(point, UIParent, point, offsetX, offsetY)
@@ -347,14 +340,12 @@ local function Place(mover, point, offsetX, offsetY)
 	return offsetX, offsetY
 end
 
--- ---------------------------------------------------------------------------
 -- Undo
--- ---------------------------------------------------------------------------
 
--- Each change remembers the saved position it replaced, so Undo can put it back.
--- false stands for "had no saved position", which restores the default.
+-- Each change remembers the saved position it replaced. false stands for "had
+-- no saved position", which restores the default.
 local undo = {}
--- Set further down with the draggable windows, which Revert and Reset place too.
+-- Set with the draggable windows below, which Revert and Reset place too.
 local PlaceAllWindows
 local sessionStart -- every saved position as move mode opened, for Revert
 
@@ -398,8 +389,7 @@ local function RestorePosition(mover)
 	NotifyMoved(mover)
 end
 
--- A new default for a mover whose place follows a setting. One the player has
--- moved stays where it is.
+-- For a mover whose place follows a setting. One the player has moved stays.
 function K.SetMoverDefault(mover, point)
 	mover.moverDefault = point
 	if not SavedFor(mover) and not mover.__dragging then
@@ -407,8 +397,7 @@ function K.SetMoverDefault(mover, point)
 	end
 end
 
--- Re-pin a mover by a different point without letting it move on screen, the new
--- offsets are measured from where it already sits.
+-- Pins a mover by a different point without moving it on screen.
 local function SetAnchorPoint(mover, point)
 	Remember(mover)
 	local x, y = OffsetFor(mover, point)
@@ -423,7 +412,8 @@ local function Undo()
 	if not last then
 		return
 	end
-	-- The step now on top is closed, so a nudge right after an undo starts a new one.
+	-- Closes the step now on top, so a nudge right after an undo starts a new
+	-- one.
 	local top = undo[#undo]
 	if top then
 		top.nudge = nil
@@ -437,7 +427,7 @@ local function Undo()
 	RefreshPanel()
 end
 
--- Put every mover back where it was when move mode opened.
+-- Back to where everything was when move mode opened.
 local function Revert()
 	if InCombatLockdown() or not sessionStart then
 		return
@@ -460,14 +450,13 @@ local function Revert()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Guides and grid
--- ---------------------------------------------------------------------------
 
 local guideV, guideH
 local function Guides()
 	if not guideV then
-		-- A dedicated top strata frame so the guide lines float above everything.
+		-- A top strata frame of its own, so the guide lines float above
+		-- everything.
 		local holder = CreateFrame("Frame", nil, UIParent)
 		holder:SetAllPoints(UIParent)
 		holder:SetFrameStrata("TOOLTIP")
@@ -502,9 +491,8 @@ local function ShowGuide(texture, vertical, pos)
 	texture:Show()
 end
 
--- The grid is drawn out from the screen centre, so its lines meet the centre
--- cross and the centre is always a grid line. Rebuilt when the step or the
--- screen size changes, from a pool of line textures.
+-- Drawn out from the screen center, so the center is always a grid line. Built
+-- again when the step or the screen size changes, from a pool of line textures.
 local grid
 local gridLines = {}
 local gridBuiltFor
@@ -591,14 +579,13 @@ local function SetGridStep(step)
 	RefreshPanel()
 end
 
--- ---------------------------------------------------------------------------
 -- Snapping
--- ---------------------------------------------------------------------------
--- Snap lines are gathered once when a drag starts, into reused arrays, since the
--- other movers cannot move during it. Each line carries the span of the mover
--- that offered it on the other axis, so it only counts while the dragged box is
--- near that mover. Kinds: 0 lines up any edge or the centre, 1 is a spacing line
--- for the dragged box's low edge (left or bottom), 2 for its high edge.
+
+-- Snap lines are gathered once when a drag starts, since the other movers
+-- cannot move during it. Each line carries the span of its mover on the other
+-- axis, so it only counts while the dragged box is near that mover.
+-- Kinds: 0 lines up any edge or the center, 1 is a spacing line for the dragged
+-- box's low edge (left or bottom), 2 for its high edge.
 
 local lineX = { pos = {}, lo = {}, hi = {}, kind = {}, owner = {}, n = 0 }
 local lineY = { pos = {}, lo = {}, hi = {}, kind = {}, owner = {}, n = 0 }
@@ -611,9 +598,9 @@ end
 
 local INF = 1e9
 
--- A mover with no saved spot whose default hangs off the dragged one, directly or
--- down a chain, follows it during the drag. Its edges taken at drag start would
--- be stale, so it gives no snap lines.
+-- A mover with no saved spot whose default hangs off the dragged one, directly
+-- or down a chain, follows it during the drag. Its edges would be stale, so it
+-- gives no snap lines.
 local function RidesOn(mover, dragged)
 	local current = mover
 	for _ = 1, 8 do
@@ -639,7 +626,7 @@ end
 local function GatherLines(self)
 	lineX.n, lineY.n = 0, 0
 	local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-	-- The screen edges and centre, always in reach.
+	-- The screen edges and center, always in reach.
 	AddLine(lineX, 0, -INF, INF, 0, false)
 	AddLine(lineX, w / 2, -INF, INF, 0, false)
 	AddLine(lineX, w, -INF, INF, 0, false)
@@ -667,13 +654,14 @@ local function GatherLines(self)
 	end
 end
 
--- How far the dragged box's span (a, b) sits from a line owner's span (lo, hi).
+-- How far the dragged box's span (a, b) is from a line owner's span (lo, hi).
 local function SpanGap(a, b, lo, hi)
 	return max(0, lo - b, a - hi)
 end
 
 -- The distance from the edge a line wants to that line, or nil if the line does
--- not apply to this box. edgeLow is the box's low edge, size its width or height.
+-- not apply to this box. edgeLow is the box's low edge, size its width or
+-- height.
 local function LineDelta(set, i, edgeLow, size, crossA, crossB)
 	if SpanGap(crossA, crossB, set.lo[i], set.hi[i]) > NEAR then
 		return
@@ -684,7 +672,6 @@ local function LineDelta(set, i, edgeLow, size, crossA, crossB)
 	elseif kind == 2 then
 		return pos - (edgeLow + size)
 	end
-	-- Whichever of the three edges is closest to an alignment line.
 	local d1, d2, d3 = pos - edgeLow, pos - (edgeLow + size / 2), pos - (edgeLow + size)
 	local best = d1
 	if abs(d2) < abs(best) then
@@ -696,10 +683,9 @@ local function LineDelta(set, i, edgeLow, size, crossA, crossB)
 	return best
 end
 
--- Snap one axis. Returns the adjusted low edge, the line position for the guide
--- and the mover that offered it. state holds the snap from the last frame, which
--- is kept until the cursor is RELEASE away from it, so a box sitting between two
--- lines does not hop between them.
+-- Returns the adjusted low edge, the line position for the guide and the mover
+-- that offered it. state holds the snap from the last frame, which is kept
+-- until the cursor is RELEASE away, so a box between two lines does not hop.
 local function SnapAxis(set, state, edgeLow, size, crossA, crossB, gridCenter)
 	local held = state.index
 	if held and held <= set.n then
@@ -722,9 +708,9 @@ local function SnapAxis(set, state, edgeLow, size, crossA, crossB, gridCenter)
 		return edgeLow + bestDelta, set.pos[bestIndex], set.owner[bestIndex]
 	end
 
-	-- No screen or mover line in reach, fall back to the grid while it is shown.
-	-- Whichever edge is nearer a grid line goes to it. Lines count out from the
-	-- centre, the way the grid is drawn.
+	-- No screen or mover line in reach, so fall back to the grid while it is
+	-- shown. Whichever edge is nearer a grid line goes to it. Lines count out
+	-- from the center, as the grid is drawn.
 	if gridCenter then
 		local step = GridStep()
 		local lowLine = gridCenter + floor((edgeLow - gridCenter) / step + 0.5) * step
@@ -740,9 +726,7 @@ local function SnapAxis(set, state, edgeLow, size, crossA, crossB, gridCenter)
 	return edgeLow
 end
 
--- ---------------------------------------------------------------------------
 -- Dragging
--- ---------------------------------------------------------------------------
 
 local snapX, snapY = {}, {}
 local litX, litY -- movers whose border is lit as the current snap target
@@ -753,7 +737,6 @@ local function Rest(mover)
 	end
 end
 
--- Light the boxes the drag is snapped to and put back any that no longer are.
 -- Both axes are handled together, so a box that is the target for one axis is
 -- never switched off by the other.
 local function SetLit(newX, newY)
@@ -783,14 +766,13 @@ end
 local function OnMoveUpdate(self)
 	local mx, my = GetCursorPosition()
 	local free = IsShiftKeyDown() or not Options().snap
-	-- Nothing to do while the cursor and the Shift key stay as they were.
 	if mx == self.__lastX and my == self.__lastY and free == self.__lastFree then
 		return
 	end
 	self.__lastX, self.__lastY, self.__lastFree = mx, my, free
 
-	-- GetCursorPosition is unscaled. Dividing by this frame's effective scale puts
-	-- it in UIParent units, the same space as GetLeft and SetPoint offsets.
+	-- GetCursorPosition is unscaled. Divided by the effective scale it is in
+	-- UIParent units, like GetLeft and SetPoint offsets.
 	local scale = self:GetEffectiveScale()
 	local w, h = self:GetWidth(), self:GetHeight()
 	local left = mx / scale - self.__grabX
@@ -804,14 +786,14 @@ local function OnMoveUpdate(self)
 		if GridShown() then
 			gw, gh = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
 		end
-		-- Each axis checks the other axis's span from the raw position, so the
-		-- two snaps cannot feed each other.
+		-- Each axis checks the other's span from the raw position, so the two
+		-- snaps cannot feed each other.
 		local rawLeft, rawBottom = left, bottom
 		left, guideX, ownerX = SnapAxis(lineX, snapX, rawLeft, w, rawBottom, rawBottom + h, gw)
 		bottom, guideY, ownerY = SnapAxis(lineY, snapY, rawBottom, h, rawLeft, rawLeft + w, gh)
 	end
 
-	-- Keep the whole box on screen, then onto whole pixels.
+	-- The whole box on screen, then onto whole pixels.
 	local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
 	left = PixelRound(min(max(left, 0), sw - w))
 	bottom = PixelRound(min(max(bottom, 0), sh - h))
@@ -855,15 +837,15 @@ local function OnDragStart(self)
 	self:SetScript("OnUpdate", OnMoveUpdate)
 end
 
--- Ends a drag and saves where it landed. Also called when move mode closes in
--- the middle of a drag, so a box is never left somewhere it was not saved.
+-- Also called when move mode closes in the middle of a drag, so a box is never
+-- left somewhere it was not saved.
 local function FinishDrag(self)
 	if not self.__dragging then
 		return
 	end
 	self:SetScript("OnUpdate", nil)
 	self.__dragging = nil
-	-- Read the point before saving, so a first move keeps the point it was shown with.
+	-- Read before saving, so a first move keeps the point it was shown with.
 	local point = CurrentPoint(self)
 	local ox, oy = OffsetFor(self, point)
 	ApplyOffset(self, ox, oy, point)
@@ -876,7 +858,7 @@ local function FinishDrag(self)
 	NotifyPopup(self)
 end
 
--- Arrow keys nudge the hovered mover by one pixel, ten with Shift. Ctrl+Z undoes.
+-- One pixel per press, ten with Shift. Ctrl+Z undoes.
 local nudge = {
 	UP = { 0, 1 },
 	DOWN = { 0, -1 },
@@ -884,9 +866,8 @@ local nudge = {
 	RIGHT = { 1, 0 },
 }
 
--- A held arrow key repeats many times a second. A run of nudges on one box, with
--- less than this many seconds between them, is one undo step, so a long nudge
--- cannot push earlier changes out of the undo list.
+-- Seconds. Nudges on one box with less than this between them are one undo
+-- step, so a held arrow key cannot push earlier changes out of the undo list.
 local NUDGE_JOIN = 1
 
 local function NudgeMover(mover, dx, dy)
@@ -924,10 +905,6 @@ local function OnKeyDown(self, key)
 	NudgeMover(self, step[1] * amount, step[2] * amount)
 end
 
--- ---------------------------------------------------------------------------
--- Factory
--- ---------------------------------------------------------------------------
-
 function K.CreateMover(frame, key, label, defaultPoint, width, height, attachPoint)
 	if movers[key] then
 		return movers[key]
@@ -949,9 +926,8 @@ function K.CreateMover(frame, key, label, defaultPoint, width, height, attachPoi
 
 	K.CreateBackdrop(mover, THEME.backdrop)
 
-	-- Pinned to both edges so a name can never run past its own box and over a
-	-- neighbour. A name that does not fit is cut with an ellipsis, and the tag
-	-- shown on hover carries it in full.
+	-- Pinned to both edges so a long name is cut with an ellipsis and does not
+	-- run over a neighbor. The hover tag carries it in full.
 	local text = mover:CreateFontString(nil, "OVERLAY")
 	K.SetFont(text, 11, K.FontOutlineStyle())
 	text:SetPoint("LEFT", mover, "LEFT", 3, 0)
@@ -961,8 +937,8 @@ function K.CreateMover(frame, key, label, defaultPoint, width, height, attachPoi
 	text:SetWordWrap(false)
 	mover.Label = text
 
-	-- A click opens the nudge popup for exact numbers. The mouse up that ends a
-	-- drag is not a click, so letting go of a box leaves the window closed.
+	-- A click opens the nudge popup. The mouse up that ends a drag is not a
+	-- click.
 	mover:SetScript("OnMouseUp", function(self, button)
 		if not editing then
 			return
@@ -983,8 +959,7 @@ function K.CreateMover(frame, key, label, defaultPoint, width, height, attachPoi
 		self:EnableKeyboard(true)
 		self:SetScript("OnKeyDown", OnKeyDown)
 		K.SetBorderColor(self.KKUI_Border, THEME.flash[1], THEME.flash[2], THEME.flash[3], THEME.flash[4])
-		-- Lift the box under the mouse over whatever it overlaps, so its label and
-		-- border are whole while you work on it.
+		-- Lift the box under the mouse over whatever it overlaps.
 		self:SetFrameLevel(HOVER_LEVEL)
 		ShowTag(self)
 	end)
@@ -1012,22 +987,19 @@ function K.CreateMover(frame, key, label, defaultPoint, width, height, attachPoi
 	return mover
 end
 
--- ---------------------------------------------------------------------------
 -- Draggable windows
--- ---------------------------------------------------------------------------
--- Windows such as the bags and the bank have no mover. They open at a default
--- spot, are dragged by themselves, and stay where they were dropped. The spot is
--- kept in the same per profile store as the movers, so profile export and import,
--- Reset Positions and Revert all cover it. A window is always pinned by its
--- default's point, so it keeps growing the same way however far it is dragged
--- (the inventory grows up from its bottom right, the bank down from its top left).
+
+-- Windows such as the bags and the bank have no mover and are dragged by
+-- themselves. They share the store of the movers, so export, import, Reset
+-- Positions and Revert cover them. A window stays pinned by its default's
+-- point, so it keeps growing the same way.
 
 local windows = {}
 
 local function PlaceWindow(frame)
 	local saved = Store()[frame.windowKey]
 	local default = frame.windowDefault
-	-- Same rule as SavedFor, a damaged entry falls back to the default spot.
+	-- As in SavedFor, a damaged entry falls back to the default spot.
 	if type(saved) == "table" and ANCHORS[saved.point] and Finite(saved.x or 0) and Finite(saved.y or 0) then
 		Place(frame, saved.point, saved.x or 0, saved.y or 0)
 	else
@@ -1056,9 +1028,9 @@ local function WhenOutOfCombat(frame, key, func)
 	func(frame)
 end
 
--- key names the saved spot, default is a SetPoint list for the spot it opens at.
--- oldKey is the mover the window used to have, whose saved entries are dropped
--- from every profile. They were measured from the mover box, not the window.
+-- key names the saved spot, default is a SetPoint list for the spot it opens
+-- at. oldKey is the mover the window had in older versions. Its saved entries
+-- are dropped, since they were measured from the mover box and not the window.
 function K.MakeWindowDraggable(frame, key, default, oldKey)
 	if oldKey and KkthnxUIDB.movers then
 		for _, store in pairs(KkthnxUIDB.movers) do
@@ -1091,7 +1063,6 @@ function K.MakeWindowDraggable(frame, key, default, oldKey)
 	PlaceWindow(frame)
 end
 
--- Forget a window's spot and put it back at its default.
 function K.ResetWindowPosition(frame)
 	if not frame.windowKey then
 		return
@@ -1106,7 +1077,7 @@ function PlaceAllWindows()
 	end
 end
 
--- Ordered list of { key, label } for the config GUI mover list.
+-- { key, label } in creation order, for the options window.
 function K.GetMoverList()
 	local list = {}
 	for _, mover in ipairs(moverOrder) do
@@ -1117,8 +1088,8 @@ function K.GetMoverList()
 	return list
 end
 
--- Keep a mover out of Move UI while the feature it places is switched off, and
--- bring it back when the feature runs again. Its saved position is kept.
+-- Keeps a mover out of Move UI while the feature it places is switched off. Its
+-- saved position is kept.
 function K.SetMoverEnabled(key, enabled)
 	local mover = movers[key]
 	if not mover then
@@ -1137,14 +1108,13 @@ function K.SetMoverEnabled(key, enabled)
 	end
 end
 
--- Reset a single mover to its default.
 function K.ResetMover(key)
 	local mover = movers[key]
 	if not mover then
 		return
 	end
-	-- Action bars and other secure frames hang off their movers, so moving one in
-	-- combat is a blocked action.
+	-- Action bars and other secure frames hang off their movers, so moving one
+	-- in combat is a blocked action.
 	if InCombatLockdown() then
 		K.Print(L["Cannot move frames during combat."])
 		return
@@ -1155,8 +1125,8 @@ function K.ResetMover(key)
 	NotifyPopup(mover)
 end
 
--- Locate blinks the box three times and puts its name tag up. The tag sits in
--- the tooltip layer, so it still shows when the box is under the options window.
+-- Locate blinks the box three times and puts its name tag up. The tag is in the
+-- tooltip layer, so it shows when the box is under the options window.
 local FLASH_STEP = 0.2
 local FLASH_STEPS = 6
 local flashTicker, flashMover
@@ -1171,7 +1141,7 @@ local function EndFlash()
 	if not mover then
 		return
 	end
-	-- A box under the mouse or lit as a snap target keeps the colour it has now.
+	-- A box under the mouse or lit as a snap target keeps the color it has now.
 	local busy = editing and (mover:IsMouseOver() or mover == litX or mover == litY)
 	if mover.KKUI_Border and not busy then
 		K.SetBorderColor(mover.KKUI_Border, THEME.rest[1], THEME.rest[2], THEME.rest[3], THEME.rest[4])
@@ -1206,9 +1176,7 @@ function K.FlashMover(key)
 	end)
 end
 
--- ---------------------------------------------------------------------------
--- Per-mover popup. Name, X/Y inputs, and directional nudge pad
--- ---------------------------------------------------------------------------
+-- Nudge popup
 
 local function RefreshPopup()
 	if not popup or not popupTarget then
@@ -1216,7 +1184,6 @@ local function RefreshPopup()
 	end
 	local ox, oy = CurrentOffset(popupTarget)
 	popup.Title:SetText(popupTarget.moverLabel)
-	-- Leave a field alone while it is being typed in.
 	if not popup.X:HasFocus() then
 		popup.X:SetText(FormatOffset(ox))
 		popup.X:SetCursorPosition(0)
@@ -1226,15 +1193,13 @@ local function RefreshPopup()
 		popup.Y:SetCursorPosition(0)
 	end
 
-	-- Spell out what the offsets are actually measured from, since the same pair of
-	-- numbers means somewhere quite different depending on the point.
-	local point = CurrentPoint(popupTarget)
+	-- The same pair of numbers means a different place for each anchor point.
+	local point = POINT_NAMES[CurrentPoint(popupTarget)]
 	popup.Anchor:SetText(point)
 	popup.AnchorNote:SetFormattedText(L["Measured from screen %s"], point)
 end
 
--- Let a drag or an arrow-key nudge feed the open popup, so the coordinates and the
--- anchor line track the frame in real time rather than only on the next open.
+-- Lets a drag or an arrow-key nudge feed the open popup.
 NotifyPopup = function(mover)
 	if popup and popup:IsShown() and popupTarget == mover then
 		RefreshPopup()
@@ -1281,20 +1246,18 @@ local function BuildPopup()
 	popup.Title = title
 
 	local close = CreateFrame("Button", nil, popup, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -4, -4)
+	close:SetPoint("TOPRIGHT", -6, -6)
 	K.SkinCloseButton(close)
 
-	-- A subtle secondary box that groups the nudge pad and the X/Y inputs so they
-	-- read as one linked control cluster.
+	-- Groups the nudge pad and the X and Y inputs.
 	local group = CreateFrame("Frame", nil, popup)
 	group:SetPoint("TOPLEFT", popup, "TOPLEFT", 12, -30)
 	group:SetSize(208, 100)
-	K.CreateBackground(group, 0.1, 0.08, 0.05, 0.55)
+	K.CreateBackground(group, P.raised[1], P.raised[2], P.raised[3], 0.55)
 	K.CreateBorder(group)
 
-	-- Directional nudge pad on the left. Shift steps ten pixels, the same as the
-	-- arrow keys. Each button carries an arrow from the UI icon sheet rather than
-	-- a typed character, so it renders crisply regardless of the active font.
+	-- Shift steps ten pixels, as with the arrow keys. The arrows come from the
+	-- UI icon sheet, so they are crisp in any font.
 	local function MakeArrow(dir, x, y, dx, dy)
 		local b = CreateFrame("Button", nil, group, "UIPanelButtonTemplate")
 		b:SetSize(28, 26)
@@ -1321,8 +1284,7 @@ local function BuildPopup()
 	MakeArrow("right", 70, -37, 1, 0)
 	MakeArrow("down", 40, -66, 0, -1)
 
-	-- X and Y inputs stacked on the right, inside the same group. Enter or Tab
-	-- applies, and Tab moves to the other field.
+	-- Enter or Tab applies, and Tab moves to the other field.
 	local function MakeInput(label, yOff)
 		local text = group:CreateFontString(nil, "OVERLAY")
 		K.SetFont(text, 11, K.FontOutlineStyle())
@@ -1357,13 +1319,11 @@ local function BuildPopup()
 		popup.X:SetFocus()
 	end)
 
-	-- Anchor point picker. Clicking steps through the points, and the frame keeps
-	-- its place on screen because the new offsets are measured from where it
-	-- already sits. Pinning a frame by the corner it lives near is what keeps it
-	-- there when the resolution or the UI scale changes.
+	-- Clicking steps through the anchor points. The frame keeps its place on
+	-- screen, because the new offsets are measured from where it already is.
 	local anchorLabel = popup:CreateFontString(nil, "OVERLAY")
 	K.SetFont(anchorLabel, 11, K.FontOutlineStyle())
-	anchorLabel:SetPoint("TOPLEFT", group, "BOTTOMLEFT", 4, -8)
+	anchorLabel:SetPoint("LEFT", group, "BOTTOMLEFT", 0, -17) -- the middle of the button beside it
 	anchorLabel:SetText(L["Anchor"])
 
 	local anchor = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
@@ -1389,10 +1349,9 @@ local function BuildPopup()
 
 	local anchorNote = popup:CreateFontString(nil, "OVERLAY")
 	K.SetFont(anchorNote, 10, K.FontOutlineStyle())
-	anchorNote:SetPoint("TOPLEFT", anchorLabel, "BOTTOMLEFT", 0, -12)
-	-- A fixed two line box, so the sentence wraps inside the panel and the
-	-- button below it stays put.
-	anchorNote:SetSize(200, 26)
+	anchorNote:SetPoint("TOPLEFT", group, "BOTTOMLEFT", 0, -34)
+	-- A fixed two line box, so the button below it stays put.
+	anchorNote:SetSize(208, 26)
 	anchorNote:SetJustifyH("LEFT")
 	anchorNote:SetJustifyV("TOP")
 	anchorNote:SetWordWrap(true)
@@ -1401,7 +1360,7 @@ local function BuildPopup()
 
 	local reset = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
 	reset:SetSize(208, 24)
-	reset:SetPoint("TOPLEFT", anchorNote, "BOTTOMLEFT", -4, -8)
+	reset:SetPoint("TOPLEFT", anchorNote, "BOTTOMLEFT", 0, -6)
 	reset:SetText(L["Reset"])
 	K.SkinButton(reset)
 	reset:SetScript("OnClick", function()
@@ -1414,7 +1373,6 @@ local function BuildPopup()
 	return popup
 end
 
--- Open the popup targeting a specific mover.
 local function OpenPopup(mover)
 	popupTarget = mover
 	BuildPopup()
@@ -1423,9 +1381,7 @@ local function OpenPopup(mover)
 end
 K.OpenMoverPopup = OpenPopup
 
--- ---------------------------------------------------------------------------
 -- Edit mode
--- ---------------------------------------------------------------------------
 
 local MakeButton = K.CreateButton
 
@@ -1434,9 +1390,9 @@ local function MakeCheck(parent, text, onClick)
 	K.SkinCheckBox(check)
 	check.Text:SetText(text)
 	check.Text:ClearAllPoints()
-	check.Text:SetPoint("LEFT", check, "RIGHT", 4, 0)
+	check.Text:SetPoint("LEFT", check, "RIGHT", 6, 0)
 	K.SetFont(check.Text, 12)
-	K.ClickableLabel(check, check.Text, 4)
+	K.ClickableLabel(check, check.Text, 6)
 	check:SetScript("OnClick", onClick)
 	return check
 end
@@ -1447,7 +1403,7 @@ local function BuildPanel()
 	end
 
 	panel = CreateFrame("Frame", "KKUI_MoverPanel", UIParent)
-	panel:SetSize(264, 196)
+	panel:SetSize(288, 196)
 	panel:SetPoint("TOP", UIParent, "TOP", 0, -120)
 	panel:SetFrameStrata("DIALOG")
 	panel:SetMovable(true)
@@ -1475,31 +1431,31 @@ local function BuildPanel()
 	local hint = panel:CreateFontString(nil, "OVERLAY")
 	K.SetFont(hint, 10, K.FontOutlineStyle())
 	hint:SetPoint("TOP", title, "BOTTOM", 0, -6)
-	hint:SetWidth(240)
+	hint:SetWidth(264)
 	hint:SetJustifyH("CENTER")
 	hint:SetSpacing(3)
 	hint:SetTextColor(K.Colors.secondary[1], K.Colors.secondary[2], K.Colors.secondary[3])
 	hint:SetText(L["Drag a box to move it. Hold Shift to place it freely. Hover and use the arrow keys to nudge, with Shift for ten. Click a box for exact numbers."])
-	-- Longer in other languages, so the panel grows to keep the text off the boxes
-	-- below: 28 above it, 100 from the bottom edge to the gap over the boxes.
+	-- Longer in other languages, so the panel grows to keep the text off the
+	-- boxes below: 28 above it, 100 from the bottom edge to the gap over the
+	-- boxes.
 	panel:SetHeight(max(196, ceil(28 + (hint:GetStringHeight() or 0) + 100)))
 
-	-- Placement options. Snapping, the grid and its step. The grid also becomes a
-	-- snap target while it is shown.
+	-- The grid is a snap target while it is shown.
 	local snap = MakeCheck(panel, L["Snap"], function(self)
 		Options().snap = self:GetChecked() and true or false
 	end)
-	snap:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 8, 66)
+	snap:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 12, 71)
 	panel.Snap = snap
 
 	local gridCheck = MakeCheck(panel, L["Grid"], function(self)
 		K.ToggleMoverGrid(self:GetChecked() and true or false)
 	end)
-	gridCheck:SetPoint("LEFT", snap.Text, "RIGHT", 14, 0)
+	gridCheck:SetPoint("LEFT", snap.Text, "RIGHT", 12, 0)
 	panel.Grid = gridCheck
 
 	local stepButton = MakeButton(panel, "", 84)
-	stepButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 68)
+	stepButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 68)
 	stepButton:SetScript("OnClick", function()
 		local current = GridStep()
 		local nextStep = GRID_STEPS[1]
@@ -1513,24 +1469,24 @@ local function BuildPanel()
 	end)
 	panel.Step = stepButton
 
-	local undoButton = MakeButton(panel, L["Undo"], 118)
-	undoButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 38)
+	local undoButton = MakeButton(panel, L["Undo"], 129)
+	undoButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 12, 40)
 	undoButton:SetScript("OnClick", Undo)
 	panel.Undo = undoButton
 
-	local revert = MakeButton(panel, L["Revert"], 118)
-	revert:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 38)
+	local revert = MakeButton(panel, L["Revert"], 129)
+	revert:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 40)
 	revert:SetScript("OnClick", Revert)
 	panel.Revert = revert
 
-	local done = MakeButton(panel, L["Done"], 118)
-	done:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 10)
+	local done = MakeButton(panel, L["Done"], 129)
+	done:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 12, 12)
 	done:SetScript("OnClick", function()
 		K.ToggleMovers(false)
 	end)
 
-	local reset = MakeButton(panel, L["Reset All"], 118)
-	reset:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 10)
+	local reset = MakeButton(panel, L["Reset All"], 129)
+	reset:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 12)
 	reset:SetScript("OnClick", function()
 		if K.Confirm then
 			K.Confirm(L["Put every frame back in its default place? This affects every character that uses this profile."], K.ResetMovers)
@@ -1542,7 +1498,7 @@ local function BuildPanel()
 	return panel
 end
 
--- Keep the panel's controls in step with the options and the undo list.
+-- Keeps the panel's controls in step with the options and the undo list.
 RefreshPanel = function()
 	if not panel then
 		return
@@ -1637,13 +1593,11 @@ function K.MoversEnabled()
 	return editing
 end
 
--- Whether this profile has any saved position to reset.
 function K.HasSavedPositions()
 	return next(Store()) ~= nil
 end
 
--- Returns true once the positions were reset, so a caller can tell a combat
--- refusal apart from success.
+-- Returns true once the positions were reset, false when combat refused it.
 function K.ResetMovers()
 	if InCombatLockdown() then
 		K.Print(L["Cannot move frames during combat."])
@@ -1667,11 +1621,10 @@ function K.ResetMovers()
 end
 
 -- A smaller screen or a larger UI scale can leave a saved box past the screen
--- edge, with the frame on it out of sight. Each saved box is placed again, which
--- pulls it back inside. The saved numbers are left alone, so going back to the
--- old screen puts it where it was. Run a frame later so the pixel size has been
--- read again for the new scale, and after combat since secure frames hang off
--- the boxes.
+-- edge. Placing it again pulls it back inside. The saved numbers are left
+-- alone, so the old screen puts it back where it was.
+-- Run a frame later, once the pixel size has been read for the new scale, and
+-- after combat, since secure frames hang off the boxes.
 local function ReplaceSaved()
 	if InCombatLockdown() then
 		K.DeferCombat("MoverReplace", ReplaceSaved)
@@ -1693,7 +1646,8 @@ function K.ReplaceMovers()
 end
 
 -- Placing frames is blocked in combat, so move mode closes when a fight starts.
--- This event fires just before the lockdown, so a drag in progress still saves.
+-- This event fires right before the lockdown, so a drag in progress still
+-- saves.
 local combat = CreateFrame("Frame")
 combat:RegisterEvent("PLAYER_REGEN_DISABLED")
 combat:RegisterEvent("UI_SCALE_CHANGED")

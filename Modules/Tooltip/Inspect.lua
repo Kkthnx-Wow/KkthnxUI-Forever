@@ -2,20 +2,16 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/Inspect.lua
 	Purpose:
-		Add an average item level line for players on the unit tooltip. Inspect
-		data arrives asynchronously, so results are cached per GUID. While a
-		request is out the line reads as loading, and that same line is rewritten
-		when the answer comes, so a late reply never stacks a second line.
+		Adds an average item level line for players to the unit tooltip. Results
+		are cached per GUID. While a request is out the line reads as loading and
+		is rewritten when the answer comes. The average comes from
+		Core/ItemLevel.lua.
 
-		Every NotifyInspect is a packet to the server, and servers disconnect
-		clients that send them too fast. So a request is only sent once the mouse
-		has rested on a player for a moment, never closer than INSPECT_LOCKOUT to
-		any other inspect (ours or another addon's), never while the Blizzard
-		inspect window is open, and a player who did not answer is not asked again
-		for RETRY_AFTER seconds.
-
-		The average itself comes from Core/ItemLevel.lua, which falls back to the
-		item links when the game's own inspect average is not readable.
+		Every NotifyInspect is a packet, and servers disconnect clients that send
+		them too fast. A request waits until the mouse has rested on a player,
+		keeps INSPECT_LOCKOUT from any other inspect (another addon's too), is
+		never sent while Blizzard's inspect window is open, and is not repeated
+		for RETRY_AFTER seconds without an answer.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -38,20 +34,20 @@ local ClearInspectPlayer = _G.ClearInspectPlayer
 local GetAverageItemLevel = _G.GetAverageItemLevel
 local C_Timer = C_Timer
 
--- The mouse must rest on a player this long before an inspect is sent.
+-- Seconds the mouse must rest on a player before an inspect is sent.
 local SETTLE_DELAY = 0.5
--- Minimum gap between any two inspect requests.
+-- Seconds between any two inspect requests.
 local INSPECT_LOCKOUT = 3
--- How long to wait for INSPECT_READY before giving up on a request.
+-- Seconds to wait for INSPECT_READY.
 local REPLY_TIMEOUT = 5
--- A player who did not answer is left alone this long.
+-- Seconds a player who did not answer is left alone.
 local RETRY_AFTER = 30
--- Resolved item levels are reused this long, and the cache is capped.
+-- Seconds a resolved item level is reused.
 local CACHE_TTL = 900
 local CACHE_MAX = 200
--- INSPECT_READY can come before every link is in. A partial reply is read
--- again as the missing items load (or after this wait when none can be
--- loaded), this many times, before the request counts as failed.
+-- INSPECT_READY can come before every link is in. A partial reply is read again
+-- as the missing items load, or after this delay when none can be loaded, up to
+-- this many times.
 local PARTIAL_DELAY = 0.5
 local PARTIAL_TRIES = 5
 
@@ -62,28 +58,28 @@ local LEFT_LINE = "GameTooltipTextLeft"
 
 -- guid -> { ilvl, time }
 local cache, cacheCount = {}, 0
--- guid -> time of the last unanswered request.
+-- guid -> time of the last unanswered request
 local failed, failedCount = {}, 0
--- The GUID we are currently waiting on, and the unit token that produced it.
+-- The GUID we are waiting on and the unit token that produced it.
 local pending, pendingUnit
--- The GUID the currently shown tooltip was rendered for. Stamped as we add our
--- line, so a late INSPECT_READY can confirm the tooltip is still the same unit
--- without calling UnitGUID on the secret token GameTooltip:GetUnit() hands back.
+-- The GUID the tooltip was built for, stamped with our line. A late INSPECT_READY
+-- compares it without calling UnitGUID on the secret token that
+-- GameTooltip:GetUnit() can return.
 local shownGUID
--- Our line on the shown tooltip, the GUID it was written for and its exact
--- text. Tooltip lines are reused, so the text match proves it is still ours.
+-- Our line, its GUID and its exact text. Tooltip lines are reused, so the text
+-- match proves it is still ours.
 local line, lineGUID, lineText
--- Time of the last NotifyInspect from anyone, a token for the settle timer and
--- the GUID that timer is for. A unit tooltip is rebuilt several times a second
--- while hovered, so a rebuild for the same player must not restart the timer.
+-- The last NotifyInspect from anyone, a token for the settle timer and the GUID
+-- that timer is for. A hovered unit's tooltip is rebuilt several times a second,
+-- and a rebuild for the same player must not restart the timer.
 local lastInspect = 0
 local settleToken = 0
 local settleGUID
 local tooltipInspecting
--- Time of the last NotifyInspect that was not ours.
+-- The last NotifyInspect that was not ours.
 local otherInspect = 0
 
--- Off unless switched on with /kkdebug ilvl. Secrets are logged as such.
+-- Off unless switched on with /kkdebug ilvl.
 local stream = K.Debug.Register("ilvl", "Tooltip and inspect window item level steps")
 local function V(value)
 	if IsSecret(value) then
@@ -92,12 +88,9 @@ local function V(value)
 	return tostring(value)
 end
 
--- ---------------------------------------------------------------------------
 -- The tooltip line
--- ---------------------------------------------------------------------------
 
--- "Item Level: 58.4", the label muted and the value in the highlight colour
--- like the other labelled lines. Blizzard already prints class and level.
+-- "Item Level: 58.4", colored like the other labeled lines.
 local function LineText(value)
 	return K.ColorText("muted", LABEL) .. " " .. K.ColorText("highlight", value)
 end
@@ -113,17 +106,15 @@ local function AddLine(tt, guid, value)
 	lineGUID, lineText = guid, text
 end
 
--- Put a late result on the tooltip, if it still shows that player. Our loading
--- line is rewritten in place. Without it, a real value is appended and a
--- failure is simply dropped.
+-- Our loading line is rewritten in place. Without one, a value is appended and a
+-- failure is dropped.
 local function PatchLine(guid, value, append)
 	local tt = _G.GameTooltip
 	if not tt:IsShown() or shownGUID ~= guid then
 		return
 	end
 	-- The tooltip can move on to a spell or item while the reply is pending, and
-	-- shownGUID still names the player, so check the tooltip still shows that unit
-	-- or the level would land on the spell or item.
+	-- shownGUID still names the player.
 	local _, unit = tt:GetUnit()
 	local showing = not IsSecret(unit) and unit and UnitGUID(unit)
 	if IsSecret(showing) or not showing or showing ~= guid then
@@ -145,14 +136,12 @@ local function PatchLine(guid, value, append)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Cache
--- ---------------------------------------------------------------------------
 
 local function Store(guid, ilvl)
 	if not cache[guid] then
 		if cacheCount >= CACHE_MAX then
-			-- Bounded. Drop everything rather than track ages for a tooltip nicety.
+			-- Dropping everything is cheaper than tracking ages.
 			cache, cacheCount = {}, 0
 		end
 		cacheCount = cacheCount + 1
@@ -184,12 +173,10 @@ local function ClearFailed(guid)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Inspect requests
--- ---------------------------------------------------------------------------
 
--- True while the Blizzard inspect window owns the inspect target.
--- It names its unit when it asks and only opens once the reply is in.
+-- True while Blizzard's inspect window owns the inspect target. It names its unit
+-- when it asks and only opens once the reply is in.
 local function InspectWindowOpen()
 	local window = _G.InspectFrame
 	return window and (window:IsShown() or (window.unit ~= nil and GetTime() - otherInspect < REPLY_TIMEOUT))
@@ -199,7 +186,7 @@ local function GiveUp(guid)
 	PatchLine(guid, UNKNOWN, false)
 end
 
--- Send the request, if every guard still holds by the time the timer fires.
+-- Every guard is checked again when the timer fires.
 local function TryInspect(token, guid, unit)
 	stream:Log("try %s token=%d/%d shown=%s pending=%s", guid, token, settleToken, V(shownGUID), V(pending))
 	if token ~= settleToken then
@@ -216,8 +203,8 @@ local function TryInspect(token, guid, unit)
 		return
 	end
 
-	-- Another request is in flight or one was sent moments ago. Try again once
-	-- it is safe, for as long as the mouse stays on this player.
+	-- Another request is out or was sent moments ago. Try again when it is safe,
+	-- for as long as the mouse stays on this player.
 	local now = GetTime()
 	local wait = pending and INSPECT_LOCKOUT or (lastInspect + INSPECT_LOCKOUT - now)
 	if wait > 0 then
@@ -228,7 +215,7 @@ local function TryInspect(token, guid, unit)
 		return
 	end
 
-	-- The token may now point at someone else, or at a unit we cannot read.
+	-- The token may point at someone else by now, or at a unit we cannot read.
 	local current = UnitGUID(unit)
 	if IsSecret(current) or not current or current ~= guid or not (CanInspect and CanInspect(unit)) then
 		GiveUp(guid)
@@ -243,7 +230,7 @@ local function TryInspect(token, guid, unit)
 	tooltipInspecting = nil
 	lastInspect = now
 
-	-- Without a reply the request is abandoned so the next hover can try later.
+	-- Without a reply the request is dropped, so a later hover can try again.
 	C_Timer.After(REPLY_TIMEOUT, function()
 		if pending == guid then
 			pending, pendingUnit = nil, nil
@@ -252,8 +239,8 @@ local function TryInspect(token, guid, unit)
 	end)
 end
 
--- Leave the target alone when the Blizzard inspect window is using it, or when
--- a request for the next player is already out.
+-- The target is kept while Blizzard's inspect window uses it or a request for the
+-- next player is out.
 local function Release()
 	if ClearInspectPlayer and not pending and not InspectWindowOpen() then
 		ClearInspectPlayer()
@@ -270,14 +257,14 @@ local function Finish(guid, level)
 	PatchLine(guid, FormatLevel(level), true)
 end
 
--- Read the reply. The links are copied before the target is released, so items
--- that still have to load are waited on without holding the inspect.
+-- The links are copied before the target is released, so waiting for items to
+-- load does not hold the inspect.
 local function Resolve(guid, unit, tries)
 	local current = UnitGUID(unit)
 	if IsSecret(current) or not current or current ~= guid then
 		Release()
-		-- The server did answer, only the mouseover moved on. Without this the
-		-- player was barred from a new try for 30 seconds.
+		-- The server did answer, only the mouseover moved on, so the player is
+		-- not barred for RETRY_AFTER.
 		ClearFailed(guid)
 		GiveUp(guid)
 		return
@@ -307,9 +294,7 @@ local function Resolve(guid, unit, tries)
 	Finish(guid, level)
 end
 
--- ---------------------------------------------------------------------------
 -- Entry points
--- ---------------------------------------------------------------------------
 
 function Module:AddInspectInfo(tt, unit)
 	local guid = UnitGUID(unit)
@@ -319,10 +304,9 @@ function Module:AddInspectInfo(tt, unit)
 	shownGUID = guid
 	stream:Log("build %s unit=%s pending=%s settle=%s cached=%s failed=%s", guid, V(unit), V(pending), V(settleGUID), V(cache[guid] and cache[guid].ilvl), V(failed[guid]))
 
-	-- Our own gear is available without an inspect request, and cheap enough to
-	-- read every time, so it is never stale after a gear swap. UnitIsUnit is
-	-- secret while unit comparison is restricted, so fall through to the inspect
-	-- path rather than letting a secret drive the branch.
+	-- Our own gear needs no inspect and is read every time, so it is never stale.
+	-- UnitIsUnit is secret while unit comparison is restricted. The inspect path
+	-- is taken then.
 	local isSelf = UnitIsUnit(unit, "player")
 	if not IsSecret(isSelf) and isSelf then
 		local _, equipped = GetAverageItemLevel()
@@ -338,8 +322,8 @@ function Module:AddInspectInfo(tt, unit)
 		return
 	end
 
-	-- The tooltip was rebuilt while our timer or request is out. Give it a line
-	-- to fill and leave the timer alone.
+	-- Rebuilt while our timer or request is out. The new line is there to fill,
+	-- and the timer is left alone.
 	if pending == guid or settleGUID == guid then
 		AddLine(tt, guid, LOADING)
 		return
@@ -352,15 +336,14 @@ function Module:AddInspectInfo(tt, unit)
 	if lastTry and GetTime() - lastTry < RETRY_AFTER then
 		return
 	end
-	-- No loading line for a request that could not be sent from here anyway.
+	-- No loading line for a request that could not be sent anyway.
 	if InCombatLockdown() or InspectWindowOpen() or not (CanInspect and CanInspect(unit)) then
 		return
 	end
 
 	AddLine(tt, guid, LOADING)
 
-	-- Wait for the mouse to rest. Hovering someone else bumps the token and
-	-- cancels this.
+	-- Hovering someone else bumps the token and cancels this.
 	settleToken = settleToken + 1
 	settleGUID = guid
 	local token = settleToken
@@ -392,8 +375,8 @@ function Module:SetupInspect()
 		Resolve(arg, unit, 0)
 	end)
 
-	-- Count inspects sent by anything else (the inspect window, other addons) so
-	-- ours never lands right behind one.
+	-- Inspects from the inspect window and other addons count too, so ours never
+	-- lands right behind one.
 	if NotifyInspect then
 		hooksecurefunc("NotifyInspect", function()
 			if not tooltipInspecting then

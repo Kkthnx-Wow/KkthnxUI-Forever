@@ -2,16 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/DamageMeter.lua
 	Purpose:
-		Restyle the game's own damage meter (Blizzard_DamageMeter) to match the
-		UI as a flat list. Our bar texture on a dark trough with a 1 pixel edge,
-		the same edge on the class and spell icons, our font on the text, and
-		flat panels with our border for the window header, body and the
-		breakdown window.
+		Restyle the game's own damage meter (Blizzard_DamageMeter) as a flat list
+		with our bar texture, font and borders, including the breakdown window.
 
-		Layout, sizes, bar style, opacity and colours stay Blizzard's, set in Edit
-		Mode. Only art is swapped, and only from secure hooks, so nothing here
-		runs inside Blizzard's own calls. State lives in local tables, never on
-		Blizzard's frames.
+		Layout, sizes, bar style, opacity and colors stay Blizzard's, set in
+		Edit Mode. Only art is swapped, and only from secure hooks, so nothing
+		here runs inside Blizzard's own calls. State lives in local tables,
+		never on Blizzard's frames.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -22,29 +19,27 @@ local _G = _G
 local hooksecurefunc = hooksecurefunc
 local CreateFrame = CreateFrame
 
--- Keys are Blizzard frames, so the tables never hold one alive on their own.
+-- Keyed by Blizzard frames and weak, so the tables never keep one alive.
 local styledEntries = setmetatable({}, { __mode = "k" })
 local hookedEntries = setmetatable({}, { __mode = "k" })
 local styledWindows = setmetatable({}, { __mode = "k" })
 
--- The game clips each row to its own rectangle, with the bar 1 pixel inside
--- it top and bottom. So rows get no border of their own (it would be cut off),
--- just a 1 pixel dark edge that fits in that gap, and the window body carries
--- the one real border around the whole list.
+-- The game clips each row to its own rectangle, with the bar 1 pixel inside it
+-- top and bottom. A border would be cut off, so a row gets a 1 pixel dark edge
+-- that fits in that gap, and the window body carries the real border.
 local EDGE_ALPHA = 0.9
 local TROUGH_ALPHA = 0.6
 
 -- With the UI's bar backdrop on (Unit Frames), the empty part of a bar takes a
--- dark shade of its own colour, the same numbers the unit frames use, so a
--- meter bar and a health bar read alike.
+-- dark shade of its own color, with the same numbers the unit frames use.
 local BACKDROP_TINT = 0.22
 local BACKDROP_ALPHA = 0.9
 
 -- Room between the breakdown window and the list, the UI's usual gap between
--- bordered pieces, so the two borders never touch.
+-- bordered pieces.
 local WINDOW_GAP = 6
 
--- Each bar's trough, keyed by its entry.
+-- Keyed by the bar's entry.
 local troughs = setmetatable({}, { __mode = "k" })
 
 local function RestyleFont(fontString)
@@ -55,11 +50,9 @@ local function RestyleFont(fontString)
 	K.SetFont(fontString, size or 12, K.FontOutlineStyle())
 end
 
--- ---------------------------------------------------------------------------
--- Entries (one bar in the list or in the breakdown)
--- ---------------------------------------------------------------------------
+-- Entries
 
--- A dark rectangle 1 pixel larger than the frame on every side, under it.
+-- 1 pixel larger than the frame on every side, under it.
 local function AddEdge(frame, layer, subLevel)
 	local edge = frame:CreateTexture(nil, layer, nil, subLevel)
 	local px = K.Mult or 1
@@ -69,7 +62,7 @@ local function AddEdge(frame, layer, subLevel)
 	return edge
 end
 
--- The icon gets its edge inside its own square, since the row clips anything
+-- The edge goes inside the icon's own square, since the row clips anything
 -- outside it and the icon is as tall as the row.
 local function StyleIcon(holder)
 	local icon = holder and holder.Icon
@@ -85,8 +78,8 @@ local function StyleIcon(holder)
 	icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -px, px)
 end
 
--- Shade the trough from the colour the game just gave the bar. The colours are
--- the game's own class and type colours, never secret.
+-- Takes the color the game just gave the bar. Those are its own class and type
+-- colors, never secret.
 local function TintTrough(entry, color)
 	local trough = troughs[entry]
 	if not trough then
@@ -110,8 +103,8 @@ local function AfterEntryStyle(entry)
 	if not styledEntries[entry] then
 		styledEntries[entry] = true
 
-		-- The UI's own bar texture, on the fill and on the trough under it, the way
-		-- a unit frame bar is built.
+		-- The same texture on the fill and on the trough under it, the way a
+		-- unit frame bar is built.
 		local texture = K.GetTexture(C.Unitframe.Texture)
 		bar:SetStatusBarTexture(texture)
 		local trough = bar:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -132,8 +125,8 @@ local function AfterEntryStyle(entry)
 		TintTrough(entry, color)
 	end
 
-	-- Blizzard's shadow art is re-anchored on every style change, and the edge
-	-- shown again, so both are hidden here each time.
+	-- Blizzard re-anchors its shadow art and shows the edge again on every
+	-- style change.
 	if bar.Background then
 		bar.Background:Hide()
 	end
@@ -141,13 +134,12 @@ local function AfterEntryStyle(entry)
 		bar.BackgroundEdge:Hide()
 	end
 
-	-- With icons on, the bar sits flush against the icon in every bar style.
-	-- The bar's edge then lands on the icon's own edge, so the two share one
-	-- dark line instead of leaving a gap.
+	-- With icons on, the bar sits flush against the icon in every bar style, so
+	-- the two edges share one dark line.
 	if entry.GetIconAttachmentAnchor and entry.ShouldShowBarIcons and entry:ShouldShowBarIcons() then
 		local point, relativeTo, relativePoint = entry:GetIconAttachmentAnchor()
 		-- The anchor is the icon texture (GetIcon returns Icon.Icon), not the
-		-- holder frame, so compare against that.
+		-- holder frame.
 		if relativeTo and relativeTo == (entry.GetIcon and entry:GetIcon()) then
 			bar:SetPoint(point, relativeTo, relativePoint, 0, 0)
 		end
@@ -155,7 +147,7 @@ local function AfterEntryStyle(entry)
 end
 
 -- Entries made after the mixin hook carry it already. Ones made before it are
--- hooked one by one, once.
+-- hooked one by one.
 local function HookEntry(entry)
 	if not entry or hookedEntries[entry] then
 		return
@@ -173,40 +165,35 @@ local function HookEntry(entry)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Windows
--- ---------------------------------------------------------------------------
 
--- Session window layout. The strip is the header's visible height, the gap is
--- the UI's usual 6 pixels between bordered pieces, and the inset is the room
--- between the body's top edge and the first row. The list starts 2 pixels
--- below the game's header texture (DamageMeterSessionWindow.lua).
+-- The strip is the header's visible height, the gap is the UI's usual 6 pixels
+-- between bordered pieces, and the inset is the room above the first row. The
+-- list starts 2 pixels below the game's header texture
+-- (DamageMeterSessionWindow.lua).
 local HEADER_STRIP = 28
 local HEADER_GAP = 6
 local LIST_INSET = 6
 local LIST_OFFSET = 2
 
--- Header buttons: small squares centred in the strip. Our border draws about
--- a pixel outside each button, so these numbers were measured on screen to
--- leave the same 4 visible pixels between buttons as between a button and the
--- strip's own border, and 5 before the title text. The game never re-anchors
--- them after load.
+-- Our border draws about a pixel outside each button. These numbers were
+-- measured on screen to leave the same 4 visible pixels between buttons as to
+-- the strip's own border, and 5 before the title text. The game never
+-- re-anchors the buttons after load.
 local BUTTON_SIZE = 18
 local BUTTON_INSET = (HEADER_STRIP - BUTTON_SIZE) / 2
 local BUTTON_GAP = 7
 local TITLE_GAP = 4
 
--- Every glyph in the header is gold and lights up on hover, like the fold and
--- close buttons elsewhere.
+-- Gold glyphs light up on hover, like the fold and close buttons elsewhere.
 local GLYPH_HOVER = { 1, 0.86, 0.4 }
--- A small flat gear from the quest log, tinted to match. A full colour item
--- icon turns to mud at this size.
+-- A small flat gear from the quest log. A full color item icon turns to mud at
+-- this size.
 local SETTINGS_ATLAS = "QuestLog-icon-setting"
 local SETTINGS_WIDTH = 12
 local SETTINGS_HEIGHT = 13
 
--- The down chevron on the title's menu button, drawn from two bars like the
--- fold and close glyphs, so it stays crisp at any size.
+-- Drawn from two bars like the fold and close glyphs, so it stays crisp at any size.
 local CHEVRON_BAR = 8
 local CHEVRON_STROKE = 2.75
 local CHEVRON_RISE = 0.5
@@ -221,9 +208,8 @@ local function SkinSettingsButton(button)
 	if not info then
 		return
 	end
-	-- The gear art is dark grey, so tinting it came out at under half the gold
-	-- of the other glyphs. A flat gold fill cut to the gear's shape by a mask
-	-- matches them exactly.
+	-- The gear art is dark gray and tints too dark, so a flat gold fill is cut
+	-- to its shape by a mask.
 	local gold = K.Colors.highlight
 	local icon = button:CreateTexture(nil, "OVERLAY")
 	icon:SetSize(SETTINGS_WIDTH, SETTINGS_HEIGHT)
@@ -241,8 +227,8 @@ local function SkinSettingsButton(button)
 	end)
 end
 
--- The session picker shows a short name ("O", "C") as text. It keeps the
--- game's width when that is wider, for languages with longer short names.
+-- The session picker shows a short name ("O", "C"). It keeps the game's width
+-- when that is wider, for languages with longer short names.
 local function SkinSessionButton(button)
 	local width = button:GetWidth()
 	button:SetSize(width > BUTTON_SIZE and width or BUTTON_SIZE, BUTTON_SIZE)
@@ -250,8 +236,7 @@ local function SkinSessionButton(button)
 	local label = button.SessionName
 	if label then
 		RestyleFont(label)
-		-- Centred in the button, a pixel right, where the digit measured left
-		-- of centre.
+		-- A pixel right, since the digit measured left of center.
 		label:ClearAllPoints()
 		label:SetPoint("CENTER", button, "CENTER", 1, 0)
 		local gold = K.Colors.highlight
@@ -276,7 +261,7 @@ local function AddChevron(button)
 		bar:SetRotation(rotation)
 		return bar
 	end
-	-- The two bars meet at the bottom centre, a V.
+	-- The two bars meet at the bottom center.
 	local left = Bar(-CHEVRON_HALF, -math.pi / 4)
 	local right = Bar(CHEVRON_HALF, math.pi / 4)
 	button:HookScript("OnEnter", function()
@@ -289,11 +274,9 @@ local function AddChevron(button)
 	end)
 end
 
--- The title's menu button sits at the left of the strip with the title beside
--- it, and the session timer at the right, before the session button. The
--- timer's text comes back secret in a fight, so nothing here reads it: the
--- title simply ends where the timer starts, and an empty timer takes no room.
--- The timer lives on the strip, which would otherwise draw over it.
+-- The timer's text comes back secret in a fight, so nothing here reads it. The
+-- title ends where the timer starts, and an empty timer takes no room. The
+-- timer lives on the strip, which would otherwise draw over it.
 local TIMER_COLOR = { 0.8, 0.8, 0.8 }
 
 local function LayoutTitle(window, strip, session)
@@ -319,8 +302,8 @@ local function LayoutTitle(window, strip, session)
 		timer:SetPoint("RIGHT", strip, "RIGHT", -BUTTON_INSET, 0)
 	end
 
-	-- The game hangs the title off its own arrow art, which is now hidden and
-	-- smaller than our button, so the title is moved past the button.
+	-- The game hangs the title off its own arrow art, which is hidden and
+	-- smaller than our button.
 	local title = button.TypeName
 	if title then
 		title:ClearAllPoints()
@@ -381,8 +364,8 @@ local function SkinSourceWindow(window)
 	K.CreateBorder(window)
 
 	-- The game puts the window flush against the list, on whichever side has
-	-- more room. Each time, move it one gap further out so the borders stand
-	-- apart. Only offsets change, the game's own points and sides stay.
+	-- more room. Each time, move it one gap further out. Only offsets change,
+	-- the game's own points and sides stay.
 	if window.AnchorToSessionWindow then
 		hooksecurefunc(window, "AnchorToSessionWindow", function(self, sessionWindow)
 			local points = {}
@@ -413,10 +396,9 @@ local function SkinSessionWindow(window)
 	end
 	styledWindows[window] = true
 
-	-- Header: a flat strip with its own border, always shown, even folded. The
-	-- game's header texture only serves as the anchor the list hangs from, so
-	-- its art is cleared and it is made taller. That moves the list down far
-	-- enough to fit the gap and the body's own border below our strip.
+	-- The game's header texture only serves as the anchor the list hangs from.
+	-- Its art is cleared, and it is made taller to move the list below our
+	-- strip, the gap and the body's own border.
 	local header = window.Header
 	local strip
 	if header then
@@ -433,10 +415,9 @@ local function SkinSessionWindow(window)
 		K.CreateBorder(strip)
 	end
 
-	-- Body: its own panel starting one gap below the header strip, so the two
-	-- borders stand apart. The game's background is moved onto it, and keeps
-	-- the opacity setting, which only sets that texture's alpha. The panel
-	-- lives in the fold container, so folding hides it with the list.
+	-- Starts one gap below the header strip. The game's background is moved onto
+	-- it and keeps the opacity setting, which only sets that texture's alpha.
+	-- The panel lives in the fold container, so folding hides it with the list.
 	local container = window.MinimizeContainer
 	if container then
 		local body = container
@@ -463,8 +444,8 @@ local function SkinSessionWindow(window)
 		RestyleFont(window.SessionDropdown.SessionName)
 	end
 
-	-- Our fold button. Blizzard puts its atlas back on every fold, so the art is
-	-- cleared again after each one and our glyph follows the state.
+	-- Blizzard puts its atlas back on every fold, so the art is cleared again
+	-- after each one.
 	local fold = window.MinimizeButton
 	if fold then
 		local setOpen = K.SkinFoldButton(fold)
@@ -506,8 +487,7 @@ local function Setup()
 		return
 	end
 
-	-- Every entry made from here on runs our pass after its style is applied,
-	-- and shades its trough whenever its colour changes.
+	-- Reaches every entry made from here on.
 	hooksecurefunc(entryMixin, "UpdateStyle", AfterEntryStyle)
 	if entryMixin.SetStatusBarColor then
 		hooksecurefunc(entryMixin, "SetStatusBarColor", TintTrough)

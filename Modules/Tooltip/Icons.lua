@@ -2,11 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/Icons.lua
 	Purpose:
-		Put the item, toy, spell, or mount icon next to the tooltip title, and crop
-		the default border off any inline icons in the body so they sit cleanly.
-
-		Every line read is guarded against Midnight secrets first, then a cheap |T
-		pre-filter skips lines with no texture escape before the gsub runs.
+		Puts the item, toy, spell or mount icon next to the tooltip title and
+		crops the default border off inline icons in the body.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -25,20 +22,19 @@ local C_Item = C_Item
 local C_Spell = C_Spell
 local C_MountJournal = C_MountJournal
 
--- |T texcoord tail, full 64x64 texture cropped 5..59 on both axes to shave the
--- default icon border. Reused for every inline icon so they all crop the same.
+-- The tail of a |T tag: a 64x64 texture cropped to 5..59 on both axes, which cuts
+-- off the default icon border.
 local CROP = "0:0:64:64:5:59:5:59"
 
 -- Only markup with no size, or a height and width, is cropped. A longer tail
--- already names its own texcoords, such as one cell of a sprite sheet, and
--- the 64x64 crop would show the wrong part of it. Returning nil keeps it.
+-- names its own texcoords, such as one cell of a sprite sheet. Returning nil
+-- keeps it.
 local function CropIcon(path, tail)
 	if tail == "" or match(tail, "^:%d*$") or match(tail, "^:%d*:%d*$") then
 		return "|T" .. path .. ":14:14:" .. CROP .. "|t"
 	end
 end
 
--- Prepend the icon to the title line and crop any inline body icons.
 function Module:AddTooltipIcon(icon)
 	if not C.Tooltip.ShowIcons then
 		return
@@ -58,8 +54,7 @@ function Module:AddTooltipIcon(icon)
 		local text = line:GetText()
 		if not IsSecret(text) and text and text ~= " " and strfind(text, "|T", 1, true) then
 			local newText = gsub(text, "|T([^:|]+)([%d:]*)|t", CropIcon)
-			-- An icon already cropped on an earlier refresh comes out the same,
-			-- so only write the line when the text changed.
+			-- An icon cropped on an earlier refresh comes out the same.
 			if newText ~= text then
 				line:SetText(newText)
 			end
@@ -108,8 +103,8 @@ function Module:SetupIcons()
 		end)
 	end
 
-	-- Aura tooltips get no title icon, only their inline icons cropped. The one
-	-- post call covers every aura setter (see Module.ReadTooltipAura).
+	-- Aura tooltips get no title icon, only the crop. This post call covers every
+	-- aura setter (see Module.ReadTooltipAura).
 	if Enum.TooltipDataType.UnitAura then
 		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.UnitAura, function(tt)
 			if watched[tt] and not tt:IsForbidden() then

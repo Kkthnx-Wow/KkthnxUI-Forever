@@ -10,9 +10,8 @@ end
 sandbox:load("Modules/Automation/Core.lua")
 local Auto = sandbox:module("Automation")
 
--- ---------------------------------------------------------------------------
 -- Summons
--- ---------------------------------------------------------------------------
+
 local popup, canPort, confirmed = true, true, 0
 local recovery, risen, joined = 0, 0, 0
 env.GetCorpseRecoveryDelay = function()
@@ -27,9 +26,11 @@ end
 env.IsInGroup = function()
 	return false
 end
-env.C_InstanceEncounter = { IsEncounterInProgress = function()
-	return false
-end }
+env.C_InstanceEncounter = {
+	IsEncounterInProgress = function()
+		return false
+	end,
+}
 env.StaticPopup_FindVisible = function() end
 K.IsKnownPlayer = function()
 	return true
@@ -60,6 +61,10 @@ env.C_SummonInfo = {
 	end,
 }
 C.Automation.AutoSummon = true
+local clock = 1000
+env.GetTime = function()
+	return clock
+end
 sandbox:load("Modules/Automation/AutoAccept.lua")
 Auto:SetupAutoAccept()
 local function Summon(change)
@@ -112,10 +117,18 @@ check(joined == 0, "an invite that asks for a role is left to you")
 sandbox:fire("PARTY_INVITE_REQUEST", "Bob", false, false, false, false, false, "bob")
 sandbox:runTimers()
 check(joined == 1, "a plain one is accepted")
+do
+	sandbox:fire("PARTY_INVITE_REQUEST", "Bob", false, false, false, false, false, "bob")
+	sandbox:runTimers()
+	check(joined == 1, "the same invite is not accepted twice")
+	clock = clock + 30
+	sandbox:fire("PARTY_INVITE_REQUEST", "Bob", false, false, false, false, false, "bob")
+	sandbox:runTimers()
+	check(joined == 2, "a second try after a withdrawn invite is accepted")
+end
 
--- ---------------------------------------------------------------------------
 -- Whisper invite
--- ---------------------------------------------------------------------------
+
 local invited
 env.C_PartyInfo = {
 	InviteUnit = function(name)
@@ -131,9 +144,8 @@ Auto:SetupWhisperInvite()
 sandbox:fire("CHAT_MSG_WHISPER", "Инв", "Bob")
 check(invited == "Bob", "the keyword matches in any case in Cyrillic too")
 
--- ---------------------------------------------------------------------------
 -- Duel to the death
--- ---------------------------------------------------------------------------
+
 local cancelled = 0
 env.CancelDuel = function()
 	cancelled = cancelled + 1
@@ -147,9 +159,8 @@ Auto:SetupDeclineDuel()
 sandbox:fire("DUEL_TO_THE_DEATH_REQUESTED", "Bob")
 check(cancelled == 1, "a duel to the death is declined like any other")
 
--- ---------------------------------------------------------------------------
 -- Quest rewards
--- ---------------------------------------------------------------------------
+
 local items = {
 	-- equip slot, class, subclass, item level, price, usable
 	[1] = { "INVTYPE_SHOULDER", 4, 1, 20, 100, true },

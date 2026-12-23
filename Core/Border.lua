@@ -21,10 +21,9 @@ local BORDER_KEY = "KKUI_Border"
 
 local Border = {}
 
--- Borders kept off the frame they decorate, for frames Blizzard owns. Writing a key
--- into a Blizzard table marks that key as ours, and Blizzard code that walks or
--- reads the table then runs tainted, so those frames get their border recorded
--- here and are looked up through K.GetBorder.
+-- Borders of frames Blizzard owns. A key written into a Blizzard table is
+-- marked as ours, and Blizzard code that walks or reads the table then runs
+-- tainted, so those borders are recorded here.
 local offFrame = setmetatable({}, { __mode = "k" })
 
 function K.GetBorder(frame)
@@ -39,39 +38,30 @@ end
 --   ButtonPushed.tga     its own highlight and pushed textures
 --   Corner.tga           the minimap button collector's corner piece, cut from
 --                        Border.tga (Tools/minimap-corners.py) so it lies on
---                        the line, in the style's corner colour
+--                        the line, in the style's corner color
 --
--- gold is Forever's own window trim (about RGB 130, 96, 52 in game) divided
--- by how bright that style's band reads on average, so the tinted band lands
--- on the trim. A band too dark to reach it gets the same hue at full
--- strength. Blank has no band, so its gold only shows on the hover glow.
+-- gold is Forever's own window trim (about RGB 130, 96, 52 in game) divided by
+-- how bright the style's band reads on average, so the tinted band lands on the
+-- trim. A band too dark to reach it gets the same hue at full strength. Blank
+-- has no band, so its gold only shows on the hover glow.
 --
 -- size and offset place the band. Each cell is 32 px of art drawn size units
--- square, reaching from offset units inside the frame edge outwards. They are
--- chosen so the inner edge of every band (half its peak strength) lands just
--- inside the frame edge, about 0.4 units in, so a border never covers more of
--- an icon in one style than another. KkthnxUI's cells hold
--- 16 px of art at two texels each, so at 16 a unit is one art pixel, and offset 4
--- puts its 1 px line just outside the frame edge (Tools/border-grid.py).
--- The beveled AzeriteUI band is made the same way and two units wide, so
--- it draws with offset 3. Rounded's cells
--- hold 16 px of art at two texels each, the ring packed against the cell's
--- inner side so its corners reach no further in than the ring does. Its inner
--- edge is at px 13.8: at 16 that is one unit per art pixel, and offset 5 puts
--- the edge 2.8 in on purpose, so the ring sits mostly on the frame and packed
--- buttons and bars keep room between them. ShestakUI's cells are made the same
--- way, its three 1 px lines reaching from 1 inside the frame edge to 2 outside
--- (Tools/shestakui-border.py), and the one with a shadow differs only outside
--- them. Blizzard's has the line where KkthnxUI has it, between soft shadows
--- (Tools/blizzard-border.py).
+-- square, reaching from offset units inside the frame edge outwards. The inner
+-- edge of most bands (half their peak strength) lands within a unit or two of
+-- the frame edge, so the styles cover about the same share of an icon. Rounded
+-- reaches about 3 in on purpose, so packed buttons and bars keep room between
+-- them.
+-- The cells hold 16 px of art at two texels each, so at size 16 a unit is one
+-- art pixel. The art comes from Tools/border-grid.py, Tools/shestakui-border.py
+-- and Tools/blizzard-border.py.
 --
--- rest is the colour a style has while Border Color is left at its default
--- white. ShestakUI's line and the Steel band are muted, but their art is light,
--- so that quality and class colours are not dimmed with them.
+-- rest is the color a style has while Border Color is left at its default
+-- white. The art of ShestakUI and Steel is light, so quality and class colors
+-- are not dimmed with the muted line.
 --
--- colored marks art with colours of its own (Tools/filigree-border.py). They show
--- while the border is white. A tint over them comes out muddy, so any other
--- colour is laid on the art in grey.
+-- colored marks art with colors of its own (Tools/filigree-border.py), which
+-- show while the border is white. A tint over them comes out muddy, so any
+-- other color is laid on the art in gray.
 local STYLES = {
 	KkthnxUI = { size = 16, offset = -4, gold = { 0.96, 0.709, 0.384, 1 }, corner = { 0.45, 0.7, 1 } }, -- band 0.53
 	KkthnxUI_Pixel = { size = 12, offset = -4, gold = { 0.586, 0.433, 0.234, 1 }, corner = { 0.4, 0.95, 0.62 } }, -- band 0.87
@@ -85,11 +75,9 @@ local STYLES = {
 	KkthnxUI_Steel = { size = 16, offset = -4, gold = { 0.65, 0.48, 0.26, 1 }, rest = { 0.675, 0.66, 0.62, 1 }, corner = { 1, 0.5, 0.45 } }, -- band 0.78
 }
 
--- The style is read when it is used, not when this file loads, because the
--- profile is only read in on ADDON_LOADED. A style a profile names that we no
--- longer ship falls back to the default instead of drawing nothing. From login
--- on it stays what it was (K.LockBorderStyle), because borders keep being made
--- and a new style asks for a reload.
+-- Read when it is used, because the profile is only read in on ADDON_LOADED.
+-- From login on it stays what it was (K.LockBorderStyle), because borders keep
+-- being made and a new style asks for a reload.
 local sessionStyle
 
 local function GetStyle()
@@ -111,22 +99,20 @@ function K.LockBorderStyle()
 	sessionStyle = GetStyle()
 end
 
--- Path to one file of the active style's set.
 function K.GetBorderMedia(name)
 	return K.MediaFolder .. "Border\\" .. GetStyle() .. "\\" .. name .. ".tga"
 end
 
--- The default size. The style's own size and offset are applied per border,
--- read when the border is made, after the profile has loaded.
+-- The default size. The style's own size and offset are applied per border when
+-- it is made, after the profile has loaded.
 K.BorderSize = 12
 
--- Size and offset of the active style.
 function K.GetBorderMetrics()
 	local style = STYLES[GetStyle()]
 	return style.size, style.offset
 end
 
--- The colour of the style's corner piece, for a texture showing Corner.tga.
+-- For a texture showing Corner.tga.
 function K.GetCornerColor()
 	return unpack(STYLES[GetStyle()].corner)
 end
@@ -135,7 +121,7 @@ K.BorderRegistry = {}
 
 local FALLBACK = { 1, 1, 1, 1 }
 
--- The playing character's class colour as a border colour, in one table.
+-- One table for every call.
 local classColor = { 1, 1, 1, 1 }
 local function ClassBorderColor()
 	local c = K.ClassColor
@@ -143,8 +129,8 @@ local function ClassBorderColor()
 	return classColor
 end
 
--- The colour every border rests at. Read on each call, never cached, because
--- the options window replaces these tables when a setting changes.
+-- The color every border rests at. Never cached, because the options window
+-- replaces these tables when a setting changes.
 function K.GetBorderColor()
 	local general = C.General
 	local style = STYLES[GetStyle()]
@@ -161,9 +147,9 @@ function K.GetBorderColor()
 	return color
 end
 
--- r, g, b for an item quality above common, or the border colour for common,
--- poor, unknown or secret ones, so an item edge never shows a bare black line.
--- The fourth value says whether it is a quality colour.
+-- r, g, b for an item quality above common, or the border color for common,
+-- poor, unknown and secret ones. The fourth value says whether it is a quality
+-- color.
 function K.ItemQualityColor(quality)
 	local common = Enum.ItemQuality and Enum.ItemQuality.Common or 1
 	if not K.IsSecret(quality) and quality and quality > common and C_Item and C_Item.GetItemQualityColor then
@@ -176,9 +162,7 @@ function K.ItemQualityColor(quality)
 	return c[1], c[2], c[3], false
 end
 
--- ---------------------------------------------------------------------------
--- Tiling math
--- ---------------------------------------------------------------------------
+-- Tiling
 
 local function GetTileCount(border, length)
 	local size = border.__size or K.BorderSize
@@ -200,8 +184,7 @@ local function UpdateTexCoords(border, across, down)
 	end
 end
 
--- Anchor the corners offset from the frame's corners. A negative offset pulls
--- them inside the frame by that much.
+-- A negative offset pulls the corners inside the frame by that much.
 local function PlaceCorners(border, offset)
 	if border.__offset == offset then
 		return
@@ -214,10 +197,9 @@ local function PlaceCorners(border, offset)
 	border.BOTTOMRIGHT:SetPoint("TOPLEFT", p, "BOTTOMRIGHT", offset, -offset)
 end
 
--- The offset a frame of this size can take. Corners pulled in further than
--- half the frame's shorter side would cross the opposite corners and turn the
--- edges between them inside out (a 6 unit slider track under a style that
--- pulls in 8), so on such a frame the border is pushed out until they meet.
+-- Corners pulled in further than half the shorter side would cross and turn the
+-- edges between them inside out (a 6 unit slider track under a style that pulls
+-- in 8), so there the border is pushed out until they meet.
 local function FitOffset(offset, width, height)
 	if offset >= 0 then
 		return offset
@@ -237,8 +219,8 @@ local function OnResize(frame)
 	if not border then
 		return
 	end
-	-- A widget tooltip can become a forbidden object we may not read from tainted
-	-- code, and GetWidth on it throws, so bail before touching it.
+	-- A widget tooltip can become a forbidden object, and GetWidth on it throws
+	-- from tainted code.
 	if frame.IsForbidden and frame:IsForbidden() then
 		return
 	end
@@ -254,18 +236,13 @@ local function OnResize(frame)
 	UpdateTexCoords(border, GetTileCount(border, width), down)
 end
 
--- The tile counts depend on the frame's size, so something has to see resizes.
--- That is not done with a script on the framed object. Tooltips, trackers and
--- other Blizzard frames get resized from inside Blizzard code, and the engine
--- dispatches OnSizeChanged for that synchronously, so an insecure handler on the
--- frame runs in the middle of the secure call and leaves the rest of it tainted.
--- (A widget tooltip built on a map point then fails on a secret number.) A child
--- frame stretched over the object is resized by the layout pass instead, outside
--- any Blizzard function, and its handler is ours alone.
---
--- A frame this file made itself, such as a highlight host, is already that kind
--- of child: no Blizzard code sizes it, so it carries the script and spares one
--- frame per highlight.
+-- The tile counts depend on the frame's size. An OnSizeChanged script on the
+-- framed object itself would taint: Blizzard code resizes tooltips and
+-- trackers, the engine runs the handler in the middle of that call, and the
+-- rest of it is tainted. A child frame stretched over the object is resized by
+-- the layout pass, outside any Blizzard function.
+-- A frame this file made itself (ownHosts) is already such a child and carries
+-- the script, which spares one frame per highlight.
 local ownHosts = setmetatable({}, { __mode = "k" })
 
 local function AttachSizeWatcher(frame)
@@ -283,9 +260,7 @@ local function AttachSizeWatcher(frame)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Border methods
--- ---------------------------------------------------------------------------
 
 function Border:SetOffset(offset)
 	if type(offset) ~= "number" then
@@ -293,7 +268,7 @@ function Border:SetOffset(offset)
 	end
 	offset = K.Scale(offset)
 	-- The offset asked for. OnResize may place the corners closer to the edge
-	-- on a small frame, see FitOffset; it is placed here first so a frame
+	-- on a small frame, see FitOffset. They are placed here first, so a frame
 	-- whose size cannot be read still gets its corners.
 	self.__baseOffset = offset
 	PlaceCorners(self, offset)
@@ -337,8 +312,7 @@ function Border:SetSize(size)
 	OnResize(self.__parent)
 end
 
--- Whether auras are secret right now. Unknown (API missing or a secret
--- answer) counts as secret, the safe side.
+-- Unknown (API missing or a secret answer) counts as secret, the safe side.
 local function AurasSecret()
 	if not (C_Secrets and C_Secrets.ShouldAurasBeSecret) then
 		return true
@@ -348,12 +322,11 @@ local function AurasSecret()
 end
 K.AurasSecret = AurasSecret
 
--- Whether tainted code may not colour this border now. Two cases:
--- a frame the client made forbidden (widget tooltips in battlegrounds), and
--- an aura button the client locks against tainted code while auras are
--- secret (DenyTaintedAccessWhenAurasAreSecret, PvP). Neither shows up on
--- the border's own textures, whose IsForbidden stays false, so the owning
--- frame and the aura mark set by the aura skin are asked instead.
+-- The client forbids tainted code to color a border on a forbidden frame
+-- (widget tooltips in battlegrounds) and on an aura button while auras are
+-- secret (DenyTaintedAccessWhenAurasAreSecret, PvP). Neither shows on the
+-- border's own textures, whose IsForbidden stays false, so the owning frame
+-- and the aura mark are asked.
 local function IsLocked(border)
 	local parent = border.__parent
 	if parent and parent.IsForbidden and parent:IsForbidden() then
@@ -370,9 +343,9 @@ local function IsLocked(border)
 	return constrained and AurasSecret() or false
 end
 
--- For a border whose colour the game sets on the textures itself, past
--- SetVertexColor below: aura buttons, by dispel school. Art with colours of its own
--- goes grey for good there. Returns the colour for an aura without a school.
+-- For a border whose color the game sets on the textures itself, past
+-- SetVertexColor below: aura buttons, by dispel school. Art with colors of its
+-- own goes gray for good there. Returns the color for an aura without a school.
 function K.PrepareEngineTint(border)
 	local style, base = STYLES[GetStyle()], K.GetBorderColor()
 	if style.colored then
@@ -380,8 +353,9 @@ function K.PrepareEngineTint(border)
 		if base[1] == 1 and base[2] == 1 and base[3] == 1 then
 			base = style.gold
 		end
-		-- Called while the button is being made, when the client still allows colours
-		-- even if auras are secret. The mark would stop this one as well.
+		-- Called while the button is being made, when the client still allows
+		-- colors even if auras are secret. The mark would stop this one as
+		-- well.
 		local aura = border.__aura
 		border.__aura = nil
 		border:SetVertexColor(base[1], base[2], base[3], 1)
@@ -411,7 +385,6 @@ function Border:SetVertexColor(r, g, b, a)
 	self.RIGHT:SetVertexColor(r, g, b, a)
 end
 
--- Proxy simple frame methods across all eight segments.
 local function AddProxy(method)
 	Border[method] = function(self, ...)
 		self.TOPLEFT[method](self.TOPLEFT, ...)
@@ -438,9 +411,7 @@ function Border:IsObjectType(t)
 	return t == "Border"
 end
 
--- ---------------------------------------------------------------------------
 -- Factory
--- ---------------------------------------------------------------------------
 
 function K.CreateBorder(frame, drawLayer, subLevel, keepOffFrame, isAura)
 	local existing = K.GetBorder(frame)
@@ -455,9 +426,9 @@ function K.CreateBorder(frame, drawLayer, subLevel, keepOffFrame, isAura)
 	local function CreateEdge(c1, c2, c3, c4)
 		local tex = frame:CreateTexture(nil, layer, nil, sub)
 		tex:SetTexCoord(c1, c2, c3, c4)
-		-- The game's own snapping stays on. A frame can sit between two pixels
-		-- (centred with an odd size, or dragged), and the line would be smeared
-		-- over both. The pieces are whole pixels wide, so they move together.
+		-- The game's own snapping stays on. A frame can sit between two pixels,
+		-- and the line would be smeared over both. The pieces are whole pixels
+		-- wide, so they move together.
 		return tex
 	end
 
@@ -491,27 +462,22 @@ function K.CreateBorder(frame, drawLayer, subLevel, keepOffFrame, isAura)
 	border:SetOffset(offset)
 	border:SetSize(size)
 	border:SetTexture(K.GetBorderMedia("Border"))
-	-- Every border starts at the configured colour. Without this a border made
-	-- after the login refresh (a tooltip, a bag, a skinned window opened later)
-	-- showed the bare texture until the next colour change.
+	-- Set here too, for borders made after the login refresh (a tooltip, a bag,
+	-- a skinned window opened later).
 	local color = K.GetBorderColor()
 	border:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
-	-- isAura marks a border on a Blizzard aura button, see IsLocked. It is set
-	-- after the first colour on purpose. The aura skin runs in the button's init
-	-- callback, and the client locks the button only after that callback, so
-	-- this first colour is allowed and later ones may not be.
+	-- Marks a border on a Blizzard aura button, see IsLocked. Set after the
+	-- first color: the client locks the button only after its init callback, so
+	-- that color is allowed and later ones may not be.
 	border.__aura = isAura or nil
 
 	K.BorderRegistry[#K.BorderRegistry + 1] = border
 	return border
 end
 
--- A highlight that is the border itself lighting up. Highlight.tga is laid out
--- exactly like Border.tga and holds the same band in white with a soft halo.
--- It is drawn ADD as a second border over the real one, so it follows any
--- frame size and any style. It lives on its own child frame because a frame
--- carries one border, and it keeps its own tint when the border colour is
--- refreshed. Returns the frame to Show and Hide.
+-- Highlight.tga drawn ADD as a second border over the real one. It has its own
+-- child frame because a frame carries one border, and it keeps its tint when
+-- the border color is refreshed. Returns the frame to Show and Hide.
 function K.CreateHighlightBorder(frame, r, g, b, a)
 	local host = CreateFrame("Frame", nil, frame)
 	host:SetAllPoints(frame)
@@ -528,13 +494,9 @@ function K.CreateHighlightBorder(frame, r, g, b, a)
 	return host
 end
 
--- The square button states from the border set, put on a button as its own
--- highlight and pushed textures. The game shows and hides those
--- itself, so this is safe on secure action buttons in combat. They sit on
--- the icon (inset by the same amount) and the rail draws over their edge, so
--- each glow comes out from under the border. Checked is a gold tint and a
--- gold lit border, see LightWhenChecked. Every style's band ends within about a
--- pixel of the frame edge, so one inset fits them all.
+-- The game shows and hides a button's own highlight and pushed textures, so
+-- this is safe on secure action buttons in combat. Every style's band ends
+-- within about a pixel of the frame edge, so one inset fits them all.
 local function StateTexture(texture, file, blend, inset, r, g, b, a)
 	texture:SetTexture(file)
 	texture:SetTexCoord(0, 1, 0, 1)
@@ -547,8 +509,8 @@ local function StateTexture(texture, file, blend, inset, r, g, b, a)
 	texture:SetPoint("BOTTOMRIGHT", texture:GetParent(), "BOTTOMRIGHT", -inset, inset)
 end
 
--- A button we built ourselves has no state textures yet. Setting a file makes
--- the game create the texture, which is then styled like any other.
+-- A button we built has no state textures yet. Setting a file makes the game
+-- create one.
 local function GetState(button, kind, file)
 	local get, set = button["Get" .. kind .. "Texture"], button["Set" .. kind .. "Texture"]
 	if not get then
@@ -565,14 +527,11 @@ end
 local CHECKED = { 0.965, 0.769, 0.259 }
 local CHECKED_WASH = 0.25
 
--- A checked button gets a light gold wash over its icon and a gold lit border,
--- drawn from the style's own highlight art the way hover lights it, so it
--- matches whichever border is in use. The client's own checked texture is
--- left empty. It drew at full strength whatever alpha its colour had (a solid
--- gold square in game), and the game sets its alpha itself on pet buttons.
--- Both are shown and hidden here, in combat too, like the hover glow, and are
--- kept in this file rather than on the button, since some of these are the
--- game's own pet and stance buttons.
+-- A checked button gets a gold wash and a gold lit border. The client's own
+-- checked texture is left empty: it draws at full strength whatever alpha its
+-- color has, and the game sets its alpha itself on pet buttons.
+-- Both are kept here and not on the button, since some of these are the game's
+-- own pet and stance buttons.
 local checkedGlow = setmetatable({}, { __mode = "k" })
 local checkedWash = setmetatable({}, { __mode = "k" })
 
@@ -596,15 +555,14 @@ local function LightWhenChecked(button, inset)
 	wash:Hide()
 	checkedWash[button] = wash
 	checkedGlow[button] = K.CreateHighlightBorder(button, CHECKED[1], CHECKED[2], CHECKED[3], 1)
-	-- Code sets the state through SetChecked. A click flips it in the client
-	-- without that call, so the click is watched too.
+	-- A click flips the state in the client without SetChecked, so it is
+	-- watched too.
 	hooksecurefunc(button, "SetChecked", SyncChecked)
 	button:HookScript("OnClick", SyncChecked)
 	SyncChecked(button)
 end
 
--- Gives one button its own checked colour in place of the shared gold. Call it
--- after K.StyleButtonStates. A button with no checked look is left alone.
+-- In place of the shared gold. Call it after K.StyleButtonStates.
 function K.SetCheckedColor(button, r, g, b)
 	local glow = checkedGlow[button]
 	if glow then
@@ -615,17 +573,16 @@ end
 
 function K.StyleButtonStates(button, inset)
 	inset = inset or 1
-	-- The border itself lights on hover too. The inner glow alone is only a
-	-- pixel or two wide on a small button and the border covers most of it.
+	-- The inner glow alone is only a pixel or two wide on a small button, and
+	-- the border covers most of it.
 	K.AddBorderHover(button, 1, 1, 1, 0.5)
 	local file = K.GetBorderMedia("ButtonHighlight")
 	local highlight = GetState(button, "Highlight", file)
 	if highlight then
 		StateTexture(highlight, file, "ADD", inset, 1, 1, 1, 0.5)
 	end
-	-- Pushed goes just above the icon (icons sit at ARTWORK or below), as does
-	-- the checked wash, under the border and text on OVERLAY. Highlight has its
-	-- own layer.
+	-- Just above the icon (icons sit at ARTWORK or below), like the checked
+	-- wash, and under the border and text on OVERLAY.
 	file = K.GetBorderMedia("ButtonPushed")
 	local pushed = GetState(button, "Pushed", file)
 	if pushed then
@@ -641,15 +598,14 @@ function K.StyleButtonStates(button, inset)
 	end
 end
 
--- Puts away everything this file drew on a button, for a button another addon
--- skins from here on (Masque). The checked marks are forgotten, so nothing
--- brings them back.
+-- For a button another addon skins from here on (Masque). The checked marks are
+-- forgotten, so nothing brings them back.
 function K.ReleaseButtonArt(button)
 	local border = K.GetBorder(button)
 	if border then
 		border:Hide()
 	end
-	-- Shown by its own hover script, so it is made invisible instead of hidden.
+	-- Its own hover script shows it, so it is made invisible and not hidden.
 	if button.KKUI_HoverGlow then
 		button.KKUI_HoverGlow:SetAlpha(0)
 	end
@@ -660,11 +616,9 @@ function K.ReleaseButtonArt(button)
 	end
 end
 
--- Light a control's border while the mouse is over it, for controls that are
--- not square icon buttons (checkboxes, dropdowns, swatches, sliders, edit
--- boxes). hoverFrame is what the mouse is over when that is not the bordered
--- frame itself, such as a slider over its track. A disabled control does not
--- light. Built once per frame.
+-- For controls that are not square icon buttons. hoverFrame is what the mouse
+-- is over when that is not the bordered frame itself, such as a slider over its
+-- track. A disabled control does not light.
 function K.AddBorderHover(frame, r, g, b, a, hoverFrame)
 	if frame.KKUI_HoverGlow then
 		return frame.KKUI_HoverGlow
@@ -689,9 +643,9 @@ function K.AddBorderHover(frame, r, g, b, a, hoverFrame)
 	return glow
 end
 
--- Textures that are drawn in the border colour without being a border (the
--- dropdown arrow). They follow colour changes like the borders do, and a
--- texture can step out of that for a moment by setting __customColor.
+-- Textures drawn in the border color without being a border (the dropdown
+-- arrow). They follow color changes like the borders do. __customColor on a
+-- texture takes it out of that for a while.
 K.BorderTinted = setmetatable({}, { __mode = "k" })
 
 function K.TintWithBorder(texture)
@@ -700,10 +654,8 @@ function K.TintWithBorder(texture)
 	texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
 end
 
--- A soft outer shadow. A backdrop frame sitting a few pixels
--- outside the target whose only art is a fuzzy edge glow. Used where the hard
--- eight-section border is too heavy, such as nameplates. The colour can be
--- changed later with K.SetShadowColor (target highlight, threat).
+-- A backdrop frame a few pixels outside the target whose only art is a fuzzy
+-- edge glow, for places where the border is too heavy, such as nameplates.
 local SHADOW_TEXTURE = K.MediaFolder .. "Textures\\GlowShadow.blp"
 
 function K.CreateShadow(frame, size, r, g, b, a)
@@ -725,7 +677,7 @@ function K.CreateShadow(frame, size, r, g, b, a)
 	return shadow
 end
 
--- Recolour an existing shadow (no-op if the frame has none).
+-- Does nothing on a frame without a shadow.
 function K.SetShadowColor(frame, r, g, b, a)
 	local shadow = frame and frame.KKUI_Shadow
 	if shadow then
@@ -733,7 +685,6 @@ function K.SetShadowColor(frame, r, g, b, a)
 	end
 end
 
--- Convenience. Give a frame a dark background plus the border in one call.
 function K.CreateBackdrop(frame, colorTable)
 	if frame.KKUI_Background then
 		return frame
@@ -744,10 +695,9 @@ function K.CreateBackdrop(frame, colorTable)
 	return frame
 end
 
--- Give a border a colour of its own (quality, threat, hover, dispel school).
--- It is marked so a change of the configured colour leaves it alone, until
--- K.ResetBorderColor hands it back. Any colour that is not the configured one
--- goes through here, or the next refresh paints over it.
+-- Gives a border a color of its own (quality, threat, hover, dispel school),
+-- which a change of the configured color leaves alone until K.ResetBorderColor.
+-- Any other color has to go through here, or the next refresh paints over it.
 function K.SetBorderColor(border, r, g, b, a)
 	if not border then
 		return
@@ -756,8 +706,8 @@ function K.SetBorderColor(border, r, g, b, a)
 	border:SetVertexColor(r, g, b, a or 1)
 end
 
--- Tint a border to an item quality above common, or put it back to the
--- configured colour. Returns whether it got a quality colour.
+-- Tints a border to an item quality above common, or puts it back to the
+-- configured color. Returns whether it got a quality color.
 function K.SetQualityBorder(border, quality)
 	if not border then
 		return false
@@ -771,8 +721,8 @@ function K.SetQualityBorder(border, quality)
 	return isQuality
 end
 
--- Put one border back to the configured colour. Used when something that
--- temporarily owned the colour (threat, dispel school) lets go of it.
+-- For when something that owned the color for a while (threat, dispel school)
+-- lets go of it.
 function K.ResetBorderColor(border)
 	if not border then
 		return
@@ -782,7 +732,6 @@ function K.ResetBorderColor(border)
 	border:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
 end
 
--- Recolor every registered border, used by the config GUI on color changes.
 function K.RefreshBorderColors()
 	local color = K.GetBorderColor()
 	for _, border in ipairs(K.BorderRegistry) do

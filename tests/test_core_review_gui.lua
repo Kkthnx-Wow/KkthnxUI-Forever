@@ -1,6 +1,5 @@
--- Options window fixes from the config review: a refresh pass only redraws
--- rows whose greyed state flipped, so dragging a slider no longer re-greys and
--- re-anchors every row on each step.
+-- Options window: a refresh pass only redraws rows whose grayed state flipped,
+-- since dragging a slider refreshes on every step.
 
 local env = sandbox.env
 sandbox:loadCore()

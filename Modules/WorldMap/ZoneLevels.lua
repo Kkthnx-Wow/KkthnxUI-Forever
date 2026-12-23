@@ -3,23 +3,20 @@
 	File: Modules/WorldMap/ZoneLevels.lua
 	Purpose:
 		On a continent map, show the level range of the hovered zone under its
-		name, coloured by how it sits against your level the way the game colours
-		it. The game draws this itself from C_Map.GetMapLevels, which returns 0
-		on Forever, so the ranges live here. Where the game ever has its own data
-		for a zone, its own line wins and ours stays empty.
+		name, colored the way the game does. The game draws this itself from
+		C_Map.GetMapLevels, which returns 0 on Forever. Where it has data for a
+		zone, its own line wins.
 
 		Classic zones use their standard level ranges, checked on 2026-12-07
-		against three Forever sources: the exploration levels of each zone's
-		open-world sub-areas in the 1.60.1.71309 AreaTable, mob spawn levels and
-		quest levels. Where two of them moved an end by three levels or more, the
-		AreaTable range is used (Duskwood, Alterac Mountains). Zephras Isle is the
-		1 to 12 Blizzard gives it, the Riverglades its AreaTable spread, and Mount
-		Hyjal and Shen'dralas, which have no AreaTable levels, the levels of their
+		against the sub-area levels in the 1.60.1.71309 AreaTable, mob spawn
+		levels and quest levels. Where two of them moved an end by three levels
+		or more, the AreaTable range is used (Duskwood, Alterac Mountains).
+		Zephras Isle is the 1 to 12 Blizzard gives it, the Riverglades its
+		AreaTable spread, and Mount Hyjal and Shen'dralas the levels of their
 		quests. Cities and Moonglade show nothing.
 
 		Nothing of the map is written. A hook on the area label's name text sees
-		each new name, and the range goes in a text of our own under it. Names
-		come from C_Map.GetMapInfo, so it works in every client language.
+		each new name, and the range goes in a text of our own under it.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -75,7 +72,7 @@ local LEVELS = {
 	[1422] = { 51, 58 }, -- Western Plaguelands
 	[1423] = { 53, 60 }, -- Eastern Plaguelands
 	[1430] = { 55, 60 }, -- Deadwind Pass
-	-- Forever's own zones.
+	-- Forever's own zones
 	[2521] = { 1, 12 }, -- Zephras Isle
 	[2548] = { 36, 44 }, -- Riverglades
 	[2482] = { 55, 60 }, -- Mount Hyjal
@@ -98,14 +95,15 @@ local function ZoneByName(name)
 	return byName[name]
 end
 
--- The game's own colouring for a zone range against your level.
+-- The game's own coloring for a zone range against your level.
 local function RangeColor(low, high)
 	local level = UnitLevel("player")
 	local color
 	if level < low then
 		color = _G.GetQuestDifficultyColor and _G.GetQuestDifficultyColor(low)
 	elseif level > high then
-		-- Two under the top, as the game does, so a zone fully below you is not yellow.
+		-- Two under the top, as the game does, so a zone fully below you is not
+		-- yellow.
 		color = _G.GetQuestDifficultyColor and _G.GetQuestDifficultyColor(high - 2)
 	else
 		color = _G.QuestDifficultyColors and _G.QuestDifficultyColors.difficult
@@ -118,7 +116,7 @@ local function IsContinentShown()
 	return map and map.GetMapID and Module.IsContinent(map:GetMapID()) or false
 end
 
--- The area label and our line under it, built once and reused across toggles.
+-- Built once and reused across toggles.
 local label, line
 
 local function BuildLine()
@@ -174,28 +172,28 @@ local function OnNameSet(_, name)
 	line:Show()
 end
 
--- Runs as a live feature: StopFeature switches the hook off.
+-- StopFeature switches the hook off.
 function Module:SetupZoneLevels()
 	if not BuildLine() then
 		return
 	end
 	lastName, lastMap, lastLevel = nil, nil, nil
 	self:SecureHook(label.Name, "SetText", OnNameSet)
-	-- Switched on while a zone is already hovered: label it now.
+	-- Switched on while a zone is already hovered, so label it now.
 	if label:IsShown() then
 		OnNameSet(label.Name, label.Name:GetText())
 	end
 end
 
--- Match the feature to C.WorldMap.ZoneLevels, at load and from the options
--- window. Does nothing while the map tweaks are off.
+-- Runs at load and from the options window. Does nothing while the map tweaks
+-- are off.
 function Module:ApplyZoneLevels()
 	if not self.mapTweaks then
 		return
 	end
 	if C.WorldMap.ZoneLevels then
 		self:StartFeature("ZoneLevels", self.SetupZoneLevels)
-		-- No label to hook yet: leave it stopped so a later apply tries again.
+		-- No label to hook yet, so leave it stopped and a later apply tries again.
 		if not line then
 			self:StopFeature("ZoneLevels")
 		end

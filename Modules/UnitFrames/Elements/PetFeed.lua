@@ -2,15 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Elements/PetFeed.lua
 	Purpose:
-		Turn the hunter pet's happiness icon into a feed button. Hovering it shows
-		the pet's mood, damage and diet. Clicking it opens a row of the foods in
-		your bags that the pet will eat, and clicking a food feeds it.
+		Turns the hunter pet's happiness icon into a feed button. Hovering shows the
+		pet's mood, damage and diet, and clicking opens a row of the foods in your
+		bags that it will eat.
 
-		Each food is a secure button that casts Feed Pet aimed at that item, so
-		the feeding itself runs through Blizzard's secure action code. Secure
-		buttons cannot change in combat, so the row only opens out of combat and
-		closes the moment combat starts. PLAYER_REGEN_DISABLED fires just before
-		the lockdown, which is the last chance to hide it.
+		Each food is a secure button that casts Feed Pet on that item. Secure buttons
+		cannot change in combat, so the row only opens out of combat.
+		PLAYER_REGEN_DISABLED fires before the lockdown, the last chance to hide it.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -37,7 +35,6 @@ local GetContainerNumSlots = C_Container.GetContainerNumSlots
 local GetItemCount = C_Item.GetItemCount
 local GetItemIcon = C_Item.GetItemIconByID
 
--- Blizzard strings for the pet tooltip, read once.
 local PET_DAMAGE_PERCENTAGE = _G.PET_DAMAGE_PERCENTAGE
 local PET_DIET_TEMPLATE = _G.PET_DIET_TEMPLATE
 local PET_FOOD_DELIMIT = _G.PET_FOOD_DELIMIT
@@ -57,8 +54,8 @@ local buttons = {}
 local foods = {}
 local seen = {}
 
--- Every distinct food in the bags, in bag order, up to MAX_FOODS. Bag order
--- keeps the row stable while you feed, instead of reshuffling by count.
+-- Every distinct food, up to MAX_FOODS. Bag order keeps the row stable while
+-- you feed, where sorting by count would reshuffle it.
 local function CollectFoods()
 	wipe(foods)
 	wipe(seen)
@@ -83,9 +80,7 @@ local function FeedPetKnown()
 	return C_SpellBook.IsSpellKnown(FEED_PET) and true or false
 end
 
--- ---------------------------------------------------------------------------
 -- Food row
--- ---------------------------------------------------------------------------
 
 local function FoodOnEnter(self)
 	if not self.itemID then
@@ -109,12 +104,11 @@ end
 local function CreateFoodButton(index)
 	local button = CreateFrame("Button", "KKUI_PetFeed" .. index, menu, "SecureActionButtonTemplate")
 	button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-	-- Up only. A mouse press acts on release, and PostClick hides the row, so
-	-- a down click that hid it would leave the release with nothing to land on.
+	-- Up only: PostClick hides the row, and a down click that hid it would leave
+	-- the release with nothing to land on.
 	button:RegisterForClicks("AnyUp")
-	-- With the ActionButtonUseKeyDown CVar on (the default), the secure code
-	-- acts only on the press, so a release-only button would never cast.
-	-- Seen in game: the click ran and the row closed, but the pet never ate.
+	-- With the ActionButtonUseKeyDown CVar on (the default), the secure code acts
+	-- only on the press, so a release-only button would never cast.
 	button:SetAttribute("useOnKeyDown", false)
 
 	local icon = button:CreateTexture(nil, "ARTWORK")
@@ -141,8 +135,8 @@ local function CreateFoodButton(index)
 	return button
 end
 
--- Fill the row from the bags. Out of combat only, since it sets secure
--- attributes and shows or hides secure buttons. Returns how many foods it found.
+-- Out of combat only, since it sets secure attributes and shows or hides secure
+-- buttons. Returns how many foods it found.
 local function Fill()
 	local list = CollectFoods()
 	local spellName = C_Spell.GetSpellName(FEED_PET)
@@ -172,10 +166,7 @@ local function Fill()
 
 	local across = count < PER_ROW and count or PER_ROW
 	local rows = ceil(count / PER_ROW)
-	menu:SetSize(
-		across > 0 and (across * BUTTON_SIZE + (across - 1) * SPACING) or BUTTON_SIZE,
-		rows > 0 and (rows * BUTTON_SIZE + (rows - 1) * SPACING) or BUTTON_SIZE
-	)
+	menu:SetSize(across > 0 and (across * BUTTON_SIZE + (across - 1) * SPACING) or BUTTON_SIZE, rows > 0 and (rows * BUTTON_SIZE + (rows - 1) * SPACING) or BUTTON_SIZE)
 	return count
 end
 
@@ -210,10 +201,9 @@ local function MenuOnHide(self)
 	self:UnregisterAllEvents()
 end
 
--- The anchor must be a frame, and so must everything it hangs from: the game
--- refuses to place a secure button whose anchors lead to a texture, even
--- through frames in between ("Cannot anchor protected frames to regions").
--- So the row hangs from the health bar, not from the happiness icon on it.
+-- The game refuses to place a secure button whose anchors lead to a texture,
+-- even through frames in between ("Cannot anchor protected frames to regions").
+-- So the row hangs from the health bar and not from the happiness icon.
 local function CreateMenu(anchor)
 	menu = CreateFrame("Frame", "KKUI_PetFeedMenu", UIParent)
 	menu:SetFrameStrata("DIALOG")
@@ -225,9 +215,7 @@ local function CreateMenu(anchor)
 	menu:SetScript("OnHide", MenuOnHide)
 end
 
--- ---------------------------------------------------------------------------
 -- Happiness icon
--- ---------------------------------------------------------------------------
 
 local function AddMuted(text)
 	local muted = K.Colors.muted
@@ -287,7 +275,6 @@ local function ToggleOnClick(self)
 	end
 end
 
--- Called from Build.PetHappiness with the oUF frame and its happiness icon.
 function Module.AttachPetFeed(frame, icon)
 	if toggle or not (C_PetInfo and C_PetInfo.CanPetEatItem) then
 		return
@@ -295,8 +282,7 @@ function Module.AttachPetFeed(frame, icon)
 
 	CreateMenu(frame.Health)
 
-	-- A plain button over the icon. It is not secure, so it may show and hide
-	-- in combat along with the icon, and it only opens the row out of combat.
+	-- A plain button, so it may show and hide in combat along with the icon.
 	toggle = CreateFrame("Button", nil, frame.Health)
 	toggle:SetAllPoints(icon)
 	toggle:SetHitRectInsets(-3, -3, -3, -3)

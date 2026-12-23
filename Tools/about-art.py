@@ -4,7 +4,7 @@
 
 Media/Textures/DonateIcons.tga  128 x 32, one 32 pixel cell each for PayPal, Buy
     Me a Coffee and Ko-fi. Tools/art/donate-icons.png has them in white. Each part
-    gets its brand's colour, lighter at the top and darker at the foot like the UI
+    gets its brand's color, lighter at the top and darker at the foot like the UI
     icons, and a soft dark rim.
 Media/Holiday/SantaHat.tga      64 x 64, the hat of Tools/art/santa-hat.png along the
     top edge, 64 wide. It is turned by HAT_TURN, which levels the underside of its
@@ -23,7 +23,7 @@ ART = os.path.join(ROOT, "Tools", "art")
 CELL, SHAPE, UP = 32, 28, 8
 HAT_TURN = -12
 
-# Top and foot colour of each part. PayPal's own navy is lost on a dark panel, so
+# Top and foot color of each part. PayPal's own navy is lost on a dark panel, so
 # the front letter is its brighter blue.
 PAYPAL_FRONT, PAYPAL_BACK = ((47, 151, 255), (0, 84, 200)), ((140, 222, 255), (40, 160, 225))
 COFFEE = ((255, 232, 64), (240, 170, 0))
@@ -31,7 +31,7 @@ KOFI_CUP, KOFI_HEART = ((255, 255, 255), (196, 206, 220)), ((255, 122, 112), (23
 
 
 def gradient(mask, colors):
-	"""The mask filled from the first colour at its top to the second at its foot."""
+	"""The mask filled from the first color at its top to the second at its foot."""
 	box = mask.getbbox()
 	steps = np.clip((np.arange(mask.height) - box[1]) / (box[3] - box[1]), 0, 1)[:, None, None]
 	fill = np.array(colors[0]) * (1 - steps) + np.array(colors[1]) * steps
@@ -86,8 +86,8 @@ def kofi(alpha):
 
 
 def bleed(image):
-	"""Carry the edge colours out into the clear pixels. Left black, they darken the
-	outline when the game blends neighbouring pixels."""
+	"""Carry the edge colors out into the clear pixels. Left black, they darken the
+	outline when the game blends neighboring pixels."""
 	art = np.asarray(image).astype(float)
 	color, known = art[..., :3].copy(), art[..., 3] > 0
 	for _ in range(3):

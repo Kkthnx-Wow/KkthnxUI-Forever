@@ -2,27 +2,18 @@
 	Addon: KkthnxUI
 	File: Modules/CombatText/Engine.lua
 	Purpose:
-		The scroll areas: the pool of text lines, the single update loop and the
-		three motion styles.
+		The scroll areas: the pool of text lines, the single update loop and the three
+		motion styles.
 
-		Each area (Incoming, Outgoing, Alerts) is a box the player can place with
-		Move UI. A line of text is a pooled holder frame with a font string and an
-		optional icon. An area keeps twelve at full life, and a thirteenth pushes the
-		oldest out with a short fade. One driver frame runs the only OnUpdate and
-		hides itself as soon as every area is empty.
+		Each area is a box the player can place with Move UI. It keeps twelve lines at
+		full life, and a thirteenth pushes the oldest out with a short fade. One
+		driver frame runs the only OnUpdate and hides once every area is empty.
 
-		Styles:
-			Arc       rises and curves out to the side, away from the character
-			Straight  rises in its column
-			Static    stacks in lanes, newest at the bottom, fades in place
+		Arc rises and curves away from the character, Straight rises in its column,
+		and Static stacks in lanes with the newest at the bottom.
 
-		A crit is drawn larger, lives a little longer and lands with a short
-		punch: it starts oversized and settles to its size. A line that arrives
-		before the previous one has risen clear takes the next sideways slot, so
-		a burst or a fast weapon sits side by side instead of on one spot.
-
-		The amount and the icon in a message may be secret values. The engine
-		never looks at them: it only hands them to SetFormattedText and SetTexture.
+		The amount and the icon in a message may be secret values. The engine only
+		hands them to SetFormattedText and SetTexture.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -39,9 +30,8 @@ local IsSecret = K.IsSecret
 local tremove = table.remove
 
 local MAX_PER_AREA = 12
--- A line pushed out by the cap fades over this long instead of vanishing. The
--- fading ones still count toward a hard ceiling, so a long burst cannot grow
--- the pool without bound.
+-- Seconds a line pushed out by the cap takes to fade. Fading lines still count
+-- toward a hard ceiling, so a long burst cannot grow the pool without bound.
 local EVICT_FADE = 0.2
 local HARD_CAP = MAX_PER_AREA + 4
 local LIFE = 2.0
@@ -50,22 +40,21 @@ local POW_TIME = 0.15
 local POW_SCALE = 1.6
 
 -- Alpha falls to zero over the last third of a line's life, and rises over the
--- first few hundredths of a second so a line does not blink into place.
+-- first hundredths of a second so a line does not blink into place.
 local FADE_FROM = 2 / 3
 local FADE_IN = 0.06
 
--- Motion, in pixels from the bottom centre of the area box (120 x 200).
+-- In pixels, from the bottom center of the area box.
 local AREA_WIDTH = 120
 local AREA_HEIGHT = 200
 local START_Y = 24
 local RISE = 150
 local ARC_WIDTH = 60
 
--- A line spawned while the area's newest line has risen less than this many
--- of its font sizes counts as a burst: it takes the next slot, middle, right,
--- left, then the same three a line lower. Rising alone would leave hits 0.1 s
--- apart only about ten pixels apart, which reads as one smeared line.
--- Lines close up by a third as they slow down, hence more than one line.
+-- A line spawned before the newest has risen this many font sizes takes the
+-- next slot: middle, right, left, then the same three a line lower. Hits 0.1 s
+-- apart would smear otherwise. Lines close up by a third as they slow, hence
+-- over 1.
 local CLEAR_LINES = 1.6
 local SLOTS = { 0, 1, -1 }
 -- The step between slots in font sizes: room for a five character number, and
@@ -73,31 +62,28 @@ local SLOTS = { 0, 1, -1 }
 local SLOT_WIDTH = 2.6
 local SLOT_WIDTH_ICON = 3.8
 
--- Static lanes: line spacing as a share of the font size, and how fast a pushed
--- line slides to its new lane (per second, exponential approach).
+-- Line spacing as a share of the font size, and how fast a pushed line slides
+-- to its new lane (per second, exponential approach).
 local LANE_SPACING = 1.2
 local SLIDE_RATE = 18
 
 local STYLES = { ARC = true, STRAIGHT = true, STATIC = true }
 local FALLBACK_STYLE = "STRAIGHT"
 
--- Space between a line's icon and its text.
 local ICON_GAP = 4
 
--- key, option holding its style, mover default x and y, sideways direction for
--- the arc (0 alternates, for the alerts above the character)
+-- dir is the sideways direction for the arc. 0 alternates, for the alerts above
+-- the character.
 local AREA_DEFS = {
 	{ key = "Incoming", option = "IncomingStyle", label = "Incoming Combat Text", x = -260, y = 0, dir = -1 },
 	{ key = "Outgoing", option = "OutgoingStyle", label = "Outgoing Combat Text", x = 260, y = 0, dir = 1 },
 	{ key = "Alerts", option = "AlertStyle", label = "Combat Text Alerts", x = 0, y = 180, dir = 0 },
 }
 
--- Same list as Module.Areas, in a fixed order for the update loop.
+-- Same as Module.Areas, in a fixed order for the update loop.
 local areaList = {}
 
--- ---------------------------------------------------------------------------
--- Holders
--- ---------------------------------------------------------------------------
+-- Lines
 
 local function FontSizeFor(crit)
 	local db = C.CombatText
@@ -114,17 +100,16 @@ local function WantsIcon(msg)
 	return C.CombatText.Icons and (IsSecret(msg.icon) or msg.icon ~= nil) and true or false
 end
 
--- How far a line has risen after t seconds: a little quicker at first, easing
--- near the top but never stopping. It runs on time alone, so lines spawned one after
--- another keep their spacing and a hit never catches up with the longer lived
--- crit above it.
+-- Quicker at first, easing near the top but never stopping. It runs on time
+-- alone, so lines keep their spacing and a hit never catches up with the longer
+-- lived crit above it.
 local function Risen(t)
 	local p = t / LIFE
 	return RISE * p * (1.2 - 0.2 * p)
 end
 
--- Icon and text are centred together: with the icon shown, the text moves
--- right by half the icon and its gap.
+-- Icon and text are centered together, so the icon pushes the text right by
+-- half its width and gap.
 local function PlaceText(holder)
 	local text = holder.text
 	local shift = holder.icon:IsShown() and (holder.size + ICON_GAP) / 2 or 0
@@ -152,9 +137,8 @@ local function StyleFor(option)
 	return FALLBACK_STYLE
 end
 
--- The holder is placed; its content frame is the one that scales. Content is
--- centred on the holder, so the crit punch grows from the middle of the line
--- and never moves the anchor.
+-- Only the content frame scales. It is centered on the holder, so the crit
+-- punch grows from the middle of the line and never moves the anchor.
 local function NewHolder(area)
 	local holder = CreateFrame("Frame", nil, area.frame)
 	holder:SetSize(1, 1)
@@ -195,9 +179,9 @@ local function SetPosition(area, holder, x, y)
 	holder:SetPoint("CENTER", area.frame, "BOTTOM", x, y)
 end
 
--- Static lanes, from the newest line at the bottom upward. Spacing uses both
--- neighbours' sizes so a crit gets the room it needs. A line without a lane yet
--- (just spawned) snaps there; the others slide in the update loop.
+-- From the newest line at the bottom upward. Spacing uses both neighbors'
+-- sizes, so a crit gets the room it needs. A new line snaps to its lane, the
+-- others slide in the update loop.
 local function Relayout(area)
 	local active = area.active
 	local y = START_Y
@@ -216,9 +200,7 @@ local function Relayout(area)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Update
--- ---------------------------------------------------------------------------
 
 local function UpdateHolder(area, holder, t, elapsed)
 	local p = t / holder.life
@@ -306,9 +288,7 @@ local function OnUpdate(self, elapsed)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Areas
--- ---------------------------------------------------------------------------
 
 function Module:BuildAreas()
 	if self.Areas then
@@ -346,8 +326,7 @@ function Module:BuildAreas()
 	self.Areas = areas
 end
 
--- Read each area's style, re-font every line (live and pooled) and show or hide
--- icons. Safe with text on screen.
+-- Safe with text on screen.
 function Module:RefreshAreas()
 	if not self.Areas then
 		return
@@ -373,14 +352,12 @@ function Module:RefreshAreas()
 	end
 end
 
--- Show or hide the areas' movers in Move UI, to match whether the module runs.
 function Module:SetMoversEnabled(enabled)
 	for _, def in ipairs(AREA_DEFS) do
 		K.SetMoverEnabled("CombatText_" .. def.key, enabled)
 	end
 end
 
--- Recycle every live line and stop the update loop.
 function Module:ClearAreas()
 	if not self.Areas then
 		return
@@ -408,8 +385,8 @@ function Module:Spawn(areaKey, msg)
 	if #active >= HARD_CAP then
 		Recycle(area, tremove(active, 1))
 	end
-	-- Past the cap, the oldest line still at full life starts a short fade and
-	-- the update loop recycles it. Its motion is untouched, so it does not jump.
+	-- Past the cap, the oldest line still at full life starts a short fade. Its
+	-- motion is untouched, so it does not jump.
 	local whole, oldest = 0, nil
 	for i = 1, #active do
 		local h = active[i]
@@ -442,8 +419,8 @@ function Module:Spawn(areaKey, msg)
 	local color = msg.color or K.Colors.text
 	text:SetTextColor(color[1], color[2], color[3])
 
-	-- The texture is set even with icons off, so turning them on later shows the
-	-- right one on lines already moving.
+	-- Set even with icons off, so turning them on shows the right one on lines
+	-- already moving.
 	local icon = holder.icon
 	if IsSecret(msg.icon) or msg.icon then
 		icon:SetTexture(msg.icon)

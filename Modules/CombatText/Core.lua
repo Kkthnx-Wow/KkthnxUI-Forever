@@ -2,13 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/CombatText/Core.lua
 	Purpose:
-		Scrolling combat text in KkthnxUI's look: damage and heals taken, hits on
-		the target, and a few alerts.
+		Scrolling combat text: damage and heals taken, hits on the target, and a few
+		alerts.
 
-		While it runs, the game's own floating combat text is switched off so
-		nothing shows twice. The player's settings are saved first and put back
-		when the module is turned off. The game may refuse a CVar change in
-		combat, so in a fight the change waits for it to end.
+		While it runs, the game's own floating combat text is switched off so nothing
+		shows twice. The player's settings are saved first and put back when the
+		module is turned off. The game may refuse a CVar change in combat, so it waits
+		for the fight to end.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -24,8 +24,7 @@ local strlower = string.lower
 local type = type
 local IsSecret = K.IsSecret
 
--- The game's three floating text settings: the text over the character and the
--- damage and heal numbers over the target.
+-- The text over the character, and the damage and heal numbers over the target.
 local CVARS = {
 	"enableFloatingCombatText",
 	"floatingCombatTextCombatDamage_v2",
@@ -37,8 +36,8 @@ local waiting = false
 -- Set while logging out, when the CVars go back for whoever plays next.
 local leaving = false
 
--- A CVar the game will not read or write gives nil or false here instead of
--- an error, so a refusal never stops the module halfway.
+-- pcall, so a CVar the game refuses to read or write never stops the module
+-- halfway.
 local function ReadCVar(cvar)
 	local ok, value = pcall(GetCVar, cvar)
 	if ok then
@@ -62,15 +61,12 @@ local function PutBack(cvar, value)
 	return current ~= nil
 end
 
--- Turn Blizzard's combat text CVars off while the module runs and put them back
--- when it stops. Each value is saved before it is zeroed: one that is on is
--- always the player's, and a zero only counts as theirs when nothing is saved
--- for it yet, so our own zeros are never saved. The game keeps two of these in
--- Config.wtf, which every account on the computer shares, so logging out puts
--- them back (OnLogout) and the next login zeroes them again.
--- Stopping undoes only our zeros: a value the player changed since stays. An
--- entry is dropped once written back or overruled, so a refused write is tried
--- again on the next sync.
+-- Each value is saved before it is zeroed. A zero only counts as the player's
+-- when nothing is saved yet, so our own zeros are never saved. The game keeps
+-- two of these in Config.wtf, which every account on the computer shares, so
+-- logging out puts them back (OnLogout) and the next login zeroes them again.
+-- Stopping undoes only our zeros. An entry is dropped once written back or
+-- overruled, so a refused write is tried again on the next sync.
 local function SyncCVars()
 	waiting = false
 	local db = K.DB
@@ -127,10 +123,9 @@ for _, cvar in ipairs(CVARS) do
 	WATCHED[strlower(cvar)] = cvar
 end
 
--- The player turned the game's own text back on while ours runs, in Options
--- or through another addon. It goes off again so nothing shows twice, and the
--- new value is what comes back when ours is turned off. Our own zeros also
--- fire this event and are passed over.
+-- The player turned the game's own text back on while ours runs. It goes off
+-- again, and the new value is what comes back when ours is turned off. Our own
+-- zeros also fire this event and are passed over.
 local function OnCVarUpdate(_, _, name, value)
 	if leaving or type(name) ~= "string" or type(value) ~= "string" or IsSecret(name) or IsSecret(value) or value == "0" then
 		return
@@ -185,9 +180,9 @@ function Module:Start()
 	RequestSync()
 end
 
--- Stopping while already stopped still puts back a saved set left from an
--- earlier session: turned off in a fight and then reloaded, or saved by
--- another character on the account.
+-- Puts back a set left from an earlier session even when already stopped:
+-- turned off in a fight and then reloaded, or saved by another character on the
+-- account.
 function Module:Stop()
 	if not running then
 		if K.DB and K.DB.combatTextRestore ~= nil then
@@ -209,8 +204,6 @@ function Module:Stop()
 	end
 end
 
--- Later files hook in here: the alerts re-read the spell list when it changed,
--- and the engine re-reads each area's style and re-fonts its lines.
 function Module:Refresh()
 	if self.RefreshCooldownList then
 		self:RefreshCooldownList()
@@ -223,7 +216,6 @@ function Module:Refresh()
 	end
 end
 
--- Start or stop to match the option, then push the other settings through.
 function Module:Apply()
 	if C.CombatText.Enable then
 		self:Start()
@@ -235,8 +227,8 @@ function Module:Apply()
 	end
 end
 
--- The Test button: a few sample lines in each area so the settings can be judged
--- without a fight. Does nothing while the module is off.
+-- The Test button: sample lines in each area. Does nothing while the module is
+-- off.
 function Module:Test()
 	if not running or not self.Spawn then
 		return

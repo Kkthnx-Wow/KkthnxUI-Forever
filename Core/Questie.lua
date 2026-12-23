@@ -2,21 +2,16 @@
 	Addon: KkthnxUI
 	File: Core/Questie.lua
 	Purpose:
-		A thin bridge to the quest helper addon, read through its public API only.
+		A thin bridge to the Questie addon. Questie draws its own objective
+		icon on every nameplate and on Blizzard's target frame, where ours has
+		a quest marker already or replaces the frame. So our markers get the
+		icon it would have drawn (loot, slay, talk and so on), read through
+		its public API.
 
-		The quest helper draws its own objective icon on every nameplate and puts
-		another on Blizzard's target frame. Our nameplates already carry a quest
-		marker, so its plates icon doubled ours, and our unit frames replace the
-		Blizzard target frame, so its target icon was drawn on a hidden frame.
-
-		This hands both of our markers the icon it would have drawn (loot, slay,
-		talk and so on). When our nameplate marker takes its icon, its own plate
-		icons are switched off through its nameplate option, and switched back on
-		if ours is turned off, so the player never ends up with neither.
-
-		Nothing here runs unless the addon is loaded. It is read at runtime by the
-		nameplate and unit frame code, so load order between the two does not
-		matter.
+		While our nameplate marker uses its icons, its own plate icons are
+		switched off through its nameplate option, and back on when ours
+		stops, so the player never ends up with neither. Nothing here runs
+		unless Questie is loaded.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -37,7 +32,7 @@ K.Questie = Bridge
 local ready = false
 local listeners = {}
 
--- The public API table, only once the addon says its data is valid.
+-- The public API table, once Questie says its data is valid.
 local function API()
 	local questie = _G.Questie
 	local api = questie and questie.API
@@ -46,9 +41,8 @@ local function API()
 	end
 end
 
--- The icon texture the quest helper would show for this unit, or nil.
--- Instances are skipped, as the helper does itself there, since unit identity
--- can be hidden from addons inside them.
+-- The icon Questie would show for this unit, or nil. Instances are skipped, as
+-- in Questie itself, since unit identity can be hidden from addons there.
 function Bridge.UnitIcon(unit)
 	if not ready or not unit then
 		return nil
@@ -64,8 +58,8 @@ function Bridge.UnitIcon(unit)
 	if IsSecret(guid) or not guid then
 		return nil
 	end
-	-- Only creatures carry objectives. A player GUID would come back empty anyway,
-	-- but this keeps the lookup off every friendly player plate.
+	-- Only creatures carry objectives. This keeps the lookup off friendly
+	-- players.
 	local kind = strsplit("-", guid)
 	if kind ~= "Creature" and kind ~= "Vehicle" then
 		return nil
@@ -73,7 +67,7 @@ function Bridge.UnitIcon(unit)
 	return api.GetQuestObjectiveIconForUnit(guid)
 end
 
--- Called with no arguments after the helper's quest data moves. Its updates come
+-- Called with no arguments after Questie's quest data moves. Its updates come
 -- in bursts (one per objective), so listeners run once after the burst.
 function Bridge.OnUpdate(callback)
 	tinsert(listeners, callback)
@@ -81,7 +75,7 @@ end
 
 local function Notify()
 	for _, callback in ipairs(listeners) do
-		callback()
+		K.SafeCall(callback)
 	end
 end
 
@@ -89,16 +83,15 @@ local function QueueNotify()
 	K.Coalesce("Questie.Notify", 0.2, Notify)
 end
 
--- Our nameplate marker uses the helper's icons only when our plates and our
--- marker are both on. Otherwise its own plate icons are the only ones there are.
+-- True only when our plates and our marker are both on. Otherwise Questie's own
+-- plate icons are the only ones there are.
 function Bridge.OwnsNameplateIcons()
 	local db = C.Nameplate
 	return db and db.Enable and db.ShowQuestIcon and db.QuestieIcons and true or false
 end
 
--- Switch the helper's own plate icons off while ours show its icon, and back on
--- if ours stop. KkthnxUIDB remembers that we were the one who switched it off,
--- so a player who turned it off by hand keeps it off.
+-- KkthnxUIDB remembers that we switched Questie's plate icons off, so a player
+-- who turned them off by hand keeps them off.
 local function SyncNameplateOption()
 	local questie = _G.Questie
 	local profile = questie and questie.db and questie.db.profile

@@ -2,29 +2,23 @@
 	Addon: KkthnxUI
 	File: Core/TrackerWatch.lua
 	Purpose:
-		Find out when the objective tracker first carries our taint, and what ran
-		just before.
+		Finds out when the objective tracker first carries our taint, and what
+		ran before that. The error "GetAuraDataByIndex(): Auras cannot be
+		accessed when secret while tainted" comes out of
+		ObjectiveTrackerContainer:Update, which Blizzard runs from a dirty
+		callback, so the taint was there before the update.
 
-		The Maw buff error ("GetAuraDataByIndex(): Auras cannot be accessed when
-		secret while tainted") comes out of ObjectiveTrackerContainer:Update, which
-		Blizzard runs from a dirty callback. Nothing of ours is on that stack, so the
-		taint was already on the container or its modules before the update began.
-		This records two things around that:
-
+		Two things are recorded, with reads only:
 		  1. Which calls reach the container height and the managed frame containers,
 		     with the Lua frames that made them. RemoveManagedFrame and UpdateFrame
-		     both end in ObjectiveTrackerFrame:UpdateHeight, and any managed frame
-		     that gets shown, hidden or reparented from our code runs those under our
-		     taint. If a frame from this addon shows up in a trace, that is the path.
-		  2. The first moment each key on the container, its modules and the
-		     managers turns up as written by KkthnxUI, by asking issecurevariable at
-		     login, loading screens, zone changes and scenario events.
+		     both end in ObjectiveTrackerFrame:UpdateHeight, so a managed frame shown,
+		     hidden or reparented from our code runs those under our taint.
+		  2. When each key on the container, its modules and the managers first turns
+		     up as written by KkthnxUI, checked at login, loading screens, zone
+		     changes and scenario events.
 
-		Off until switched on, and it only reads.
-
-			/kkdebug tracker
-			(reload, reproduce in the delve)
-			/kkdebug dump tracker
+		Turn it on with /kkdebug tracker, reload, reproduce the error, and
+		read it with /kkdebug dump tracker.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -40,8 +34,8 @@ local ADDON = "KkthnxUI"
 
 local stream = Debug.Register("tracker", "When the objective tracker first carries our taint")
 
--- Tables whose keys are checked, by global name. The managers and the shared
--- widget table are here because the scenario module reads from all of them.
+-- By global name. The managers and the shared widget table are here because the
+-- scenario module reads from all of them.
 local TARGETS = {
 	"ObjectiveTrackerFrame",
 	"ObjectiveTrackerManager",
@@ -61,7 +55,7 @@ local TARGETS = {
 local CONTAINER_METHODS = { "AddManagedFrame", "RemoveManagedFrame", "UpdateFrame" }
 local CONTAINERS = { "RightManagedFrameContainer", "BottomManagedFrameContainer", "PlayerBottomManagedFrameContainer" }
 
--- Keys already reported, so a key is only logged the first time it is seen.
+-- Keys already reported, so a key is only logged the first time.
 local seen = {}
 local lastCheck = 0
 local hooked = {}
@@ -71,7 +65,7 @@ local function Check(label)
 		return
 	end
 
-	-- Scenario events can arrive in bursts, and one pass per half second is plenty.
+	-- Scenario events can arrive in bursts.
 	local now = GetTime()
 	if now - lastCheck < 0.5 and label:find("^EVENT") then
 		return
@@ -140,16 +134,15 @@ for _, event in ipairs({
 end
 
 watcher:SetScript("OnEvent", function(_, event, addon)
-	-- Nothing is hooked on the tracker until the stream is on, so a normal session
-	-- never runs our code inside Blizzard's tracker updates. The stream is read at
-	-- load, so switching it on takes a reload, as the header says.
+	-- Nothing is hooked on the tracker until the stream is on, so a normal
+	-- session never runs our code inside Blizzard's tracker updates. Switching
+	-- it on takes a reload.
 	if not stream.enabled then
 		return
 	end
 	InstallHooks()
 	if event == "ADDON_LOADED" then
-		-- Every load is a chance for something to have been written, but only the
-		-- ones that can matter are worth a line.
+		-- Only the loads that can matter are worth a line.
 		if addon == "Blizzard_ObjectiveTracker" or addon == ADDON then
 			Check("milestone ADDON_LOADED " .. tostring(addon))
 		end

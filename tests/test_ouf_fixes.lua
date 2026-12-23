@@ -1,4 +1,4 @@
--- Our fixes in the bundled oUF, against its real files: the PvP class colour
+-- Our fixes in the bundled oUF, against its real files: the PvP class color
 -- setting of the game, party portraits, the latency zone after an interrupted
 -- channel, pets of party members, and the main tank icon.
 local env = sandbox.env
@@ -96,7 +96,7 @@ check(heard.PLAYER_ROLES_ASSIGNED and heard.GROUP_ROSTER_UPDATE, "the main tank 
 elements.RaidRoleIndicator.disable(tank)
 check(next(heard) == nil, "and nothing once it is off")
 
--- The game's own setting for class colours in PvP.
+-- The game's own setting for class colors in PvP.
 local cvar, opponents, unitThere = "0", 0, false
 env.C_CVar = {
 	GetCVarBool = function()
@@ -172,12 +172,16 @@ env.Enum = {
 	StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
 	StatusBarInterpolation = { Immediate = 0 },
 }
-local quietObject = setmetatable({}, { __index = function()
-	return function() end
-end })
-env.C_StringUtil = { CreateSecondsFormatter = function()
-	return quietObject
-end }
+local quietObject = setmetatable({}, {
+	__index = function()
+		return function() end
+	end,
+})
+env.C_StringUtil = {
+	CreateSecondsFormatter = function()
+		return quietObject
+	end,
+}
 env.PlayerCastingBarFrame, env.PetCastingBarFrame = quietObject, quietObject
 local casting, channel
 env.UnitCastingInfo = function()
@@ -194,11 +198,13 @@ env.UnitCastingDuration, env.UnitChannelDuration = function() end, function() en
 env.GetNetStats = function()
 	return 0, 0, 0, 100
 end
-env.table = setmetatable({ wipe = function(t)
-	for k in pairs(t) do
-		t[k] = nil
-	end
-end }, { __index = table })
+env.table = setmetatable({
+	wipe = function(t)
+		for k in pairs(t) do
+			t[k] = nil
+		end
+	end,
+}, { __index = table })
 load("Libraries/oUF/Elements/castbar.lua")
 
 local side
@@ -232,12 +238,14 @@ local bar = setmetatable({
 		shown = false
 	end,
 	ShouldShow = yes,
-}, { __index = function(_, k)
-	-- Optional parts and callbacks are absent, methods do nothing.
-	if type(k) == "string" and (k:find("^Set") or k:find("^Is") or k == "GetStatusBarTexture") then
-		return function() end
-	end
-end })
+}, {
+	__index = function(_, k)
+		-- Optional parts and callbacks are absent, methods do nothing.
+		if type(k) == "string" and (k:find("^Set") or k:find("^Is") or k == "GetStatusBarTexture") then
+			return function() end
+		end
+	end,
+})
 local player = NewFrame("player", { Castbar = bar })
 elements.Castbar.enable(player, "player")
 channel = "channel-1"

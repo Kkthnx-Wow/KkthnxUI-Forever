@@ -1,4 +1,4 @@
--- Options that used to need a reload: each must start and stop on its toggle,
+-- Options that switch without a reload: each must start and stop on its toggle,
 -- leave nothing listening once off, and work again when switched back on.
 local env = sandbox.env
 local combat = false
@@ -181,9 +181,8 @@ sandbox:fire("PLAYER_REGEN_ENABLED")
 sandbox:runTimers()
 check(not row:IsShown(), "after it the row is hidden")
 
--- ---------------------------------------------------------------------------
 -- Automation
--- ---------------------------------------------------------------------------
+
 sandbox:load("Modules/Automation/Core.lua")
 for _, file in ipairs({ "DeclineDuel", "MovieSkip", "AutoRepair", "SellJunk", "Restock", "AutoAccept", "BattlegroundRelease", "WhisperInvite" }) do
 	sandbox:load("Modules/Automation/" .. file .. ".lua")
@@ -206,9 +205,8 @@ C.Automation.Enable = false
 Auto:ApplyAutomation()
 check(Listening() == idle, "off, automation leaves nothing listening")
 
--- ---------------------------------------------------------------------------
 -- Chat
--- ---------------------------------------------------------------------------
+
 sandbox:load("Modules/Chat/Core.lua")
 for _, file in ipairs({ "Hyperlink", "Filter", "LinkInfo" }) do
 	sandbox:load("Modules/Chat/" .. file .. ".lua")

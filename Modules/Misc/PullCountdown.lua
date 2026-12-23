@@ -4,7 +4,8 @@
 	Purpose:
 		A group pull timer driven from chat: /pull [seconds] (alias /pc) counts
 		down in party, raid, or instance chat so everyone engages together. A
-		second /pull while one is running aborts it.
+		second /pull while one is running aborts it, and so does a fight that
+		starts early. Only every tenth second and the last five are posted.
 
 		Chat only, no combat APIs, so nothing here can taint a secure path. It needs
 		a group and an out-of-combat player. The target name is optional and guarded
@@ -27,6 +28,8 @@ local UnitAffectingCombat = UnitAffectingCombat
 local UnitName = UnitName
 local C_ChatInfo = C_ChatInfo
 local C_Timer = C_Timer
+
+local LAST_SECONDS = 5
 
 local ticker
 local remaining
@@ -100,14 +103,21 @@ function Module:Start(input)
 		SendGroup(format(L["Pulling in %d.."], delay))
 	end
 
-	-- One-second ticks, so "10" is roughly ten seconds of wall time.
 	ticker = C_Timer.NewTicker(1, function()
 		if not remaining then
 			ResetTicker()
 			return
 		end
+		-- Someone pulled early. Counting on into the fight helps nobody.
+		if UnitAffectingCombat("player") then
+			ResetTicker()
+			return
+		end
 		remaining = remaining - 1
 		if remaining > 0 then
+			if remaining > LAST_SECONDS and remaining % 10 ~= 0 then
+				return
+			end
 			SendGroup(tostring(remaining) .. "..")
 		else
 			SendGroup(L["Pull!"])
@@ -116,11 +126,9 @@ function Module:Start(input)
 	end)
 end
 
--- Registered only while the option is on. With it off, /pull and /pc are left
--- free for the game or another addon instead of being taken and ignored. Runs
--- once the profile is loaded, before chat can be typed in. The chat box picks
--- up a command added at any time, and turning the option on or off takes a
--- reload.
+-- Registered only while the option is on, so /pull and /pc stay free for the game
+-- or another addon. Runs once the profile is loaded, and turning the option on or
+-- off takes a reload.
 function Module:OnInitialize()
 	if not C.PullCountdown.Enable then
 		return

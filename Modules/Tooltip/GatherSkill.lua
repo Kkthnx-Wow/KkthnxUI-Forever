@@ -2,18 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/GatherSkill.lua
 	Purpose:
-		On a herb or ore node's tooltip, turn the game's "Requires Herbalism" or
-		"Requires Mining" line into "Requires Herbalism (150)", coloured by your
-		chance to raise the skill there the way recipes are: orange, yellow,
-		green, grey. When you cannot gather it yet the game's red stays.
+		Adds the needed skill to the "Requires Herbalism" or "Requires Mining"
+		line of a node, "Requires Herbalism (150)", in the color of your chance to
+		raise the skill there. The game's red stays while you cannot gather it.
 
 		A world object tooltip carries no object ID, so the node is known by its
-		name, the tooltip's first line. The names below are the English client's,
-		so other languages keep the plain line. The needed skill for each node is
-		the classic value, and every value is one of the skill tiers in the
-		Forever 1.60.1.71091 Lock table. The "Requires" line itself is matched
-		through the client's own LOCKED_WITH_SPELL string, so it is found in any
-		language.
+		name in the first line. The names are English, so other clients keep the
+		plain line. The values are the classic ones, and each is a skill tier in
+		the Forever 1.60.1.71091 Lock table.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -86,8 +82,8 @@ local ORES = {
 	["Large Obsidian Chunk"] = 305,
 }
 
--- The recipe difficulty colours. A gathering node stays orange for 25 points
--- past its need, then yellow to 50, green to 100, then grey.
+-- The recipe difficulty colors: orange up to 25 points past the need, yellow up
+-- to 50, green up to 100, then gray.
 local COLORS = {
 	orange = { 1, 0.5, 0.25 },
 	yellow = { 1, 1, 0 },
@@ -107,7 +103,7 @@ local function SkillColor(skill, need)
 	return COLORS.grey
 end
 
--- Your skill, gear bonuses included, or nil when you do not have it.
+-- Gear bonuses included. Returns nil when you do not have the skill.
 local function PlayerSkill(skillLineID)
 	local info = C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID and C_SkillInfo.GetSkillLineInfoByID(skillLineID)
 	if not info or not info.rank or info.rank <= 0 then
@@ -125,10 +121,10 @@ function Module:SetupGatherSkill()
 	if not (lockedWith and withSkill) then
 		return
 	end
-	-- The node names below are the English ones, so the English skill names stand
-	-- in when the client has no text of its own for them.
+	-- The node names are English, so English skill names stand in when the client
+	-- has no text for them.
 	local herbalism, mining = _G.HERBALISM or "Herbalism", _G.MINING or "Mining"
-	-- The line as the game writes it, for each of the two skills.
+	-- Keyed by the line as the game writes it.
 	local kinds = {
 		[format(lockedWith, herbalism)] = { name = herbalism, id = HERBALISM_ID, nodes = HERBS },
 		[format(lockedWith, mining)] = { name = mining, id = MINING_ID, nodes = ORES },

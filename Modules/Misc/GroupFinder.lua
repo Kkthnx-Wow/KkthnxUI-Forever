@@ -2,25 +2,19 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/GroupFinder.lua
 	Purpose:
-		Small additions to the game's group finder (Blizzard_GroupFinder_VanillaStyle).
+		Small additions to the game's group finder
+		(Blizzard_GroupFinder_VanillaStyle).
 
-		Rows. The game shows a level only for solo players and always in grey.
-		Group rows get the leader's level too, and every level takes the
-		difficulty colour against yours, so a fitting group stands out. The
-		activity line gains a short tag for friends or guild members in the group,
-		a Note tag when you keep a note on the leader, and how long ago the
-		listing went up.
+		Every row shows a level (the leader's for a group) in the difficulty
+		color, where the game shows one only for solo players and in gray, plus
+		tags for friends, guild members and leaders with a note, and the age of
+		the listing. Send Message on a group can fill in a short request. It only
+		fills the chat box, you still press Enter to send it.
 
-		Whisper text. Send Message on a group can fill in a short request built
-		from your level, class, role and the group's activity. It only fills the
-		chat box, you still press Enter to send it.
-
-		Rules kept on Blizzard frames:
-			- Post hooks only (hooksecurefunc, HookScript).
-			- No fields written on Blizzard frames.
-			- The result list itself is never changed. The search call is a
-			  restricted action, and a list rebuilt by addon code would sit in the
-			  same frame the search button reads from.
+		Blizzard's frames get post hooks only (hooksecurefunc, HookScript) and no
+		fields. The result list is never changed: the search call is a restricted
+		action, and a list rebuilt by addon code would sit in the same frame the
+		search button reads from.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -49,12 +43,10 @@ local AGE_COLOR = "|cff9d9d9d"
 local SOCIAL_COLOR = K.RGBToHex(K.Colors.jade[1], K.Colors.jade[2], K.Colors.jade[3])
 local ROOM_COLOR = K.RGBToHex(K.Colors.highlight[1], K.Colors.highlight[2], K.Colors.highlight[3])
 
--- ---------------------------------------------------------------------------
 -- Rows
--- ---------------------------------------------------------------------------
 
--- The same test the game uses to grey out a row that no longer matches the
--- activity filter, so our colours never brighten a row it dimmed.
+-- The same test the game uses to gray out a row that no longer matches the
+-- activity filter, so our colors never brighten a row it dimmed.
 local function MatchesFilters(info)
 	local dropdown = _G.LFGBrowseFrame and _G.LFGBrowseFrame.ActivityDropdown
 	if not (dropdown and dropdown.selectedValues and #dropdown.selectedValues > 0) then
@@ -213,9 +205,7 @@ local function UpdateRow(row)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Whisper text
--- ---------------------------------------------------------------------------
 
 local function RoleText()
 	local roles = MyRoles()
@@ -308,10 +298,9 @@ local function OnSendMessage()
 	local selected = selection and selection:HasSelection() and selection:GetSelectedElementData()[1]
 	local resultID = selected and selected.data and selected.data.resultID
 	local info = resultID and C_LFGList.GetSearchResultInfo(resultID)
-	-- Solo rows are players looking for a group, a request to join them makes no
-	-- sense, so the plain whisper the game opened is left alone.
-	-- Secret during a boss fight, the leader's name too, and a whisper to a
-	-- secret name is refused.
+	-- Solo rows are players looking for a group, so a request to join makes no
+	-- sense and the plain whisper stays. During a boss fight the leader's name is
+	-- secret too, and a whisper to a secret name is refused.
 	if not info or IsSecret(info.numMembers) or IsSecret(info.leaderName) or info.numMembers <= 1 or not info.leaderName then
 		return
 	end
@@ -321,9 +310,7 @@ local function OnSendMessage()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 -- Both are always hooked and read their own option, so they switch at once.
 local function Install()

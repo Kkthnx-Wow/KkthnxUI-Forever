@@ -1,46 +1,40 @@
 --[[-----------------------------------------------------------------------------
-	LibRangeKit-1.0
+	Library: LibRangeKit-1.0
+	File: LibRangeKit-1.0.lua
+	Purpose:
+		Estimates how far a unit is from the player as a band of yards. The
+		game never gives the distance to an enemy, but it answers "is this
+		unit in range of this spell" and "within this interact distance". Each
+		yes is an upper bound and each no a lower one.
 
-	Estimates how far a unit is from the player as a band of yards.
+		Where the probes come from:
+		  Spells    the player's own spellbook, with the range the game reports for
+		            each (talent bonuses included).
+		  Interact  CheckInteractDistance, at the yards listed in INTERACT below.
+		            Not open to addons in combat on a unit the player cannot attack.
+		  Items     for units that cannot be attacked, the ITEMS below, asked with
+		            IsItemInRange under the same combat rule.
 
-	The game never hands out the distance to an enemy. What it does answer is
-	"is this unit inside the range of this spell" and "inside this interact
-	distance". Each yes gives an upper bound and each no a lower one, so asking
-	every probe the player has narrows the distance to a band.
+		How it avoids wrong answers:
+		  A probe that cannot answer (nil, secret, wrong target type) is left out.
+		  Spells lie both ways: an on-next-swing attack says yes at any distance, and
+		  a spell that only takes party members can say no to anyone else. Spells of
+		  one range form a bucket of up to three, and a bucket that disagrees gives
+		  no bound. A spell proved wrong gets a strike, and after three it is not
+		  asked again this session. When nothing settles it, the answer is nil.
 
-	Where the probes come from:
-	  Spells   read from the player's own spellbook, with the range the game
-	           reports for each one (talent bonuses included). No hand typed
-	           spell list, so nothing goes stale when ranks or talents change.
-	  Interact CheckInteractDistance, at the yards listed in INTERACT below.
-	           The game does not let addons use it in combat on a unit the
-	           player cannot attack, so those checks are skipped there.
-	  Items    for anything that cannot be attacked, a fixed list of items that
-	           target a friendly unit (ITEMS below), asked with IsItemInRange
-	           under the same combat rule as the interact checks.
-
-	How it avoids wrong answers:
-	  A probe that cannot answer (nil, secret, wrong target type) is left out.
-	  Spells lie both ways: an on-next-swing attack says yes at any distance,
-	  and a spell that only takes party members can say no to anyone else.
-	  Spells with the same range form a bucket of up to three, and a bucket
-	  whose spells disagree gives no bound. A spell the interact checks or the
-	  agreed buckets prove wrong, either way, gets a strike. Three strikes and
-	  it is not asked again this session. When nothing settles it, the answer
-	  is nil: no band beats a wrong band.
-
-	API
-	  Kit.GetRange(unit) -> minYards, maxYards, inMelee, deadZone
-	      nil when nothing could answer. maxYards is nil past the longest probe.
-	      inMelee is true when the melee bucket reaches. deadZone is true when
-	      the unit is known to be inside some probe's minimum range (Auto Shot,
-	      Charge).
-	  Kit.Answer(key) -> true, false or nil from the last GetRange call. A
-	      spell's key is its spell ID, an item's is "item:" and its item ID.
-	  Kit.GetProbes("harm" | "help") -> the probe list, longest range first.
-	      Read only. Each probe: { id, key, min, max, melee, item }.
-	  Kit.GetInteract() -> { [index] = yards } in use for this character.
-	  Kit.MELEE  the yards a melee probe stands for when it says no.
+		API
+		  Kit.GetRange(unit) -> minYards, maxYards, inMelee, deadZone
+		      nil when nothing could answer. maxYards is nil past the longest probe.
+		      inMelee is true when the melee bucket reaches. deadZone is true when
+		      the unit is known to be inside some probe's minimum range (Auto Shot,
+		      Charge).
+		  Kit.Answer(key) -> true, false or nil from the last GetRange call. A
+		      spell's key is its spell ID, an item's is "item:" and its item ID.
+		  Kit.GetProbes("harm" | "help") -> the probe list, longest range first.
+		      Read only. Each probe: { id, key, min, max, melee, item }.
+		  Kit.GetInteract() -> { [index] = yards } in use for this character.
+		  Kit.MELEE  the yards a melee probe stands for when it says no.
 -----------------------------------------------------------------------------]]
 
 local MAJOR, MINOR = "LibRangeKit-1.0", 4
@@ -85,26 +79,24 @@ local BANK_PLAYER = Enum.SpellBookSpellBank.Player
 local ITEM_SPELL = Enum.SpellBookItemType.Spell
 
 -- A melee attack reports a range of 0 or close to it, and its real reach
--- depends on both units' size. It is sorted as 5 yards, which is what the game
--- lists for melee spells, and reported back as "in melee", never as yards.
+-- depends on both units' size. It is sorted as 5 yards, which the game lists
+-- for melee spells, and reported as "in melee", never as yards.
 local MELEE = 5
 Kit.MELEE = MELEE
 
--- Some spells carry the game's "anywhere" range of 50000 yards. They answer in
--- range at any distance, so as a probe they only ever set the top of the band to
--- 50000. The longest real ranges are around 100 yards.
+-- Some spells carry the game's "anywhere" range of 50000 yards and answer yes
+-- at any distance. The longest real ranges are around 100 yards.
 local UNLIMITED = 1000
 
 -- Spells asked per bucket, and strikes before a spell is retired.
 local PER_BUCKET = 3
 local STRIKES = 3
 
--- Interact distances, in the same yards as spell ranges. They shrink for the
--- larger races. Index 3 is duel, 4 is follow. Measured on Forever with
--- /kk rangecal, Undead paladin, two runs on 2026-11-28: duel 7.02 and 6.99,
--- follow 26.93 and 26.98, each run good to about 0.1 yd. That is 7 and 27
--- within the noise. Index 2 (trade) and 1 (inspect) gave the same two, so
--- they add nothing. The other races are not measured on Forever yet.
+-- In the same yards as spell ranges, shorter for the larger races. Index 3 is
+-- duel, 4 is follow. 2 (trade) and 1 (inspect) give the same two.
+-- Measured on Forever with /kk rangecal, Undead paladin, two runs on
+-- 2026-11-28, each good to about 0.1 yd: duel 7.02 and 6.99, follow 26.93 and
+-- 26.98. The other races are not measured on Forever yet.
 local INTERACT = { [3] = 8, [4] = 28 }
 local INTERACT_RACE = {
 	Tauren = { [3] = 6, [4] = 25 },
@@ -112,12 +104,11 @@ local INTERACT_RACE = {
 }
 
 -- Items whose use targets a friendly unit, by their friendly range with no
--- minimum, from the Forever 1.60.1.71139 ItemXItemEffect, ItemEffect,
--- SpellEffect (implicit target ally or any), SpellMisc and SpellRange tables.
--- An item answers range without being owned. They fill in a friendly target
--- when the helpful spells cannot answer (a druid in cat form, a class with few
--- helpful spells), which left only the two interact checks. Like the interact
--- checks they are not asked in combat on a unit the player cannot attack.
+-- minimum. From the Forever 1.60.1.71139 tables ItemXItemEffect, ItemEffect,
+-- SpellEffect (implicit target ally or any), SpellMisc and SpellRange. An item
+-- answers range without being owned.
+-- They fill in for a friendly target when the helpful spells cannot answer (a
+-- druid in cat form, a class with few helpful spells).
 local ITEMS = {
 	{ 5, 1970 }, -- Restoring Balm
 	{ 5, 16991 }, -- Triage Bandage
@@ -142,15 +133,13 @@ local ITEMS = {
 	{ 100, 23718 }, -- Permanent Ground Scorpok Assay
 }
 
--- ---------------------------------------------------------------------------
 -- Probe lists
--- ---------------------------------------------------------------------------
 
 local harm, help = {}, {}
 local interact -- picked for the player's race on first scan
 local strikes = {} -- spellID -> count, kept across rescans for the session
 -- spellID -> the last unit it was struck on. A caller polls many times a
--- second, so one bad answer about one unit is one strike, not one per poll.
+-- second, so one bad answer about one unit is one strike.
 local struckOn = {}
 local current -- GUID of the unit GetRange is asking about, nil when unreadable
 local answers = {} -- spellID -> last answer
@@ -173,18 +162,15 @@ local function ByRange(a, b)
 	return a.order < b.order
 end
 
--- Items never share a bucket with spells. A bucket keeps only its first few, and
--- three helpful spells at 40 yards would otherwise crowd out the items there,
--- which are the ones that answer when the spells cannot.
+-- Items never share a bucket with spells: three helpful spells at 40 yards
+-- would crowd out the items there, which answer when the spells cannot.
 local function SameBucket(a, b)
 	return a.max == b.max and a.min == b.min and a.item == b.item
 end
 
--- The ranged auto attacks, Auto Shot and wand Shoot. They are the attack a
--- hunter or a wand user is actually judged by, so they are added by ID when
--- known, not left to the spellbook scan. On Forever the scan did not turn up
--- Auto Shot, and the range display fell back to Hunter's Mark at 100 yards as
--- the hunter's main attack, so it showed in range far past Auto Shot.
+-- Auto Shot and wand Shoot. They are added by ID when known, because the
+-- spellbook scan on Forever does not turn up Auto Shot. Without it the range
+-- display falls back to Hunter's Mark at 100 yards.
 local RANGED_AUTO = { 75, 5019 }
 
 local function IsRangedAuto(spellID)
@@ -212,8 +198,8 @@ local function AddSpell(spellID, seen, scratch)
 	if not Readable(minRange) or not Readable(maxRange) or maxRange >= UNLIMITED then
 		return
 	end
-	-- The melee auto attack answers like an on-next-swing attack and goes. A
-	-- ranged auto attack always stays, and always counts as harmful, whatever
+	-- The melee auto attack answers like an on-next-swing attack and is left
+	-- out. A ranged auto attack always stays and counts as harmful, whatever
 	-- the auto attack and harmful flags say about it.
 	local rangedAuto = IsRangedAuto(spellID)
 	if not rangedAuto and IsAutoAttackSpell(spellID) then
@@ -238,15 +224,14 @@ local function AddSpell(spellID, seen, scratch)
 		min = melee and 0 or minRange,
 		max = melee and MELEE or maxRange,
 		melee = melee,
-		-- A bucket keeps only its first PER_BUCKET spells. A hunter's 8 to 35
-		-- yard bucket already held Tranquilizing Shot and two ranks of Aimed Shot,
-		-- so Auto Shot, the one the range display asks for, was always the one
-		-- cut. A ranged auto attack sorts first in its bucket so it is kept.
+		-- Sorts first, since a bucket keeps only PER_BUCKET spells and a
+		-- hunter's 8 to 35 yard one already holds Tranquilizing Shot and two
+		-- ranks of Aimed Shot, which would cut Auto Shot.
 		order = rangedAuto and -1 or #scratch,
 	}
 end
 
--- Copy the sorted probes into list, at most PER_BUCKET per bucket.
+-- Copies the sorted probes into list, at most PER_BUCKET per bucket.
 local function Fill(list, sorted, kind)
 	local last, count
 	for i = 1, #sorted do
@@ -290,23 +275,21 @@ local function Scan()
 			end
 		end
 	end
-	-- The ranged auto attacks by ID, for when the scan did not list them. A known
-	-- spell the scan already added is skipped by seen.
 	for i = 1, #RANGED_AUTO do
 		local id = RANGED_AUTO[i]
 		if IsSpellKnown(id) then
 			AddSpell(id, seen, scratch)
 		end
 	end
-	-- The friendly item probes. Their key keeps them apart from a spell with the
-	-- same number in the answers and the strikes.
+	-- The key keeps an item apart from a spell with the same number in the
+	-- answers and the strikes.
 	for i = 1, #ITEMS do
 		local yards, itemID = ITEMS[i][1], ITEMS[i][2]
 		local key = "item:" .. itemID
 		if (strikes[key] or 0) < STRIKES then
 			if RequestLoadItemDataByID then
-				-- The range answer needs the item's data, which an item never owned
-				-- may not have loaded yet. Until it has, the item gives no answer.
+				-- The range answer needs the item's data. Until it has loaded,
+				-- the item gives no answer.
 				RequestLoadItemDataByID(itemID)
 			end
 			scratch[#scratch + 1] = {
@@ -326,13 +309,10 @@ local function Scan()
 	Fill(help, scratch, "help")
 end
 
--- ---------------------------------------------------------------------------
 -- Range
--- ---------------------------------------------------------------------------
 
--- Ask every probe once. Resolving a contradiction only reads these answers,
--- it never calls the game again.
--- itemsAllowed follows the interact rule, items are skipped where it is not.
+-- Asks every probe once. Resolving a contradiction only reads these answers.
+-- itemsAllowed follows the interact rule.
 local function Ask(list, unit, itemsAllowed)
 	for i = 1, #list do
 		local probe = list[i]
@@ -362,12 +342,9 @@ local function AskInteract(unit, allowed)
 	end
 end
 
--- The bucket starting at list[i]: yes when every spell that answered said
--- yes, no when every one said no, nil when none answered or they disagree.
--- Spells lie both ways (an on-next-swing attack says yes anywhere, a spell
--- that only takes party members says no to anyone else), so a split bucket
--- gives no bound at all. Also returns the index after the bucket and whether
--- it was split.
+-- The bucket starting at list[i]: yes when every spell that answered said yes,
+-- no when every one said no, nil when none answered or they disagree. Also
+-- returns the index after the bucket and whether it was split.
 local function Verdict(list, i)
 	local head = list[i]
 	local sawYes, sawNo = false, false
@@ -392,9 +369,9 @@ local function Verdict(list, i)
 	return nil, j, false
 end
 
--- Bounds from interact and the agreed plain buckets, and where each came
--- from. Interact checks are measured (/kk rangecal) and trusted over spells,
--- so an equal bound from both counts as interact.
+-- Bounds from interact and the agreed plain buckets, and where each came from.
+-- Interact checks are measured and trusted over spells, so an equal bound from
+-- both counts as interact.
 local function Bounds(list)
 	local lo, hi = 0, nil
 	local loFromInteract, hiFromInteract = false, false
@@ -440,13 +417,13 @@ local function Strike(id)
 	end
 end
 
--- Drop every plain spell that cannot be right given the bounds: a yes from a
--- spell shorter than lo, or a no from a spell that reaches hi. Each one gets
--- a strike. Returns whether any was dropped. With spareYes, a yes is only
--- dropped: lo then rests on the interact checks, which measure centre to
--- centre, while spells reach the target's edge, so a large boss or dragon
--- answers yes to melee from well past the interact distance. That yes is
--- right, and striking it retired every melee spell within a fight.
+-- Drops every plain spell that cannot be right given the bounds: a yes from a
+-- spell shorter than lo, or a no from a spell that reaches hi. Each one gets a
+-- strike. Returns whether any was dropped.
+-- With spareYes, a yes is dropped without a strike. lo then rests on the
+-- interact checks, which measure center to center, while spells reach the
+-- target's edge, so a large boss rightly answers yes to melee from past the
+-- interact distance.
 local function StrikeLiars(list, lo, hi, checkYes, checkNo, spareYes)
 	local struck = false
 	for i = 1, #list do
@@ -469,12 +446,10 @@ local function StrikeLiars(list, lo, hi, checkYes, checkNo, spareYes)
 	return struck
 end
 
--- Settle the plain bounds. While they cross, the side resting on spells
--- gives way to the side resting on interact: a measured interact no proves
--- the short yeses wrong, a measured interact yes proves the long noes wrong.
--- With spells on both sides, the shortest yes goes, since an on-next-swing
--- attack is the liar seen in game. Nil when nothing settles it. Each pass
--- drops at least one answer, so this ends within #list passes.
+-- While the bounds cross, the side resting on spells gives way to the side
+-- resting on interact. With spells on both sides the shortest yes goes, since
+-- an on-next-swing attack is the usual liar. Each pass drops an answer, so this
+-- ends.
 local function Settle(list)
 	local lo, hi, loFromInteract, hiFromInteract = Bounds(list)
 	while hi and hi <= lo do
@@ -484,7 +459,6 @@ local function Settle(list)
 		elseif hiFromInteract then
 			struck = StrikeLiars(list, lo, hi, false, true)
 		else
-			-- The shortest yes among the plain spells.
 			local shortest
 			for i = 1, #list do
 				local probe = list[i]
@@ -508,9 +482,8 @@ local function Settle(list)
 		lo, hi, loFromInteract, hiFromInteract = Bounds(list)
 	end
 
-	-- Bounds agree. A split bucket gave nothing, but the bounds may now prove
-	-- which side of it lied. Those get a strike, and the bucket counts again
-	-- if what is left agrees.
+	-- The bounds agree and may now prove which side of a split bucket lied.
+	-- Those get a strike, and the bucket counts again if what is left agrees.
 	if StrikeLiars(list, lo, hi, true, true, loFromInteract) then
 		lo, hi = Bounds(list)
 		if hi and hi <= lo then
@@ -544,8 +517,8 @@ function Kit.GetRange(unit)
 	if not Readable(current) then
 		current = nil
 	end
-	-- Secret while unit comparison is restricted. Unknown is asked like anyone
-	-- else, the probes then answer or not.
+	-- Secret while unit comparison is restricted. An unknown unit is asked like
+	-- anyone else.
 	local isSelf = UnitIsUnit(unit, "player")
 	if Readable(isSelf) and isSelf then
 		return nil
@@ -556,12 +529,11 @@ function Kit.GetRange(unit)
 		canAttack = false
 	end
 	-- Anything that cannot be attacked is asked through the helpful probes. A
-	-- probe that cannot reach that unit gives no answer and is left out, so a
 	-- friendly NPC that takes no buffs still gets whatever does answer.
 	local list = canAttack and harm or help
 
-	-- CheckInteractDistance and IsItemInRange are not open to addons in combat on
-	-- a unit the player cannot attack.
+	-- CheckInteractDistance and IsItemInRange are not open to addons in combat
+	-- on a unit the player cannot attack.
 	local allowed = canAttack or not InCombatLockdown()
 	Ask(list, unit, allowed)
 	AskInteract(unit, allowed)
@@ -624,12 +596,10 @@ function Kit.GetInteract()
 	return interact
 end
 
--- ---------------------------------------------------------------------------
--- Events
--- ---------------------------------------------------------------------------
+-- Rescan
 
--- A changed spellbook is only read again when the next range is asked for, so
--- the many SPELLS_CHANGED events at login cost nothing.
+-- The spellbook is only read again when the next range is asked for, so the
+-- many SPELLS_CHANGED events at login cost nothing.
 Kit.frame = Kit.frame or CreateFrame("Frame")
 Kit.frame:UnregisterAllEvents()
 Kit.frame:RegisterEvent("SPELLS_CHANGED")

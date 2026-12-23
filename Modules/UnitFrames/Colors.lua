@@ -2,10 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Colors.lua
 	Purpose:
-		Our own power and reaction palette, applied over the oUF colour tables so
-		every health bar coloured by reaction and every power bar (unit frames and
-		nameplates) uses them. Values live in the config so they can be tuned from
-		the GUI. K.ApplyUnitColors re-reads them.
+		Our power, reaction and class colors, applied over the oUF color tables so
+		unit frames and nameplates share them. The power and reaction values live in
+		the config. K.ApplyUnitColors reads them again.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -14,13 +13,12 @@ local IsSecret = K.IsSecret
 local UnitReaction = UnitReaction
 local UnitSelectionType = UnitSelectionType
 
--- Selection types 0 to 3 (hostile, unfriendly, neutral, friendly) mapped onto
--- our reaction palette slots.
+-- Selection types 0 to 3 (hostile, unfriendly, neutral, friendly) as reactions.
 local SELECTION_REACTION = { [0] = 2, [1] = 3, [2] = 4, [3] = 5 }
 
--- Palette slot for an NPC's colour. The game's selection type wins over raw
--- reaction because it is what Blizzard colours by, a hated NPC that will not
--- attack you reads unfriendly orange, and turns red once it fights you.
+-- The game's selection type wins over the raw reaction, as it is what Blizzard
+-- colors by: a hated NPC that will not attack reads unfriendly orange, and
+-- turns red once it fights you.
 function K.UnitReactionIndex(unit)
 	local selection = UnitSelectionType and UnitSelectionType(unit, true)
 	if not IsSecret(selection) and selection then
@@ -44,12 +42,9 @@ end
 local pairs = pairs
 local Enum = Enum
 
--- The theme's class colours live in Core/Palette.lua. They are applied over the
--- oUF class table here.
 local CLASS = K.ClassColors
 
--- Power tokens mapped to their numeric PowerType, so both the string lookup oUF
--- does first and the numeric fallback point at our colour.
+-- oUF looks a power up by token first, then by its numeric type.
 local POWER_INDEX = {
 	MANA = Enum.PowerType.Mana,
 	RAGE = Enum.PowerType.Rage,
@@ -57,9 +52,8 @@ local POWER_INDEX = {
 	ENERGY = Enum.PowerType.Energy,
 }
 
--- The options have no Hated, Honored or Revered picker. Hated follows Hostile
--- and the two between follow Friendly, so a changed colour is not left at the
--- default on those standings. Readers of C.Unitframe.ReactionColors use this too.
+-- The options have no Hated, Honored or Revered picker, so these follow Hostile
+-- and Friendly. Readers of C.Unitframe.ReactionColors use this too.
 K.ReactionColorFrom = { [1] = 2, [6] = 5, [7] = 5 }
 
 function K.ApplyUnitColors()
@@ -87,21 +81,18 @@ function K.ApplyUnitColors()
 			colors.reaction[i] = colors.reaction[from] or colors.reaction[i]
 		end
 
-		-- The Gradient health colour runs through the softened hostile, neutral
-		-- and friendly hues, so it follows the palette instead of oUF's pure
-		-- primaries.
+		-- The Gradient health color follows the palette and not oUF's pure primaries.
 		local low, mid, high = colors.reaction[2], colors.reaction[4], colors.reaction[5]
 		if low and mid and high then
 			colors.health:SetCurve({ [0] = low, [0.5] = mid, [1] = high })
 		end
 	end
 
-	-- Class colours for players on every frame and nameplate.
 	for token, c in pairs(CLASS) do
 		colors.class[token] = oUF:CreateColor(c[1], c[2], c[3])
 	end
 
-	-- Keep the player's own accent (used by chat, AFK screen, etc.) in sync.
+	-- Chat, the AFK screen and others read the player's own color from here.
 	local mine = CLASS[K.Class]
 	if mine then
 		K.ClassColor = { r = mine[1], g = mine[2], b = mine[3] }

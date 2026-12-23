@@ -41,5 +41,25 @@ local count = 0
 for name in pairs(K.IconCoords) do
 	count = count + 1
 end
-check(count == 26, "all 26 icons are named")
+check(count == 43, "all 43 icons are named")
+-- The divider: round ends keep their shape, the middle stretches.
+sandbox.env.Enum.UITextureSliceMode = sandbox.env.Enum.UITextureSliceMode or { Stretched = 0, Tiled = 1 }
+local function line(standing)
+	local seen = {}
+	local texture = setmetatable({}, {
+		__index = function(_, method)
+			return function(_, ...)
+				seen[method] = { ... }
+			end
+		end,
+	})
+	K.StyleLine(texture, 1, 0.5, 0, nil, standing)
+	return seen
+end
+local lying, standing = line(), line(true)
+check(lying.SetTexture[1] == C.Media.Textures.Line and standing.SetTexture[1] == C.Media.Textures.LineVertical, "a line has art for both ways")
+check(lying.SetHeight[1] == 8 and lying.SetWidth == nil and standing.SetWidth[1] == 8 and standing.SetHeight == nil, "it sets only its thickness")
+check(lying.SetTextureSliceMargins[1] == 4 and lying.SetTextureSliceMargins[2] == 0, "a lying line keeps its left and right end")
+check(standing.SetTextureSliceMargins[1] == 0 and standing.SetTextureSliceMargins[2] == 4, "a standing one its top and bottom")
+check(lying.SetVertexColor[4] == 1, "it is solid unless told otherwise")
 check(#sandbox.errors == 0, "no errors")

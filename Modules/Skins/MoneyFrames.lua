@@ -14,12 +14,11 @@
 		  orders, mail.
 		- The boxes you type gold into: mail, trade, auction house, popups.
 
-		The last two get their coins once, when they are made. Those that exist are
+		The last two get their coins when they are made. Those that exist are
 		searched for coins, and hooks catch the ones made later.
 
-		Only the picture changes. Size, anchors and widths stay Blizzard's, so
-		nothing it reads back differs, and no Blizzard function is replaced. In
-		colourblind mode Blizzard shows letters, and those frames are left alone.
+		Only the picture changes, so nothing Blizzard reads back differs. In
+		colorblind mode Blizzard shows letters, and those frames are left alone.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -58,7 +57,7 @@ local WINDOWS = {
 local function SetCoinTexture(texture, coin)
 	texture:SetTexture(K.CoinTextures[coin])
 	-- The atlas left its crop of the shared coin sheet behind. Where the texture
-	-- is taller than wide, the empty sides go instead of the coin being squeezed.
+	-- is taller than wide, the empty sides go instead of squeezing the coin.
 	local width, height = texture:GetSize()
 	local cut = 0
 	if K.IsReadable(width) and K.IsReadable(height) and width > 0 and height > width then
@@ -74,8 +73,8 @@ local function SetCoin(button, coin)
 	end
 end
 
--- Runs after every MoneyFrame_Update. Setting the same file again is cheap,
--- and doing it each time covers the updates where Blizzard put its atlas back.
+-- Runs after every MoneyFrame_Update, since Blizzard can put its atlas back in
+-- any of them. Setting the same file again is cheap.
 local function Restyle(frameOrName)
 	if not C.Chat.CoinIcons then
 		return
@@ -89,7 +88,6 @@ local function Restyle(frameOrName)
 	end
 end
 
--- Swaps a texture that shows one of Blizzard's coins.
 local function SwapTexture(region)
 	if not (C.Chat.CoinIcons and region and region.GetAtlas) then
 		return
@@ -113,8 +111,7 @@ local function SwapAll(frame)
 	end
 end
 
--- After a line went into a tooltip. The line is read back rather than built
--- again, so whatever else is on it stays.
+-- The line is read back rather than built again, so whatever else is on it stays.
 local function SwapTooltipLine(tooltip, text)
 	if not C.Chat.CoinIcons or K.IsSecret(text) or type(text) ~= "string" or not text:lower():find("|a:coin-", 1, true) then
 		return

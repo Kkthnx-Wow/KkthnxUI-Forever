@@ -2,10 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/FlightMap.lua
 	Purpose:
-		Open the flight map as soon as you talk to a flight master, without the
-		click on the flight option first. The option is known by its icon, so this
-		works in every language. Shift held leaves the conversation open, and so
-		does a quest to pick up or hand in there.
+		Open the flight map as soon as you talk to a flight master. The option
+		is known by its icon, so this works in every language. Shift held leaves
+		the conversation open, and so does a quest to pick up or hand in there.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -21,8 +20,7 @@ local IsSecret = K.IsSecret
 local TAXI_ICON = 132057
 local AVAILABLE = Enum.GossipOptionStatus and Enum.GossipOptionStatus.Available or 0
 
--- Whether a gossip option opens the flight map. Skip Gossip (Automation) asks
--- too, so it leaves flight masters alone.
+-- Skip Gossip (Automation) asks too, so it leaves flight masters alone.
 function K.IsFlightOption(option)
 	local icon, override = option.icon, option.overrideIconID
 	return (not IsSecret(icon) and icon == TAXI_ICON) or (not IsSecret(override) and override == TAXI_ICON)

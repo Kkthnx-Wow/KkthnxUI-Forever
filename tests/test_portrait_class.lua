@@ -1,6 +1,5 @@
 -- Class portraits (UnitFrames/Elements/Portrait.lua) show a class for players
--- only. NPCs and mobs have a class too, so oUF gave a warrior mob the warrior
--- icon; they now get their 2D face like the 2D style.
+-- only. NPCs and mobs have a class too, but get their 2D face.
 
 local env = sandbox.env
 

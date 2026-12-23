@@ -6,11 +6,10 @@ Usage, from the repository root:
 
 Positions come from world coordinates, a flight point's (TaxiNodes) or an
 instance's corpse point (Map), placed on each map through UiMapAssignment, the
-same rectangles the client uses to place the player. Continent maps get no
-pins, the map shows them only once a zone is open, as retail does. Zone maps
-overlap at their edges, so a pin goes to one zone only: a flight point to the zone its name ends with ("Sentinel Hill, Westfall"),
-or a city its name starts with, otherwise the zone the point sits most centrally
-in.
+same rectangles the client uses to place the player. Continent maps get no pins,
+as in retail. Zone maps overlap at their edges, so a pin goes to one zone only: a
+flight point to the zone its name ends with ("Sentinel Hill, Westfall") or a city
+its name starts with, otherwise the zone the point sits most centrally in.
 
 Docks, zeppelin towers and Forever's new dungeons have no position in the client
 data. Those are captured in game with /kk mappin.
@@ -27,11 +26,10 @@ OUT = os.path.join("Modules", "WorldMap", "TravelData.lua")
 
 ALLIANCE, HORDE = 0x1, 0x2
 
-# The zone each classic instance's entrance is in, by instance map ID. Zone
-# rectangles overlap at their edges, and picking by position alone gave Scarlet
-# Monastery to Western Plaguelands instead of Tirisfal (checked in game against a
-# /kk mappin capture). Blackrock Mountain sits on the Searing Gorge and Burning
-# Steppes border, so its instances go on both.
+# The zone each classic instance's entrance is in, by instance map ID. Position
+# alone gives Scarlet Monastery to Western Plaguelands instead of Tirisfal, as zone
+# rectangles overlap. Blackrock Mountain sits on the border of Searing Gorge and
+# Burning Steppes, so its instances go on both.
 INSTANCE_ZONES = {
     33: ["1421"],  # Shadowfang Keep, Silverpine Forest
     34: ["1453"],  # Stormwind Stockade, Stormwind City

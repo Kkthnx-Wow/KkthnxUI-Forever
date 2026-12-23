@@ -7,18 +7,13 @@
 		time to get there.
 
 		Forever places the game's navigation frame but its state stays Invalid,
-		and Blizzard's SuperTrackedFrame draws an Invalid target at alpha 0, so a
-		/way waypoint showed on the map and nowhere in the world. Our marker
-		follows that same navigation frame, which is only read, and shows only
-		while Blizzard's own is hidden, so the two never double up if a later
-		client draws it again.
+		and Blizzard's SuperTrackedFrame draws an Invalid target at alpha 0. Our
+		marker follows that same frame, which is only read, and shows only while
+		Blizzard's own is hidden.
 
-		The arrival time comes from how fast the distance drops, not from your run
-		speed, so walking at an angle, flying or riding a boat all give a fair
-		estimate. Nothing shows while you stand still or move away. It sits under
-		whichever distance is showing, ours or the game's.
-
-		Everything runs only while the game has a navigation target.
+		The arrival time comes from how fast the distance drops, not from your
+		run speed, so walking at an angle, flying or riding a boat all give a
+		fair estimate. Nothing shows while you stand still or move away.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -36,32 +31,32 @@ local C_Navigation = C_Navigation
 local C_SuperTrack = C_SuperTrack
 local UIParent = UIParent
 
--- Seconds between arrival estimates. Short enough to feel live, long enough
--- that one jittery distance reading does not swing the number.
+-- Seconds between arrival estimates, long enough that one jittery distance
+-- reading does not swing the number.
 local TICK = 0.5
 -- Weight of the newest speed sample in the running average.
 local SMOOTHING = 0.3
 -- Slower than this (yards per second) reads as standing still.
 local MIN_SPEED = 1
--- Closer than this the game is about to say you arrived, so stay quiet.
+-- Yards. Closer than this the game is about to say you arrived.
 local MIN_DISTANCE = 5
 -- A distance jump bigger than this in one tick is a new target or a teleport,
 -- not movement, so the average starts over.
 local MAX_JUMP = 300
 -- The edge the marker rides while the target is out of view, as a share of the
--- screen's width and height around its centre.
+-- screen's width and height around its center.
 local EDGE_X, EDGE_Y = 0.42, 0.36
--- How far from the icon's centre the edge arrow sits.
+-- How far from the icon's center the edge arrow sits.
 local ARROW_OFFSET = 30
 
--- The game's own icon for each kind of target, the user waypoint pin by default.
+-- By kind of target, the user waypoint pin by default.
 local ICONS = {}
 
 local driver, marker, label
 local navFrame
 local lastDistance, speed, shownDistance
 local tickElapsed = 0
--- The frame the marker is pinned to while its target is on screen. The anchor
+-- What the marker is pinned to while its target is on screen. The anchor
 -- follows by itself, so it is only set again after the marker has been clamped.
 local pinnedTo
 
@@ -83,7 +78,6 @@ local function ResetSpeed()
 	end
 end
 
--- True while Blizzard's own marker is on screen.
 local function BlizzardShowing()
 	local frame = _G.SuperTrackedFrame
 	if not (frame and frame:IsShown()) then
@@ -94,9 +88,7 @@ local function BlizzardShowing()
 	return not K.IsSecret(alpha) and alpha > 0.05
 end
 
--- ---------------------------------------------------------------------------
 -- Marker
--- ---------------------------------------------------------------------------
 
 local function UpdateIcon()
 	if not marker then
@@ -106,7 +98,7 @@ local function UpdateIcon()
 	marker.Icon:SetAtlas(ICONS[kind] or "Waypoint-MapPin-Tracked", true)
 end
 
--- Pin the marker to the target, or to the screen edge toward it.
+-- On the target, or at the screen edge toward it.
 local function PlaceMarker()
 	local navX, navY = navFrame:GetCenter()
 	if not navX then
@@ -124,7 +116,7 @@ local function PlaceMarker()
 	end
 	pinnedTo = nil
 	marker:ClearAllPoints()
-	-- Into UIParent space, measured from the screen centre.
+	-- Into UIParent space, measured from the screen center.
 	local ratio = navFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	local centerX, centerY = UIParent:GetCenter()
 	local dx, dy = navX * ratio - centerX, navY * ratio - centerY
@@ -134,7 +126,7 @@ local function PlaceMarker()
 		dx, dy = dx / length, dy / length
 	end
 	marker:SetPoint("CENTER", UIParent, "CENTER", dx, dy)
-	-- The arrow art points up, so turn it from up to the target's direction.
+	-- The arrow art points up.
 	local angle = atan2(dy, dx)
 	marker.Arrow:SetRotation(angle - pi / 2)
 	marker.Arrow:ClearAllPoints()
@@ -150,7 +142,7 @@ local function UpdateDistance(clamped)
 		return
 	end
 	-- Since build 71309 this returns nothing while the player's position is
-	-- hidden, and Blizzard hides its own distance then. Reading 0 yds would lie.
+	-- hidden, and Blizzard hides its own distance then.
 	local distance = C_Navigation.GetDistance()
 	if not distance then
 		shownDistance = nil
@@ -166,11 +158,9 @@ local function UpdateDistance(clamped)
 	text:Show()
 end
 
--- ---------------------------------------------------------------------------
 -- Arrival time
--- ---------------------------------------------------------------------------
 
--- The distance text the arrival time sits under right now, or nil.
+-- The text the arrival time sits under right now, or nil.
 local function ShownDistanceText()
 	if marker and marker:IsShown() and marker.Distance:IsShown() then
 		return marker.Distance
@@ -192,7 +182,6 @@ local function TickArrival()
 		label.anchor = anchor
 		label:SetParent(anchor:GetParent())
 		label:ClearAllPoints()
-		-- A small gap under the distance, so the two lines do not crowd.
 		label:SetPoint("TOP", anchor, "BOTTOM", 0, -2)
 	end
 
@@ -220,13 +209,10 @@ local function TickArrival()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Driver
--- ---------------------------------------------------------------------------
 
--- Whether the game still tracks anything. Removing a waypoint on Forever leaves the
--- navigation frame in place with no destroyed event, so the marker stayed on
--- screen reading 0 yds. This is the check that it still has a target.
+-- Removing a waypoint on Forever leaves the navigation frame in place with no
+-- destroyed event, so this checks that it still has a target.
 local function IsTracking()
 	if C_SuperTrack and C_SuperTrack.IsSuperTrackingAnything then
 		return C_SuperTrack.IsSuperTrackingAnything()
@@ -240,9 +226,8 @@ local function OnUpdate(_, elapsed)
 	if not navFrame then
 		return
 	end
-	-- Without the marker nothing here moves every frame. The arrival time and
-	-- the tracking check only need the half second tick, so the whole handler
-	-- waits for it.
+	-- Without the marker nothing here moves every frame, so the whole handler
+	-- waits for the half second tick.
 	if not marker then
 		tickElapsed = tickElapsed + elapsed
 		if tickElapsed < TICK then
@@ -259,7 +244,7 @@ local function OnUpdate(_, elapsed)
 		return
 	end
 	if not IsTracking() then
-		-- Sleep until the next target. SUPER_TRACKING_CHANGED wakes it again.
+		-- SUPER_TRACKING_CHANGED wakes it again.
 		Stop()
 		return
 	end
@@ -304,7 +289,7 @@ local function OnEvent(_, event)
 	elseif event == "NAVIGATION_FRAME_DESTROYED" then
 		Stop()
 	elseif event == "SUPER_TRACKING_CHANGED" then
-		-- A new target makes the old speed meaningless, and may change the icon.
+		-- A new target makes the old speed meaningless and may change the icon.
 		ResetSpeed()
 		shownDistance = nil
 		UpdateIcon()
@@ -368,7 +353,7 @@ function Module:SetupNavigation()
 	driver:RegisterEvent("SUPER_TRACKING_CHANGED")
 	driver:SetScript("OnEvent", OnEvent)
 
-	-- Already tracking something when we load, as after a /reload.
+	-- Already tracking something at load, as after a /reload.
 	if C_Navigation.GetFrame() then
 		Start()
 	end

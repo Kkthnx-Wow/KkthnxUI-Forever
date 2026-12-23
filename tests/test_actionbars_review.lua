@@ -1,18 +1,20 @@
--- Action bar and nameplate fixes from the code review: bindings are only redone
--- when a bar's button count changes, the global font reaches the reused stock
--- buttons and the quest button, keybind mode opens without bar 1, the aspect bar
--- skips aura events that cannot change an aspect, nameplate show switches are
--- only written at login, and a focus change repaints only the plates it moves.
+-- Action bars and nameplates: when bindings are redone, the global font on
+-- stock buttons, keybind mode without bar 1, aspect bar aura events, nameplate
+-- console variables, and repaints on a focus change.
 
 local env = sandbox.env
 
 -- Captured as locals when Bars.lua loads, so they are counted from the start.
-local clears, binds = 0, 0
+local clears, binds, unseen = 0, 0, 0
 env.ClearOverrideBindings = function()
 	clears = clears + 1
 end
-env.SetOverrideBindingClick = function()
-	binds = binds + 1
+env.SetOverrideBindingClick = function(_, _, _, name)
+	if name == "KKUI_HiddenSlot" then
+		unseen = unseen + 1
+	else
+		binds = binds + 1
+	end
 end
 env.GetBindingKey = function()
 	return "1"
@@ -62,7 +64,7 @@ env.C_NamePlate = {
 local K, C = sandbox:loadCore()
 sandbox:setupConfig({})
 
--- Fake frames answer any capitalised key with a method, so a bar would look like
+-- Fake frames answer any capitalized key with a method, so a bar would look like
 -- it had a mover. These have none.
 sandbox.onCreateFrame = function(frame)
 	frame.KKUI_Mover = false
@@ -109,15 +111,14 @@ end
 local bar1 = MakeBar("Bar1", "ACTIONBUTTON")
 MakeBar("Bar2", "MULTIACTIONBAR1BUTTON")
 
--- ---------------------------------------------------------------------------
--- Bindings follow the button count only
--- ---------------------------------------------------------------------------
+-- Bindings and button count
 
 AB:ReassignBindings()
 AB.bindingsReady = true
-check(clears == 2, "the first pass binds both bars")
+check(clears == 3 and binds == 24, "the first pass binds both bars")
+check(unseen == 6 * 12, "the keys of the six bars that are off go to a button that does nothing")
 
-clears, binds = 0, 0
+clears, binds, unseen = 0, 0, 0
 AB:UpdateAllBars()
 check(clears == 0 and binds == 0, "a global re-layout with no count change does no binding work")
 
@@ -128,6 +129,7 @@ C.ActionBar.Bar1.Buttons = 6
 AB:UpdateBar("Bar1")
 check(clears > 0, "a changed button count redoes the bindings")
 check(binds == 6 + 12, "bar 1 binds only its 6 shown buttons, bar 2 all 12")
+check(unseen == 6 + 6 * 12, "so do the keys of its 6 hidden slots")
 check(bar1.buttons[7]:IsShown() == false and bar1.buttons[6]:IsShown() == true, "buttons past the count are hidden")
 check(bar1:GetWidth() == 6 * 38 + 5 * 6, "a short bar is only as wide as its buttons")
 
@@ -142,9 +144,7 @@ check(clears > 0, "deferred bindings run once combat ends")
 C.ActionBar.Bar1.Buttons = 12
 AB:UpdateBar("Bar1")
 
--- ---------------------------------------------------------------------------
--- The global font reaches the stock buttons and the aspect bar
--- ---------------------------------------------------------------------------
+-- Global font
 
 local laidOut = 0
 AB.LayoutPetBar = function()
@@ -164,9 +164,7 @@ check(laidOut == 1, "a global change also lays out the pet bar")
 check(petButton.HotKey.size == 15, "the pet button hotkey takes the action bar font size")
 check(bar1.buttons[1].HotKey.size == 15 and bar1.buttons[1].Name.size == 13, "library buttons take the size, macro names two smaller")
 
--- ---------------------------------------------------------------------------
--- Keybind mode does not need bar 1
--- ---------------------------------------------------------------------------
+-- Keybind mode without bar 1
 
 local printed = {}
 local oldPrint = K.Print
@@ -185,9 +183,7 @@ check(not refused, "keybind mode opens with bar 1 off while other bars exist")
 K.Print = oldPrint
 AB.bars.Bar1 = bar1
 
--- ---------------------------------------------------------------------------
--- Aspect bar: only aura events that can change an aspect rescan
--- ---------------------------------------------------------------------------
+-- Aspect bar aura events
 
 K.Class = "HUNTER"
 env.canaccesstable = function()
@@ -215,7 +211,7 @@ K.CreateMover = function() end
 -- The skin itself is covered elsewhere and wants the full button template.
 AB.StyleAuxButton = function() end
 -- The pet bar sits right below with the shared gold mark, so the active aspect
--- is marked in the class colour instead.
+-- is marked in the class color instead.
 local oldCheckedColor, marked = K.SetCheckedColor, {}
 K.SetCheckedColor = function(button, r, g, b)
 	marked[button] = { r, g, b }
@@ -230,7 +226,7 @@ for _, button in ipairs(aspect.buttons) do
 end
 check(classMarked, "every aspect button is marked in the class colour")
 
--- The colour reaches both parts of the mark, and only on that button.
+-- The color reaches both parts of the mark, and only on that button.
 do
 	local washes, tints = {}, {}
 	-- Every unknown field of a sandbox frame reads as a function, which
@@ -317,9 +313,7 @@ if auraFrame then
 	check(askedSecret and auraLookups > 0, "a secret added list rescans")
 end
 
--- ---------------------------------------------------------------------------
--- Pet autocast corners: shown on abilities that can autocast, on the icon
--- ---------------------------------------------------------------------------
+-- Pet autocast corners
 
 do
 	sandbox:load("Modules/ActionBars/ButtonStyle.lua")
@@ -345,9 +339,7 @@ do
 	check(br and br[1] == button and br[2] == -1 and br[3] == 1, "the corners end at the icon's edge")
 end
 
--- ---------------------------------------------------------------------------
 -- Nameplate console variables
--- ---------------------------------------------------------------------------
 
 sandbox:load("Modules/Nameplates/Core.lua")
 local NP = sandbox:module("Nameplates")
@@ -385,9 +377,7 @@ cvarWrites = {}
 NP:SetupCVars("PLAYER_ENTERING_WORLD", false, false)
 check(Wrote("nameplateShowEnemies"), "Enemy Combat Only still hides enemy plates after a loading screen")
 
--- ---------------------------------------------------------------------------
--- Focus change repaints only the old and new focus plates
--- ---------------------------------------------------------------------------
+-- Focus change
 
 -- Only the load-time tag setup touches oUF.
 K.oUF = K.oUF or sandbox.holeOf("oUF")
@@ -399,9 +389,11 @@ check(type(NP.OnFocusChanged) == "function", "the module has one focus handler")
 if type(NP.OnFocusChanged) == "function" then
 	local repainted = {}
 	local function Plate(name)
-		local plate = { unitFrame = { unit = name, Health = { ForceUpdate = function()
-			repainted[name] = (repainted[name] or 0) + 1
-		end } } }
+		local plate = { unitFrame = { unit = name, Health = {
+			ForceUpdate = function()
+				repainted[name] = (repainted[name] or 0) + 1
+			end,
+		} } }
 		return plate
 	end
 	local a, b = Plate("a"), Plate("b")

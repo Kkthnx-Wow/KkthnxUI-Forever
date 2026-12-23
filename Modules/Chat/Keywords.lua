@@ -2,10 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Keywords.lua
 	Purpose:
-		Highlight your name and any keywords you set wherever they show up in chat,
-		and play a short sound when one is mentioned so a call-out does not scroll
-		past unseen. Built on a message filter, so it only recolours the text and
-		never touches the secure or secret parts of the chat.
+		Highlights your name and your keywords in chat and plays a short sound on
+		a mention. A message filter, so it only recolors text and leaves links and
+		secret lines alone.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -21,7 +20,6 @@ local type = type
 local find = string.find
 local gsub = string.gsub
 local sub = string.sub
-local lower = string.lower
 local select = select
 local Ambiguate = Ambiguate
 local upper = string.upper
@@ -33,71 +31,71 @@ local UnitName = UnitName
 
 local IsSecret = K.IsSecret
 
--- The chat events worth watching. System and combat text are left alone.
 local EVENTS = {
-	"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE",
-	"CHAT_MSG_GUILD", "CHAT_MSG_GUILD_DISCORD", "CHAT_MSG_OFFICER",
-	"CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
-	"CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
-	"CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER",
-	"CHAT_MSG_CHANNEL", "CHAT_MSG_COMMUNITIES_CHANNEL",
-	"CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER",
+	"CHAT_MSG_SAY",
+	"CHAT_MSG_YELL",
+	"CHAT_MSG_EMOTE",
+	"CHAT_MSG_TEXT_EMOTE",
+	"CHAT_MSG_GUILD",
+	"CHAT_MSG_GUILD_DISCORD",
+	"CHAT_MSG_OFFICER",
+	"CHAT_MSG_PARTY",
+	"CHAT_MSG_PARTY_LEADER",
+	"CHAT_MSG_RAID",
+	"CHAT_MSG_RAID_LEADER",
+	"CHAT_MSG_RAID_WARNING",
+	"CHAT_MSG_INSTANCE_CHAT",
+	"CHAT_MSG_INSTANCE_CHAT_LEADER",
+	"CHAT_MSG_CHANNEL",
+	"CHAT_MSG_COMMUNITIES_CHANNEL",
+	"CHAT_MSG_WHISPER",
+	"CHAT_MSG_BN_WHISPER",
 }
 
 local keywords = {}
-local counted = {} -- line IDs already tallied, so a line shown in two windows counts once
+local counted = {} -- line IDs already tallied, for lines shown in two windows
 local countedSize = 0
 local MAX_COUNTED = 200
 local lastSound = 0
 local mentions = 0
 local badge
 
--- Build a case-insensitive Lua pattern from a plain word, e.g. Foo -> [Ff][Oo][Oo],
--- with magic characters escaped so odd keywords do not break the match.
-local function CaseInsensitive(word)
-	-- A frontier only works at a letter edge. One in front of [Raid] or after
-	-- LFM! could never be crossed, so such a keyword would never match.
-	-- Every UTF-8 lead byte is in the head set, so a name that starts with a
-	-- three or four byte letter (Chinese, Korean) can still cross it.
+-- Both the pattern and the line are lower case, since a pattern cannot match
+-- either case of a two byte letter.
+local function KeywordPattern(word)
+	word = K.Lower(word)
+	-- A frontier only works at a letter edge: in front of [Raid] or after LFM! it
+	-- would never match. Every UTF-8 lead byte is in the head set, so Chinese and
+	-- Korean names match too.
 	local head = find(word, "^[%w\128-\255]") and "%f[%w\192-\247]" or ""
 	local tail = find(word, "[%w\128-\255]$") and "%f[^%w\128-\223]" or ""
-	-- Escape the pattern characters first. An unescaped bracket or percent sign in a
-	-- keyword is a malformed pattern, which would throw on every chat line.
+	-- An unescaped bracket or percent sign is a malformed pattern and would throw
+	-- on every chat line.
 	word = gsub(word, "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
-	word = gsub(word, "(%a)", function(letter)
-		return "[" .. upper(letter) .. lower(letter) .. "]"
-	end)
-	-- Whole word only, so a keyword inside a longer word is left alone. %w only
-	-- knows ASCII, so the bytes of two byte letters (lead 192-223, continuation
-	-- 128-191) count as letters too, which lets an accented name match. Three
-	-- byte leads such as the one in a curly apostrophe or an ellipsis still end
-	-- the word. Built once here and not on every line.
+	-- Whole words only. %w knows ASCII only, so the bytes of two byte letters
+	-- (lead 192-223, continuation 128-191) count as letters. Three byte leads, as
+	-- in a curly apostrophe or an ellipsis, still end the word.
 	return head .. "(" .. word .. ")" .. tail
 end
 
--- Rebuild the watch list from your name, unless that is switched off, plus the
--- configured extras.
 function Module:RefreshKeywords()
 	wipe(keywords)
 	local name = C.Chat.KeywordOwnName and UnitName("player")
 	if name then
-		keywords[#keywords + 1] = CaseInsensitive(name)
+		keywords[#keywords + 1] = KeywordPattern(name)
 	end
 	local list = C.Chat.KeywordList
 	if type(list) == "string" and list ~= "" then
 		for word in list:gmatch("[^,]+") do
-			-- Trim the spaces around each entry but keep spaces inside a phrase, so
-			-- "loot council" stays one keyword rather than collapsing to one word.
+			-- Spaces inside a phrase stay, so "loot council" is one keyword.
 			word = word:gsub("^%s+", ""):gsub("%s+$", "")
 			if word ~= "" then
-				keywords[#keywords + 1] = CaseInsensitive(word)
+				keywords[#keywords + 1] = KeywordPattern(word)
 			end
 		end
 	end
 end
 
--- Reset the unread mention tally and hide the badge. Called when you look at the
--- chat, so the count always reflects mentions you have not seen yet.
 local function ClearMentions()
 	mentions = 0
 	if badge then
@@ -112,8 +110,7 @@ function Module:ClearMentions()
 	end
 end
 
--- Bump the tally and refresh the badge. The badge only exists while the count
--- feature is on, so a nil badge just means the count is tracked silently.
+-- The badge exists only while the count option is on.
 local function BumpMentions()
 	mentions = mentions + 1
 	if badge then
@@ -125,8 +122,7 @@ local function BumpMentions()
 	end
 end
 
--- The colour escape is rebuilt only when the colour setting changes, not on every
--- line of every window.
+-- Rebuilt only when the color setting changes, not on every line.
 local activeHex, hexR, hexG, hexB
 
 local function CurrentHex()
@@ -139,29 +135,34 @@ local function CurrentHex()
 	return activeHex
 end
 
--- Colour the keywords in one run of text. Handed to OutsideLinks, so item and
--- player links are never reached into and their own colours stay intact.
--- Two bytes stand in for the colour until every keyword is done, or the keyword
+-- Two bytes stand in for the color until every keyword is done, or the keyword
 -- "r" would match the |r of the one before it.
 local function HighlightRun(segment)
-	local found = 0
+	local found, marked = 0, K.Lower(segment)
 	for _, pattern in ipairs(keywords) do
 		local count
-		segment, count = gsub(segment, pattern, "\001%1\002")
+		marked, count = gsub(marked, pattern, "\001%1\002")
 		found = found + count
 	end
-	if found == 0 then
+	if found == 0 or find(segment, "[\001\002]") then
 		return segment
 	end
-	return (gsub(gsub(segment, "\001", activeHex), "\002", "|r"))
+	-- Lower case is as long as the original, so the original letters go back in
+	-- by position.
+	local at = 0
+	marked = gsub(marked, "[^\001\002]+", function(run)
+		at = at + #run
+		return sub(segment, at - #run + 1, at)
+	end)
+	return (gsub(gsub(marked, "\001", activeHex), "\002", "|r"))
 end
 
 local function Highlight(segment)
 	return Module.OutsideCodes(segment, HighlightRun)
 end
 
--- An emote line carries the sender's name in its text, and the game turns that
--- name into the player link after the filters. It is left as it was.
+-- The game turns the sender's name in an emote line into the player link after
+-- the filters, so the name is left as it is.
 local function HighlightLine(event, message, author)
 	if event == "CHAT_MSG_TEXT_EMOTE" and not IsSecret(author) and type(author) == "string" and author ~= "" then
 		local s, e = find(message, author, 1, true)
@@ -172,8 +173,8 @@ local function HighlightLine(event, message, author)
 	return Module.OutsideLinks(message, Highlight)
 end
 
--- The game hands every window every channel line, and each window drops the ones
--- of channels it does not show after the filters. The same test as there.
+-- The game hands every channel line to every window, and each window drops the
+-- channels it does not show after the filters. This is the same test.
 local function ShowsChannel(frame, zoneID, baseName)
 	local list = frame and frame.channelList
 	if not list or IsSecret(zoneID) or IsSecret(baseName) or type(baseName) ~= "string" then
@@ -191,18 +192,17 @@ local function ShowsChannel(frame, zoneID, baseName)
 	return false
 end
 
--- The last line highlighted. Blizzard runs the filter for each window showing
--- the line, one straight after the other, so the second window on gets the
--- first one's result instead of running every keyword pattern again.
+-- Blizzard runs the filter for each window showing the line, one straight after
+-- the other, so the next window reuses this result.
 local cacheLine, cacheIn, cacheOut
 
 local function Filter(frame, event, message, ...)
-	-- A plain false leaves the line as it was. Handing it back unchanged would
-	-- make Blizzard copy the whole payload again for the filters after this one.
+	-- A plain false leaves the line as it was, without Blizzard copying the
+	-- payload again for the next filters.
 	if not C.Chat.KeywordHighlight or type(message) ~= "string" or IsSecret(message) then
 		return false
 	end
-	-- A hidden whisper is never seen, so it neither chimes nor counts.
+	-- A hidden whisper neither chimes nor counts.
 	if K.HidesWhisper(event, message, ...) then
 		return false
 	end
@@ -214,7 +214,7 @@ local function Filter(frame, event, message, ...)
 		end
 	end
 
-	-- Payload after the text. Author is 1, line ID is 10 (see CHAT_MSG_SAY).
+	-- The payload after the text: author is 1, line ID is 10 (see CHAT_MSG_SAY).
 	local author, lineID = select(1, ...), select(10, ...)
 
 	local highlighted
@@ -229,9 +229,8 @@ local function Filter(frame, event, message, ...)
 	local hit = changed
 	message = highlighted
 
-	-- Blizzard runs this once per window showing the line, and the sound and the tally
-	-- belong to the line, not to each window. Your own lines are not mentions of you.
-	-- A line with no ID (0) is told apart by its text and the frame it came in.
+	-- The filter runs once per window, but the sound and the tally belong to the
+	-- line. A line with no ID (0) is told apart by its text and frame time.
 	if hit and lineID then
 		if lineID == 0 then
 			lineID = GetTime() .. message
@@ -247,25 +246,22 @@ local function Filter(frame, event, message, ...)
 			countedSize = countedSize + 1
 		end
 	end
-	-- Your own line is never a mention. The GUID first, since on Forever the
-	-- sender is "First Surname", not the plain name.
+	-- Your own line is never a mention. The GUID comes first, since on Forever
+	-- the sender is "First Surname".
 	if hit then
 		local guid = select(11, ...)
 		if not IsSecret(guid) and guid and guid == UnitGUID("player") then
 			hit = false
 		elseif not IsSecret(author) and author then
 			local first, surname = UnitName("player")
-			if author == first or Ambiguate(author, "short") == first
-				or (surname and surname ~= "" and author == first .. " " .. surname) then
+			if author == first or Ambiguate(author, "short") == first or (surname and surname ~= "" and author == first .. " " .. surname) then
 				hit = false
 			end
 		end
 	end
 
 	if hit then
-		-- A short sound on a mention, throttled so a burst is one chime.
-		-- A whisper already chimes from the whisper sound, so a second one for the
-		-- same line is skipped.
+		-- One chime per burst. A whisper already chimes from the whisper sound.
 		local whisper = event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_BN_WHISPER"
 		if C.Chat.KeywordSound and not (whisper and C.Chat.WhisperSound) then
 			local now = GetTime()
@@ -274,7 +270,6 @@ local function Filter(frame, event, message, ...)
 				PlaySound(SOUNDKIT and SOUNDKIT.TELL_MESSAGE or 3081, "Master")
 			end
 		end
-		-- Count it as unread until you look at the chat.
 		if C.Chat.KeywordCount then
 			BumpMentions()
 		end
@@ -286,17 +281,16 @@ local function Filter(frame, event, message, ...)
 	return false, message, ...
 end
 
--- A small badge in the bottom-right corner of the chat that counts keyword
--- mentions you have not read yet. It clears the moment you mouse over the chat
--- or click the badge, so a lingering number always means something new.
+-- The badge counts mentions until the mouse is over the chat or the badge is
+-- clicked.
 local function CreateBadge()
 	local anchor = _G.ChatFrame1
 	if not anchor or badge then
 		return
 	end
 
-	-- Not a child of the chat window. The dock hides that one while another tab is
-	-- open, and the badge would go with it.
+	-- Not a child of the chat window: the dock hides that one while another tab
+	-- is open.
 	badge = CreateFrame("Button", "KKUI_KeywordBadge", UIParent)
 	badge:SetSize(20, 16)
 	badge:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -2, 2)

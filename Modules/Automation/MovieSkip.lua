@@ -14,7 +14,7 @@ local CinematicFrame_CancelCinematic = CinematicFrame_CancelCinematic
 local CanCancelScene = CanCancelScene
 local MovieFrame = MovieFrame
 
--- In-game cinematics (the scripted camera scenes). One that cannot be cancelled
+-- In-game cinematics (the scripted camera scenes). One that cannot be canceled
 -- is a vehicle ride, and the game's cancel function gets out of the vehicle then.
 function Module:CINEMATIC_START(_, canBeCancelled)
 	if C.Automation.SkipCinematics and CinematicFrame_CancelCinematic and (canBeCancelled or CanCancelScene()) then

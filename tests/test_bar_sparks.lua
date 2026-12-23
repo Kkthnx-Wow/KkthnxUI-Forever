@@ -17,7 +17,12 @@ spark.SetBlendMode = function(_, mode)
 end
 
 for _, case in ipairs({
-	{ 4, "SparkSmall" }, { 10, "SparkSmall" }, { 11, "SparkMedium" }, { 20, "SparkMedium" }, { 21, "SparkLarge" }, { 40, "SparkLarge" },
+	{ 4, "SparkSmall" },
+	{ 10, "SparkSmall" },
+	{ 11, "SparkMedium" },
+	{ 20, "SparkMedium" },
+	{ 21, "SparkLarge" },
+	{ 40, "SparkLarge" },
 }) do
 	local height, key = case[1], case[2]
 	K.SetSpark(spark, height, true)

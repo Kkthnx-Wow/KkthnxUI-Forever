@@ -43,7 +43,7 @@ for style, wide in pairs({ KkthnxUI = 1, AzeriteUI = 2, Blizzard = 1, KkthnxUI_F
 	own.ns[2].General = { BorderStyle = style }
 	local size, offset = own.ns[1].GetBorderMetrics()
 	check(size == 16, style .. ": a cell of 32 texels draws at 16, two to a pixel")
-	-- Only art with colours of its own loses them, and only while it is tinted.
+	-- Only art with colors of its own loses them, and only while it is tinted.
 	local border = own.ns[1].CreateBorder(own.env.CreateFrame("Frame", nil, own.env.UIParent))
 	local function Grey()
 		return border.TOP:IsDesaturated() and border.TOPLEFT:IsDesaturated()
@@ -53,7 +53,7 @@ for style, wide in pairs({ KkthnxUI = 1, AzeriteUI = 2, Blizzard = 1, KkthnxUI_F
 	check(Grey() == (style == "KkthnxUI_Filigree"), style .. " under an epic item's colour")
 	own.ns[1].ResetBorderColor(border)
 	check(not Grey(), style .. " gets its colours back")
-	-- On aura buttons the game tints the pieces itself, so colored art is grey there.
+	-- On aura buttons the game tints the pieces itself, so colored art is gray there.
 	local base = own.ns[1].PrepareEngineTint(border)
 	check(Grey() == (style == "KkthnxUI_Filigree"), style .. " on a debuff")
 	check((base[1] == 1) == (style ~= "KkthnxUI_Filigree" and style ~= "KkthnxUI_Steel" and not style:find("^ShestakUI")), style .. " without a dispel school")
@@ -122,12 +122,24 @@ K.Pixel.perfect = 768 / 1440
 local function Window(scale, left, bottom, width, height)
 	local frame = game.env.CreateFrame("Frame", nil, game.env.UIParent)
 	local moved = { 0, 0 }
-	rawset(frame, "GetEffectiveScale", function() return scale end)
-	rawset(frame, "GetSize", function() return width, height end)
-	rawset(frame, "SetSize", function(_, w, h) width, height = w, h end)
-	rawset(frame, "GetLeft", function() return left + moved[1] end)
-	rawset(frame, "GetBottom", function() return bottom + moved[2] end)
-	rawset(frame, "AdjustPointsOffset", function(_, x, y) moved[1], moved[2] = moved[1] + x, moved[2] + y end)
+	rawset(frame, "GetEffectiveScale", function()
+		return scale
+	end)
+	rawset(frame, "GetSize", function()
+		return width, height
+	end)
+	rawset(frame, "SetSize", function(_, w, h)
+		width, height = w, h
+	end)
+	rawset(frame, "GetLeft", function()
+		return left + moved[1]
+	end)
+	rawset(frame, "GetBottom", function()
+		return bottom + moved[2]
+	end)
+	rawset(frame, "AdjustPointsOffset", function(_, x, y)
+		moved[1], moved[2] = moved[1] + x, moved[2] + y
+	end)
 	return frame
 end
 for _, scale in ipairs({ 768 / 1440, 0.71, 1 }) do

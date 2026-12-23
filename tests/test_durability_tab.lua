@@ -23,9 +23,11 @@ end
 env.GetInventoryItemTexture = function()
 	return 134400
 end
-env.C_TooltipInfo = { GetInventoryItem = function(_, slot)
-	return { repairCost = slot * 100 }
-end }
+env.C_TooltipInfo = {
+	GetInventoryItem = function(_, slot)
+		return { repairCost = slot * 100 }
+	end,
+}
 K.CoinString = function(copper)
 	return copper .. "c"
 end

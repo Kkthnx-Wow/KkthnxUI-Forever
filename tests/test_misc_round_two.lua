@@ -70,6 +70,7 @@ check(Away() == 150, "it is read again once it can be, got " .. tostring(Away())
 
 -- An invite that is turned away leaves the screen up. Payload as in the game's
 -- docs: name, four role and realm flags, allowMultipleRoles, GUID, session flag.
+env.StaticPopup_FindVisible = function() end
 local closed, askedGUID = 0, nil
 local realClose = AFK.Close
 AFK.Close = function()
@@ -85,11 +86,50 @@ AFK:OnExitEvent("PARTY_INVITE_REQUEST", "Ann", false, false, false, true, false,
 check(closed == 1, "a friend's does")
 AFK:OnExitEvent("READY_CHECK")
 check(closed == 2, "so does anything else")
+env.GuildInviteFrame = env.CreateFrame("Frame", "GuildInviteFrame")
+env.GuildInviteFrame:Hide()
+AFK:OnExitEvent("GUILD_INVITE_REQUEST", "Bob", "Guild")
+sandbox:runTimers()
+check(closed == 2, "a guild invite that was turned away leaves the screen up")
+env.GuildInviteFrame:Show()
+AFK:OnExitEvent("GUILD_INVITE_REQUEST", "Bob", "Guild")
+sandbox:runTimers()
+check(closed == 3, "one that waits for an answer closes it")
+env.GuildInviteFrame:Hide()
+AFK:OnExitEvent("QUEST_ACCEPT_CONFIRM", "Bob", "Escort", 1)
+sandbox:runTimers()
+check(closed == 3, "a shared quest that was accepted for you leaves it up")
 AFK.Close = realClose
 
--- ---------------------------------------------------------------------------
--- Auto repair and hooks on the game's function
--- ---------------------------------------------------------------------------
+-- Hiding the interface under a group invite would turn the invite down.
+do
+	local opened, popup = 0, nil
+	local realOpen = AFK.Open
+	AFK.Open = function()
+		opened = opened + 1
+	end
+	env.StaticPopup_FindVisible = function(which)
+		return which == popup and {} or nil
+	end
+	C.Misc.AFKScreen, popup = true, "PARTY_INVITE"
+	afk = true
+	sandbox:fire("PLAYER_FLAGS_CHANGED", "player")
+	check(opened == 0, "the screen waits while a group invite is up")
+	AFK:ToggleTest()
+	check(opened == 0, "so does its test")
+	popup = "QUIT"
+	AFK:TryOpen()
+	check(opened == 0, "and it does not stop a quit")
+	popup = nil
+	AFK:TryOpen()
+	check(opened == 1, "it opens once the invite is answered")
+	afk = false
+	sandbox:fire("PLAYER_FLAGS_CHANGED", "player")
+	C.Misc.AFKScreen, AFK.Open = false, realOpen
+end
+
+-- Auto repair hooks
+
 local heard = 0
 env.RepairAllItems = function() end
 env.GetRepairAllCost = function()
@@ -115,8 +155,7 @@ Auto:SetupAutoRepair()
 sandbox:fire("MERCHANT_SHOW")
 check(heard == 1, "an automatic repair is heard by a hook set after the file loaded")
 
--- ---------------------------------------------------------------------------
--- Your own roll under one name
--- ---------------------------------------------------------------------------
+-- Own roll name
+
 check(K.PlayerFullName() == "Ann Lee", "the name in chat lines carries the surname")
 check(#sandbox.errors == 0, "no errors: " .. tostring(sandbox.errors[1]))

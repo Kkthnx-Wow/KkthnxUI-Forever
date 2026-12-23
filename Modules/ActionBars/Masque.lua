@@ -5,7 +5,7 @@
 		Hands the numbered, pet and stance bars to Masque when that addon is
 		installed, as three groups in its options. A button is styled our way
 		first and our own art then steps aside, so a bar switched off in Masque
-		keeps our look, and without Masque nothing here runs.
+		keeps our look.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -26,7 +26,7 @@ end
 local groups = {}
 -- Whether each group was off in Masque when its buttons were handed over.
 local wasDisabled = {}
--- bar -> the button size its skin was made for.
+-- The button size each bar's skin was made for.
 local skinnedSize = {}
 
 -- Our art is put away or left up when the buttons are handed over, so a group
@@ -75,8 +75,8 @@ local function HandOver(group, button, kind)
 		if not button:GetNormalTexture() then
 			button:SetNormalTexture("Interface\\Buttons\\UI-Quickslot2")
 		end
-		-- The equipped mark. Ours is a flat green wash, a skin brings white art and
-		-- leaves the colour to the bar.
+		-- The equipped mark. Ours is a flat green wash. A skin brings white art and
+		-- leaves the color to the bar.
 		if kind == "Action" then
 			button.Border:SetVertexColor(0, 1, 0, 0.5)
 		end
@@ -105,8 +105,8 @@ local function HandOverSlot(group, backing, button, kind)
 	end)
 end
 
--- Called with every grid layout, so out of combat and with the buttons at their
--- final size, which Masque scales a skin from.
+-- Called with every grid layout, so out of combat and with the buttons at the
+-- final size a skin is scaled from.
 function Module:SkinBar(bar, size)
 	local kind = BAR_TYPES[bar.key]
 	local group = kind and GetGroup(kind)

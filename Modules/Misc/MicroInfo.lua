@@ -48,9 +48,7 @@ local function Read(value)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Shared by both lists
--- ---------------------------------------------------------------------------
 
 local function LevelText(level)
 	if not level or level <= 0 then
@@ -101,9 +99,7 @@ local function Sorter(key, high)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Guild
--- ---------------------------------------------------------------------------
 
 local Guild = {
 	width = 468,
@@ -227,9 +223,7 @@ function Guild:OnOpen()
 	AskRoster()
 end
 
--- ---------------------------------------------------------------------------
 -- The number on the guild button
--- ---------------------------------------------------------------------------
 
 local badge
 
@@ -269,9 +263,7 @@ local function UpdateGuild()
 	Panel.Refresh(Guild)
 end
 
--- ---------------------------------------------------------------------------
 -- Friends
--- ---------------------------------------------------------------------------
 
 local Friends = {
 	width = 498,
@@ -462,7 +454,7 @@ function Friends:Build(panel)
 	local zone = Read(GetRealZoneText())
 	for _, list in ipairs({ here, elsewhere, app }) do
 		for _, entry in ipairs(list) do
-			-- Favourites first, then people in your zone.
+			-- Favorites first, then people in your zone.
 			entry.order = entry.favorite * 2 + ((zone and entry.zone == zone) and 0 or 1)
 		end
 	end
@@ -488,9 +480,7 @@ local function FriendsChanged()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 -- The option handler: the number appears or goes at once, the panels check their
 -- option each time the mouse comes over.

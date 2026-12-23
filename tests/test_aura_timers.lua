@@ -1,6 +1,6 @@
--- Buff and debuff timers by the minimap: sized from the icon, centred on the
--- bottom border, with the unit letter in the class colour. Icons elsewhere keep
--- their centred timer.
+-- Buff and debuff timers by the minimap: sized from the icon, centered on the
+-- bottom border, with the unit letter in the class color. Icons elsewhere keep
+-- their centered timer.
 local env = sandbox.env
 
 local formatters = {}
@@ -21,7 +21,11 @@ env.CustomAuraContainerAuraProcessingPolicy = { ProcessAura = 1 }
 env.AuraContainerSortMethod = { Default = 0, ExpirationOnly = 1, NameOnly = 2 }
 env.AuraContainerSortDirection = { Normal = 0, Reverse = 1 }
 env.AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3, Down = 4 } }
-env.C_Item = { GetWeaponEnchantInfo = function() return {} end }
+env.C_Item = {
+	GetWeaponEnchantInfo = function()
+		return {}
+	end,
+}
 env.Minimap = sandbox.newFrame(sandbox, "Frame", "Minimap")
 
 local groups = {}
@@ -120,7 +124,7 @@ local enchant = Auras.EnchantButtons[1].Cooldown
 check(sizes[enchant.countdown] == 12 and At(enchant.countdown) == "CENTER>BOTTOM", "a weapon enchant timer sits and scales the same way")
 check(enchant.formatter == buff.formatter, "and is worded the same way")
 
--- Colour off.
+-- Color off.
 C.Auras.TimerClassColor = false
 Auras:OnEnable()
 check(Format(Build(groups.buffs).formatter, 60) == "%dm", "with the option off the letter is plain")

@@ -2,27 +2,18 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/FlightTimes.lua
 	Purpose:
-		Time every flight you take and remember it for the whole account. The
-		flight master's map then shows how long a flight to each destination
-		takes, and a bar counts down the time left while you fly. A route you
-		have not flown yet says so, and its bar counts up instead, so the first
-		trip records it.
+		Time every flight you take and remember it for the whole account. The flight
+		master's map shows how long each destination takes, and a bar counts down
+		while you fly. Landing early with the leave button does not overwrite a time.
 
-		Times come only from your own flights, keyed by every flight point on the
-		route. Landing early with the leave button does not overwrite a time.
-
-		A route not flown yet gets an estimate, marked with a tilde: its length
-		from the client's flight path data (FlightLengths.lua) over your flight
-		speed, worked out from the routes you have flown. The client gives no
-		speed or duration of its own, so the first estimate appears after your
-		first timed flight, and each landing refines the speed.
+		The client gives no speed or duration. A route not flown yet gets an
+		estimate, marked with a tilde: its length (FlightLengths.lua) over the
+		speed worked out from the routes you have flown.
 
 		Forever can open either the old taxi frame or the newer flight map, so
-		the tooltip is added to both. TakeTaxiNode is the one call both use to
-		start a flight, so the timing starts from a hook on it.
-
-		Switches on and off without a reload. Turning it off hides the bar and
-		drops a flight being timed, so that flight is not recorded.
+		the tooltip is added to both. Both start a flight through TakeTaxiNode,
+		so the timing starts from a hook on it. Turning the feature off drops a
+		flight being timed.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -74,12 +65,10 @@ local bar
 local timer -- runs the flight, see CreateBar
 local elapsedSinceUpdate = 0
 
--- Tall enough that 12 point text sits inside with room to spare.
--- Wide enough for the caption line under it to fit a long start name beside
--- the landing time.
+-- Tall enough for 12 point text, wide enough for the caption under it to fit a
+-- long start name beside the landing time.
 local BAR_WIDTH, BAR_HEIGHT = 280, 20
--- A caption line under the bar with where you started, the stops and when
--- you land.
+-- The caption line under the bar: where you started, the stops and when you land.
 local CAPTION_GAP, CAPTION_SIZE = 4, 11
 -- The icon square matches the bar height, one UI gap to its left.
 local ICON_GAP = 6
@@ -96,14 +85,14 @@ local function Clock(seconds)
 	return format("%d:%02d", floor(seconds / 60), seconds % 60)
 end
 
--- "Booty Bay, Stranglethorn" reads as "Booty Bay". The zone half only makes
--- the line run out of room.
+-- "Booty Bay, Stranglethorn" reads as "Booty Bay", since the zone makes the
+-- line run out of room.
 local function ShortName(name)
 	return name and match(name, "^([^,]+)") or name
 end
 
--- The landing time on the same clock the minimap shows, following the game's
--- local time and 24 hour settings.
+-- On the clock the minimap shows, following the game's local time and 24 hour
+-- settings.
 local function LandingClock(secondsLeft)
 	local hour, minute
 	if GetCVarBool("timeMgrUseLocalTime") then
@@ -130,10 +119,9 @@ local function StopsText(stops)
 	return format(L["%d stops"], stops)
 end
 
--- A route is every stop from here to the destination, since the same two
--- flight points take a different path, and a different time, depending on which
--- points in between you know. Node IDs survive a locale change and are the only
--- keys that can be shared. Names are the fallback when IDs cannot be read.
+-- A route is every stop from here to the destination, since the path between
+-- two flight points depends on which points in between you know. Node IDs
+-- survive a locale change. Names are the fallback when IDs cannot be read.
 local parts = {}
 
 local function RouteKey(slot)
@@ -164,12 +152,10 @@ local function RouteKey(slot)
 	return concat(parts, ">")
 end
 
--- ---------------------------------------------------------------------------
 -- Estimates
--- ---------------------------------------------------------------------------
 
--- A route's flown length in yards, the sum of its hops in FlightLengths.lua, or
--- nil when it is keyed by names or a hop is not in the data.
+-- In yards, the sum of the hops in FlightLengths.lua. Nil when the route is
+-- keyed by names or a hop is not in the data.
 local function RouteLength(key)
 	local lengths = Module.FlightLengths
 	if not (lengths and key and match(key, "^%d+[>%d]*$")) then
@@ -190,9 +176,8 @@ local function RouteLength(key)
 	return total > 0 and total or nil
 end
 
--- Your flight speed in yards a second, from every route you have flown that the
--- length data covers. The client gives no flight speed or duration, so with no
--- flight landed yet there is nothing to estimate from. Reset on each landing.
+-- Yards a second, from every flown route the length data covers. Reset on each
+-- landing.
 local speed
 
 local function FlightSpeed()
@@ -210,16 +195,13 @@ local function FlightSpeed()
 	return speed or nil
 end
 
--- Seconds a route should take, for one not timed yet.
 local function EstimateRoute(key)
 	local length = RouteLength(key)
 	local rate = length and FlightSpeed()
 	return rate and length / rate or nil
 end
 
--- ---------------------------------------------------------------------------
 -- Flight master
--- ---------------------------------------------------------------------------
 
 local function ReadNodes()
 	wipe(nodes)
@@ -260,7 +242,7 @@ local function AddTimeLine(slot)
 		local info = K.Colors.info
 		GameTooltip:AddDoubleLine(label, Clock(seconds), 1, 0.82, 0, info[1], info[2], info[3])
 	elseif estimate then
-		-- A tilde marks a figure worked out from the route's length, not flown.
+		-- A tilde marks an estimate.
 		local soft = K.Colors.secondary
 		GameTooltip:AddDoubleLine(label, "~" .. Clock(estimate), 1, 0.82, 0, soft[1], soft[2], soft[3])
 	else
@@ -287,8 +269,8 @@ end
 
 local PIN_TEMPLATE = "FlightMap_FlightPointPinTemplate"
 
--- AcquirePin fixes a pooled pin's OnEnter to its OnMouseEnter at creation, so pins made
--- before the mixin was hooked (an earlier visit with the option off) get the script hooked.
+-- AcquirePin fixes a pooled pin's OnEnter to its OnMouseEnter at creation, so
+-- pins made before the mixin was hooked get the script hooked.
 local function HookOldPins()
 	local map, mixin = _G.FlightMapFrame, _G.FlightMap_FlightPointPinMixin
 	if not (map and map.EnumeratePinsByTemplate and mixin) then
@@ -315,9 +297,7 @@ local function HookFlightMap()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- In flight
--- ---------------------------------------------------------------------------
 
 local function StopFlight()
 	flight = nil
@@ -421,7 +401,6 @@ local function CreateBar()
 	time:SetPoint("RIGHT", -6, 0)
 	bar.Time = time
 
-	-- A child of the bar, so it shows and hides with it.
 	local holder = CreateFrame("Frame", nil, bar)
 	holder:SetSize(BAR_HEIGHT, BAR_HEIGHT)
 	holder:SetPoint("RIGHT", bar, "LEFT", -ICON_GAP, 0)
@@ -441,9 +420,8 @@ local function CreateBar()
 	end
 	bar.Icon = icon
 
-	-- Two parts under the bar. The landing time sits right, under the timer,
-	-- and the start and stops take the rest from under the icon, so the part
-	-- that changes never gets cut off.
+	-- The landing time sits right, under the timer, and the start and stops
+	-- take the rest, so the part that changes never gets cut off.
 	local soft = K.Colors.secondary
 	local lands = bar:CreateFontString(nil, "OVERLAY")
 	K.SetFont(lands, CAPTION_SIZE, K.FontOutlineStyle())
@@ -463,8 +441,8 @@ local function CreateBar()
 
 	bar:Hide()
 	-- No parent, so it keeps running while the UI is hidden (the AFK screen, or
-	-- Alt-Z). On the bar a landing then went unseen until the UI came back, and
-	-- the route was saved far too long.
+	-- Alt-Z). Otherwise a landing goes unseen until the UI is back and the
+	-- saved time is far too long.
 	timer = CreateFrame("Frame", "KKUI_FlightTimer")
 	timer:Hide()
 	timer:SetScript("OnUpdate", OnUpdate)
@@ -473,15 +451,14 @@ local function CreateBar()
 	K.CreateMover(bar, "FlightBar", L["Flight Bar"], { "TOP", UIParent, "TOP", 0, -120 }, BAR_WIDTH + ICON_GAP + BAR_HEIGHT, BAR_HEIGHT + CAPTION_GAP + CAPTION_SIZE + 2, "TOPRIGHT")
 end
 
--- A timed route drains in the accent colour, an untimed one sits full in the
--- muted colour and counts up.
+-- A timed route drains in the accent color. An untimed one sits full in the
+-- muted color and counts up.
 local function ShowBar(name, from, stops)
 	bar.Caption:SetText(format(L["from %s, %s"], ShortName(from) or UNKNOWN, StopsText(stops)))
 	bar.Lands:SetText(flight.known and "" or L["timing this route"])
 
 	local accent = flight.known and K.Colors.accent or K.Colors.muted
 	bar:SetStatusBarColor(accent[1], accent[2], accent[3])
-	-- Greyed while a new route is still being timed.
 	bar.Icon:SetDesaturated(not flight.known)
 	bar.Name:SetText(ShortName(name))
 	bar.Time:SetText("")
@@ -496,8 +473,7 @@ local function OnTakeTaxiNode(slot)
 	if not key then
 		return
 	end
-	-- A route not timed yet counts down from its estimate when there is one, and
-	-- the landing still records the real time.
+	-- An estimated route counts down too, and the landing records the real time.
 	local known = times[key]
 	local estimate = not known and EstimateRoute(key)
 	flight = {
@@ -515,14 +491,12 @@ local function OnEarlyLanding()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Commands
--- ---------------------------------------------------------------------------
 
 local TEST_SECONDS = 20
 
--- /kk flighttest. A pretend flight that drains the bar over TEST_SECONDS, to
--- see and place it without a flight master. Works with the option off too.
+-- For /kk flighttest, a pretend flight to see and place the bar without a
+-- flight master. Works with the option off too.
 function Module:ToggleFlightTest()
 	CreateBar()
 	if flight and not flight.test then
@@ -537,8 +511,8 @@ function Module:ToggleFlightTest()
 	ShowBar(L["Test flight"], GetZoneText(), 1)
 end
 
--- /kk flights. Every route keyed by node IDs, one per line, ready to copy.
--- Name keys stay out, since they only match on the same game language.
+-- For /kk flights, one route per line, ready to copy. Name keys stay out, since
+-- they only match on the same game language.
 function Module:ExportFlightTimes()
 	local saved = _G.KkthnxUIDB and _G.KkthnxUIDB.flightTimes
 	local lines = {}
@@ -555,9 +529,7 @@ function Module:ExportFlightTimes()
 	K.ShowCopyText(format(L["Flight Times (%d routes)"], #lines), concat(lines, "\n"))
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 function Module:SetupFlightTimes()
 	if not (_G.TakeTaxiNode and NumTaxiNodes and TaxiNodeName and TaxiNodeGetType and UnitOnTaxi) then
@@ -567,7 +539,7 @@ function Module:SetupFlightTimes()
 	_G.KkthnxUIDB.flightTimes = _G.KkthnxUIDB.flightTimes or {}
 	times = _G.KkthnxUIDB.flightTimes
 
-	-- Builds once; a later start finds the bar already there.
+	-- Builds once. A later start finds the bar already there.
 	CreateBar()
 
 	self:RegisterEvent("TAXIMAP_OPENED", ReadNodes)
@@ -582,8 +554,8 @@ function Module:SetupFlightTimes()
 	K.OnAddOnLoaded("Blizzard_FlightMap", HookFlightMap)
 end
 
--- Runs after StopFeature has switched the taxi hooks off. A test flight from
--- /kk flighttest goes too, since it shares the bar.
+-- Runs after StopFeature has switched the taxi hooks off. A test flight goes
+-- too, since it shares the bar.
 function Module:StopFlightTimes()
 	StopFlight()
 end

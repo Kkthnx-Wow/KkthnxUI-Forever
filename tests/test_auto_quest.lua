@@ -5,21 +5,45 @@ local env = sandbox.env
 local shift = false
 local inLog = { [100] = 1, [101] = 2 }
 local repeatable = {}
-env.IsShiftKeyDown = function() return shift end
+env.IsShiftKeyDown = function()
+	return shift
+end
 local npc = "Creature-0-0-0-0-100-0"
-env.UnitGUID = function(unit) if unit == "npc" then return npc end end
-env.IsControlKeyDown = function() return false end
-env.IsAltKeyDown = function() return false end
+env.UnitGUID = function(unit)
+	if unit == "npc" then
+		return npc
+	end
+end
+env.IsControlKeyDown = function()
+	return false
+end
+env.IsAltKeyDown = function()
+	return false
+end
 env.QuestIsDaily = nil -- not on this client
 env.QuestIsWeekly = nil
 env.C_QuestLog = {
-	IsRepeatableQuest = function(id) return repeatable[id] or false end,
-	GetLogIndexForQuestID = function(id) return inLog[id] end,
-	IsOnQuest = function(id) return inLog[id] ~= nil end,
-	IsWorldQuest = function() return false end,
-	IsQuestTrivial = function() return false end,
-	GetNumQuestLogEntries = function() return 5, 5 end,
-	GetMaxNumQuestsCanAccept = function() return 25 end,
+	IsRepeatableQuest = function(id)
+		return repeatable[id] or false
+	end,
+	GetLogIndexForQuestID = function(id)
+		return inLog[id]
+	end,
+	IsOnQuest = function(id)
+		return inLog[id] ~= nil
+	end,
+	IsWorldQuest = function()
+		return false
+	end,
+	IsQuestTrivial = function()
+		return false
+	end,
+	GetNumQuestLogEntries = function()
+		return 5, 5
+	end,
+	GetMaxNumQuestsCanAccept = function()
+		return 25
+	end,
 }
 
 for _, name in ipairs({ "ERR_INV_FULL", "ERR_BAG_FULL", "ERR_ITEM_MAX_COUNT", "ERR_QUEST_FAILED_BAG_FULL_S", "ERR_QUEST_FAILED_MAX_COUNT_S", "ERR_QUEST_FAILED_NOT_ENOUGH_MONEY", "ERR_QUEST_FAILED_MISSING_ITEMS", "ERR_QUEST_LOG_FULL", "ERR_QUEST_FAILED_S", "ERR_QUEST_FAILED_LOW_LEVEL", "ERR_QUEST_FAILED_TOO_MANY_DAILY_QUESTS_I" }) do
@@ -64,9 +88,8 @@ check(Auto:CanAutomate(true) == false, "still paused at the same NPC after letti
 npc = "Creature-0-0-0-0-200-0"
 check(Auto:CanAutomate(true) == true, "a different NPC opened without the key is not paused")
 
--- ---------------------------------------------------------------------------
 -- Quests left to you (QuestExceptions.lua)
--- ---------------------------------------------------------------------------
+
 npc = "Creature-0-0-0-0-300-0"
 shift = false
 sandbox:load("Modules/Automation/QuestExceptions.lua")
@@ -107,9 +130,8 @@ for id, kind in pairs(Auto.RiskyQuests) do
 	check(type(id) == "number" and (kind == "fight" or kind == "choice" or kind == "rep" or kind == "mount"), "every entry has a known kind: " .. tostring(id))
 end
 
--- ---------------------------------------------------------------------------
--- On and off without a reload
--- ---------------------------------------------------------------------------
+-- On and off live
+
 C.AutoQuest.Enable = true
 Auto:SetupQuests()
 C.AutoQuest.Enable = false

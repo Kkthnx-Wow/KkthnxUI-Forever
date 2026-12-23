@@ -5,9 +5,11 @@ local K, C = sandbox:loadCore()
 sandbox:setupConfig({})
 local env = sandbox.env
 
-local SECRET = setmetatable({}, { __tostring = function()
-	return "<secret>"
-end })
+local SECRET = setmetatable({}, {
+	__tostring = function()
+		return "<secret>"
+	end,
+})
 env.issecretvalue = function(v)
 	return v == SECRET
 end
@@ -27,9 +29,11 @@ end
 env.UnitIsDeadOrGhost = function()
 	return dead
 end
-env.C_CurveUtil = { CreateCurve = function()
-	return { SetType = function() end, AddPoint = function() end }
-end }
+env.C_CurveUtil = {
+	CreateCurve = function()
+		return { SetType = function() end, AddPoint = function() end }
+	end,
+}
 -- The game runs the curve, so a full bar comes back as alpha 0.
 env.UnitPowerPercent = function(_, asked)
 	askedPower = asked
@@ -61,10 +65,12 @@ local function Advance(seconds)
 end
 
 local costs = {}
-env.C_Spell = { GetSpellPowerCost = function(spellID)
-	local cost = costs[spellID]
-	return cost and { { type = 0, cost = cost, costPerSec = 0, requiredAuraID = 0 } } or nil
-end }
+env.C_Spell = {
+	GetSpellPowerCost = function(spellID)
+		local cost = costs[spellID]
+		return cost and { { type = 0, cost = cost, costPerSec = 0, requiredAuraID = 0 } } or nil
+	end,
+}
 
 K.oUF = { Tags = { Methods = {}, Events = {} }, colors = {}, AddElement = function() end }
 sandbox:load("Modules/UnitFrames/Core.lua")
@@ -111,9 +117,8 @@ local function Frame()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Smooth regen, as on Forever
--- ---------------------------------------------------------------------------
+
 -- The fast event arrives every 0.1s. The slow one is throttled, and a throttle
 -- near 2 seconds looks just like a tick.
 local function Smooth(seconds)
@@ -143,9 +148,8 @@ Send("UNIT_DISPLAYPOWER")
 check(not Smooth(20), "smooth energy regen never shows a tick spark")
 check(not tick.driver:IsEventRegistered("UNIT_POWER_FREQUENT"), "power updates are dropped once regen is known to be smooth")
 
--- ---------------------------------------------------------------------------
 -- A real two second beat
--- ---------------------------------------------------------------------------
+
 local function Tick()
 	Power()
 	Advance(0.3)
@@ -221,9 +225,8 @@ for _ = 1, 6 do
 end
 check(not tick.lastTick, "gains during the five second rule are not learnt as the beat")
 
--- ---------------------------------------------------------------------------
 -- The five second rule
--- ---------------------------------------------------------------------------
+
 Fresh()
 Send("UNIT_SPELLCAST_SUCCEEDED", "a", 2)
 check(not tick.rule.spark:IsShown(), "a spell without a mana cost does not start the rule")

@@ -3,11 +3,9 @@
 	File: Modules/Skins/GameMenu.lua
 	Purpose:
 		Skin the pause menu (GameMenuFrame) to match the rest of the UI and add a
-		KkthnxUI button that opens our options. The retail menu builds its buttons
-		from a pool and lays them out on every open, so we reskin the pool through
-		its InitButtons hook and reposition our own button (and regrow the frame) in
-		a Layout hook. Retail only for now: older
-		flavours use the fixed, named-button menu, which is a separate job.
+		KkthnxUI button that opens our options. The menu builds its buttons from a
+		pool and lays them out on every open, so the pool is skinned through the
+		InitButtons hook, and a Layout hook places our button and regrows the frame.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -20,22 +18,17 @@ local tsort = table.sort
 local hooksecurefunc = hooksecurefunc
 local InCombatLockdown = InCombatLockdown
 local HideUIPanel = HideUIPanel
-local C_Texture = C_Texture
 
--- Gap above our inserted button (kept to the base gap so it reads as part of the
--- Options group), a fallback gap, the minimum gap every button gets so the tight
--- Blizzard spacing opens up, and the padding under the last button.
+-- The gap above our button, the gap for one without a measured gap, the least
+-- gap any button gets, and the padding under the last button.
 local INSERT_GAP = 6
 local FALLBACK_GAP = 6
 local MIN_GAP = 6
 local BOTTOM_PAD = 16
 local floor = math.floor
 
--- Our button is inserted into the stack just under Options and the frame regrows.
 local kkuiButton
 
--- Give a pool button our flat look, strip its art, add our background and border,
--- and tint the highlight to the accent colour.
 local function StyleMenuButton(button)
 	if button.__kkuiStyled then
 		return
@@ -45,14 +38,10 @@ local function StyleMenuButton(button)
 	if button.DisableDrawLayer then
 		button:DisableDrawLayer("BACKGROUND")
 	end
-	-- The button skin brings its own hover, so the highlight texture is left
-	-- alone. Tinting it as well made these buttons light up twice.
+	-- The button skin brings its own hover, so the highlight texture is left alone.
 	K.SkinButton(button)
 end
 
-local DIVIDER_ATLAS = "honorsystem-prestige-rewardline"
-
--- Strip the Blizzard window chrome and drop in ours plus a header divider.
 local function SkinFrame(frame)
 	if frame.__kkuiSkinned then
 		return
@@ -75,35 +64,21 @@ local function SkinFrame(frame)
 		if header.Text then
 			header.Text:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
 		end
-		-- The PvP reward divider under the header (Blizzard_PVPUI uses it at its
-		-- own height), as wide as the header. A thin class-coloured line on a
-		-- client without that atlas.
 		local line = header:CreateTexture(nil, "ARTWORK")
-		local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(DIVIDER_ATLAS)
-		if info then
-			line:SetAtlas(DIVIDER_ATLAS)
-			line:SetHeight(info.height)
-			line:SetPoint("LEFT", header, "BOTTOMLEFT", 0, 4)
-			line:SetPoint("RIGHT", header, "BOTTOMRIGHT", 0, 4)
-		else
-			line:SetHeight(1)
-			line:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 4)
-			line:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 4)
-			local a = K.ClassColor
-			line:SetColorTexture(a.r, a.g, a.b, 0.5)
-		end
+		K.StyleLine(line, K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3], 0.75)
+		line:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, -2)
+		line:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, -2)
 	end
 end
 
--- Our logo before the name, at 32 px so it stays clean drawn this small.
+-- Our logo before the name. The 32 px file stays clean drawn this small.
 local ICON_FILE = "Interface\\AddOns\\KkthnxUI\\Media\\KkthnxUI_Forever_Logo32"
 local ICON_SIZE = 18
 local ICON_GAP = 5
 
--- The name in our two colours, KkthnxUI blue and Forever gold, with the logo
--- in front, the pair centred on the button. Markup fixes the text colour, so
--- the skin's hover tint cannot reach it: on hover the name goes to the plain
--- hover colour instead, and back to the two colours on leave.
+-- The name in our two colors with the logo in front, the pair centered on the
+-- button. Markup fixes the text color, so the skin's hover tint cannot reach
+-- it. On hover the name goes to the plain hover color instead.
 local function Brand(button)
 	local fs = button:GetFontString()
 	if not fs then
@@ -117,8 +92,8 @@ local function Brand(button)
 		fs:ClearAllPoints()
 		fs:SetPoint("CENTER", button, "CENTER", (ICON_SIZE + ICON_GAP) / 2, 0)
 		icon:ClearAllPoints()
-		-- Raised a pixel: the text box keeps room for descenders, so its middle
-		-- sits under the middle of the capitals the logo lines up with.
+		-- Raised a pixel. The text box keeps room for descenders, so its middle
+		-- sits under the middle of the capitals.
 		icon:SetPoint("RIGHT", fs, "LEFT", -ICON_GAP, 1)
 	end
 	button:SetText(K.BrandText())
@@ -134,7 +109,7 @@ local function Brand(button)
 	end)
 end
 
--- Our options button, created once and re-anchored on every layout.
+-- Created once and re-anchored on every layout.
 local function EnsureButton(frame)
 	if kkuiButton then
 		return kkuiButton
@@ -158,10 +133,8 @@ local function EnsureButton(frame)
 	return button
 end
 
--- After Blizzard lays the pool out, reproduce its exact spacing (so the visual
--- groups and the larger gaps between them are kept) and only slot our button in
--- just under Options, then regrow the frame to fit. Runs on every open and is
--- fully idempotent, so the height never creeps.
+-- Reproduces Blizzard's spacing and slots our button in under Options. Runs on
+-- every open and gives the same result each time, so the height never creeps.
 local function OnLayout(frame)
 	if not frame.buttonPool then
 		return
@@ -173,9 +146,9 @@ local function OnLayout(frame)
 		return
 	end
 
-	-- Gather the active pool buttons in their current top-to-bottom order, plus
-	-- any shown child another addon slotted into the menu's own layout with a
-	-- layoutIndex. Leaving those out moved the pool buttons on top of them.
+	-- The active pool buttons from top to bottom, plus any shown child another
+	-- addon slotted into the menu with a layoutIndex. Without those, the pool
+	-- buttons would land on top of them.
 	local order, seen = {}, {}
 	for poolButton in frame.buttonPool:EnumerateActive() do
 		order[#order + 1] = poolButton
@@ -194,8 +167,7 @@ local function OnLayout(frame)
 		return (a:GetTop() or 0) > (b:GetTop() or 0)
 	end)
 
-	-- Measure the gap Blizzard left above each button so we can reproduce it,
-	-- including the bigger breaks between groups.
+	-- The gap Blizzard left above each button, with the bigger breaks between groups.
 	local gapAbove = {}
 	for i = 2, #order do
 		local above, below = order[i - 1], order[i]
@@ -210,9 +182,8 @@ local function OnLayout(frame)
 	button:SetSize(width or 200, height or 34)
 	gapAbove[button] = INSERT_GAP
 
-	-- Match the pool buttons' font so our label sits at the same size as the rest.
-	-- A Button swaps to its highlight font on mouseover, so all three states have to
-	-- be set or the label shrinks back to the template default when hovered.
+	-- A button swaps to its highlight font on mouseover, so all three states
+	-- are set or the label changes size when hovered.
 	local ref = order[1]
 	if ref.GetNormalFontObject then
 		local normal = ref:GetNormalFontObject()
@@ -225,7 +196,7 @@ local function OnLayout(frame)
 		end
 	end
 
-	-- Rebuild the order with our button right after Options (fall back to the end).
+	-- Right after Options, or at the end without it.
 	local optionsText = _G.GAMEMENU_OPTIONS or "Options"
 	local flow, inserted = {}, false
 	for _, poolButton in ipairs(order) do
@@ -240,18 +211,15 @@ local function OnLayout(frame)
 	end
 	button:Show()
 
-	-- Keep the first button where Blizzard anchored it, then chain the rest below
-	-- using each button's own measured gap, so the grouping is preserved.
+	-- The first button stays where Blizzard anchored it, the rest are chained below.
 	local topOffset = (frame:GetTop() or 0) - (flow[1]:GetTop() or 0)
-	-- Sum real heights: a child from another addon may not match the buttons.
+	-- Real heights, since a child from another addon may not match the buttons.
 	local totalGap, totalHeight = 0, 0
 	for i = 1, #flow do
 		local h = flow[i] == button and height or flow[i]:GetHeight()
 		totalHeight = totalHeight + (h or height or 34)
 	end
 	for i = 2, #flow do
-		-- Open the tight rows up to at least MIN_GAP while keeping the larger breaks
-		-- Blizzard leaves between the button groups.
 		local gap = gapAbove[flow[i]] or FALLBACK_GAP
 		if gap < MIN_GAP then
 			gap = MIN_GAP
@@ -287,9 +255,8 @@ function Module:OnEnable()
 			for poolButton in self.buttonPool:EnumerateActive() do
 				local reused = poolButton.__kkuiStyled
 				StyleMenuButton(poolButton)
-				-- AddButton just cleared OnEnter and OnLeave, which took our hover
-				-- hooks with them, so put them back on a reused button. A new one
-				-- was only just hooked by the styling above.
+				-- AddButton cleared OnEnter and OnLeave, which took our hover
+				-- hooks with them. A new button was hooked by the styling above.
 				if reused and poolButton.KKUI_HookHover then
 					poolButton.KKUI_HookHover()
 				end

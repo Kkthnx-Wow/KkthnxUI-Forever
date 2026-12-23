@@ -40,6 +40,8 @@ local Panel = {}
 K.InfoPanel = Panel
 
 local ROW_HEIGHT = 18
+-- A heading is taller, for its line and the gap below it.
+local SECTION_HEIGHT = 26
 local PAD = 12
 local GAP = 6
 local CHART_ROWS = 3
@@ -81,9 +83,7 @@ local function Text(parent, size, color, justify)
 	return fs
 end
 
--- ---------------------------------------------------------------------------
 -- Rows
--- ---------------------------------------------------------------------------
 
 local function ShowDetail(text)
 	frame.hint:SetText(text or frame.hintText or "")
@@ -94,7 +94,7 @@ local function ShowDetail(text)
 	if text then
 		frame.hint:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, PAD - 3)
 	else
-		frame.hint:SetPoint("BOTTOMRIGHT", frame.name, "BOTTOMLEFT", -8, 0)
+		frame.hint:SetPoint("BOTTOMRIGHT", frame.name, "BOTTOMLEFT", -6, 0)
 	end
 end
 
@@ -140,13 +140,11 @@ local function GetRow(index)
 
 	row.left = Text(row, FONT_SIZE, Colors.muted)
 	row.right = Text(row, FONT_SIZE, Colors.text, "RIGHT")
-	row.right:SetPoint("RIGHT")
 
 	local rule = row:CreateTexture(nil, "ARTWORK")
-	rule:SetHeight(1)
+	K.StyleLine(rule, Colors.line[1], Colors.line[2], Colors.line[3])
 	rule:SetPoint("BOTTOMLEFT")
 	rule:SetPoint("BOTTOMRIGHT")
-	rule:SetColorTexture(Colors.line[1], Colors.line[2], Colors.line[3], 1)
 	row.rule = rule
 
 	row.icon = row:CreateTexture(nil, "ARTWORK")
@@ -210,10 +208,9 @@ local function GetBar(row)
 	return bar
 end
 
--- ---------------------------------------------------------------------------
--- Chart: a week of gold, one bar a day, up for a gain and down for a loss
--- ---------------------------------------------------------------------------
+-- Chart
 
+-- A week of gold, one bar a day, up for a gain and down for a loss.
 local chart
 
 local function ChartEnter(self)
@@ -248,8 +245,7 @@ local function GetChart()
 		chart.bars[i] = slot
 	end
 	chart.base = chart:CreateTexture(nil, "BORDER")
-	chart.base:SetHeight(1)
-	chart.base:SetColorTexture(Colors.line[1], Colors.line[2], Colors.line[3], 1)
+	K.StyleLine(chart.base, Colors.line[1], Colors.line[2], Colors.line[3])
 	return chart
 end
 
@@ -260,13 +256,13 @@ local function DrawChart(days, width)
 	for _, day in ipairs(days) do
 		top, bottom = max(top, day.value), min(bottom, day.value)
 	end
-	local labelRoom = 13
+	local labelRoom = 18
 	local room = CHART_ROWS * ROW_HEIGHT - labelRoom - 4
 	local unit = room / max(1, top - bottom)
 	local baseY = labelRoom + -bottom * unit
 	box.base:ClearAllPoints()
-	box.base:SetPoint("BOTTOMLEFT", 0, baseY)
-	box.base:SetPoint("BOTTOMRIGHT", 0, baseY)
+	box.base:SetPoint("BOTTOMLEFT", 0, baseY - 5)
+	box.base:SetPoint("BOTTOMRIGHT", 0, baseY - 5)
 
 	local slotWidth = width / CHART_BARS
 	for i = 1, CHART_BARS do
@@ -291,9 +287,7 @@ local function DrawChart(days, width)
 	return box
 end
 
--- ---------------------------------------------------------------------------
 -- Drawing
--- ---------------------------------------------------------------------------
 
 -- The smallest coin always shows, and the ones below the largest too, so every
 -- amount ends at the same edge. Returns the leftmost piece of text.
@@ -347,11 +341,29 @@ local function DrawCrest(row, line)
 	row.crest:SetShown(atlas ~= nil and atlas ~= false)
 end
 
+local function LineHeight(line)
+	return line.kind == "section" and SECTION_HEIGHT or ROW_HEIGHT
+end
+
+-- The room for the rows. With a longer list it is the most any part of it takes,
+-- so the panel keeps its size while it scrolls.
+local function ListHeight(shown)
+	local most, sum = 0, 0
+	for i, line in ipairs(lines) do
+		sum = sum + LineHeight(line)
+		if i > shown then
+			sum = sum - LineHeight(lines[i - shown])
+		end
+		most = max(most, sum)
+	end
+	return most
+end
+
 local function DrawRow(row, line, width)
 	row.line = line
 	local kind = line.kind
 	local plain = kind == "pair" or kind == "section"
-	row:SetWidth(width)
+	row:SetSize(width, LineHeight(line))
 	row:EnableMouse(line.onClick ~= nil or line.detail ~= nil)
 	row.left:SetShown(plain)
 	row.right:SetShown(plain)
@@ -373,8 +385,11 @@ local function DrawRow(row, line, width)
 		row.left:SetText(line.left or "")
 		row.right:SetText(line.right or "")
 		row.left:ClearAllPoints()
-		row.left:SetPoint("LEFT", line.indent or line.icon and ICON_INDENT or 0, 0)
-		row.left:SetPoint("RIGHT", edge, "LEFT", -8, 0)
+		-- 3 between a heading and its line, 6 from the line to the next row.
+		local lift = kind == "section" and 4 or 0
+		row.right:SetPoint("RIGHT", 0, lift)
+		row.left:SetPoint("LEFT", line.indent or line.icon and ICON_INDENT or 0, lift)
+		row.left:SetPoint("RIGHT", edge, "LEFT", -6, 0)
 	elseif kind == "row" then
 		for i, column in ipairs(line.columns or provider.columns) do
 			local cell = GetCell(row, i, column)
@@ -443,7 +458,8 @@ local function Draw()
 	local shown = min(#lines, provider.maxRows)
 	offset = max(0, min(offset, #lines - shown))
 
-	frame:SetWidth(width + PAD * 2)
+	-- The scroll bar takes 2 more, to stand 6 from the text.
+	frame:SetWidth(width + PAD * 2 + (#lines > shown and 2 or 0))
 	local top = PAD + 22
 	if frame.noteText then
 		frame.note:SetWidth(width)
@@ -451,19 +467,21 @@ local function Draw()
 		frame.note:ClearAllPoints()
 		frame.note:SetPoint("TOPLEFT", PAD, -top)
 		frame.note:Show()
-		top = top + K.Round(frame.note:GetStringHeight()) + 8
+		top = top + K.Round(frame.note:GetStringHeight()) + 6
 	else
 		frame.note:Hide()
 	end
 	top = DrawHeadings(top, width)
 
 	local charted = false
+	local y = top
 	for i = 1, shown do
 		local line = lines[i + offset]
 		local row = GetRow(i)
 		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -(top + (i - 1) * ROW_HEIGHT))
+		row:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -y)
 		DrawRow(row, line, width)
+		y = y + LineHeight(line)
 		if line.kind == "chart" then
 			charted = true
 			local box = DrawChart(line.days, width)
@@ -483,17 +501,17 @@ local function Draw()
 
 	-- How far down the list is, only when some of it is out of sight.
 	local thumb = frame.thumb
+	local track = ListHeight(shown)
 	if #lines > shown then
-		local track = shown * ROW_HEIGHT
 		local size = max(14, track * shown / #lines)
 		thumb:SetHeight(size)
 		thumb:ClearAllPoints()
-		thumb:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -(top + (track - size) * offset / (#lines - shown)))
+		thumb:SetPoint("TOPRIGHT", frame, "TOPRIGHT", K.LINE_SPARE - 3, -(top + (track - size) * offset / (#lines - shown)))
 		thumb:Show()
 	else
 		thumb:Hide()
 	end
-	frame:SetHeight(top + shown * ROW_HEIGHT + 8 + 16 + PAD - 4)
+	frame:SetHeight(top + track + 8 + 16 + PAD - 4)
 end
 
 -- Scrolling and refreshing put other lines under a mouse that did not move, so
@@ -516,9 +534,7 @@ local function Rehover()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Opening and closing
--- ---------------------------------------------------------------------------
 
 -- Open away from the nearest screen edge, so the panel never covers its button.
 local function Place()
@@ -566,7 +582,7 @@ local function Create()
 	frame.status = Text(frame, FONT_SIZE, Colors.secondary, "RIGHT")
 	frame.status:SetPoint("TOPRIGHT", -PAD, -PAD)
 	frame.title:SetPoint("TOPLEFT", PAD, -(PAD - 1))
-	frame.title:SetPoint("RIGHT", frame.status, "LEFT", -8, 0)
+	frame.title:SetPoint("RIGHT", frame.status, "LEFT", -6, 0)
 
 	frame.note = Text(frame, FONT_SIZE, Colors.secondary)
 	frame.note:SetWordWrap(true)
@@ -578,8 +594,7 @@ local function Create()
 	frame.hint:SetPoint("BOTTOMLEFT", PAD, PAD - 3)
 
 	frame.thumb = frame:CreateTexture(nil, "OVERLAY")
-	frame.thumb:SetWidth(2)
-	frame.thumb:SetColorTexture(Colors.accent[1], Colors.accent[2], Colors.accent[3], 0.8)
+	K.StyleLine(frame.thumb, Colors.accent[1], Colors.accent[2], Colors.accent[3], 1, true)
 
 	frame:SetScript("OnUpdate", Watch)
 	frame:SetScript("OnMouseWheel", function(_, delta)
@@ -618,9 +633,7 @@ local function Build()
 	Rehover()
 end
 
--- ---------------------------------------------------------------------------
 -- For the providers
--- ---------------------------------------------------------------------------
 
 function Panel:SetTitle(title, status)
 	frame.title:SetText(title or "")

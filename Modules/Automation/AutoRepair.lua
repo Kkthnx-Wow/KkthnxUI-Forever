@@ -2,32 +2,18 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/AutoRepair.lua
 	Purpose:
-		Repair all gear the moment a repair-capable merchant opens, optionally out
-		of guild funds first, then fall back to your own coin.
+		Repairs all gear when a merchant who can repair opens, optionally out of guild
+		funds first, then with your own money.
 
-		How the game handles a guild repair, from the Blizzard merchant code on
-		Forever: what the guild can pay is the player's withdraw allowance
-		(GetGuildBankWithdrawMoney, -1 for the guild master), capped by the money
-		actually in the guild bank (GetGuildBankMoney). Its tooltip shows any rest
-		of the bill as "Personal amount to be spent", so a guild repair the guild
-		can only partly cover takes the rest from the player. A guild that cannot
-		pay at all is refused with ERR_GUILD_NOT_ENOUGH_MONEY.
+		The guild pays up to the player's withdraw allowance
+		(GetGuildBankWithdrawMoney, -1 for the guild master), capped by the money in
+		its bank (GetGuildBankMoney). The game takes any rest from the player. A guild
+		that cannot pay at all is refused with ERR_GUILD_NOT_ENOUGH_MONEY.
 
-		Nothing is reported until the game confirms it:
-		  gear mended (UPDATE_INVENTORY_DURABILITY, then the bill is read again)
-		  or the server refused (UI_ERROR_MESSAGE)
-		  or nothing came back in a few seconds.
-		A guild attempt that is refused or comes to nothing falls back to the
-		player's own money once.
-
-		The amount in chat is worked out from the bill and the guild's share, not
-		from the change in the player's money: junk is sold on the same merchant
-		visit, and that money would land in the middle.
-
-		With not enough money for the bill, the repair waits on PLAYER_MONEY while
-		the merchant stays open, so the coin from the junk sale can pay for it.
-
-		The events are only registered while a repair is in flight or waiting.
+		Chat reports a repair once the game confirms it. The amount comes from the
+		bill, not from the change in the player's money, since junk is sold on the
+		same visit. Without enough money the repair waits on PLAYER_MONEY while the
+		merchant stays open.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -53,8 +39,7 @@ local SETTLE = 0.2
 
 -- The attempt in flight: { cost, guild, guildShare }. nil when idle.
 local pending
--- The personal money a repair is waiting for while the merchant is open, or
--- nil.
+-- The personal money a repair waits for while the merchant is open, or nil.
 local waiting
 -- The guild refused this visit, so only the player's money is tried again.
 local guildRefused = false
@@ -77,10 +62,9 @@ local function Bill()
 	return cost
 end
 
--- What the guild can pay toward a repair right now. The guild bank balance can
--- read 0 before the bank has been looked at this session, so a 0 balance does
--- not cap the allowance. If it really is empty the server refuses, and that
--- falls back to the player's money.
+-- What the guild can pay toward a repair right now. The bank balance can read 0
+-- before the bank has been looked at this session, so a 0 does not cap the
+-- allowance. If it really is empty, the server refuses.
 local function GuildAllowance()
 	if guildRefused or not (C.Automation.RepairGuildFunds and IsInGuild() and CanGuildBankRepair()) then
 		return 0
@@ -237,8 +221,7 @@ function Module:MERCHANT_SHOW_REPAIR()
 	Decide()
 end
 
--- Durability changes in a burst as each item mends. Read the bill once they
--- settle.
+-- Durability changes in a burst, so the bill is read once it settles.
 function Module:UPDATE_INVENTORY_DURABILITY()
 	if not pending then
 		return
@@ -258,8 +241,7 @@ function Module:UI_ERROR_MESSAGE_REPAIR(_, _, message)
 		FallBack()
 	elseif message == _G.ERR_NOT_ENOUGH_MONEY then
 		-- A guild attempt the player could not top up is not tried again, or the
-		-- same request would repeat on every reply until the merchant closed. A
-		-- refused personal repair is left alone for the same reason.
+		-- request would repeat until the merchant closed. Nor is a personal one.
 		local guild = pending.guild
 		StopWatching()
 		if guild then
@@ -287,8 +269,8 @@ function Module:SetupAutoRepair()
 	self:RegisterEvent("MERCHANT_SHOW", "MERCHANT_SHOW_REPAIR")
 end
 
--- A repair that is waiting for gold or for an answer registered its events after
--- the setup, so they come off here, the same as when the merchant closes.
+-- The events of a repair in flight or waiting for gold were registered after
+-- the setup, so they come off here.
 function Module:StopAutoRepair()
 	self:MERCHANT_CLOSED_REPAIR()
 end

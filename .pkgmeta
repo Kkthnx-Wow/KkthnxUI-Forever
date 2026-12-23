@@ -8,7 +8,7 @@ manual-changelog:
     filename: CHANGELOG.md
     markup-type: markdown
 
-# Repository furniture that has no business inside the addon folder.
+# Repository files players do not need.
 ignore:
     - .gitignore
     - .gitattributes

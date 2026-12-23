@@ -2,11 +2,8 @@
 	Addon: KkthnxUI
 	File: Config/GUI/ExtraGUI.lua
 	Purpose:
-		Flyout sub-panels. A category can offer
-		an "extra" button that opens a panel docked to the right of the main
-		window with its own scrollable controls. Only one extra shows at a time,
-		and all close with the main window. This keeps busy pages (per-bar
-		settings) tidy behind a single button.
+		Flyout panels docked to the right of the main window, opened by a button on
+		a page. Only one shows at a time, and all close with the window.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -23,7 +20,7 @@ function GUI.HideExtras(except)
 	end
 end
 
--- Create (once) a flyout panel and populate it via build(scrollChild).
+-- Built once per name. build fills the scroll child.
 function GUI.CreateExtraGUI(name, title, build)
 	if extras[name] then
 		return extras[name]
@@ -33,23 +30,30 @@ function GUI.CreateExtraGUI(name, title, build)
 	frame:SetWidth(320)
 	-- Tooltips go beside this panel, see PlaceTooltip in Widgets.lua.
 	frame.KKUI_SidePanel = true
-	-- Match the main window's height so the flyout lines up top and bottom.
-	frame:SetPoint("TOPLEFT", GUI.window, "TOPRIGHT", 8, 0)
-	frame:SetPoint("BOTTOMLEFT", GUI.window, "BOTTOMRIGHT", 8, 0)
+	frame:SetPoint("TOPLEFT", GUI.window, "TOPRIGHT", 6, 0)
+	frame:SetPoint("BOTTOMLEFT", GUI.window, "BOTTOMRIGHT", 6, 0)
 	frame:SetFrameStrata("HIGH")
-	-- At a large UI scale the clamp below pushes this panel over the window. It then
-	-- has to cover the page's controls and take their clicks.
+	-- At a large UI scale the clamp below pushes this panel over the window, where
+	-- it has to cover the page's controls and take their clicks.
 	frame:SetFrameLevel(GUI.window:GetFrameLevel() + 30)
 	frame:EnableMouse(true)
-	-- The window can sit near the right edge, so keep the flyout on screen.
 	frame:SetClampedToScreen(true)
 	K.CreateBackground(frame, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.96)
 	K.CreateBorder(frame)
 
+	-- Escape closes an open list first, then this panel, then the window. Set
+	-- before the page is built, because pages add their own handlers to the
+	-- panel's.
+	K.TakeEscape(frame, function()
+		if not GUI.CloseOpenMenu() then
+			frame:Hide()
+		end
+	end)
+
 	local header = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(header, 15, "OUTLINE")
 	header:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
-	header:SetPoint("TOPLEFT", 16, -16)
+	header:SetPoint("TOPLEFT", 16, -10)
 	header:SetText(title)
 
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
@@ -68,9 +72,8 @@ function GUI.CreateExtraGUI(name, title, build)
 
 	if build then
 		build(child)
-		-- The page is built on first open, after the window's own dependency
-		-- pass, so its controls are greyed here or they stay live until some
-		-- other setting changes.
+		-- The page is built after the window's own dependency pass, so its controls
+		-- would stay live until some other setting changes.
 		GUI.RefreshDependencies()
 	end
 
@@ -79,7 +82,6 @@ function GUI.CreateExtraGUI(name, title, build)
 	return frame
 end
 
--- Widget. A button that toggles an extra flyout panel.
 function GUI.CreateExtraButton(parent, control)
 	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	button:SetSize(control.width or 160, 24)

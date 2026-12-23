@@ -2,13 +2,11 @@
 	Addon: KkthnxUI
 	File: Modules/Nameplates/TargetPower.lua
 	Purpose:
-		Show the player's combo points as a segmented bar that follows the current
-		target's nameplate. One bar re-anchors to whichever plate is the target
-		rather than a widget on every plate.
+		The player's combo points as a segmented bar over the target's nameplate.
+		One bar moves to whichever plate is the target.
 
 		Like the game's own combo points on the target frame, the row only shows
-		while the target holds at least one point. An empty row over every enemy
-		you clicked read as a bug.
+		while the target holds at least one point.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -49,14 +47,12 @@ local holder
 -- cannot hold combo points.
 local currentPlate
 
--- Match the spacing we use elsewhere so our borders clear each other instead of
--- overlapping (our border extends a few pixels outside each segment).
+-- Wide enough that the shadows, which reach 3 units outside each segment, do not
+-- overlap.
 local SPACING = 6
 
--- Fill the full health-bar width end to end with whole-pixel segments. Flooring
--- alone left a gap, so the leftover pixels are handed out one each to the first
--- few segments. The holder is the exact health width and centre-anchored to the
--- plate, so the row lines up with the health bar below.
+-- Fills the full health bar width with whole-pixel segments. The pixels left
+-- over after flooring go one each to the first few segments.
 local function Layout(count)
 	if count < 1 or holder.count == count then
 		return
@@ -127,8 +123,8 @@ end
 
 -- force is set for a target change. Plates come and go all the time in a crowd,
 -- and those only matter when they move the target onto a different plate.
--- leaving is a plate on its way back to the pool. The game can still hand it out
--- for the target during its own removed event, and the row must not stay on it.
+-- leaving is a plate on its way back to the pool, which the game can still hand
+-- out for the target during its own removed event.
 local function Reanchor(force, leaving)
 	if not holder then
 		return
@@ -148,11 +144,11 @@ local function Reanchor(force, leaving)
 	end
 	currentPlate = plate
 	if plate then
-		-- Parent to the plate so the bar inherits the nameplate scale, otherwise a
-		-- UIParent-scaled bar is wider/narrower than the scaled health bar.
+		-- A child of the plate, so it takes the nameplate scale and stays as wide as
+		-- the scaled health bar.
 		holder:SetParent(plate)
 		holder:ClearAllPoints()
-		-- Sit above the name line rather than on top of it.
+		-- Above the name line.
 		holder:SetPoint("BOTTOM", plate, "TOP", 0, 14)
 		-- Shown by Update only while the target holds a point.
 		Update()
@@ -185,7 +181,7 @@ function Module:SetupTargetPower()
 	for i = 1, MAX_SEGMENTS do
 		local bar = CreateFrame("Frame", nil, holder)
 		K.CreateBackground(bar, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
-		-- Match the nameplate look. A soft shadow rather than the hard border.
+		-- The soft shadow of the plates, not the hard border.
 		K.CreateShadow(bar, 3)
 		local fill = bar:CreateTexture(nil, "ARTWORK")
 		K.SetTextureAsset(fill, K.GetTexture(C.Unitframe and C.Unitframe.Texture or "KkthnxUI"))
@@ -200,6 +196,9 @@ function Module:SetupTargetPower()
 	watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 	watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
 	watcher:RegisterEvent("PLAYER_TARGET_CHANGED")
+	-- A duel or a guard turning on you makes the same target attackable.
+	watcher:RegisterUnitEvent("UNIT_FACTION", "target", "player")
+	watcher:RegisterUnitEvent("UNIT_FLAGS", "target")
 	-- Points can move to another unit without their count changing, and then no
 	-- power event fires.
 	watcher:RegisterEvent("COMBO_TARGET_CHANGED")

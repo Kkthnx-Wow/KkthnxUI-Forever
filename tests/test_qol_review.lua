@@ -1,12 +1,10 @@
--- QoL review fixes, part one: the Reminders group refresh does no needless
--- work (names, known spells, restriction checks, secure attribute writes), and
--- a rare held during a fight is not announced if it died in it.
+-- The Reminders group refresh does no needless work (names, known spells,
+-- restriction checks, secure attribute writes), and a rare held during a fight
+-- is not announced if it died in it.
 
 local env = sandbox.env
 
--- ---------------------------------------------------------------------------
--- A fake world for both features
--- ---------------------------------------------------------------------------
+-- A fake world
 
 local NAMES = {
 	[1243] = "Power Word: Fortitude",
@@ -215,9 +213,7 @@ local function give(unit, name)
 	world.auras[unit][name] = true
 end
 
--- ---------------------------------------------------------------------------
--- Reminders: counting a party once costs one restriction check
--- ---------------------------------------------------------------------------
+-- Reminders: restriction checks
 
 K.Class = "PRIEST"
 party(4)
@@ -236,9 +232,7 @@ calls.name = 0
 R.CountMissing(stamina, units)
 check(calls.name == 0, "a second count looks up no spell name again, got " .. calls.name)
 
--- ---------------------------------------------------------------------------
--- Reminders: known spells are kept until the spellbook changes
--- ---------------------------------------------------------------------------
+-- Reminders: known spells
 
 QoL:SetupReminders()
 calls.known = 0
@@ -254,9 +248,7 @@ world.usable["Prayer of Fortitude"] = true
 sandbox:fire("SPELLS_CHANGED")
 check(R.PickCast(stamina) == 21562, "a spellbook change brings the newly learned prayer in")
 
--- ---------------------------------------------------------------------------
--- Reminders: an unchanged button keeps its secure attributes
--- ---------------------------------------------------------------------------
+-- Reminders: secure attributes
 
 world.known[21562] = nil
 world.usable["Prayer of Fortitude"] = nil
@@ -303,9 +295,7 @@ if button then
 	world.combat = false
 end
 
--- ---------------------------------------------------------------------------
--- Rare alert: a rare held in a fight is only announced if still alive
--- ---------------------------------------------------------------------------
+-- Rares held in a fight
 
 local alerts = 0
 QoL.ShowRareCard = function()

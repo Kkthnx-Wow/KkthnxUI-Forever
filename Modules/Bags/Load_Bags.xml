@@ -17,9 +17,9 @@
 	<Script file="QuestDone.lua" />
 	<Script file="Stack.lua" />
 	<Script file="Transfer.lua" />
-	<!-- The bank window and its bag slot bar. -->
+	<!-- Bank window and its bag slot bar -->
 	<Script file="Bank.lua" />
 	<Script file="BankBar.lua" />
-	<!-- The small backpack + bag-slot bar, complementary to the bag window. -->
+	<!-- Movable bar with the backpack and bag slots -->
 	<Script file="BagBar.lua" />
 </Ui>

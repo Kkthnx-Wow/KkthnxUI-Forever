@@ -3,17 +3,16 @@
 	File: Modules/Skins/LossOfControl.lua
 	Purpose:
 		Restyle the alert that comes up in the middle of the screen when you are
-		stunned, silenced, feared and so on: our border and crop on the icon, our
-		font, a soft dark band with two thin red lines in place of the thick ones.
+		stunned, silenced, feared and so on: our border, crop and font, and a
+		soft dark band with two thin red lines.
 
-		The frame stays Blizzard's. It is an Edit Mode system, so it is never
-		moved, shown or written to from here, and its own code still decides what
-		it says. That code can be handed values hidden from addons, so nothing
-		here reads the spell, its text or its time.
+		The frame is an Edit Mode system, so it is never moved, shown or written
+		to from here. Its code can be handed values hidden from addons, so
+		nothing here reads the spell, its text or its time.
 
-		Test() shows a stand-in of ours in the same place and the same skin. The
-		real frame hides itself within a frame when nothing is wrong with you, and
-		driving it from here would leave its state tainted.
+		Test() shows a stand-in of ours in the same place. The real frame hides
+		itself within a frame when nothing is wrong with you, and driving it
+		from here would taint its state.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -32,7 +31,7 @@ local UIParent = UIParent
 -- How far the band and its lines run past the frame on each side. A long
 -- message is wider than the frame.
 local OVERHANG = 40
-local LINE_HEIGHT = 1
+local LINE_HEIGHT = 2
 local ICON_CROP = 0.08
 local NAME_SIZE = 22
 local TIME_SIZE = 20
@@ -60,8 +59,8 @@ local function FadingLine(frame, point, color)
 	end
 end
 
--- The look, shared by the real alert and the test one. Both have the same parts
--- under the same names. Returns the icon's border holder.
+-- Shared by the real alert and the test one, which has the same parts under the
+-- same names. Returns the icon's border holder.
 local function Dress(frame)
 	for _, key in ipairs({ "blackBg", "RedLineTop", "RedLineBottom" }) do
 		if frame[key] then
@@ -107,9 +106,7 @@ local function Dress(frame)
 	return holder
 end
 
--- ---------------------------------------------------------------------------
 -- Test
--- ---------------------------------------------------------------------------
 
 local test
 
@@ -148,7 +145,7 @@ local function CreateTest()
 	return frame
 end
 
--- The same layout the game works out for its own frame, from the text width.
+-- The layout the game works out for its own frame, from the text width.
 local function LayoutTest(frame)
 	frame.TimeLeft.NumberText:SetText(format("%.1f", TEST_SECONDS))
 	local name = frame.AbilityName:GetStringWidth()
@@ -163,7 +160,7 @@ local function LayoutTest(frame)
 	frame.TimeLeft:SetPoint("CENTER", x + (200 - name) / 2, -12)
 end
 
--- Shows the stand-in for a few seconds, or puts it away when it is up.
+-- Shows the stand-in, or puts it away when it is up.
 function Module:Test()
 	if test and test:IsShown() then
 		test:Hide()
@@ -190,10 +187,6 @@ function Module:Test()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Setup
--- ---------------------------------------------------------------------------
-
 function Module:OnEnable()
 	local frame = _G.LossOfControlFrame
 	if self.styled or not (C.Skins and C.Skins.LossOfControl) or not (frame and frame.Icon and frame.AbilityName and frame.TimeLeft and frame.Cooldown) then
@@ -202,8 +195,8 @@ function Module:OnEnable()
 	self.styled = true
 	local holder = Dress(frame)
 
-	-- The icon jumps as the alert comes in. Only its picture moves, so the border
-	-- waits for it to land.
+	-- The icon jumps as the alert comes in. Only its picture moves, so the
+	-- border waits for it to land.
 	if frame.Anim then
 		frame.Anim:HookScript("OnPlay", function()
 			holder:Hide()
@@ -215,7 +208,7 @@ function Module:OnEnable()
 		frame.Anim:HookScript("OnStop", Land)
 		frame:HookScript("OnHide", Land)
 	end
-	-- The real thing always wins over a test.
+	-- The real alert always wins over a test.
 	frame:HookScript("OnShow", function()
 		if test then
 			test:Hide()

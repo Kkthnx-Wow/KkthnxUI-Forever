@@ -1,16 +1,46 @@
 -- Nameplate options applied without a reload (Module:ApplySettings): a built
--- plate takes on new sizes, parts and colours, a drag is merged into one pass,
+-- plate takes on new sizes, parts and colors, a drag is merged into one pass,
 -- combat puts it off, and the options that still need a reload stay as built.
 local env = sandbox.env
 
--- A fake frame answers any unknown capitalised key with a function. Parts a
+-- A fake frame answers any unknown capitalized key with a function. Parts a
 -- plate may not have yet have to read as nil instead.
 local PARTS = {}
 for _, key in ipairs({
-	"Health", "HealthText", "ExecuteTint", "ExecuteMark", "KKUI_Shadow", "Name", "NameStrip", "NameHover", "NameSelect",
-	"NameShadow", "GuildName", "Castbar", "IconHolder", "Shield", "Text", "Time", "TargetText", "Classification", "QuestIcon",
-	"QuestCount", "QuestHolder", "ClassIcon", "PrivateAuras", "KKUI_Debuffs", "KKUI_Buffs", "KKUI_CrowdControl", "KKUIAuras",
-	"Power", "MinionBadge", "TargetArrows", "PostUpdate", "ForceUpdate", "KKUI_SoftIcon", "RaidTargetIndicator",
+	"Health",
+	"HealthText",
+	"ExecuteTint",
+	"ExecuteMark",
+	"KKUI_Shadow",
+	"Name",
+	"NameStrip",
+	"NameHover",
+	"NameSelect",
+	"NameShadow",
+	"GuildName",
+	"Castbar",
+	"IconHolder",
+	"Shield",
+	"Text",
+	"Time",
+	"TargetText",
+	"Classification",
+	"QuestIcon",
+	"QuestCount",
+	"QuestHolder",
+	"ClassIcon",
+	"PrivateAuras",
+	"KKUI_Debuffs",
+	"KKUI_Buffs",
+	"KKUI_CrowdControl",
+	"KKUIAuras",
+	"Power",
+	"MinionBadge",
+	"TargetArrows",
+	"PostUpdate",
+	"ForceUpdate",
+	"KKUI_SoftIcon",
+	"RaidTargetIndicator",
 }) do
 	PARTS[key] = true
 end
@@ -53,15 +83,17 @@ env.UnitHealthPercent = function()
 end
 local points
 env.Enum = { LuaCurveType = { Linear = 1 }, PowerType = { ComboPoints = 4 } }
-env.C_CurveUtil = { CreateCurve = function()
-	points = {}
-	return {
-		SetType = function() end,
-		AddPoint = function(_, x)
-			points[#points + 1] = x
-		end,
-	}
-end }
+env.C_CurveUtil = {
+	CreateCurve = function()
+		points = {}
+		return {
+			SetType = function() end,
+			AddPoint = function(_, x)
+				points[#points + 1] = x
+			end,
+		}
+	end,
+}
 
 local group = { on = false, roles = {}, threat = {} }
 env.IsInGroup = function()
@@ -227,12 +259,55 @@ local before = trackedRows
 plate.Health:ForceUpdate()
 sandbox:runTimers()
 check(trackedRows == before, "each only once")
+
+-- Three enemies in one frame: one row each frame, the debuffs of all three first.
+do
+	local pack = { NewPlate(), NewPlate(), NewPlate() }
+	local function Built(row)
+		local count = 0
+		for i = 1, 3 do
+			count = count + (pack[i][row] and 1 or 0)
+		end
+		return count
+	end
+	sandbox.clock = sandbox.clock + 1
+	for i = 1, 3 do
+		pack[i].Health:ForceUpdate()
+	end
+	check(Built("KKUI_Debuffs") == 1, "a pack builds one debuff row at once, got " .. Built("KKUI_Debuffs"))
+	local order = {}
+	while #sandbox.timers > 0 and #order < 30 do
+		local had = Built("KKUI_Debuffs") + Built("KKUI_CrowdControl") + Built("KKUI_Buffs")
+		sandbox.clock = sandbox.clock + 0.01
+		table.remove(sandbox.timers, 1)()
+		local has = Built("KKUI_Debuffs") + Built("KKUI_CrowdControl") + Built("KKUI_Buffs")
+		check(has - had <= 1, "never two rows in one frame")
+		order[#order + 1] = Built("KKUI_Debuffs")
+	end
+	check(order[2] == 3, "the debuffs of the whole pack come before the other rows")
+	check(Built("KKUI_CrowdControl") == 3, "and every plate gets all of its rows")
+
+	-- Same frame as a build: the next plate waits. One that left is passed over,
+	-- and builds at once for its next enemy.
+	local first, left = NewPlate(), NewPlate()
+	sandbox.clock = sandbox.clock + 1
+	first.Health:ForceUpdate()
+	left.Health:ForceUpdate()
+	check(first.KKUI_Debuffs and not left.KKUI_Debuffs, "one build in a frame")
+	left.__gone = true
+	sandbox:runTimers()
+	check(first.KKUI_CrowdControl and not left.KKUI_Debuffs, "a plate that left builds nothing")
+	left.__gone = nil
+	sandbox.clock = sandbox.clock + 1
+	left.Health:ForceUpdate()
+	check(left.KKUI_Debuffs, "and has its debuffs at once when it is back")
+	sandbox:runTimers()
+	check(left.KKUI_CrowdControl, "with the rest after")
+end
 check(plate.HealthText and plate.Classification and not plate.Power and not plate.ExecuteTint, "parts follow the defaults")
 local oldText, oldIcon = plate.HealthText, plate.Classification
 
--- ---------------------------------------------------------------------------
 -- Sizes
--- ---------------------------------------------------------------------------
 
 local pooled = NewPlate(true)
 plate.forced, pooled.forced, driver.sets = 0, 0, 0
@@ -260,9 +335,7 @@ check(NewPlate().Health:GetWidth() == 200, "a plate made later has the new size"
 Apply()
 check(driver.sets == 1, "the plate size is only written when it changed")
 
--- ---------------------------------------------------------------------------
 -- Parts on and off
--- ---------------------------------------------------------------------------
 
 db.ShowHealthText, db.ShowClassification, db.ShowPower, db.ExecuteRange = false, false, true, 20
 local ccX = select(4, cc:GetPoint(1))
@@ -291,9 +364,7 @@ db.TotemBadges, db.MinionBadges, db.BadgeSize = true, false, 33
 Apply()
 check(plate.MinionBadge:GetWidth() == 33, "the badge size is live")
 
--- ---------------------------------------------------------------------------
 -- Aura rows
--- ---------------------------------------------------------------------------
 
 db.AuraSpacing, db.MaxAuras, db.DebuffAlign, db.PrivateAuraSize = 2, 7, "Centre", 40
 Apply()
@@ -312,9 +383,7 @@ local late = NewPlate()
 late.Health:ForceUpdate()
 check(late.KKUI_Debuffs and late.KKUI_Debuffs.__kkuiOpts.size == 26, "and a later plate matches the rest until then")
 
--- ---------------------------------------------------------------------------
--- Colours, events and console variables
--- ---------------------------------------------------------------------------
+-- Colors, events, console variables
 
 db.ClassColor, db.ThreatColor, db.ThreatHealthColor = false, false, false
 Apply()
@@ -324,15 +393,18 @@ db.ThreatHealthColor = true
 Apply()
 check(plate.__events.UNIT_THREAT_LIST_UPDATE and plate.__repaintOnTarget, "threat colour brings its events back")
 
--- A mob on the other tank gets its own colour, a loose one stays red.
+-- A mob on the other tank gets its own color, a loose one stays red.
 do
 	local isTank, painted = K.PlayerIsTank, nil
 	K.PlayerIsTank = function()
 		return true
 	end
-	local health = { __owner = plate, SetStatusBarColor = function(_, r)
-		painted = r
-	end }
+	local health = {
+		__owner = plate,
+		SetStatusBarColor = function(_, r)
+			painted = r
+		end,
+	}
 	local function OffTank()
 		painted = nil
 		plate.Health.PostUpdateColor(health, "nameplate1")
@@ -365,9 +437,7 @@ cvarWrites = {}
 Apply()
 check(#cvarWrites == 0, "and not written again when nothing changed")
 
--- ---------------------------------------------------------------------------
 -- Combat
--- ---------------------------------------------------------------------------
 
 sandbox.inCombat = true
 db.Width, plate.forced = 120, 0
@@ -377,9 +447,7 @@ sandbox.inCombat = false
 sandbox:fire("PLAYER_REGEN_ENABLED")
 check(plate.Health:GetWidth() == 120 and driver.plateWidth == 120, "it is applied when the fight ends")
 
--- ---------------------------------------------------------------------------
 -- Test plates
--- ---------------------------------------------------------------------------
 
 -- The unit frame test mode draws the stand-in icons. Here it only makes them.
 local UF = K:NewModule("UnitFrames")
@@ -451,9 +519,7 @@ check(made > first and Shown() == #row.__kkuiFakes, "a longer row gets the icons
 check(spawned[1].isChild == true, "the test plates leave Blizzard's cast bars alone")
 check(not plate.isChild, "a real plate is not marked")
 
--- ---------------------------------------------------------------------------
 -- A unit that changes sides
--- ---------------------------------------------------------------------------
 
 db.FriendlyNameOnly, db.TotemBadges, db.MinionBadges = true, false, false
 K.UnitReactionIndex = function()
@@ -510,9 +576,7 @@ reaction, mob.tagged = 2, 0
 mob.handlers.UNIT_FLAGS(mob, "UNIT_FLAGS", "nameplate1")
 check(mob.tagged == 1, "also after a faction event in between")
 
--- ---------------------------------------------------------------------------
--- The click area of a plate on screen
--- ---------------------------------------------------------------------------
+-- Click area
 
 local base = sandbox.newFrame(sandbox, "Frame")
 local area, unitToken, allowed, writes = "ours", "nameplate1", true, 0
@@ -555,11 +619,40 @@ blizzard.widgetsOnlyMode, allowed = false, false
 blizzard:UpdateHitTestArea()
 check(area == "blizzard", "nothing is written while the game forbids it")
 
--- ---------------------------------------------------------------------------
--- Custom colours
--- ---------------------------------------------------------------------------
+-- Custom colors
 
 sandbox:runTimers()
 env.KkthnxUI[1].GUI = env.KkthnxUI[1].GUI or {}
 local source = getfenv(0).io.open("Config/GUI/NameplateColors.lua"):read("*a")
 check(source:match("local function ApplyColors%(%).-\nend"):find("ApplySettings", 1, true) ~= nil, "a new custom colour is put on the plates at once")
+
+-- The health text.
+do
+	local read = K.oUF.Tags.Methods["kkui:nphealth"]
+	local cur, max = 1, 4000
+	env.UnitHealth = function()
+		return cur
+	end
+	env.UnitHealthMax = function()
+		return max
+	end
+	-- The addon's own shortening, as on the unit frames, not the client's.
+	env.AbbreviateNumbers = function()
+		return "client"
+	end
+	K.AbbreviateNumbers = tostring
+	sandbox:load("Modules/Nameplates/Style.lua")
+	read = K.oUF.Tags.Methods["kkui:nphealth"]
+	check(read("nameplate1") == "1%", "a living unit never reads 0%, got " .. read("nameplate1"))
+	cur = 1000
+	check(read("nameplate1") == "25%", "percent is the default")
+	db.HealthFormat = "Current"
+	check(read("nameplate1") == "1000", "or the number")
+	db.HealthFormat = "Both"
+	check(read("nameplate1") == "1000 - 25%", "or both")
+	cur = max
+	check(read("nameplate1") == "", "blank at full health")
+	db.HealthTextFull = true
+	check(read("nameplate1") == "4000 - 100%", "unless asked for")
+	db.HealthFormat, db.HealthTextFull = "Percent", false
+end

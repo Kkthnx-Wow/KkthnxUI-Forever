@@ -2,10 +2,9 @@
 	Addon: KkthnxUI
 	File: Config/GUI/Widgets.lua
 	Purpose:
-		The GUI widget toolkit. Every control (check, slider, dropdown, colour,
-		button, header) is built from a declarative control table and wired to a
-		config path through K:SetConfig. Shared on K.GUI so the window and schema
-		files can build panels without touching frame internals.
+		The options widgets. Every control (check, slider, dropdown, color, button,
+		header) is built from a control table and wired to a config path through
+		K:SetConfig. Shared on K.GUI for the window and the schema.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -18,35 +17,29 @@ local tostring = tostring
 local tremove = table.remove
 local GetTime = GetTime
 
--- Shared theme accent, pulled from the palette so a palette change flows through
--- every widget instead of leaving stray hardcoded colours behind.
 local ACCENT = K.Colors.accent
 
 local GUI = {}
 K.GUI = GUI
 
--- control -> function that redraws its widget from a value, so a reset can update
--- what is on screen instead of leaving stale widgets behind.
+-- control -> function that redraws its widget from a value, for resets.
 GUI.refreshers = {}
 
--- Settings that only take effect after a reload. The window gives each one a small
--- reload icon beside the row, shown once the setting is changed.
+-- Settings that only take effect after a reload. The window gives each one a reload
+-- icon beside the row, shown once the setting is changed.
 GUI.reloadMarks = {}
 
--- Whether the client has an atlas, so art that is not on every client can fall
--- back to art that is, rather than drawing nothing.
+-- Not every atlas is on every client, so art can fall back.
 local function HasAtlas(name)
 	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
 end
 GUI.HasAtlas = HasAtlas
 
--- Row marks in the gutter beside a control, from the white UI icon sheet, so
--- each takes the colour of what it marks.
+-- Row marks from the white UI icon sheet, so each takes the color of what it marks.
 GUI.MARK_SIZE = 14
 GUI.RELOAD_COLOR = K.Colors.warning
 GUI.CHANGED_COLOR = K.Colors.warning
 
--- An icon from the sheet at a square size, tinted with a palette colour.
 local function SetIcon(tex, name, size, color)
 	K.Icon(tex, name)
 	tex:SetSize(size, size)
@@ -62,9 +55,8 @@ function GUI.SetChangedIcon(tex)
 	SetIcon(tex, "warning", GUI.MARK_SIZE, GUI.CHANGED_COLOR)
 end
 
--- The reload icon inline in text, for the footer hint, tinted the same way:
--- height, width, x and y offset, the sheet's size, the cell's pixel bounds, then
--- red, green and blue from 0 to 255.
+-- The reload icon inline in text: height, width, x and y offset, the sheet's size,
+-- the cell's pixel bounds, then red, green and blue from 0 to 255.
 function GUI.ReloadIconMarkup()
 	local size, c = GUI.MARK_SIZE, GUI.RELOAD_COLOR
 	local t = K.IconCoords.reset
@@ -73,9 +65,8 @@ end
 GUI.pendingReload = {}
 GUI.pendingCount = 0
 
--- The value each reload setting had when this session started, taken just before
--- its first change. Setting it back clears the reload mark, so an option turned
--- on and off again needs no reload.
+-- The value each reload setting had when this session started, taken before its
+-- first change. Setting it back clears the reload mark.
 GUI.loadedValues = {}
 
 function GUI.RememberLoaded(control)
@@ -93,8 +84,8 @@ local function PlaceMarks(control)
 	end
 end
 
--- reload is true, or a test for a setting that applies live except at some
--- values. It returns whether the value set now has to wait.
+-- reload is true, or a test for a setting that applies live except at some values.
+-- The test returns whether the value set now has to wait.
 local function FlagOne(control)
 	if not control.reload then
 		return
@@ -136,8 +127,8 @@ local function FlagOne(control)
 	end
 end
 
--- Two settings can decide together whether one has to wait, so the marks of the
--- others with a test are looked at again after each change.
+-- Two settings can decide together whether one has to wait, so the others with a
+-- test are looked at again after each change.
 function GUI.FlagReload(control)
 	FlagOne(control)
 	for other in pairs(GUI.pendingReload) do
@@ -146,10 +137,6 @@ function GUI.FlagReload(control)
 		end
 	end
 end
-
--- ---------------------------------------------------------------------------
--- Config path access
--- ---------------------------------------------------------------------------
 
 function GUI.GetValue(path)
 	local node = C
@@ -162,8 +149,7 @@ function GUI.GetValue(path)
 	return node
 end
 
--- The value a setting ships with, read from the defaults table the live config was
--- built from. Used by the right-click reset and shown in the tooltip.
+-- From the defaults table the live config was built from.
 function GUI.GetDefault(path)
 	local node = K.ConfigDefaults
 	if not node then
@@ -178,18 +164,16 @@ function GUI.GetDefault(path)
 	return node
 end
 
--- Copy a default before it reaches the live config, so the two never share a
--- table and editing a colour cannot rewrite what "default" means.
+-- Copied before it reaches the live config, or editing a color would rewrite the
+-- default.
 local CopyDefault = K.DeepCopy
 
--- Render a value the way it reads in a tooltip. Colours are a table of three
--- numbers, everything else is a plain scalar.
 function GUI.DescribeValue(control, value)
 	if value == nil then
 		return nil
 	end
 	if type(value) == "boolean" then
-		return value and (L["On"]) or (L["Off"])
+		return value and L["On"] or L["Off"]
 	end
 	if type(value) == "table" then
 		if control.kind == "color" and value[1] then
@@ -197,7 +181,7 @@ function GUI.DescribeValue(control, value)
 		end
 		return nil
 	end
-	-- A list by its length: the text itself can fill the screen.
+	-- A list by its length, because the text itself can fill the screen.
 	if control.kind == "list" then
 		return format(L["%d entries"], GUI.CountEntries(value, control.entry))
 	end
@@ -215,17 +199,13 @@ function GUI.DescribeValue(control, value)
 	return tostring(value)
 end
 
--- Attach the shared hover tooltip, and wire right-click to put the setting back
--- to its default. refresh redraws the widget after a reset, since the control
--- holds its own display state.
 -- The label and the own dependency of every setting, keyed by config path, so a
--- greyed row can say what to switch on and a dependency can be followed up its
--- chain. Built once from the schema.
+-- grayed row can say what to switch on. Built once from the schema.
 local labelByPath, dependsByPath
 
 -- The joined key of a path table. Schema paths never change, and the dependency
--- walk below runs for every greyable control on every change (each slider step
--- while dragging), so each path is joined once instead of every time.
+-- walk below runs for every grayable control on every change (each slider step
+-- while dragging), so each path is joined once.
 local pathKeys = setmetatable({}, { __mode = "k" })
 local function PathKey(path)
 	local key = pathKeys[path]
@@ -268,11 +248,10 @@ local function DependencyLabel(path)
 	return labelByPath[PathKey(path)]
 end
 
--- The setting that keeps this dependency from counting as on, or nil when the
--- whole chain is on. A dependency only counts while its own dependency is on,
--- so Castbar Height greys with Enable Nameplates even when Show Castbar is on.
--- The one furthest up the chain is returned, since every setting below it is
--- greyed too and cannot be switched on first.
+-- The setting that keeps this dependency from counting as on, or nil. A dependency
+-- only counts while its own dependency is on, so Castbar Height grays with Enable
+-- Nameplates even when Show Castbar is on. Returns the one furthest up the chain,
+-- which has to be switched on first.
 local function OffInChain(path)
 	IndexSchema()
 	local off
@@ -288,8 +267,8 @@ local function OffInChain(path)
 end
 GUI.OffInChain = OffInChain
 
--- The options window (or whichever window) a control sits in. A side panel is a
--- child of the options window but stands beside it, so it counts as its own.
+-- The window a control sits in. A side panel is a child of the options window but
+-- stands beside it, so it counts as its own.
 local function TopWindow(frame)
 	local window = frame
 	while not window.KKUI_SidePanel and window:GetParent() and window:GetParent() ~= UIParent do
@@ -298,11 +277,9 @@ local function TopWindow(frame)
 	return window
 end
 
--- Put the tooltip beside the window, level with the control, so it never
--- covers the controls around the one being read. Right of the window, or
--- left of it when the screen has no room on the right, which for a side panel
--- is over the page it was opened from. Called after Show,
--- once the tooltip knows its width.
+-- Beside the window and level with the control, so the tooltip never covers other
+-- controls. It goes left when the screen has no room on the right. Called after
+-- Show, once the tooltip knows its width.
 local function PlaceTooltip(owner)
 	local window = TopWindow(owner)
 	local winLeft, winRight = window:GetLeft(), window:GetRight()
@@ -321,8 +298,8 @@ local function PlaceTooltip(owner)
 end
 
 -- parts lists the mouse-enabled pieces that cover the frame (a slider's track, a
--- dropdown's button). They take the mouse from it, so they get the same tooltip
--- and reset.
+-- dropdown's button). They take the mouse from it, so they get the same tooltip and
+-- reset. refresh redraws the widget after a reset.
 function GUI.AttachTooltip(frame, control, refresh, parts)
 	local resettable = control.path ~= nil
 	if not (control.tooltip or resettable) then
@@ -343,12 +320,11 @@ function GUI.AttachTooltip(frame, control, refresh, parts)
 			GameTooltip:AddLine(L["Shift + mouse wheel to change"], K.Colors.info[1], K.Colors.info[2], K.Colors.info[3], true)
 		end
 		if GUI.IsNew(control) then
-			GameTooltip:AddLine(format(L["New in %s"], control.since), 1, 0.82, 0)
+			GameTooltip:AddLine(format(L["New in %s"], control.since), K.Colors.highlight[1], K.Colors.highlight[2], K.Colors.highlight[3])
 		end
 		if GUI.IsModified(control) then
 			GameTooltip:AddLine(L["Changed from the default."], K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
 		end
-		-- The row icon says a reload is waiting, the tooltip says so in words.
 		if control.reload then
 			if GUI.pendingReload[control] then
 				GameTooltip:AddLine(L["Changed. Reload to apply."], K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3])
@@ -356,21 +332,20 @@ function GUI.AttachTooltip(frame, control, refresh, parts)
 				GameTooltip:AddLine(L["Takes effect after a reload."], K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 			end
 		end
-		-- Say why a greyed row is greyed.
 		local blocker = control.dependsOn and OffInChain(control.dependsOn)
 		if blocker then
 			local dependency = DependencyLabel(blocker)
 			GameTooltip:AddLine(" ")
-			GameTooltip:AddLine(dependency and format(L["Turn on %s first to use this."], dependency) or L["Another setting has to be on first."], 1, 0.5, 0.25, true)
+			GameTooltip:AddLine(dependency and format(L["Turn on %s first to use this."], dependency) or L["Another setting has to be on first."], K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3], true)
 		end
 		if control.enabledWhen and not control.enabledWhen() and control.whenReason then
 			GameTooltip:AddLine(" ")
-			GameTooltip:AddLine(control.whenReason, 1, 0.5, 0.25, true)
+			GameTooltip:AddLine(control.whenReason, K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3], true)
 		end
 		if control.disabledWhen and GUI.GetValue(control.disabledWhen) then
 			local managing = DependencyLabel(control.disabledWhen)
 			GameTooltip:AddLine(" ")
-			GameTooltip:AddLine(managing and format(L["Turn off %s to change this."], managing) or L["Another setting is managing this one."], 1, 0.5, 0.25, true)
+			GameTooltip:AddLine(managing and format(L["Turn off %s to change this."], managing) or L["Another setting is managing this one."], K.Colors.warning[1], K.Colors.warning[2], K.Colors.warning[3], true)
 		end
 		if resettable then
 			local shown = GUI.DescribeValue(control, GUI.GetDefault(control.path))
@@ -387,7 +362,6 @@ function GUI.AttachTooltip(frame, control, refresh, parts)
 	frame:HookScript("OnEnter", ShowTip)
 	frame:HookScript("OnLeave", GameTooltip_Hide)
 	for _, part in ipairs(parts or {}) do
-		-- A greyed part still says why it is greyed.
 		if part.SetMotionScriptsWhileDisabled then
 			part:SetMotionScriptsWhileDisabled(true)
 		end
@@ -403,8 +377,7 @@ function GUI.AttachTooltip(frame, control, refresh, parts)
 		if button ~= "RightButton" then
 			return
 		end
-		-- A greyed out control keeps its value, the same as a greyed checkbox,
-		-- which cannot be clicked at all.
+		-- A grayed out control keeps its value.
 		if frame.KKUI_Disabled then
 			return
 		end
@@ -420,7 +393,7 @@ function GUI.AttachTooltip(frame, control, refresh, parts)
 
 	frame:EnableMouse(true)
 	-- Only a Button has OnClick. Plain frames (the slider and dropdown holders)
-	-- take the right-click through OnMouseUp instead.
+	-- take the right-click through OnMouseUp.
 	if frame.RegisterForClicks then
 		frame:RegisterForClicks("AnyUp")
 		frame:HookScript("OnClick", Reset)
@@ -432,16 +405,14 @@ function GUI.AttachTooltip(frame, control, refresh, parts)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Undo
--- ---------------------------------------------------------------------------
 
--- What the last changes replaced, newest last. Each step is a list of
--- { control, value }, so a page reset goes back in one press. Kept for the
--- session only and bounded, since a step can hold copies of colours and lists.
+-- What the last changes replaced, newest last. Each step is a list of { control,
+-- value }, so a page reset goes back in one press. Bounded, because a step can hold
+-- copies of colors and lists.
 local UNDO_MAX = 30
--- Changes to one control this close together are one step: a slider drag or a
--- colour picked in the wheel applies on every move.
+-- Seconds. Changes to one control this close together are one step, because a
+-- slider drag or the color wheel applies on every move.
 local UNDO_MERGE = 1
 local undoSteps = {}
 local lastControl, lastTime
@@ -472,8 +443,8 @@ local function RecordUndo(control)
 	PushUndo(step)
 end
 
--- The colour picker can be cancelled. BeginEdit starts a fresh step and returns
--- a marker, CancelEdit drops the steps made since.
+-- For the color picker, which can be canceled. BeginEdit starts a fresh step and
+-- returns a marker, CancelEdit drops the steps made since.
 function GUI.BeginEdit()
 	lastControl = nil
 	return stepSerial
@@ -490,8 +461,8 @@ function GUI.CancelEdit(control, since)
 	lastControl = nil
 end
 
--- Redraw every control that was built from its setting. Some settings can also be
--- changed outside this window, such as Map Reveal on the map itself.
+-- Some settings can also be changed outside this window, such as Map Reveal on the
+-- map itself.
 function GUI.RefreshControls()
 	for control, refresh in pairs(GUI.refreshers) do
 		if control.path then
@@ -502,8 +473,8 @@ function GUI.RefreshControls()
 	GUI.RefreshModified()
 end
 
--- The label of the setting the next undo puts back, and how many settings that
--- step holds. Nil when there is nothing to undo.
+-- The label of the setting the next undo puts back and how many settings that step
+-- holds, or nil.
 function GUI.NextUndo()
 	local step = undoSteps[#undoSteps]
 	if step then
@@ -524,8 +495,9 @@ function GUI.Undo()
 		if refresh then
 			refresh(entry.value)
 		end
+		-- An error in one module must not keep the rest of the step from going back.
 		if control.apply then
-			control.apply(GUI.GetValue(control.path))
+			K.SafeCall(control.apply, GUI.GetValue(control.path))
 		end
 		GUI.FlagReload(control)
 	end
@@ -534,25 +506,20 @@ function GUI.Undo()
 	return step[1].control
 end
 
--- A setting another one manages, before the reset and after it, is left alone.
+-- A setting another one manages, before the reset and after it.
 local function StaysManaged(control)
 	local manager = control.disabledWhen
 	return manager and GUI.GetValue(manager) and GUI.GetDefault(manager)
 end
 
--- Put every setting in one category back to what it ships with. Right-click
--- already resets a single control, but a page like Unitframes holds dozens and
--- clicking through them one at a time is not a fix, it is a chore.
---
--- Flyout pages are reached through searchControls, the same list the category
--- search reads, so a reset covers the per-bar and per-unit settings that live
--- one level down rather than stopping at the button that opens them.
+-- Flyout pages are reached through searchControls, so a page reset covers the
+-- per-bar and per-unit settings too.
 local function ResetControls(controls, count, step)
 	for _, control in ipairs(controls or {}) do
 		if control.path and not StaysManaged(control) then
 			local default = GUI.GetDefault(control.path)
-			-- Only settings that differ count, so a page already at its defaults
-			-- reports nothing and flags no reload.
+			-- Only settings that differ count, so a page at its defaults reports
+			-- nothing and flags no reload.
 			if default ~= nil and not GUI.SameValue(GUI.GetValue(control.path), default) then
 				GUI.RememberLoaded(control)
 				step[#step + 1] = Snapshot(control)
@@ -561,10 +528,10 @@ local function ResetControls(controls, count, step)
 				if refresh then
 					refresh(default)
 				end
-				-- Refreshers only redraw (the slider one included), so the live
-				-- setting is applied here, once.
+				-- Refreshers only redraw, so the live setting is applied here,
+				-- once.
 				if control.apply then
-					control.apply(GUI.GetValue(control.path))
+					K.SafeCall(control.apply, GUI.GetValue(control.path))
 				end
 				GUI.FlagReload(control)
 				count = count + 1
@@ -584,16 +551,12 @@ function GUI.ResetCategory(category)
 	if count > 0 then
 		lastControl = nil
 		PushUndo(step)
-		-- Widgets that can redraw themselves already did. Settings that apply
-		-- through a reload still need one to land, so say so.
 		GUI.RefreshDependencies()
 		GUI.RefreshModified()
 	end
 	return count
 end
 
--- Apply a changed value. Persist it, run any live callback, flag reload need,
--- then refresh any controls whose enabled state depends on other settings.
 -- A value that is already set leaves nothing to undo.
 function GUI.ApplyChange(control, value, noUndo)
 	GUI.RememberLoaded(control)
@@ -602,37 +565,33 @@ function GUI.ApplyChange(control, value, noUndo)
 	end
 	K:SetConfig(control.path, value)
 	if control.apply then
-		control.apply(value)
+		-- An error in the module must not keep the window from showing the change.
+		K.SafeCall(control.apply, value)
 	end
 	GUI.FlagReload(control)
 	GUI.RefreshDependencies()
 	GUI.RefreshModified()
 end
 
--- ---------------------------------------------------------------------------
--- Dependency (grey-out) system
--- ---------------------------------------------------------------------------
--- A control may declare `dependsOn = { path... }`. When that config value is
--- falsy the widget greys out and stops responding. Each builder attaches a
--- widget.KKUI_SetEnabled(enabled) so one refresh pass can update them all.
+-- Dependencies
+
+-- Each builder attaches widget.KKUI_SetEnabled(enabled), so one refresh pass can
+-- gray out every widget that should be.
 
 GUI.dependents = {}
 
--- `dependsOn` greys a control while that setting is off. `disabledWhen` is the
--- reverse, it greys the control while that setting is on, for a value another
--- setting manages (the UI scale slider while Auto UI Scale is on). `enabledWhen`
--- is a test for anything else, such as a choice that does not use this setting,
--- with `whenReason` as the tooltip line saying why.
+-- `dependsOn` grays a control while that setting is off, `disabledWhen` while that
+-- setting is on, for a value another setting manages (the UI scale slider while
+-- Auto UI Scale is on). `enabledWhen` is a test for anything else, with
+-- `whenReason` as the tooltip line saying why.
 function GUI.RegisterDependent(widget, control)
 	if control.dependsOn or control.disabledWhen or control.enabledWhen then
 		GUI.dependents[#GUI.dependents + 1] = { widget = widget, path = control.dependsOn, off = control.disabledWhen, when = control.enabledWhen }
 	end
 end
 
--- A padlock just after the label of a setting that cannot be changed right
--- now. The tooltip says which setting has to change first. Made on first need,
--- and kept at full strength while the row itself is faded. Drawn about the
--- height of the label text, so it reads as part of the line.
+-- A padlock after the label of a setting that cannot be changed right now. Made on
+-- first need, and kept at full strength while the row itself is faded.
 function GUI.SetLockIcon(tex)
 	SetIcon(tex, "lock", 14, K.Colors.muted)
 end
@@ -646,17 +605,16 @@ function GUI.SetLocked(widget, locked)
 		lock = widget:CreateTexture(nil, "OVERLAY")
 		GUI.SetLockIcon(lock)
 		lock:SetIgnoreParentAlpha(true)
-		lock:SetPoint("LEFT", widget.KKUI_LockAnchor or widget, "RIGHT", 4, 0)
+		lock:SetPoint("LEFT", widget.KKUI_LockAnchor or widget, "RIGHT", 6, 0)
 		widget.KKUI_LockIcon = lock
 	end
 	lock:SetShown(locked)
 	GUI.PlaceRowMarks(widget)
 end
 
--- Everything that rides after a label, in one line: the padlock, then the
--- changed or reload mark (they share a spot, one stands in for the other), then
--- the NEW label. Each steps past whichever of the ones before it is showing, so
--- run this whenever one of them shows or hides.
+-- Everything that rides after a label, in one line: the padlock, the changed or
+-- reload mark (they share a spot), then the NEW label. Each steps past the ones
+-- before it, so run this whenever one of them shows or hides.
 function GUI.PlaceRowMarks(widget)
 	local anchor = widget.KKUI_LockAnchor
 	if not anchor then
@@ -670,11 +628,11 @@ function GUI.PlaceRowMarks(widget)
 	local reload, changed = widget.KKUI_ReloadMark, widget.KKUI_ChangedMark
 	if reload then
 		reload:ClearAllPoints()
-		reload:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+		reload:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
 	end
 	if changed then
 		changed:ClearAllPoints()
-		changed:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+		changed:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
 	end
 	local mark = (reload and reload:IsShown() and reload) or (changed and changed:IsShown() and changed)
 
@@ -682,31 +640,30 @@ function GUI.PlaceRowMarks(widget)
 	if badge then
 		badge:ClearAllPoints()
 		-- A slider keeps its value box at the end of the label row. When a long
-		-- label leaves no room there, the tag goes under the bar instead of
-		-- sitting on the box.
+		-- label leaves no room there, the tag goes under the bar.
 		local box = widget.KKUI_BadgeBox
 		if box then
 			local room = widget:GetWidth() - box:GetWidth() - 8
-			local used = widget.KKUI_LockAnchor:GetStringWidth() + 14 + badge:GetWidth()
+			local used = widget.KKUI_LockAnchor:GetStringWidth() + 12 + badge:GetWidth()
 			if lock and lock:IsShown() then
-				used = used + 4 + lock:GetWidth()
+				used = used + 6 + lock:GetWidth()
 			end
 			if mark then
-				used = used + 4 + mark:GetWidth()
+				used = used + 6 + mark:GetWidth()
 			end
 			if used > room then
-				-- On the min and max number line, centred, so it stays inside
-				-- the slider's own rows and off the setting below.
+				-- On the min and max number line, centered, so it stays off the
+				-- setting below.
 				badge:SetPoint("CENTER", widget.KKUI_BadgeBelow, "BOTTOM", 0, -8)
 				return
 			end
 		end
 		if mark then
-			badge:SetPoint("LEFT", mark, "RIGHT", 10, 0)
+			badge:SetPoint("LEFT", mark, "RIGHT", 12, 0)
 		elseif anchor == lock then
-			badge:SetPoint("LEFT", lock, "RIGHT", 10, 0)
+			badge:SetPoint("LEFT", lock, "RIGHT", 12, 0)
 		else
-			badge:SetPoint("LEFT", anchor, "RIGHT", 14, 0)
+			badge:SetPoint("LEFT", anchor, "RIGHT", 12, 0)
 		end
 	end
 end
@@ -725,9 +682,8 @@ function GUI.RefreshDependencies()
 			if enabled and entry.when and not entry.when() then
 				enabled = false
 			end
-			-- Only a row whose state flipped is redrawn. Every pass used to
-			-- re-grey and re-anchor every row, on each slider step. A row not
-			-- set yet (nil) always gets its first state.
+			-- Only a row whose state flipped is redrawn, because this runs on each
+			-- slider step. A row not set yet (nil) always gets its first state.
 			local widget = entry.widget
 			if widget.KKUI_Disabled ~= not enabled then
 				widget.KKUI_Disabled = not enabled
@@ -738,8 +694,7 @@ function GUI.RefreshDependencies()
 	end
 end
 
--- A small dot beside every setting that differs from its default. The window
--- registers one per control as it builds the page.
+-- A small dot beside every setting that differs from its default.
 GUI.modifiedDots = {}
 
 function GUI.RefreshModified()
@@ -747,16 +702,11 @@ function GUI.RefreshModified()
 		local shown = GUI.IsModified(control) and not GUI.pendingReload[control]
 		if dot:IsShown() ~= shown then
 			dot:SetShown(shown)
-			-- The row marks follow the label, so a setting whose mark changed is
-			-- placed again.
+			-- The row marks follow the label, so they are placed again.
 			PlaceMarks(control)
 		end
 	end
 end
-
--- ---------------------------------------------------------------------------
--- Shared look helpers
--- ---------------------------------------------------------------------------
 
 local function SkinButton(button)
 	K.CreateBackground(button, K.Colors.raised[1], K.Colors.raised[2], K.Colors.raised[3], 0.7)
@@ -768,9 +718,7 @@ local function SkinButton(button)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Header / description (non-interactive)
--- ---------------------------------------------------------------------------
+-- Header and description
 
 function GUI.CreateHeader(parent, control)
 	local frame = CreateFrame("Frame", nil, parent)
@@ -782,12 +730,10 @@ function GUI.CreateHeader(parent, control)
 	fs:SetPoint("LEFT", frame, "LEFT", 0, 0)
 	fs:SetText(control.label)
 
-	-- A soft rule trailing the label so each section reads as its own block.
 	local rule = frame:CreateTexture(nil, "ARTWORK")
-	rule:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.22)
-	rule:SetHeight(1)
-	rule:SetPoint("LEFT", fs, "RIGHT", 8, 0)
-	rule:SetPoint("RIGHT", frame, "RIGHT", -6, 0)
+	K.StyleLine(rule, ACCENT[1], ACCENT[2], ACCENT[3], 0.6)
+	rule:SetPoint("LEFT", fs, "RIGHT", 6, -K.LINE_SPARE / 2)
+	rule:SetPoint("RIGHT", frame, "RIGHT", -6, -K.LINE_SPARE / 2)
 
 	frame.height = 28
 	return frame
@@ -805,27 +751,22 @@ function GUI.CreateDescription(parent, control)
 	return fs
 end
 
--- ---------------------------------------------------------------------------
--- Checkbox
--- ---------------------------------------------------------------------------
-
 function GUI.CreateCheck(parent, control)
 	local check = CreateFrame("CheckButton", nil, parent, "InterfaceOptionsCheckButtonTemplate")
 	K.SkinCheckBox(check)
 
 	check.Text:ClearAllPoints()
-	check.Text:SetPoint("LEFT", check, "RIGHT", 8, 0)
+	check.Text:SetPoint("LEFT", check, "RIGHT", 6, 0)
 	check.Text:SetText(control.label)
 	K.SetFont(check.Text, 12)
 	check.Text:SetTextColor(K.Colors.offWhite[1], K.Colors.offWhite[2], K.Colors.offWhite[3])
-	-- The label is part of the control, hovering it shows the tooltip and
-	-- clicking it toggles the box, not only the 16 pixel square.
-	check:SetHitRectInsets(0, -(math.ceil(check.Text:GetStringWidth()) + 8), 0, 0)
+	-- Hovering or clicking the label works like the 16 pixel box.
+	check:SetHitRectInsets(0, -(math.ceil(check.Text:GetStringWidth()) + 6), 0, 0)
 
 	check:SetChecked(GUI.GetValue(control.path) and true or false)
 	check:SetScript("OnClick", function(self, button)
-		-- Right-click is the reset gesture, and the template flips the box on any
-		-- button, so put it back and let the shared handler do the reset.
+		-- Right-click is the reset gesture, but the template flips the box on any
+		-- button. Put it back and let the shared handler do the reset.
 		if button == "RightButton" then
 			self:SetChecked(GUI.GetValue(control.path) and true or false)
 			return
@@ -837,7 +778,6 @@ function GUI.CreateCheck(parent, control)
 	end)
 
 	check.KKUI_LockAnchor = check.Text
-	-- Greyed, it still shows its tooltip, which says what has to be on first.
 	check:SetMotionScriptsWhileDisabled(true)
 	local glow = check:GetHighlightTexture()
 	check.KKUI_SetEnabled = function(enabled)
@@ -854,10 +794,6 @@ function GUI.CreateCheck(parent, control)
 	return check
 end
 
--- ---------------------------------------------------------------------------
--- Slider
--- ---------------------------------------------------------------------------
-
 function GUI.CreateSlider(parent, control)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(260, 50)
@@ -867,9 +803,9 @@ function GUI.CreateSlider(parent, control)
 	label:SetPoint("TOPLEFT")
 	label:SetText(control.label)
 
-	-- A bare slider, built from scratch, so no Blizzard template art can leak
-	-- through. Track is a sibling frame one level below the slider so the thumb
-	-- (a texture on the slider) still draws above it.
+	-- Built from scratch, so no Blizzard template art shows. Track is a sibling
+	-- frame one level below the slider, so the thumb (a texture on the slider)
+	-- draws above it.
 	local slider = CreateFrame("Slider", nil, holder)
 	slider:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -12)
 	slider:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
@@ -923,7 +859,6 @@ function GUI.CreateSlider(parent, control)
 		return step >= 1 and K.Round(v) or K.Round(v, 2)
 	end
 
-	-- Editable value box, top-right. Type a number and press enter to set it.
 	local valueBox = CreateFrame("EditBox", nil, holder, "InputBoxTemplate")
 	valueBox:SetSize(52, 18)
 	valueBox:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -2, 0)
@@ -939,19 +874,18 @@ function GUI.CreateSlider(parent, control)
 	end)
 	valueBox:SetScript("OnEscapePressed", valueBox.ClearFocus)
 	-- Losing focus for any reason (Enter, Escape, a click elsewhere) shows the
-	-- slider's real value again, so a cancelled, clamped or non-number entry
-	-- never stays in the box.
+	-- slider's real value again, so a canceled or invalid entry never stays.
 	valueBox:HookScript("OnEditFocusLost", function(self)
 		self:SetText(Round(slider:GetValue()))
 	end)
 
-	-- The box shows the slider's own value, which is snapped to the step, so an
-	-- imported off-step value reads the same in the box and on the thumb.
+	-- The slider's own value is snapped to the step, so an imported off-step value
+	-- reads the same in the box and on the thumb.
 	slider:SetValue(GUI.GetValue(control.path) or control.min)
 	valueBox:SetText(Round(slider:GetValue()))
 
-	-- Set while a reset redraws the thumb. The reset already stored and applied
-	-- the value, and a second apply would run every live hook twice.
+	-- Set while a reset redraws the thumb. The reset already applied the value, and
+	-- a second apply would run every live hook twice.
 	local syncing
 	slider:SetScript("OnValueChanged", function(_, v)
 		v = Round(v)
@@ -964,8 +898,7 @@ function GUI.CreateSlider(parent, control)
 		GUI.ApplyChange(control, v)
 	end)
 
-	-- Shift + wheel moves one step per notch, up for more. A plain wheel
-	-- scrolls the page.
+	-- Shift + wheel moves one step per notch. A plain wheel scrolls the page.
 	slider:EnableMouseWheel(true)
 	slider:SetScript("OnMouseWheel", function(self, delta)
 		if not self:IsEnabled() then
@@ -978,8 +911,8 @@ function GUI.CreateSlider(parent, control)
 	end)
 
 	holder.KKUI_LockAnchor = label
-	-- The NEW tag must not land on the value box, see PlaceRowMarks. The card
-	-- sets the holder's width after building, so the fit is checked again then.
+	-- The NEW tag must not land on the value box, see PlaceRowMarks. The card sets
+	-- the holder's width after building, so the fit is checked again then.
 	holder.KKUI_BadgeBox = valueBox
 	holder.KKUI_BadgeBelow = slider
 	holder:SetScript("OnSizeChanged", function(self)
@@ -1011,18 +944,15 @@ function GUI.CreateSlider(parent, control)
 	return holder
 end
 
--- ---------------------------------------------------------------------------
--- Dropdown (lightweight, no UIDropDownMenu taint)
--- ---------------------------------------------------------------------------
+-- Dropdown
 
 local MENU_ROWS = 12 -- rows a list shows before it scrolls
 local MENU_ROW = 20
 local WHITE = { 1, 1, 1 }
 
--- One list open at a time. While one is open, Escape closes the list and not
--- the window, the window's entry in UISpecialFrames is swapped for a small
--- frame whose hiding closes the list, and swapped back when the list closes.
--- A click anywhere outside the list and its button closes it too.
+-- Built without UIDropDownMenu, which spreads taint. One list opens at a time.
+-- While one is open, Escape closes it and not the window: the window's entry in
+-- UISpecialFrames is swapped for a small frame whose hiding closes the list.
 local openMenu, openButton
 local WINDOW_NAME = "KKUI_ConfigWindow"
 local CLOSER_NAME = "KKUI_ConfigMenuCloser"
@@ -1040,8 +970,7 @@ closer:SetScript("OnEvent", function()
 	end
 end)
 
--- The game's list of frames Escape closes. Swapping an entry in place keeps
--- the list the same size and order.
+-- Swapped in place, so the list keeps its size and order.
 local specialFrames = UISpecialFrames
 
 local function SwapEscape(from, to)
@@ -1073,8 +1002,17 @@ local function CloseMenu(menu)
 	SwapEscape(CLOSER_NAME, WINDOW_NAME)
 end
 
--- Hand a wheel turn to the page the control sits on, as if the control
--- were not there.
+-- True when there was one.
+function GUI.CloseOpenMenu()
+	if openMenu then
+		openMenu:Hide()
+		return true
+	end
+	-- The game's own menus, which our pages open too
+	return Menu ~= nil and Menu.GetManager():HandleESC()
+end
+
+-- Hands a wheel turn to the page the control sits on.
 function GUI.ForwardWheel(frame, delta)
 	local parent = frame:GetParent()
 	while parent and parent:GetObjectType() ~= "ScrollFrame" do
@@ -1086,10 +1024,8 @@ function GUI.ForwardWheel(frame, delta)
 	end
 end
 
--- Shift + wheel changes a slider or dropdown, a plain wheel always scrolls
--- the page. A plain wheel cannot tell "change this" from "start scrolling
--- with the cursor resting here", and the second one quietly changed settings
--- when it was tried.
+-- Shift + wheel changes a slider or dropdown. A plain wheel always scrolls the
+-- page, or scrolling with the cursor resting on a control would change it.
 function GUI.WheelOrScroll(frame, delta, adjust)
 	if not IsShiftKeyDown() then
 		GUI.ForwardWheel(frame, delta)
@@ -1116,13 +1052,9 @@ function GUI.CreateDropdown(parent, control)
 	button:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
 	SkinButton(button)
 
-	-- A chevron from the icon sheet, muted grey at rest, the accent on hover and
-	-- the disabled grey when the setting it needs is off. It points up while the
-	-- list is open.
+	-- The chevron points up while the list is open.
 	local arrow = button:CreateTexture(nil, "OVERLAY")
 	K.Icon(arrow, "chevron-down")
-	-- Its left edge stays where the old 18 px arrow's was, so the text and the
-	-- previews keep their room.
 	arrow:SetSize(14, 14)
 	arrow:SetPoint("RIGHT", -7, 0)
 	local function TintArrow(hover)
@@ -1145,8 +1077,7 @@ function GUI.CreateDropdown(parent, control)
 	text:SetPoint("RIGHT", arrow, "LEFT", -4, 0)
 	text:SetJustifyH("LEFT")
 
-	-- A bar texture list draws each choice as the bar itself, in the player's
-	-- class colour, so a texture can be judged without picking it first.
+	-- Each choice is drawn as the bar itself, in the player's class color.
 	local CLASS = K.ClassColor
 	local function AddBarPreview(owner, inset)
 		local preview = owner:CreateTexture(nil, "ARTWORK")
@@ -1156,8 +1087,8 @@ function GUI.CreateDropdown(parent, control)
 		return preview
 	end
 
-	-- A glow or particle list draws each choice as a small square of the art
-	-- itself, lit the way the trail draws it, in the class colour.
+	-- Each choice is a small square of the art, lit the way the trail draws it, in
+	-- the class color.
 	local function AddGlyphPreview(owner, entry)
 		local glyph = owner:CreateTexture(nil, "ARTWORK")
 		glyph:SetSize(18, 18)
@@ -1196,7 +1127,7 @@ function GUI.CreateDropdown(parent, control)
 				return opt.text
 			end
 		end
-		-- A name that is not installed here: show the bar drawn in its place.
+		-- A name that is not installed here shows the bar drawn in its place.
 		if buttonPreview and control.media then
 			K.SetTextureAsset(buttonPreview, K.GetTexture(value))
 		end
@@ -1218,8 +1149,7 @@ function GUI.CreateDropdown(parent, control)
 	K.CreateBorder(menu)
 	menu:Hide()
 
-	-- The rows sit in a scroll frame, so a long list (twenty bar textures)
-	-- shows twelve at a time and scrolls instead of running off the screen.
+	-- A long list shows twelve rows at a time and scrolls.
 	local list = CreateFrame("ScrollFrame", nil, menu)
 	list:SetPoint("TOPLEFT", menu, "TOPLEFT", 4, -4)
 	list:SetPoint("BOTTOMRIGHT", menu, "BOTTOMRIGHT", count > MENU_ROWS and -10 or -4, 4)
@@ -1274,8 +1204,6 @@ function GUI.CreateDropdown(parent, control)
 		end
 		rowText:SetJustifyH("LEFT")
 		rowText:SetText(opt.text)
-		-- The current choice gets an accent bar down its left edge and white
-		-- text, the rest stay off-white.
 		local mark = row:CreateTexture(nil, "OVERLAY")
 		mark:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
 		mark:SetPoint("TOPLEFT", 0, -2)
@@ -1306,7 +1234,6 @@ function GUI.CreateDropdown(parent, control)
 				current = i
 			end
 		end
-		-- Open with the current choice in view.
 		ScrollList((current - math.ceil(shown / 2)) * MENU_ROW)
 		OpenMenu(menu, button)
 	end)
@@ -1319,8 +1246,8 @@ function GUI.CreateDropdown(parent, control)
 		menu:SetShown(not menu:IsShown())
 	end)
 
-	-- Shift + wheel steps through the choices without opening the list, up for
-	-- the one above. A plain wheel scrolls the page.
+	-- Shift + wheel steps through the choices without opening the list. A plain
+	-- wheel scrolls the page.
 	button:EnableMouseWheel(true)
 	button:SetScript("OnMouseWheel", function(self, delta)
 		if not self:IsEnabled() or menu:IsShown() then
@@ -1368,11 +1295,9 @@ function GUI.CreateDropdown(parent, control)
 	return holder
 end
 
--- ---------------------------------------------------------------------------
--- Colour picker
--- ---------------------------------------------------------------------------
+-- Color picker
 
--- Whether two colours are the same to the picker, which works in 255 steps.
+-- The picker works in 255 steps.
 local function SameColor(a, b)
 	for i = 1, 4 do
 		if math.abs((a[i] or 1) - (b[i] or 1)) > 1 / 255 then
@@ -1389,12 +1314,11 @@ function GUI.CreateColor(parent, control)
 	local swatch = CreateFrame("Button", nil, holder)
 	swatch:SetSize(18, 18)
 	swatch:SetPoint("LEFT")
-	-- Greyed out, it still explains why.
 	swatch:SetMotionScriptsWhileDisabled(true)
 	K.CreateBorder(swatch)
 	K.AddBorderHover(swatch, ACCENT[1], ACCENT[2], ACCENT[3], 0.6)
-	-- A checker under the colour, so a colour with some transparency reads as
-	-- see-through instead of just darker.
+	-- A checker under the color, so transparency reads as see-through instead of
+	-- darker.
 	local checker = swatch:CreateTexture(nil, "BACKGROUND")
 	checker:SetAllPoints()
 	checker:SetTexture(K.MediaFolder .. "Textures\\Checker.tga")
@@ -1404,7 +1328,7 @@ function GUI.CreateColor(parent, control)
 
 	local label = holder:CreateFontString(nil, "OVERLAY")
 	K.SetFont(label, 12)
-	label:SetPoint("LEFT", swatch, "RIGHT", 8, 0)
+	label:SetPoint("LEFT", swatch, "RIGHT", 6, 0)
 	label:SetText(control.label)
 
 	local function Refresh()
@@ -1412,22 +1336,21 @@ function GUI.CreateColor(parent, control)
 		tex:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
 	end
 	Refresh()
-	-- So Reset Section and preset buttons can repaint the swatch.
+	-- For Reset Section and preset buttons
 	GUI.refreshers[control] = Refresh
 
 	swatch:SetScript("OnClick", function(_, button)
-		-- Right click is the reset, hooked on by AttachTooltip below.
+		-- Right-click is the reset, hooked on by AttachTooltip below.
 		if button ~= "LeftButton" then
 			return
 		end
 		local c = GUI.GetValue(control.path) or { 1, 1, 1, 1 }
-		-- Modern ColorPickerFrame. Alpha comes from GetColorAlpha (1 = opaque),
-		-- and info.opacity is that same alpha. The old OpacitySliderFrame is gone.
-		-- Only colours that carry alpha by default get the alpha slider. The others
-		-- stay three channels, so Okay with no change does not read as changed.
+		-- Alpha comes from GetColorAlpha (1 is opaque), and info.opacity is that
+		-- same alpha. Only colors that carry alpha by default get the alpha slider,
+		-- so Okay with no change does not read as changed.
 		local hasAlpha = (GUI.GetDefault(control.path) or c)[4] ~= nil
-		-- The picker calls both callbacks on every move, so a value already
-		-- applied is skipped.
+		-- The picker calls both callbacks on every move, so a value already applied
+		-- is skipped.
 		local last
 		local opened = GUI.BeginEdit()
 		local function apply()
@@ -1439,7 +1362,7 @@ function GUI.CreateColor(parent, control)
 			else
 				value = { r, g, b }
 			end
-			-- Opening the picker reports the starting colour, a little rounded.
+			-- Opening the picker reports the starting color, a little rounded.
 			if last and GUI.SameValue(value, last) or not last and SameColor(value, c) then
 				return
 			end
@@ -1448,10 +1371,14 @@ function GUI.CreateColor(parent, control)
 			Refresh()
 		end
 		local info = {
-			r = c[1], g = c[2], b = c[3], opacity = c[4] or 1, hasOpacity = hasAlpha,
-			swatchFunc = apply, opacityFunc = hasAlpha and apply or nil,
+			r = c[1],
+			g = c[2],
+			b = c[3],
+			opacity = c[4] or 1,
+			hasOpacity = hasAlpha,
+			swatchFunc = apply,
+			opacityFunc = hasAlpha and apply or nil,
 			cancelFunc = function()
-				-- Nothing was applied yet, so there is nothing to put back.
 				if not last then
 					return
 				end
@@ -1467,8 +1394,6 @@ function GUI.CreateColor(parent, control)
 		end
 	end)
 
-	-- The same tooltip and right click reset every other control has, on the
-	-- swatch and on its label.
 	GUI.AttachTooltip(swatch, control, Refresh)
 	GUI.AttachTooltip(holder, control, Refresh)
 
@@ -1483,12 +1408,10 @@ function GUI.CreateColor(parent, control)
 	return holder
 end
 
--- ---------------------------------------------------------------------------
--- Action button (runs a callback)
--- ---------------------------------------------------------------------------
+-- Action button
 
--- A fixed width clipped longer labels, so grow the button to fit its text and
--- keep the requested width as the minimum. Call after the label is set.
+-- Grows the button to fit its text, with the requested width as the minimum. Call
+-- after the label is set.
 function GUI.FitButtonWidth(button, minWidth)
 	local fs = button:GetFontString()
 	local width = minWidth
@@ -1510,11 +1433,11 @@ function GUI.CreateButton(parent, control)
 		end
 	end)
 	GUI.AttachTooltip(button, control)
-	-- A button greys out with the setting it needs, and still shows its tooltip
-	-- while disabled so the player can read which setting that is.
+	-- The tooltip names the setting the button needs, so it has to work while
+	-- disabled.
 	button:SetMotionScriptsWhileDisabled(true)
-	-- Inside the button after its text, since buttons share rows and a lock
-	-- outside would land on the neighbour.
+	-- Inside the button after its text. Buttons share rows, so a lock outside would
+	-- land on the neighbor.
 	button.KKUI_LockAnchor = button:GetFontString()
 	button.KKUI_SetEnabled = function(enabled)
 		button:SetEnabled(enabled)
@@ -1524,9 +1447,7 @@ function GUI.CreateButton(parent, control)
 	return button
 end
 
--- ---------------------------------------------------------------------------
--- Text entry (free-form string, e.g. a comma separated keyword list)
--- ---------------------------------------------------------------------------
+-- Text entry
 
 function GUI.CreateEditBox(parent, control)
 	local holder = CreateFrame("Frame", nil, parent)
@@ -1545,16 +1466,16 @@ function GUI.CreateEditBox(parent, control)
 	edit:SetTextInsets(6, 6, 0, 0)
 	K.SkinEditBox(edit)
 
-	-- An edit box scrolls to keep its cursor in view, and SetText leaves the
-	-- cursor at the end, so text longer than the box showed only its tail.
+	-- An edit box scrolls to its cursor, and SetText leaves the cursor at the end,
+	-- so a long text would show only its tail.
 	local function ShowText(text)
 		edit:SetText(text or "")
 		edit:SetCursorPosition(0)
 	end
 	ShowText(GUI.GetValue(control.path))
 
-	-- Focus loss also lands here, Escape included, so only a real edit applies
-	-- and flags a reload.
+	-- Focus loss also lands here, Escape included, so only a real edit applies and
+	-- flags a reload.
 	local function Commit()
 		local text = edit:GetText() or ""
 		if text ~= tostring(GUI.GetValue(control.path) or "") then
@@ -1583,7 +1504,7 @@ function GUI.CreateEditBox(parent, control)
 	return holder
 end
 
--- Dispatch table used by the window when laying out a panel.
+-- Used by the window when laying out a panel.
 GUI.Builders = {
 	header = GUI.CreateHeader,
 	description = GUI.CreateDescription,
@@ -1595,5 +1516,5 @@ GUI.Builders = {
 	editbox = GUI.CreateEditBox,
 }
 
--- Placeholder so ApplyChange can call it before the window defines it.
+-- Placeholder, so ApplyChange can call it before the window defines it.
 GUI.MarkReload = GUI.MarkReload or function() end

@@ -3,12 +3,11 @@
 	File: Modules/UnitFrames/Live.lua
 	Purpose:
 		Settings that take hold without a reload. Module:ApplySettings brings every
-		built frame in line with the sizes, aura rows, texts and castbar parts the
-		options hold now. The builders set the same things through the same
-		functions, so a frame looks alike before and after a reload.
+		built frame in line with the options, through the same functions the builders
+		use.
 
-		What a frame is made of (its portrait, its power bar, which rows it has)
-		still waits for one. Module.Config in Core.lua keeps the two apart.
+		What a frame is made of (its portrait, its power bar, which rows it has) still
+		waits for a reload. Module.Config in Core.lua keeps the two apart.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -21,12 +20,10 @@ local ipairs = ipairs
 
 local APPLY_KEY = "UnitFrames.Settings"
 
--- ---------------------------------------------------------------------------
 -- One frame
--- ---------------------------------------------------------------------------
 
--- The debuffs that stand beside or above the smaller frames, by unit: how many
--- pixels smaller than the health bar an icon is, and whether the unit is an enemy.
+-- The debuffs beside or above the smaller frames, by unit: how many pixels
+-- smaller than the health bar an icon is, and whether the unit is an enemy.
 local SIDE_DEBUFFS = {
 	Party = { trim = 0 },
 	Pet = { trim = 0 },
@@ -44,12 +41,12 @@ local function ConfigureRows(self, key, cfg)
 	end
 	local side = SIDE_DEBUFFS[key]
 	if side then
-		return Module.ConfigureGroupDebuffs(self, cfg.Height - side.trim, side.enemy and Module.EnemyDebuffFilter() or nil)
+		return Module.ConfigureGroupDebuffs(self, cfg.Height - side.trim, side.enemy and Module.EnemyDebuffFilter(cfg) or nil)
 	end
 	return Module.ConfigureAuras(self, cfg)
 end
 
--- The bars inside a frame whose own size is already set.
+-- The frame's own size is already set.
 local function SizeBars(self, key, cfg)
 	if key == "Raid" then
 		Module.SizeRaidBars(self, cfg)
@@ -95,9 +92,9 @@ local function ConfigureFrame(self, textChanged)
 	if self.__kkuiForced then
 		Module.RefreshPreview(self)
 	end
-	-- A new text format or colour rule shows with the next update, which a resting
-	-- unit may not have for a long time. The made up members of the preview have no
-	-- unit to read, RefreshPreview did those.
+	-- A new text format or color rule shows with the next update, which a resting
+	-- unit may not have for a long time. The preview's made up members have no
+	-- unit to read, and RefreshPreview did those.
 	if textChanged and self.unit and self:IsVisible() and not self.__kkuiSample then
 		self.Health:ForceUpdate()
 		if self.Power then
@@ -107,9 +104,7 @@ local function ConfigureFrame(self, textChanged)
 	return done
 end
 
--- ---------------------------------------------------------------------------
--- All of them
--- ---------------------------------------------------------------------------
+-- All frames
 
 local function ResizeUnits(self)
 	for _, def in ipairs(Module.UnitDefs) do
@@ -123,9 +118,8 @@ local function ResizeUnits(self)
 	end
 end
 
--- The player and target castbars stand in a column worked out from the power bar
--- and castbar heights, and the swing bars hang below them. Only the ones nobody
--- has moved go along.
+-- The column depends on the power bar and castbar heights, and the swing bars
+-- hang below it. Only the ones nobody has moved go along.
 local function PlaceCastColumn(self)
 	local bottom, top = Module.CastColumn()
 	for key, y in next, { Player = bottom, Target = top } do
@@ -141,7 +135,7 @@ local function PlaceCastColumn(self)
 	end
 end
 
--- The settings that change what a bar's text or colour says, as one value.
+-- The settings that change what a bar's text or color says, as one value.
 local function TextLook()
 	local db = C.Unitframe
 	return db.HealthFormat .. db.PowerFormat .. (db.Raid.HealthText or "") .. (db.Party.HealthText or "") .. (db.ThreatHealthColor and "t" or "")
@@ -151,7 +145,7 @@ local lastLook
 
 local function ApplySettingsNow()
 	-- Unit buttons and group headers are secure, so the whole pass waits for the
-	-- end of combat and stays in one piece.
+	-- end of combat.
 	if InCombatLockdown() then
 		K.DeferCombat(APPLY_KEY, ApplySettingsNow)
 		return
@@ -179,23 +173,21 @@ local function ApplySettingsNow()
 	Module.aurasWaiting = not done
 end
 
--- The client locks aura icons while auras are secret, in a battleground for one.
--- Icons that could not take a new size get it once that has ended.
+-- The client locks aura icons while auras are secret, in a battleground for
+-- one. Icons that could not take a new size get it once that has ended.
 function Module:RetryAuras()
 	if self.aurasWaiting then
 		self:ApplySettings()
 	end
 end
 
--- Bring the frames in line with the options. Safe at any time: a burst of changes
--- runs once, and in combat it waits for the end.
+-- Safe at any time: a burst of changes runs once, and in combat it waits for
+-- the end.
 function Module:ApplySettings()
 	if not self.built then
 		return
 	end
 	if not lastLook then
-		-- What the frames were built with is gone by now, so the first pass
-		-- refreshes every value.
 		self:RegisterEvent("PLAYER_ENTERING_WORLD", "RetryAuras")
 		self:RegisterEvent("PLAYER_REGEN_ENABLED", "RetryAuras")
 	end

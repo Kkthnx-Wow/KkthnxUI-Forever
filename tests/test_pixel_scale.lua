@@ -1,9 +1,6 @@
--- Pixel perfect scaling (K.Pixel in Core/API.lua): the auto scale, the size of
--- one physical pixel (mult) and K.Scale, which snaps a size onto whole pixels.
---
--- One physical pixel is 768 / physicalHeight UI units at scale 1, so at a
--- UIParent scale s it is mult = (768 / physicalHeight) / s units. A size x is
--- drawn as x / mult physical pixels.
+-- Pixel perfect scaling (K.Pixel in Core/API.lua): auto scale, K.Scale and
+-- mult, the size of a physical pixel in UI units. At a UIParent scale s, mult
+-- is (768 / physicalHeight) / s, and a size x covers x / mult physical pixels.
 
 local env = sandbox.env
 

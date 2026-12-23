@@ -4,17 +4,13 @@
 	Purpose:
 		What the options window remembers and what it can look up.
 
-		New settings. A control may carry `since = "1.0.0-beta5"`, the release that
-		added it. It counts as new until its page has been opened, and only when it
-		is newer than the version the player first ran this tracking on, so a fresh
-		install starts with nothing marked. The baseline is the version recorded by
-		the installer for an existing player, or the running version for a new one.
+		New settings: a control may carry `since = "1.0.0-beta5"`, the release that
+		added it. It counts as new until its page has been opened, and only when that
+		release is newer than the baseline, the version the installer recorded for an
+		existing player or the running version for a new one.
 
-		Search. Every setting the schema holds, flyout pages included, in one flat
-		list, so a typed word finds the setting itself and not only its page.
-
-		Modified. A setting counts as changed when it differs from the shipped
-		default.
+		Search: every setting of the schema, flyout pages included, in one flat list.
+		Modified: a setting that differs from its shipped default.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -29,12 +25,10 @@ local tonumber = tonumber
 local tsort = table.sort
 local type = type
 
--- ---------------------------------------------------------------------------
 -- Versions
--- ---------------------------------------------------------------------------
 
--- Turn "1.0.0-beta4" into a number that sorts correctly. A pre-release sorts
--- below the release it leads up to, and a plain release sorts above them all.
+-- Turns "1.0.0-beta4" into a number that sorts. A pre-release sorts below the
+-- release it leads up to.
 local function ParseVersion(version)
 	local major, minor, patch = version:match("^(%d+)%.(%d+)%.(%d+)")
 	if not major then
@@ -49,9 +43,8 @@ local function ParseVersion(version)
 	return key + base + (tonumber(number) or 0)
 end
 
--- The page list asks for the same handful of version strings for every setting
--- on every page click, so each is parsed once. Only release tags and saved
--- versions come through here, which keeps this small.
+-- The page list asks for the same few version strings for every setting on every
+-- page click, so each is parsed once.
 local versionKeys = {}
 
 function GUI.VersionKey(version)
@@ -66,9 +59,7 @@ function GUI.VersionKey(version)
 	return key
 end
 
--- ---------------------------------------------------------------------------
 -- Saved state
--- ---------------------------------------------------------------------------
 
 function GUI.State()
 	if not KkthnxUIDB then
@@ -85,9 +76,8 @@ function GUI.State()
 	if not state.baseline then
 		state.baseline = KkthnxUIDB.installedVersion or K.Version
 	end
-	-- A baseline newer than the running version came from the old version scheme
-	-- (11.1.1 before 1.0.0) and would hide every new setting for good. Fall back
-	-- to the installed version, or the running one if that is no better.
+	-- A baseline newer than the running version comes from the old version scheme
+	-- (11.1.1 before 1.0.0) and would hide every new setting for good.
 	local current = GUI.VersionKey(K.Version)
 	if GUI.VersionKey(state.baseline) > current then
 		local installed = KkthnxUIDB.installedVersion
@@ -100,8 +90,7 @@ function GUI.State()
 	return state
 end
 
--- One chat line at login when there are new settings to look at. It only comes
--- back when the version changes or more settings turn up, so it never nags.
+-- Only comes back when the version changes or more settings turn up.
 local function LoginHint()
 	local state = GUI.State()
 	if not state or not C.General.WelcomeMessage then
@@ -124,12 +113,8 @@ loginFrame:SetScript("OnEvent", function(self)
 	C_Timer.After(2, LoginHint)
 end)
 
--- ---------------------------------------------------------------------------
--- Control identity
--- ---------------------------------------------------------------------------
-
--- Kept per control, since the page list asks for every new setting's key on
--- each page click and schema controls never change.
+-- Cached, because the page list asks for every new setting's key on each page click
+-- and schema controls never change.
 local controlKeys = setmetatable({}, { __mode = "k" })
 function GUI.ControlKey(control)
 	local key = controlKeys[control]
@@ -155,16 +140,14 @@ function GUI.IsNew(control)
 	return GUI.VersionKey(control.since) > GUI.VersionKey(state.baseline)
 end
 
--- ---------------------------------------------------------------------------
--- Index of every setting
--- ---------------------------------------------------------------------------
+-- Search index
 
 local index
--- The same entries split by page, for the counts the page list makes per page.
+-- The same entries split by page, for the page list's counts.
 local byCategory
--- The page title and its tags go into every row's search text, so a search for
--- a page name or a common word for it ("xp", "rep") lists that page's settings.
--- A row can carry tags of its own for words its label does not use.
+-- The page title and its tags go into every row's search text, so a page name or a
+-- common word for it ("xp", "rep") lists that page's settings. A row can carry tags
+-- of its own for words its label does not use.
 local function Walk(category, controls, extra)
 	local section
 	local pageText = (category.title or "") .. " " .. (category.tags or "")
@@ -209,15 +192,15 @@ function GUI.Index()
 	return index
 end
 
--- The index entries of one page, flyouts included.
+-- Flyouts included.
 local NO_ENTRIES = {}
 function GUI.IndexFor(category)
 	GUI.Index()
 	return byCategory[category] or NO_ENTRIES
 end
 
--- Settings matching every word of the query, best matches first, a label that
--- starts with the query, then a label that contains it, then a match elsewhere.
+-- Settings that match every word of the query. A label that starts with the query
+-- comes first, then one that contains it, then a match elsewhere.
 function GUI.Search(query, limit)
 	local words = {}
 	for word in K.Lower(query):gmatch("%S+") do
@@ -254,11 +237,9 @@ function GUI.Search(query, limit)
 	return results
 end
 
--- ---------------------------------------------------------------------------
 -- New and seen
--- ---------------------------------------------------------------------------
 
--- How many unseen new settings a page holds, flyout pages included.
+-- Flyout pages included.
 function GUI.CountNew(category)
 	local count = 0
 	for _, entry in ipairs(GUI.IndexFor(category)) do
@@ -280,7 +261,7 @@ function GUI.CountNewTotal()
 	return count
 end
 
--- Mark every new setting on a page as seen. Returns true when anything changed.
+-- Returns true when anything changed.
 function GUI.MarkPageSeen(category)
 	local state = GUI.State()
 	if not state then
@@ -308,8 +289,8 @@ function GUI.MarkAllSeen()
 	end
 end
 
--- The newest release any setting is tagged with. The schema does not change
--- in a session, so it is worked out once.
+-- The newest release any setting is tagged with, worked out once because the schema
+-- does not change in a session.
 local newestKey
 local function NewestKey()
 	if not newestKey then
@@ -324,8 +305,7 @@ local function NewestKey()
 	return newestKey
 end
 
--- The settings tagged with the newest release. Older releases are left out so
--- the page stays a short list of what this build brought.
+-- Older releases are left out, so the page stays short.
 function GUI.ReleaseEntries()
 	local list = {}
 	local newest = NewestKey()
@@ -344,9 +324,7 @@ function GUI.ReleaseEntries()
 	return list
 end
 
--- ---------------------------------------------------------------------------
 -- Modified from default
--- ---------------------------------------------------------------------------
 
 local function Same(a, b)
 	if type(a) ~= type(b) then
@@ -387,7 +365,7 @@ function GUI.IsModified(control)
 	return not Same(GUI.GetValue(control.path), default)
 end
 
--- How many settings on one page differ from their defaults, flyouts included.
+-- Flyouts included.
 function GUI.CountChanged(category)
 	local count = 0
 	for _, entry in ipairs(GUI.IndexFor(category)) do
@@ -398,7 +376,7 @@ function GUI.CountChanged(category)
 	return count
 end
 
--- Every setting that differs from its default, for the Changed view.
+-- For the Changed view.
 function GUI.ChangedEntries()
 	local list = {}
 	for _, entry in ipairs(GUI.Index()) do

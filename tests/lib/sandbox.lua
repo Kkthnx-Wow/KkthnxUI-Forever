@@ -4,7 +4,9 @@
 	Any global the sandbox does not define is a "hole": callable, indexable and
 	assignable, so addon code that only touches the game in passing still loads.
 	Define the API a test actually depends on as a real value first, e.g.
-		sandbox.env.UnitLevel = function() return 60 end
+		sandbox.env.UnitLevel = function()
+			return 60
+		end
 
 	sandbox:load("Modules/Chat/Filter.lua")   run one addon file (name, ns varargs)
 	sandbox:loadCore()                         Engine, locales, API, Defaults, Config
@@ -21,9 +23,7 @@
 local Sandbox = {}
 Sandbox.__index = Sandbox
 
--- ---------------------------------------------------------------------------
 -- Holes
--- ---------------------------------------------------------------------------
 
 local holeMeta = {}
 local function newHole(name)
@@ -35,8 +35,8 @@ holeMeta.__index = function(self, k)
 	return h
 end
 holeMeta.__call = function(self, ...)
-	-- A test can watch which holes get called (tests/test_boot_all.lua does, to
-	-- name the missing API behind an error). Unset, a call is inert as before.
+	-- A test can watch which holes get called, as tests/test_boot_all.lua does
+	-- to name the missing API behind an error.
 	if Sandbox.holeCallHook then
 		Sandbox.holeCallHook(self, ...)
 	end
@@ -56,9 +56,7 @@ local function isHole(v)
 end
 Sandbox.isHole = isHole
 
--- ---------------------------------------------------------------------------
 -- Fake frames
--- ---------------------------------------------------------------------------
 
 local function newFrame(sb, frameType, name, parent)
 	local frame = {
@@ -244,9 +242,7 @@ Sandbox.newFrame = function(sb, frameType, name, parent)
 	return newFrame(sb, frameType, name, parent)
 end
 
--- ---------------------------------------------------------------------------
 -- Environment
--- ---------------------------------------------------------------------------
 
 local function strsplit(sep, str, limit)
 	local out, start, count = {}, 1, 1
@@ -293,18 +289,41 @@ function Sandbox.new(loadList)
 	sb.env = env
 
 	for _, k in ipairs({
-		"assert", "error", "ipairs", "next", "pairs", "pcall", "print", "rawequal", "rawget", "rawset",
-		"select", "setmetatable", "getmetatable", "tonumber", "tostring", "type", "unpack", "xpcall",
-		"loadstring", "setfenv", "getfenv", "string", "table", "math", "bit", "coroutine", "debug", "os",
+		"assert",
+		"error",
+		"ipairs",
+		"next",
+		"pairs",
+		"pcall",
+		"print",
+		"rawequal",
+		"rawget",
+		"rawset",
+		"select",
+		"setmetatable",
+		"getmetatable",
+		"tonumber",
+		"tostring",
+		"type",
+		"unpack",
+		"xpcall",
+		"loadstring",
+		"setfenv",
+		"getfenv",
+		"string",
+		"table",
+		"math",
+		"bit",
+		"coroutine",
+		"debug",
+		"os",
 	}) do
 		env[k] = _G[k]
 	end
 	env._G = env
 	env.date, env.time = os.date, os.time
-	env.format, env.gsub, env.strfind, env.strmatch, env.gmatch =
-		string.format, string.gsub, string.find, string.match, string.gmatch
-	env.strsub, env.strlen, env.strlower, env.strupper, env.strrep, env.strbyte, env.strchar =
-		string.sub, string.len, string.lower, string.upper, string.rep, string.byte, string.char
+	env.format, env.gsub, env.strfind, env.strmatch, env.gmatch = string.format, string.gsub, string.find, string.match, string.gmatch
+	env.strsub, env.strlen, env.strlower, env.strupper, env.strrep, env.strbyte, env.strchar = string.sub, string.len, string.lower, string.upper, string.rep, string.byte, string.char
 	env.strsplit, env.strtrim = strsplit, strtrim
 	env.strjoin = function(sep, ...)
 		return table.concat({ ... }, sep)
@@ -444,16 +463,22 @@ function Sandbox.new(loadList)
 					fn()
 				end
 			end
-			return { Cancel = function()
-				cancelled = true
-			end, IsCancelled = function()
-				return cancelled
-			end }
+			return {
+				Cancel = function()
+					cancelled = true
+				end,
+				IsCancelled = function()
+					return cancelled
+				end,
+			}
 		end,
 		NewTicker = function()
-			return { Cancel = function() end, IsCancelled = function()
-				return false
-			end }
+			return {
+				Cancel = function() end,
+				IsCancelled = function()
+					return false
+				end,
+			}
 		end,
 	}
 	env.CreateFrame = function(frameType, name, parent, template)
@@ -489,6 +514,8 @@ function Sandbox:runTimers()
 	local guard = 0
 	while self.timers and #self.timers > 0 and guard < 1000 do
 		local fn = table.remove(self.timers, 1)
+		-- A timer never runs in the frame that set it.
+		self.clock = self.clock + 0.01
 		fn()
 		guard = guard + 1
 	end

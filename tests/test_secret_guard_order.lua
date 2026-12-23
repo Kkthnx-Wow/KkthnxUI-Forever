@@ -1,8 +1,6 @@
--- A secret value errors on any test or comparison, so the IsSecret check has
--- to come first. `not x or IsSecret(x)` or `x == nil or IsSecret(x)` throws on
--- the first half before the guard is reached. This scans every loaded file for
--- a value tested and then checked in the same expression.
--- The sandbox stubs io out; the runner's own globals are the thread's.
+-- A secret value errors on any test or comparison, so `x == nil or IsSecret(x)`
+-- throws before the guard is reached. This scans every loaded file for it. The
+-- sandbox has no io, so it comes from the thread's globals.
 local realIO = getfenv(0).io
 local function read(path)
 	local f = realIO.open(path, "rb")

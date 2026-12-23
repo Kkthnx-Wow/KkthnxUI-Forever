@@ -2,16 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/LeaveChannel.lua
 	Purpose:
-		Two ways to leave a chat channel without a slash command. Right-clicking
-		a channel name in a chat line, such as [2. Trade], gets a Leave entry.
-		Right-clicking a chat tab gets a Leave Channel submenu listing every
-		channel you are in.
+		Leaves a chat channel without a slash command: a Leave entry on the
+		right-click menu of a channel name in chat, and a Leave Channel submenu on
+		the right-click menu of a chat tab.
 
-		The menu is built before any hook on Blizzard's menu function would run,
-		so the channel is read from the menu's own title. For a numbered channel
-		that title carries a channel link with the channel number. Community
-		channels and the fixed chat types (Say, Guild and so on) have no such
-		link and get no Leave entry.
+		The channel is read from the menu's own title, since the menu is built
+		before a hook on Blizzard's menu function would run. Only numbered
+		channels have a channel link there, so communities and fixed types such as
+		Say get no entry.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -31,7 +29,7 @@ local LeaveChannelByName = _G.LeaveChannelByName
 local CHAT_LEAVE = _G.CHAT_LEAVE
 local IsSecret = K.IsSecret
 
--- The title is the first entry, anything after it is a button.
+-- The title is the first entry.
 local function ChannelFromMenu(rootDescription)
 	local iterate, state, start = rootDescription:EnumerateElementDescriptions()
 	local _, title = iterate(state, start)
@@ -54,7 +52,7 @@ local function Leave(number)
 	end
 end
 
--- Nothing is added to Blizzard's menus in combat, see K.MenuBlocked.
+-- No additions to Blizzard's menus in combat, see K.MenuBlocked.
 local function OnChannelMenu(_, rootDescription)
 	if K.MenuBlocked(true) then
 		return
@@ -69,7 +67,7 @@ local function OnChannelMenu(_, rootDescription)
 	end)
 end
 
--- The count is taken from the arguments, since a nil among them would cut #.
+-- Counted from the arguments, since a nil among them would cut # short.
 local function PackList(...)
 	return { ... }, select("#", ...)
 end
@@ -79,7 +77,7 @@ local function OnTabMenu(_, rootDescription)
 	if K.MenuBlocked(true) then
 		return
 	end
-	-- Read once: the list is built anew on every call.
+	-- Read once: the client builds the list anew on every call.
 	local list, count = PackList(GetChannelList())
 	if count == 0 then
 		return

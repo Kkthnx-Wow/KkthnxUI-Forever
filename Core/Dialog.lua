@@ -2,16 +2,11 @@
 	Addon: KkthnxUI
 	File: Core/Dialog.lua
 	Purpose:
-		One shared dialog wearing our own skin, so a destructive action or a name
-		entry asks in the same window everywhere instead of borrowing Blizzard's
-		StaticPopup and its default art.
+		One shared dialog in our own skin, in place of Blizzard's StaticPopup,
+		and a copy window for text. Both are built on first use and reused.
 
-		Two entry points over one frame:
 			K.Confirm(text, onAccept)          yes or no
 			K.Prompt(text, default, onAccept)  yes or no with a text field
-
-		The frame is built on first use and reused after that, so a session that
-		never opens a dialog pays nothing for it.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -30,30 +25,15 @@ local MAX_LETTERS = 64
 
 local dialog
 
--- Escape closes only this frame. Left to UISpecialFrames it also closed the
--- settings window behind it, since that list hides every shown entry at once.
--- Keyboard propagation is restricted in combat, so there the list entry stays
--- as the fallback and Escape closes both, as before.
+-- UISpecialFrames hides every shown entry at once, the settings window behind
+-- this one included. Keyboard propagation is restricted in combat, so there the
+-- list entry stays as the fallback and Escape closes both.
 local function TakeEscape(frame, close)
-	frame:EnableKeyboard(true)
-	frame:SetScript("OnKeyDown", function(self, key)
-		if InCombatLockdown() then
-			return
-		end
-		if key == "ESCAPE" then
-			self:SetPropagateKeyboardInput(false)
-			close()
-		else
-			self:SetPropagateKeyboardInput(true)
-		end
-	end)
-	-- Other keys reach the game until Escape is pressed. Propagation is put back
-	-- one frame after hiding, once the Escape that closed it is spent.
-	-- A keyboard frame swallows every key until propagation is turned on, and that
-	-- call is refused in combat. So a dialog shown in combat takes no keyboard at
-	-- all until the fight ends, and Escape closes it through the UISpecialFrames
-	-- fallback when it is in that list. Before this a
-	-- dialog whose first showing was in combat ate the player's keys until closed.
+	-- A keyboard frame swallows every key until propagation is turned on, and
+	-- that call is refused in combat. So a dialog shown in combat takes no
+	-- keyboard until the fight ends.
+	-- Propagation is put back one frame after hiding, once the Escape that
+	-- closed the dialog is spent.
 	local function Restore()
 		if InCombatLockdown() then
 			frame:EnableKeyboard(false)
@@ -63,6 +43,24 @@ local function TakeEscape(frame, close)
 			frame:SetPropagateKeyboardInput(true)
 		end
 	end
+	frame:EnableKeyboard(true)
+	frame:SetScript("OnKeyDown", function(self, key)
+		if InCombatLockdown() then
+			return
+		end
+		if key == "ESCAPE" then
+			self:SetPropagateKeyboardInput(false)
+			close()
+			-- Escape may have closed only something on the frame, such as an
+			-- open list. The frame then stays and must not go on taking the
+			-- keys.
+			if self:IsShown() then
+				C_Timer_After(0, Restore)
+			end
+		else
+			self:SetPropagateKeyboardInput(true)
+		end
+	end)
 	frame:SetScript("OnShow", Restore)
 	frame:SetScript("OnHide", function()
 		C_Timer_After(0, Restore)
@@ -77,14 +75,13 @@ end
 
 local function OnAccept()
 	local callback = dialog.onAccept
-	-- Read the field before anything can take focus, since a focus change can
-	-- commit a pending edit.
+	-- Read before anything can take focus, since a focus change can commit a
+	-- pending edit.
 	local text = dialog.Input:IsShown() and dialog.Input:GetText() or nil
 	dialog.onAccept = nil
-	-- The callback runs while the clicked button is still shown. Hiding it first
-	-- drops the click, and the game then blocks anything that needs one, such as
-	-- ReloadUI. A callback may open the next dialog in this same frame, so it
-	-- closes only when nothing reopened it.
+	-- Hiding the clicked button first drops the click, and the game then blocks
+	-- anything that needs one, such as ReloadUI. A callback may open the next
+	-- dialog, so this closes only when nothing reopened it.
 	local opened = dialog.openCount
 	if callback then
 		callback(text)
@@ -169,7 +166,7 @@ local function Open(text, default, onAccept, maxLetters)
 		input:SetFocus()
 		input:HighlightText()
 	else
-		-- Two lines fit the base height, a longer question makes room for itself.
+		-- Two lines fit the base height.
 		dialog:SetHeight(max(BASE_HEIGHT, ceil(dialog.Text:GetStringHeight() or 0) + 76))
 		input:ClearFocus()
 		input:Hide()
@@ -178,25 +175,21 @@ local function Open(text, default, onAccept, maxLetters)
 	dialog:Show()
 end
 
--- Ask before doing something the player cannot undo. The callback runs only when
--- they accept, so a caller needs no state of its own.
+-- For anything the player cannot undo. The callback runs only when they accept.
 function K.Confirm(text, onAccept)
 	Open(text, nil, onAccept)
 end
 
--- Same, with a text field. Pass "" for an empty field, since nil is what marks a
--- plain confirmation. The callback receives the typed text. maxLetters is
--- optional and only lasts for this prompt.
+-- Pass "" for an empty field, since nil marks a plain confirmation. The
+-- callback receives the typed text. maxLetters only lasts for this prompt.
 function K.Prompt(text, default, onAccept, maxLetters)
 	Open(text, default or "", onAccept, maxLetters)
 end
 
--- ---------------------------------------------------------------------------
 -- Copy window
--- ---------------------------------------------------------------------------
+
 -- A scrollable box of selectable text, for anything the player needs to get out
--- of the game and into a bug report or a paste. Built on first use like the
--- dialog above.
+-- of the game.
 
 local copyFrame
 
@@ -231,7 +224,7 @@ local function BuildCopy()
 	frame.Hint = hint
 
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -4, -4)
+	close:SetPoint("TOPRIGHT", -6, -6)
 	K.SkinCloseButton(close)
 	K.RegisterGamepadFrame(frame, close)
 
@@ -243,7 +236,7 @@ local function BuildCopy()
 	K.SkinButton(action, true)
 	K.SetFont(action:GetFontString(), 12, "")
 	-- A callback that returns a message keeps the window open with the pasted
-	-- text, and the message replaces the hint, so a bad paste can be fixed here.
+	-- text, and the message replaces the hint.
 	action:SetScript("OnClick", function()
 		local callback = frame.onAccept
 		local text = frame.Edit:GetText()
@@ -277,7 +270,6 @@ local function BuildCopy()
 	return frame
 end
 
--- Show `text` in a selectable box titled `title`.
 function K.ShowCopyText(title, text)
 	if not copyFrame then
 		copyFrame = BuildCopy()
@@ -293,8 +285,8 @@ function K.ShowCopyText(title, text)
 	copyFrame.Edit:HighlightText()
 end
 
--- The same window, empty, for pasting text in. The callback receives whatever was
--- pasted when the player presses Import.
+-- The same window, empty. The callback receives what was pasted when the player
+-- presses Import.
 function K.ShowImportBox(title, onAccept)
 	if not copyFrame then
 		copyFrame = BuildCopy()

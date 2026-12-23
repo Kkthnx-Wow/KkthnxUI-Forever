@@ -40,3 +40,5 @@ Open an issue and include your build number and the error text. An error catcher
 ## Credits
 
 Written by Josh "Kkthnx" Russell. Bundled libraries keep their own licenses, including oUF and LibSharedMedia. Our own libraries live in `Libraries` too: LibActionButtonKit for the action buttons, LibGlowKit for button glows, LibRangeKit for range and LibUnfitKit for gear you cannot use.
+
+Quest givers, trainers, innkeepers, campfires and spirit healers on the map: data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut down to what the pins need.

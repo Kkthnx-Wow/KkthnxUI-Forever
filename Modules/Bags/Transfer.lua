@@ -2,17 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Transfer.lua
 	Purpose:
-		Send what you searched for. While the bag search picks out items and a
-		trade, the mail's send page, a merchant or the bank is open, one button
-		beside the search box moves every match there, the same way a right-click
-		on each would. Selling asks for a second click first.
+		Sends what you searched for. While the bag search picks out items and a trade,
+		the mail's send page, a merchant or the bank is open, one button beside the
+		search box moves every match there, as a right-click on each would. Selling
+		asks for a second click first. A section's right-click menu does the same for
+		everything under its header, and takes a bank section back out to the bags
+		(Groups.lua).
 
-		A section's right-click menu does the same for everything under its header,
-		and takes a bank section back out to the bags (Groups.lua).
-
-		It also keeps track of which of those windows is open, for this button and
-		for the stack merger (Stack.lua), which stays away from trade, mail and the
-		auction house.
+		It also tracks which of those windows is open, for this button and for the
+		stack merger (Stack.lua).
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -38,16 +36,16 @@ end
 local Transfer = {}
 Module.Transfer = Transfer
 
--- A short beat between items, the same pace the junk seller keeps.
+-- Seconds between items, the same pace the junk seller keeps.
 Transfer.STEP = 0.2
--- Whether a bag item is starred or in an equipment set, which the merchant never gets.
+-- A starred item or one in an equipment set is never sold.
 local function IsKept(bag, slot, info)
 	local inSet = C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) and true or false
 	local itemID = info.itemID
 	return inSet, not IsSecret(itemID) and itemID and C.Bags.Favorites and C.Bags.Favorites[itemID] and true or false
 end
 
--- How long a sell click stays armed for its confirm click.
+-- Seconds a sell click stays armed for its confirm click.
 Transfer.ARM_TIME = 5
 
 -- Which windows are open, from their own show and close events. A frame's
@@ -55,15 +53,10 @@ Transfer.ARM_TIME = 5
 local Windows = { trade = false, mail = false, merchant = false, bank = false, auction = false }
 Module.Windows = Windows
 
--- ---------------------------------------------------------------------------
--- Pure rules
--- ---------------------------------------------------------------------------
+-- Rules
 
--- Whether one item may go to that window. item: { isBound, isLocked, hasNoValue,
--- price, isQuest, refundable, inSet, favourite }. Bound items cannot be traded
--- or mailed. Quest items, refundable purchases, equipment set pieces and
--- favourites are never sold from here, and only items with a sell price go to
--- a merchant.
+-- Whether one item may go to that window. item: { isBound, isLocked,
+-- hasNoValue, price, isQuest, refundable, inSet, favourite }.
 function Transfer.Eligible(where, item)
 	if not item or item.isLocked then
 		return false
@@ -91,9 +84,7 @@ function Transfer.Fit(list, room)
 	return out
 end
 
--- ---------------------------------------------------------------------------
--- Where a right-click sends a bag item now
--- ---------------------------------------------------------------------------
+-- Targets
 
 local function TradeRoom()
 	local maxItems = tonumber(_G.MAX_TRADABLE_ITEMS) or 6
@@ -117,8 +108,8 @@ local function MailRoom()
 	return maxItems - used
 end
 
--- General free slots across a list of containers. Partial stacks that could be
--- topped up are not counted, so this can only undercount.
+-- Partial stacks that could be topped up are not counted, so this can only
+-- undercount.
 local function FreeRoom(bags)
 	local free = 0
 	for _, bag in ipairs(bags) do
@@ -139,8 +130,8 @@ local function FrameShown(name)
 	return type(frame) == "table" and type(frame.IsShown) == "function" and frame:IsShown() and true or false
 end
 
--- What the client itself says about an NPC window: true or false, or nil when
--- this client has no interaction manager to ask.
+-- What the client itself says about an NPC window, or nil when there is no
+-- interaction manager to ask.
 local function Interacting(kind)
 	local manager = C_PlayerInteractionManager
 	local types = Enum and Enum.PlayerInteractionType
@@ -151,7 +142,6 @@ local function Interacting(kind)
 	return manager.IsInteractingWithNpcOfType(value) and true or false
 end
 
--- The client's answer first, the frame as a fallback.
 local function ClientSays(kind, frameName)
 	local answer = Interacting(kind)
 	if answer == nil then
@@ -164,9 +154,8 @@ end
 local Targeting = Module.SpellWantsItem
 Transfer.Targeting = Targeting
 
--- Whether the client agrees that window is really open. The event-tracked
--- Windows table alone can drift (a missed close), and a right-click with
--- nothing open would use or equip the item.
+-- The event-tracked Windows table can drift (a missed close), and a right-click
+-- with nothing open would use or equip the item.
 function Transfer.ClientAgrees(where)
 	if where == "trade" then
 		return FrameShown("TradeFrame")
@@ -223,9 +212,7 @@ function Module:TrackedTarget()
 	return nil
 end
 
--- ---------------------------------------------------------------------------
 -- The matches
--- ---------------------------------------------------------------------------
 
 local refundLocation
 
@@ -295,7 +282,7 @@ function Module:GetSendMatches(where)
 	if not query or incomplete then
 		return {}
 	end
-	-- The search pass just answered most slots, merged stacks aside.
+	-- The search pass has answered most slots, merged stacks aside.
 	local known = self.searchMatches
 	if known and known.text ~= f.Search:GetText() then
 		known = nil
@@ -318,16 +305,14 @@ function Module:PlanSend()
 	return Transfer.Fit(self:GetSendMatches(where), room), where
 end
 
--- ---------------------------------------------------------------------------
 -- Running
--- ---------------------------------------------------------------------------
 
 local run -- { where, list, index }
 local armedUntil = 0
 -- The search the sell was armed for. Any change to it disarms.
 local armedText
 -- Set once the client refused a timed move. From then on each click moves one
--- item, inside the click, which the client always takes.
+-- item, which the client always takes.
 Transfer.perClick = false
 
 local function UseItem(where, bag, slot)
@@ -345,8 +330,8 @@ local function Finish()
 	Module:UpdateSendButton()
 end
 
--- One item. Every guard is checked again right before the call, since a
--- right-click with nothing open would use or equip the item instead.
+-- Every guard is checked again right before the call, since a right-click with
+-- nothing open would use or equip the item instead.
 local function Step()
 	if not run then
 		return
@@ -407,9 +392,7 @@ function Module:SendMatches()
 	Step()
 end
 
--- ---------------------------------------------------------------------------
 -- A whole section
--- ---------------------------------------------------------------------------
 
 -- What moving the sections in keys (section key -> true) of window f would do
 -- now: the items cut to what fits, where they go, and their sell value.
@@ -427,9 +410,12 @@ function Module:PlanSection(f, keys)
 	if not where then
 		return {}
 	end
-	local list = Transfer.Fit(Collect(where, f.bags or self.BagIDs, function(bag, slot, info)
-		return keys[self:GetCategory(bag, slot, info)]
-	end), room)
+	local list = Transfer.Fit(
+		Collect(where, f.bags or self.BagIDs, function(bag, slot, info)
+			return keys[self:GetCategory(bag, slot, info)]
+		end),
+		room
+	)
 	local value = 0
 	for _, item in ipairs(list) do
 		value = value + (item.value or 0)
@@ -437,7 +423,7 @@ function Module:PlanSection(f, keys)
 	return list, where, value
 end
 
--- Move a planned section. Each item is checked again right before it goes.
+-- Each item is checked again right before it goes.
 function Module:SendSection(list, where)
 	if run or InCombatLockdown() or #list == 0 then
 		return
@@ -447,9 +433,7 @@ function Module:SendSection(list, where)
 	Step()
 end
 
--- ---------------------------------------------------------------------------
 -- The button
--- ---------------------------------------------------------------------------
 
 local LABELS = {
 	trade = L["Move %d to Trade"],
@@ -529,7 +513,6 @@ function Module:UpdateSendButton()
 	self:FitClamp(f)
 end
 
--- Coalesce a burst of window and bag events into one update next frame.
 local function SendUpdate()
 	Module:UpdateSendButton()
 end
@@ -574,7 +557,7 @@ function Module:SetupTransfer()
 	-- A spell starting or stopping its item targeting hides or shows the button.
 	self:RegisterEvent("CURRENT_SPELL_CAST_CHANGED", "QueueSendUpdate")
 
-	-- A timed move the client refused. Stop the run and fall back to one item per
+	-- The client refused a timed move, so the run falls back to one item per
 	-- click, which runs inside a hardware event.
 	local function Refused(_, _, addon, fn)
 		if addon == AddOnName and type(fn) == "string" and find(fn, "UseContainerItem", 1, true) then

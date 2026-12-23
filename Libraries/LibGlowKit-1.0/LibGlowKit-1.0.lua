@@ -1,50 +1,48 @@
 --[[-----------------------------------------------------------------------------
-	LibGlowKit-1.0
+	Library: LibGlowKit-1.0
+	File: LibGlowKit-1.0.lua
+	Purpose:
+		Draws an attention glow around any frame. Every style is built from
+		the client's own animation groups, so no Lua runs while a glow is
+		showing.
 
-	Draws an attention glow around any frame. Every style is built from the
-	client's own animation groups, so once a glow is showing no Lua runs for it
-	at all. The client moves the pieces. A screen full of glowing buttons costs
-	the same script time as none.
+		Styles
+		  Pixel    dashes that run around the frame's edge.
+		  Sparkle  four rings of soft sparks at different sizes and speeds.
+		  Proc     the client's own spell alert flipbook, a burst then a loop.
 
-	Styles
-	  Pixel    dashes that run around the frame's edge.
-	  Sparkle  four rings of soft sparks at different sizes and speeds.
-	  Proc     the client's own spell alert flipbook, a burst then a loop.
+		How the edge runner works without OnUpdate:
+		  The frame's edge is unrolled into one line, the perimeter, with dashes at
+		  an even spacing. Each of the four sides is a strip that clips its children
+		  and holds a belt of dashes, shifted by where that side starts. Every belt
+		  slides forward by one spacing and loops. The jump lands each dash where
+		  the one ahead of it was, so no seam shows, and a dash running off one side
+		  is already coming in on the next.
 
-	How the edge runner works without OnUpdate:
-	  Unroll the frame's edge into one line, the perimeter. Dashes sit along it
-	  at an even spacing and all move at one speed. Each of the four sides is a
-	  strip that clips its children and holds a conveyor of dashes laid out at
-	  the same perimeter positions, shifted by where that side starts. Every
-	  conveyor slides forward by one spacing and loops. The loop jump lands each
-	  dash where the one ahead of it was, so the motion never shows a seam, and a
-	  dash running off one side is already coming in on the next.
+		API
+		  Kit.Show(frame, style, opts) -> glow
+		      Shows or updates a glow on frame. opts is optional:
+		        key        name for this glow, default the style. One frame can
+		                   carry several glows under different keys.
+		        color      { r, g, b, a }. Pixel and Sparkle default to a warm gold.
+		                   Proc keeps its own art unless a color is given.
+		        offset     pixels the glow sits outside the frame edge, default 0.
+		        level      frame levels above frame, default 3.
+		        lines      Pixel dash count, default 8.
+		        thickness  Pixel dash thickness, default 2.
+		        length     Pixel dash length, default half the spacing.
+		        period     seconds for one trip around, default 4 (Pixel) or 8
+		                   (Sparkle, the slowest ring).
+		        scale      Sparkle size, default 1. Proc size against the frame,
+		                   default 1.4.
+		      Showing a glow that is already up only takes the new options, it does
+		      not restart the animation.
+		  Kit.Hide(frame, key)    hides the glow under key (default: every glow on
+		                          frame) and returns it to the pool.
+		  Kit.IsShown(frame, key) -> true when that glow is up.
+		  Kit.STYLES              { Pixel = true, Sparkle = true, Proc = true }
 
-	API
-	  Kit.Show(frame, style, opts) -> glow
-	      Shows or updates a glow on frame. opts is optional:
-	        key        name for this glow, default the style. One frame can
-	                   carry several glows under different keys.
-	        color      { r, g, b, a }. Pixel and Sparkle default to a warm gold.
-	                   Proc keeps its own art unless a color is given.
-	        offset     pixels the glow sits outside the frame edge, default 0.
-	        level      frame levels above frame, default 3.
-	        lines      Pixel dash count, default 8.
-	        thickness  Pixel dash thickness, default 2.
-	        length     Pixel dash length, default half the spacing.
-	        period     seconds for one trip around, default 4 (Pixel) or 8
-	                   (Sparkle, the slowest ring).
-	        scale      Sparkle size, default 1. Proc size against the frame,
-	                   default 1.4.
-	      Showing a glow that is already up only takes the new options, it does
-	      not restart the animation.
-	  Kit.Hide(frame, key)    hides the glow under key (default: every glow on
-	                          frame) and returns it to the pool.
-	  Kit.IsShown(frame, key) -> true when that glow is up.
-	  Kit.STYLES              { Pixel = true, Sparkle = true, Proc = true }
-
-	Glows are pooled per style and reused, so the frames ever made are the most
-	that were up at once.
+		Glows are pooled per style and reused.
 -----------------------------------------------------------------------------]]
 
 local MAJOR, MINOR = "LibGlowKit-1.0", 2
@@ -73,14 +71,14 @@ local GOLD = { 0.95, 0.82, 0.35, 1 }
 
 Kit.STYLES = { Pixel = true, Sparkle = true, Proc = true }
 
--- frame -> { [key] = glow }. Weak keys, so a frame that is thrown away does
--- not keep its glows reachable through here.
+-- frame -> { [key] = glow }. Weak keys, so a frame that is thrown away does not
+-- stay reachable through here.
 local active = setmetatable({}, { __mode = "k" })
 -- style -> list of hidden glows ready for reuse.
 local pool = { Pixel = {}, Sparkle = {}, Proc = {} }
 
--- A texture moved by an animation lands between pixels. Snapping it to the
--- grid makes a slow dash stutter, so moving pieces opt out.
+-- A texture moved by an animation lands between pixels, and snapping it to the
+-- grid makes a slow dash stutter.
 local function Unsnap(texture)
 	if texture.SetSnapToPixelGrid then
 		texture:SetSnapToPixelGrid(false)
@@ -88,12 +86,10 @@ local function Unsnap(texture)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Edge runner
--- ---------------------------------------------------------------------------
 
--- The four sides in travel order, clockwise from the top left. ax, ay is the
--- unit step along the side in screen space (y grows upward).
+-- Clockwise from the top left. ax, ay is the unit step along the side in screen
+-- space (y grows upward).
 local SIDES = {
 	{ point = "TOPLEFT", ax = 1, ay = 0 },
 	{ point = "TOPRIGHT", ax = 0, ay = -1 },
@@ -101,8 +97,8 @@ local SIDES = {
 	{ point = "BOTTOMLEFT", ax = 0, ay = 1 },
 }
 
--- One runner is a ring of dashes on a holder frame. size is the thickness of
--- each side strip, which is also the dash's thickness.
+-- A ring of dashes on a holder frame. size is the thickness of each side strip,
+-- and so of the dashes.
 local function NewRunner(holder)
 	local runner = { holder = holder, sides = {} }
 	for i = 1, 4 do
@@ -119,8 +115,8 @@ local function NewRunner(holder)
 	return runner
 end
 
--- Lay the runner out for a holder of width w, height h. Called on show and
--- when the holder changes size, never per frame.
+-- For a holder of width w and height h. Called on show and when the holder
+-- changes size, never per frame.
 local function LayoutRunner(runner, w, h, count, size, length, period, texture, coords, blend, color)
 	local perimeter = 2 * (w + h)
 	if perimeter <= 0 or count < 1 then
@@ -143,9 +139,9 @@ local function LayoutRunner(runner, w, h, count, size, length, period, texture, 
 		end
 		strip:SetPoint(def.point, holder, def.point, 0, 0)
 
-		-- Dashes on this side's belt at perimeter positions k * spacing, made
-		-- local to the side. The first one starts far enough before the side
-		-- that, even after the belt slides a whole spacing, a dash is entering.
+		-- Dashes at perimeter positions k * spacing, made local to the side.
+		-- The first one starts far enough before the side that a dash is still
+		-- entering after the belt slides a whole spacing.
 		local phase = starts[i] % spacing
 		local first = -phase - spacing * (1 + ceil(length / spacing))
 		local needed = ceil((lengths[i] - first) / spacing) + 1
@@ -197,9 +193,7 @@ local function StopRunner(runner)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Glow frames
--- ---------------------------------------------------------------------------
 
 local function Place(glow, frame, opts)
 	local offset = opts.offset or 0
@@ -207,24 +201,24 @@ local function Place(glow, frame, opts)
 	glow:SetFrameLevel(frame:GetFrameLevel() + (opts.level or 3))
 	glow:ClearAllPoints()
 	if glow.style == "Proc" then
-		-- Pinned to the frame so a new size reaches it. SizeProc makes the art larger.
+		-- Pinned to the frame so a new size reaches it. SizeProc makes the art
+		-- larger.
 		offset = 0
 	end
 	glow:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
 	glow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
 end
 
--- The spell alert's art for a frame of width w, height h. The client draws the
--- loop on a frame 1.4 times a 37px button, about 52px, and the burst at 150px.
--- Kept in that proportion so other button sizes match.
+-- The client draws the loop on a frame 1.4 times a 37px button, about 52px, and
+-- the burst at 150px. Kept in that proportion for other sizes.
 local function SizeProc(glow, w, h)
 	local scale = glow.opts.scale or 1.4
 	glow.loop:SetSize(w * scale, h * scale)
 	glow.burst:SetSize(w * scale * 150 / 52, h * scale * 150 / 52)
 end
 
--- Sparkle rings, slowest and largest first. Size is in pixels at scale 1 and
--- speed is the share of the base period one trip takes.
+-- Slowest and largest first. Size is in pixels at scale 1, and speed is the
+-- share of the base period one trip takes.
 local SPARKLE_RINGS = {
 	{ size = 7, speed = 1 },
 	{ size = 6, speed = 0.875 },
@@ -296,8 +290,8 @@ local function NewProc()
 	glow.burst, glow.loop = burst, loop
 	glow:SetScript("OnSizeChanged", OnProcSizeChanged)
 
-	-- The same timing as the client's own spell alert: a 0.7s burst on 30
-	-- frames, then a 1s loop on 30 frames.
+	-- The timing of the client's own spell alert: a 0.7s burst on 30 frames,
+	-- then a 1s loop on 30 frames.
 	local intro = glow:CreateAnimationGroup()
 	intro:SetToFinalAlpha(true)
 	local show = intro:CreateAnimation("Alpha")
@@ -381,9 +375,7 @@ local function Stop(glow)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- API
--- ---------------------------------------------------------------------------
 
 local EMPTY = {}
 
@@ -420,8 +412,8 @@ function Kit.Show(frame, style, opts)
 	if fresh then
 		Start(glow)
 	else
-		-- New options on a glow already up. The edge styles lay out again,
-		-- the Proc loop just carries on in its new colour.
+		-- New options on a glow already up. The Proc loop carries on in its new
+		-- color.
 		if style ~= "Proc" then
 			Layout(glow)
 		end

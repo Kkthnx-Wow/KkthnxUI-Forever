@@ -1,14 +1,15 @@
--- Review fixes in the unit frames: the name colour tag with a secret player
--- flag, the aura watch walk on a unit whose auras cannot be read, group members
--- left to the game's range event instead of the poll, and the power tick not
--- listening to power updates while its spark is off.
+-- The name color tag with a secret player flag, the aura watch walk on a unit
+-- whose auras cannot be read, group members left to the game's range event, and
+-- the power tick deaf to power updates while its spark is off.
 local K, C = sandbox:loadCore()
 sandbox:setupConfig({})
 local env = sandbox.env
 
-local SECRET = setmetatable({}, { __tostring = function()
-	return "<secret>"
-end })
+local SECRET = setmetatable({}, {
+	__tostring = function()
+		return "<secret>"
+	end,
+})
 env.issecretvalue = function(v)
 	return v == SECRET
 end
@@ -100,9 +101,8 @@ end
 sandbox:load("Modules/UnitFrames/Elements/PowerTick.lua")
 local Module = sandbox:module("UnitFrames")
 
--- ---------------------------------------------------------------------------
--- Name colour tag
--- ---------------------------------------------------------------------------
+-- Name color tag
+
 C.Unitframe.NameColor = true
 C.Unitframe.HealthColor = "Dark"
 local tag = K.oUF.Tags.Methods["kkui:namecolor"]
@@ -111,9 +111,8 @@ local result = tag("target")
 check(result == "", "a secret player flag gives no colour, got " .. tostring(result))
 check(unitClassCalls == 0, "a secret player flag is never branched on")
 
--- ---------------------------------------------------------------------------
 -- Aura watch
--- ---------------------------------------------------------------------------
+
 local auraWatch = elements.AuraWatch
 check(type(auraWatch) == "function", "the aura watch element is registered")
 
@@ -206,9 +205,8 @@ reads = {}
 auraWatch(watched, "ForceUpdate", "raid1")
 check(#reads > 0, "a forced update is always read")
 
--- ---------------------------------------------------------------------------
 -- Range
--- ---------------------------------------------------------------------------
+
 C.Unitframe.RangeFade = true
 
 local function RangeFrame(unit)
@@ -245,9 +243,8 @@ pollFn()
 check(inRangeCalls == 1, "which keeps asking for it, got " .. inRangeCalls)
 inRangeAnswer = true
 
--- ---------------------------------------------------------------------------
 -- Power tick
--- ---------------------------------------------------------------------------
+
 C.Unitframe.Player.PowerTick = false
 C.Unitframe.Player.FiveSecondRule = true
 K.Class = "WARRIOR"

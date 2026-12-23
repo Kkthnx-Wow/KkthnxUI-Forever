@@ -2,25 +2,16 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/Restock.lua
 	Purpose:
-		A Restock button at the top of the merchant window. It tops your bags up to the
-		amounts you set (ammunition, reagents, food, drink, anything a merchant
-		sells for gold) and buys nothing until it is pressed. Its tooltip lists what
-		a press would buy here and what it costs.
+		A Restock button on the merchant window that tops your bags up to the amounts
+		you set. Its tooltip lists what a press would buy and what it costs. The
+		amounts are kept per character as "itemID:count" pairs and edited on the
+		Automation page.
 
-		The amounts are kept per character, as "itemID:count" pairs, so one
-		profile shared by a hunter and a priest never buys arrows for the priest.
-		They are edited on the Automation page (the list editor's item entries).
-
-		Buying rules:
-		  * only items this merchant sells for gold, not for other items or
-		    currencies, and only ones the merchant lets you buy
-		  * what is still needed is the amount less what the bags hold, rounded up
-		    to the merchant's lot size (arrows come 200 at a time)
-		  * limited stock and your gold cap it, in list order
-		  * purchases go out a few a second, each checked against the merchant's
-		    list again, and stop on a full bags or not enough gold error
-		  * what a press bought counts as owned until the merchant closes, so a
-		    second press before it lands cannot buy it twice
+		Only items the merchant sells for gold are bought. What is missing is rounded
+		up to the merchant's lot size (arrows come 200 at a time), then capped by
+		limited stock and your gold, in list order. Purchases go out a few a second,
+		and stop on a full bags or not enough gold error. What a press bought counts
+		as owned until the merchant closes, so a second press cannot buy it twice.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -57,9 +48,7 @@ local BUY_INTERVAL = 0.25
 -- The most items one entry can ask for, so a typo cannot empty your gold.
 local MAX_COUNT = 1000
 
--- ---------------------------------------------------------------------------
 -- The per character list
--- ---------------------------------------------------------------------------
 
 local function Store()
 	KkthnxUIDB.restock = KkthnxUIDB.restock or {}
@@ -77,8 +66,8 @@ function K.SetRestockText(text)
 	end
 end
 
--- { { id, count }, ... } in written order, one entry per item, the last count
--- written for an item wins.
+-- { { id, count }, ... } in written order. The last count written for an item
+-- wins.
 local function ParseList(text)
 	local list, at = {}, {}
 	for id, count in gmatch(text or "", "(%d+)%s*:%s*(%d+)") do
@@ -95,14 +84,12 @@ local function ParseList(text)
 	return list
 end
 
--- ---------------------------------------------------------------------------
 -- Planning
--- ---------------------------------------------------------------------------
 
 local merchantOpen = false
 -- itemID -> how many the bags should hold once this visit's purchases land.
 local expected = {}
--- Set when an error stopped the queue. The counts above then promise buys
+-- Set when an error refused a purchase. The counts above then promise items
 -- that will never land, so they are dropped once the bags settle.
 local settle = false
 -- Purchases waiting to go out: { index, id, quantity }.
@@ -111,8 +98,7 @@ local buyTicker
 
 local Readable = K.IsReadable
 
--- What a press would buy right now, as a list of
--- { index, id, quantity, cost, name }, and the total cost.
+-- What a press would buy right now, and the total cost.
 local function Plan()
 	local entries = ParseList(K.GetRestockText())
 	local buys, total = {}, 0
@@ -163,18 +149,15 @@ local function Plan()
 	return buys, total
 end
 
--- ---------------------------------------------------------------------------
 -- Buying
--- ---------------------------------------------------------------------------
 
 -- When the last purchase went out. The ticker is already gone by the time the
--- server refuses that last one (full bags, no gold), so the refusal is matched
--- to it by time instead.
+-- server refuses that one, so the refusal is matched to it by time.
 local lastBuyAt = 0
 local BUY_ERROR_WINDOW = 2
 
--- What did land is in the bags now, so the counts can be read again. Not while the
--- last purchase may still be on its way.
+-- What did land is in the bags now, so the counts can be read again, but not
+-- while the last purchase may still be on its way.
 local function Settle()
 	if not settle or buyTicker then
 		return
@@ -205,8 +188,8 @@ local function BuyNext()
 		return
 	end
 	tremove(queue, 1)
-	-- The merchant's list can change while the queue runs (limited stock sold
-	-- out), so the slot must still hold the same item.
+	-- The merchant's list can change while the queue runs, so the slot must still
+	-- hold the same item.
 	if GetMerchantItemID(job.index) == job.id then
 		BuyMerchantItem(job.index, job.quantity)
 		lastBuyAt = GetTime()
@@ -240,7 +223,7 @@ function Module:Restock()
 			queue[#queue + 1] = { index = buy.index, id = buy.id, quantity = quantity }
 			left = left - quantity
 		end
-		-- On top of what an earlier press still has on the way, as Plan counts it.
+		-- On top of what an earlier press still has on the way, as in Plan.
 		expected[buy.id] = max(C_Item.GetItemCount(buy.id), expected[buy.id] or 0) + buy.quantity
 	end
 	K.Print(L["Restocking %d items for %s."], count, CoinString(total))
@@ -251,9 +234,7 @@ function Module:Restock()
 	self:UpdateRestockButton()
 end
 
--- ---------------------------------------------------------------------------
 -- The button
--- ---------------------------------------------------------------------------
 
 local button
 
@@ -327,8 +308,8 @@ local function ApplyArt(self, label)
 	end)
 end
 
--- In the strip under the title, on the right. Where the merchant shows its filter
--- dropdown there, the button sits to the left of it.
+-- Under the title, on the right, or left of the merchant's filter dropdown when
+-- that is shown.
 local function PlaceButton()
 	local merchant = _G.MerchantFrame
 	local filter = merchant.FilterDropdown
@@ -383,9 +364,7 @@ function Module:UpdateRestockButton()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Events
--- ---------------------------------------------------------------------------
 
 -- The errors that mean the rest of the queue would fail the same way.
 local STOP_ERRORS = {
@@ -394,8 +373,7 @@ local STOP_ERRORS = {
 }
 
 local function OnEvent(_, event, ...)
-	-- Bags and gold change all the time away from a merchant, and none of it
-	-- matters then.
+	-- Bags and gold change all the time away from a merchant.
 	if not merchantOpen and event ~= "MERCHANT_SHOW" then
 		return
 	end
@@ -412,8 +390,8 @@ local function OnEvent(_, event, ...)
 	elseif event == "UI_ERROR_MESSAGE" then
 		local _, message = ...
 		if (buyTicker or GetTime() - lastBuyAt < BUY_ERROR_WINDOW) and Readable(message) then
-			-- A unique item you already own. Only that purchase failed, so the rest
-			-- of the queue goes on.
+			-- A unique item you already own. Only that purchase failed, so the rest of
+			-- the queue goes on.
 			if _G.ERR_ITEM_MAX_COUNT and message == _G.ERR_ITEM_MAX_COUNT then
 				settle = true
 			end

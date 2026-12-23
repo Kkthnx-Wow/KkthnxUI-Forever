@@ -14,4 +14,3 @@ check(env.KkthnxUIDB.profiles.Default.General.BorderStyle == "KkthnxUI_Rounded",
 
 local path = K.GetBorderMedia("Border")
 check(path:find("\\KkthnxUI_Rounded\\Border.tga", 1, true) ~= nil, "the border art comes from the Rounded folder")
-

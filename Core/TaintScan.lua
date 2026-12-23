@@ -2,29 +2,23 @@
 	Addon: KkthnxUI
 	File: Core/TaintScan.lua
 	Purpose:
-		Find out what this addon has written into Blizzard's tables.
-
-		A "tainted by KkthnxUI" error means Blizzard code ran with our taint on it.
-		The taint comes from a value we wrote that Blizzard later read, or a
-		function of ours that Blizzard called. Guessing which write is responsible
-		is how the same bug gets fixed four times, so this measures it: for every
-		key on a set of Blizzard tables it asks issecurevariable who last wrote it,
-		and lists the ones that say KkthnxUI.
-
-		It only reads. Nothing here writes to a Blizzard table, so the scan cannot
-		change what it measures.
+		Finds out what this addon has written into Blizzard's tables. A
+		"tainted by KkthnxUI" error comes from a value we wrote that Blizzard
+		later read, or a function of ours that Blizzard called. For every key
+		on a set of Blizzard tables this asks issecurevariable who last wrote
+		it, and lists the ones that say KkthnxUI. It never writes to a
+		Blizzard table.
 
 			/kkdebug taint                scan the default set of tables
 			/kkdebug taint <GlobalName>   scan one table, two levels deep
 
-		It also reports whether the tooltip, map and tracker regions have restricted
-		or secret anchoring. FontString:GetStringHeight is documented as returning a
-		secret value when anchoring is secret, which is the failure in the widget
-		tooltip errors.
+		It also reports whether the tooltip, map and tracker regions have
+		restricted or secret anchoring, since FontString:GetStringHeight
+		returns a secret value when anchoring is secret.
 
-		To use it as a control, run it on a fresh reload with the suspect feature
-		off, then again with it on, and compare. A line that appears only in the
-		second run belongs to that feature.
+		As a control, run it on a fresh reload with the suspect feature off,
+		then again with it on. A line only in the second run belongs to that
+		feature.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -36,13 +30,13 @@ local format, tconcat, sort = string.format, table.concat, table.sort
 local issecurevariable = _G.issecurevariable
 local issecretvalue = _G.issecretvalue
 
--- The name issecurevariable reports for something this addon wrote.
+-- What issecurevariable reports for something this addon wrote.
 local ADDON = "KkthnxUI"
 
 local stream = Debug.Register("taint", "Result of the last taint scan")
 
--- Tables to inspect, each with how many levels of nested tables to follow. Frames
--- are tables whose child frames are fields, so depth grows fast and stays small.
+-- Tables to inspect, each with how many levels of nested tables to follow.
+-- Child frames are fields of a frame, so the depth stays small.
 local ROOTS = {
 	-- Tooltips, the path in the widget errors.
 	{ "GameTooltip", 1 },
@@ -103,7 +97,7 @@ local ROOTS = {
 	{ "GameMenuFrame", 1 },
 }
 
--- Frames whose anchoring state is worth reading directly.
+-- Frames whose anchoring state is read directly.
 local ANCHOR_PROBES = {
 	"GameTooltip",
 	"GameTooltip.widgetContainer",
@@ -112,14 +106,14 @@ local ANCHOR_PROBES = {
 	"Minimap",
 }
 
--- Keys this addon writes on purpose, on its own and on Blizzard frames, that
--- Blizzard never reads. Counted so the output is honest about what was left out.
--- Binding labels are read by the key binding screen as plain strings, which is
--- how every addon names its bindings, so they are ours too.
+-- Keys this addon writes on purpose that Blizzard never reads. They are
+-- counted, so the output says what was left out. The key binding screen reads
+-- binding labels as plain strings, so those count as ours too.
 local function IsOwnNoise(key)
 	if type(key) ~= "string" then
 		return false
 	end
+	-- stylua: ignore
 	return key:find("^[Kk][Kk][Uu][Ii]") ~= nil
 		or key:find("^__[Kk][Kk][Uu][Ii]") ~= nil
 		or key:find("^SLASH_KK") ~= nil
@@ -129,8 +123,7 @@ end
 
 local stats
 
--- One level of a table. Reading a value taints this execution, which is fine,
--- since this runs from a slash command and never from Blizzard's own code.
+-- Reading a value taints this execution, which is fine from a slash command.
 local function Inspect(t, label, depth, seen, hits)
 	if type(t) ~= "table" or seen[t] then
 		return
@@ -151,8 +144,8 @@ local function Inspect(t, label, depth, seen, hits)
 					hits[line] = (hits[line] or 0) + 1
 				end
 			end
-			-- A table under one of our own keys, such as KKUI_Border, is ours
-			-- through and through, so its fields are not walked.
+			-- A table under one of our own keys, such as KKUI_Border, is ours,
+			-- so its fields are not walked.
 			if depth > 0 and keyType == "string" and type(value) == "table" and not IsOwnNoise(key) then
 				Inspect(value, label .. "." .. key, depth - 1, seen, hits)
 			end
@@ -171,8 +164,7 @@ local function Resolve(path)
 	return node
 end
 
--- Every global this addon defined or replaced. A replaced Blizzard function shows
--- up here by its Blizzard name.
+-- A replaced Blizzard function shows up here by its Blizzard name.
 local function ScanGlobals(hits)
 	for name, value in pairs(_G) do
 		if type(name) == "string" then
@@ -190,7 +182,7 @@ local function ScanGlobals(hits)
 	end
 end
 
--- Map pins are acquired from pools, so they are not reachable by name. Walk the
+-- Map pins come from pools and are not reachable by name, so this walks the
 -- pools the canvas keeps, the pins active in them, and the data providers.
 local function ScanMap(hits, seen)
 	local map = _G.WorldMapFrame
@@ -200,8 +192,8 @@ local function ScanMap(hits, seen)
 
 	if type(map.pinPools) == "table" then
 		for template, pool in pairs(map.pinPools) do
-			-- Labelled by template, not by pin, so identical findings across many
-			-- pins collapse into one line with a count.
+			-- Labeled by template, so identical findings across many pins
+			-- collapse into one line with a count.
 			local label = "pin[" .. tostring(template) .. "]"
 			pcall(Inspect, pool, "pinPool[" .. tostring(template) .. "]", 1, seen, hits)
 			if type(pool) == "table" and type(pool.EnumerateActive) == "function" then
@@ -244,24 +236,19 @@ end
 
 local Describe = Debug.Describe
 
--- Anchoring is what makes GetStringHeight secret, so read it directly, and follow
--- the tooltip's anchors one hop to see what it is attached to.
+-- Secret anchoring is what makes GetStringHeight secret. The tooltip's anchors
+-- are followed one hop to see what it is attached to.
 local function ProbeAnchoring(out)
 	out[#out + 1] = ""
 	out[#out + 1] = "== Anchoring state =="
 	for _, path in ipairs(ANCHOR_PROBES) do
 		local frame = Resolve(path)
 		if type(frame) == "table" and type(frame.GetNumPoints) == "function" then
-			out[#out + 1] = format(
-				"%-30s restricted=%s secret=%s points=%d",
-				path,
-				Flag(frame, "IsAnchoringRestricted"),
-				Flag(frame, "IsAnchoringSecret"),
-				frame:GetNumPoints()
-			)
+			out[#out + 1] = format("%-30s restricted=%s secret=%s points=%d", path, Flag(frame, "IsAnchoringRestricted"), Flag(frame, "IsAnchoringSecret"), frame:GetNumPoints())
 			if path == "GameTooltip" then
 				for i = 1, frame:GetNumPoints() do
 					local point, relativeTo, relativePoint = frame:GetPoint(i)
+					-- stylua: ignore
 					out[#out + 1] = format(
 						"    point %d: %s -> %s (%s) restricted=%s secret=%s",
 						i,
@@ -324,6 +311,7 @@ local function Scan(target)
 
 	local out = {
 		format("KkthnxUI Forever %s build %s, game %s", K.Version, K.Build, K.TOCVersion or "?"),
+		-- stylua: ignore
 		format(
 			"Settings: Reveal=%s MoveFrames=%s Tooltip=%s TooltipCursorAnchor=%s ObjectiveTrackerSkin=%s Minimap=%s Nameplate=%s Unitframe=%s ActionBar=%s Auras=%s",
 			Setting("WorldMap", "Reveal"),
@@ -337,14 +325,7 @@ local function Scan(target)
 			Setting("ActionBar", "Enable"),
 			Setting("Auras", "Enable")
 		),
-		format(
-			"Scanned %d tables and %d keys. %d keys tainted by %s need attention, %d more are our own KKUI fields that Blizzard never reads.",
-			stats.tables,
-			stats.keys,
-			#lines,
-			ADDON,
-			stats.noise
-		),
+		format("Scanned %d tables and %d keys. %d keys tainted by %s need attention, %d more are our own KKUI fields that Blizzard never reads.", stats.tables, stats.keys, #lines, ADDON, stats.noise),
 		"",
 		"== Keys tainted by " .. ADDON .. " ==",
 	}

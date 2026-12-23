@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Minimap/Coords.lua
 	Purpose:
-		A small player-coordinate readout centered just below the minimap, updated
-		on a light throttle. Hidden wherever the map has no player position (most
-		instances), so it never shows a stale or zeroed reading.
+		The player coordinates below the minimap. Hidden wherever the map has no
+		player position (most instances).
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -15,7 +14,7 @@ local _G = _G
 
 local Minimap = _G.Minimap
 
--- The player's position in percent, or nil where the map has none or it is secret.
+-- In percent, or nil where the map has no position or it is secret.
 local function PlayerXY()
 	local _, x, y = K.PlayerMapXY()
 	if not x then
@@ -24,10 +23,9 @@ local function PlayerXY()
 	return x * 100, y * 100
 end
 
--- Since 12.1.5 the minimap carries its own player coordinates readout, off until
--- the player turns it on in the game settings. Ours replaces it, so it is taken
--- off the map rather than printing the same numbers twice. It is only hidden, not
--- reparented or changed, so turning ours off brings it back.
+-- Since 12.1.5 the minimap has its own player coordinates readout, off until the
+-- player turns it on in the game settings. Ours takes its place. It is only hidden,
+-- not reparented or changed, so turning ours off brings it back.
 local function ShowStockCoords(shown)
 	local container = _G.MinimapCluster and _G.MinimapCluster.MinimapContainer
 	local stock = container and container.PlayerCoords
@@ -36,15 +34,14 @@ local function ShowStockCoords(shown)
 	end
 end
 
--- Under the performance readout when it is on, which sits right below the map,
--- its strip ending where this one starts. Without it, right below the map.
--- Both strips are 2 above and below their text as it really draws, so the
--- performance one is measured here with this string before it takes its own.
+-- Below the performance readout when it is on, else right below the map. Both
+-- strips are 2 above and below their text as it really draws, so the performance
+-- one is measured here with this string before it takes its own text.
 local function SizeCoords(coords)
 	local top = -6
 	if C.Minimap.ShowPerformance then
 		K.SetFont(coords, C.Minimap.PerformanceFontSize or 13, K.FontOutlineStyle())
-		top = -(4 + K.DrawnFontSize(coords) + 4 + 2)
+		top = -(6 + K.DrawnFontSize(coords) + 4 + 2)
 	end
 	K.SetFont(coords, C.Minimap.LocationFontSize or 12, K.FontOutlineStyle())
 	coords:ClearAllPoints()
@@ -64,8 +61,7 @@ function Module:CreateCoords()
 	coords:SetDrawLayer("OVERLAY", 7)
 	self.coords = coords
 
-	-- The same strip the zone name wears, spanning the full map width rather than
-	-- hugging the text, so the readouts above and below the map line up.
+	-- The zone name's strip, across the full map width.
 	local shade = K.CreateTextShade(Minimap, "ARTWORK", 6)
 	shade.Holder:SetPoint("LEFT", Minimap, "LEFT", 0, 0)
 	shade.Holder:SetPoint("RIGHT", Minimap, "RIGHT", 0, 0)
@@ -75,9 +71,8 @@ function Module:CreateCoords()
 	shade:Show()
 	coords.Shade = shade
 
-	-- A FontString cannot run a ticker, so a small driver frame on the minimap
-	-- polls twice a second and writes the text. There is no coordinate event to
-	-- listen to instead. The driver is a child of the minimap, so it stops with it.
+	-- A FontString cannot run a ticker, and there is no coordinate event to listen
+	-- to. The driver is a child of the minimap, so it stops with it.
 	local driver = CreateFrame("Frame", nil, Minimap)
 	local function Refresh()
 		local x, y = PlayerXY()
@@ -86,7 +81,6 @@ function Module:CreateCoords()
 		else
 			coords:SetText("")
 		end
-		-- No position in instances, so the strip goes with the text.
 		coords.Shade:SetShown(x ~= nil)
 	end
 	Refresh()
@@ -94,8 +88,8 @@ function Module:CreateCoords()
 	K.NewTicker(driver, 0.5, Refresh)
 end
 
--- Text size, place and on or off from the options. Built the first time it is
--- switched on. The ticker rests while its driver is hidden.
+-- Applies the options. Built the first time it is switched on. The ticker rests
+-- while its driver is hidden.
 function Module:ApplyCoords()
 	local coords = self.coords
 	if not coords then

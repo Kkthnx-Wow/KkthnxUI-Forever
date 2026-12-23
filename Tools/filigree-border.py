@@ -8,8 +8,8 @@ A cell is 16 units of art at two texels each and draws at size 16, offset -5. Th
 lines lie on whole units. The ornaments use the single texels, which a screen
 with two pixels to a unit shows and one with a single pixel averages evenly.
 
-The art has colours of its own, so Core/Border.lua takes them out while a border
-is tinted (item quality, class colour).
+The art has colors of its own, so Core/Border.lua takes them out while a border
+is tinted (item quality, class color).
 
 Run Tools/minimap-corners.py afterwards, its piece is cut from this art.
 
@@ -25,7 +25,7 @@ BORDER = Path(__file__).resolve().parent.parent / "Media/Border"
 STYLE = "KkthnxUI_Filigree"
 N, LINE = 16, 10  # units in a cell, and where the line starts from its outside
 FINE = 4  # samples to a texel, each way
-REACH = 24  # how far the corner is worked out, past the cell, so the glow has its neighbours
+REACH = 24  # how far the corner is worked out, past the cell, so the glow has its neighbors
 
 PATINA = np.array([146, 176, 164.0])
 DARK = np.array([20, 17, 36.0])

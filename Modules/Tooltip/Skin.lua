@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/Skin.lua
 	Purpose:
-		Apply the KkthnxUI border and dark background to the game tooltips, keep
-		Blizzard from re-adding its own backdrop, and restyle the pooled bars
-		(reputation, quest, item level) Blizzard injects into them.
+		Gives the game tooltips our border and background, keeps Blizzard from
+		adding its backdrop again and restyles the pooled bars (reputation, quest,
+		item level) inside them.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -15,9 +15,7 @@ local _G = _G
 local ipairs = ipairs
 local pairs = pairs
 
--- Apply our border and background to a tooltip once, hiding the stock frame.
--- Which tooltips and bars are already skinned, kept here and not as keys on the
--- Blizzard frames themselves.
+-- Skinned tooltips and bars, kept here so no key is written on Blizzard's frames.
 local skinned = setmetatable({}, { __mode = "k" })
 
 local function SkinTooltip(tt)
@@ -33,8 +31,6 @@ local function SkinTooltip(tt)
 		tt:SetBackdrop(nil)
 	end
 
-	-- The navy gradient panel, matching the bags and options window instead of a
-	-- flat black fill.
 	K.CreateGradientBackground(tt, 0.92, true)
 	K.CreateBorder(tt, nil, nil, true)
 end
@@ -43,9 +39,8 @@ local function BarTexture()
 	return K.GetTexture(C.Unitframe and C.Unitframe.Texture or "KkthnxUI")
 end
 
--- Skin the pooled bars Blizzard drops into tooltips (reputation, quest, item
--- level requirements). We strip their border/divider art and give them our own
--- texture and backdrop so they match the rest of the tooltip.
+-- Blizzard drops these pooled bars into tooltips for reputation, quests and item
+-- level requirements.
 local function SkinInsetStatusBar(bar)
 	if not bar or skinned[bar] then
 		return
@@ -98,12 +93,9 @@ local SKIN_LIST = {
 	"GameSmallHeaderTooltip",
 }
 
--- Tooltips that only exist once another addon has come in, keyed by the addon
--- that brings them. FrameStackTooltip is the /fstack readout and lives in
--- Blizzard_DebugTools, which is LoadOnDemand, so it is simply not there at login
--- and never got picked up by the list above. What's Training builds its own
--- tooltips from GameTooltipTemplate and would otherwise keep the stock look
--- next to our skinned GameTooltip.
+-- Tooltips that exist only once an addon has loaded, by that addon.
+-- FrameStackTooltip is the /fstack readout from Blizzard_DebugTools, which is
+-- LoadOnDemand. What's Training builds its own from GameTooltipTemplate.
 local LOD_TOOLTIPS = {
 	Blizzard_DebugTools = { "FrameStackTooltip" },
 	Blizzard_EventTrace = { "EventTraceTooltip" },
@@ -135,11 +127,10 @@ local function SkinNestedTooltips()
 	end
 end
 
--- TooltipComparisonManager:AnchorShoppingTooltips lays the compare tooltips flush
--- against the main tooltip and each other, which puts two borders on one line.
--- It joins them side by side without an offset, so that join is made again with
--- our gap. The sides come from the call itself: reading the anchors back gives
--- secret values while the main tooltip's place is secret.
+-- TooltipComparisonManager:AnchorShoppingTooltips joins the compare tooltips
+-- flush, without an offset, which puts two borders on one line. The join is made
+-- again with our gap. The sides come from the call, since anchors read back are
+-- secret while the main tooltip's place is secret.
 local COMPARE_GAP = 6
 local COMPARE_JOINS = {
 	LEFT = { to = "RIGHT", x = COMPARE_GAP },
@@ -165,20 +156,18 @@ function Module:SetupSkins()
 	end
 	SkinNestedTooltips()
 
-	-- Catch the load-on-demand tooltips, both the ones already in and any that
-	-- arrive later. SkinTooltip is idempotent, so a second pass costs nothing.
+	-- Covers addons already loaded and ones that load later. A second pass does
+	-- nothing.
 	for addon in pairs(LOD_TOOLTIPS) do
 		K.OnAddOnLoaded(addon, SkinLoadOnDemand)
 	end
 
-	-- Keep Blizzard from re-adding its backdrop on the tooltips we skinned. Every
-	-- tooltip built from GameTooltipTemplate runs this, including other addons'
-	-- tooltips we never skinned, and hiding their art left them with no
-	-- background at all, so only our own are touched.
+	-- Every tooltip built from GameTooltipTemplate runs this, other addons' too.
+	-- Hiding the art of one we never skinned would leave it without a background.
 	if _G.SharedTooltip_SetBackdropStyle then
 		hooksecurefunc("SharedTooltip_SetBackdropStyle", function(tt)
-			-- Widget tooltips (EmbeddedItemTooltip) can be forbidden objects that we
-			-- may not touch from tainted code, so skip them.
+			-- Widget tooltips (EmbeddedItemTooltip) can be forbidden objects that
+			-- tainted code may not touch.
 			if not tt or (tt.IsForbidden and tt:IsForbidden()) or not skinned[tt] then
 				return
 			end
@@ -188,7 +177,6 @@ function Module:SetupSkins()
 		end)
 	end
 
-	-- Skin the pooled reputation / quest / requirement bars as they are acquired.
 	if _G.GameTooltip_ShowStatusBar then
 		hooksecurefunc("GameTooltip_ShowStatusBar", function(tt)
 			if tt.statusBarPool then
@@ -208,14 +196,13 @@ function Module:SetupSkins()
 		end)
 	end
 
-	-- GameTooltip is already skinned above through SKIN_LIST, and its backdrop stays
-	-- suppressed by the SharedTooltip_SetBackdropStyle hook. We deliberately do not
-	-- hook its OnShow, an insecure script hook runs inside the same execution that
-	-- built the tooltip, so on a map POI (which then adds a widget set doing secret
-	-- arithmetic) it would taint that path and error. GitHub #138 and #134.
+	-- GameTooltip's OnShow is not hooked on purpose. A script hook runs inside
+	-- the execution that built the tooltip. On a map POI, which then adds a
+	-- widget set doing secret arithmetic, it would taint that path and error
+	-- (GitHub #138 and #134).
 
-	-- A chat link's tooltip stays until it is closed, so it has a close button. At
-	-- 18 it keeps clear of the item's name, which the client moves aside for it.
+	-- A chat link's tooltip stays until it is closed. At 18 the close button
+	-- keeps clear of the item's name, which the client moves aside for it.
 	local refTip = _G.ItemRefTooltip
 	local close = refTip and refTip.CloseButton
 	if close then

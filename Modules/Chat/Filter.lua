@@ -2,25 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Filter.lua
 	Purpose:
-		A light spam filter: drop a message that is identical to one the same
-		author sent in the public channels within the last half minute. Only the
-		noisy public channels are filtered so guild, party, and whispers are never
-		touched.
+		Chat filters: a line repeated by the same author in say, yell or a channel
+		within half a minute, the flee emote of creatures, gold seller ads and the
+		player's blocked words. A repeated AFK or DND reply is shown once. Each
+		reads its option on every line, so no reload is needed.
 
-		Separately, an option hides the "attempts to run away in fear!" emote
-		creatures send when they flee at low health.
-
-		Two more filters read their settings on every line, so they follow the
-		options without a reload:
-		  - gold seller ads: a score built from a web address (also one spelled
-		    "dot com" or with spaced letters), real money, "cheap gold" and
-		    shop words. One trade word is never enough, a web address with two
-		    sales words or real money is. Only strangers are judged.
-		  - blocked words: a line with any word from the player's list is hidden.
-
-		Blizzard skips every addon filter for a line carrying a secret value
-		(ChatFrameFilters.lua, canaccessvalue), so in a chat lockdown these
-		filters never see the line and it is shown as is.
+		Blizzard skips addon filters for a line with a secret value
+		(ChatFrameFilters.lua, canaccessvalue), so in a chat lockdown such lines
+		are shown.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -32,7 +21,7 @@ local pairs = pairs
 local type = type
 local find = string.find
 local gsub = string.gsub
-local lower = string.lower
+local lower = K.Lower
 local sub = string.sub
 local gmatch = string.gmatch
 local char = string.char
@@ -54,21 +43,19 @@ local WINDOW = 30 -- seconds a message counts as a repeat
 
 function Module:EnableFilter()
 	local seen = {}
-	-- Blizzard runs every filter once per chat window that shows the event, so a
-	-- line shown in two windows reaches this function twice. Without a memory of the
-	-- first answer the second window would see its own sibling as a repeat and drop
-	-- the line. The verdict is kept per line ID so every window gets the same one.
+	-- Blizzard runs a filter once per chat window that shows the event. The
+	-- verdict is kept per line ID, or the second window would take the line for a
+	-- repeat of itself and drop it.
 	local verdicts = {}
 	local lastSweep = 0
-	-- On Forever the sender is "First Surname", so the GUID is compared first;
-	-- your own repeated line is never hidden.
+	-- On Forever the sender is "First Surname", so the GUID is compared first.
 	local player, surname = UnitName("player")
 	local fullName = player and surname and surname ~= "" and (player .. " " .. surname)
 	local playerGUID = UnitGUID("player")
 
 	local function RepeatFilter(_, _, msg, author, _, _, _, _, _, _, _, _, lineID, guid)
-		-- Never touch a secret string (cannot be keyed or compared) or your own
-		-- messages, so what you send is always shown even if you repeat it.
+		-- A secret string cannot be keyed or compared. Your own lines are always
+		-- shown.
 		if not C.Chat.SpamFilter or IsSecret(msg) or IsSecret(author) or not msg or not author then
 			return false
 		end
@@ -79,7 +66,7 @@ function Module:EnableFilter()
 			return false
 		end
 
-		-- Some events carry 0, which would hand one line's answer to the next.
+		-- Some events carry 0, which would give one line's answer to the next.
 		if lineID == 0 then
 			lineID = nil
 		end
@@ -89,7 +76,7 @@ function Module:EnableFilter()
 
 		local now = GetTime()
 
-		-- Sweep expired keys now and then so the tables do not grow all session.
+		-- Sweep expired keys now and then, so the tables do not grow all session.
 		if now - lastSweep > WINDOW then
 			lastSweep = now
 			for key, stamp in pairs(seen) do
@@ -102,8 +89,8 @@ function Module:EnableFilter()
 
 		local key = author .. "\001" .. msg
 		local repeated = seen[key] and (now - seen[key]) < WINDOW or false
-		-- A repeat restarts the window too, so a line spammed every 20 seconds stays
-		-- hidden instead of slipping through once each window.
+		-- A repeat restarts the window, so a line spammed every 20 seconds stays
+		-- hidden.
 		seen[key] = now
 		if lineID then
 			verdicts[lineID] = repeated
@@ -116,9 +103,8 @@ function Module:EnableFilter()
 	end
 end
 
--- Creature emotes arrive with a literal %s where the name goes, and the chat
--- frame fills it in later, so the flee line is one fixed string to match.
--- Other locales can add their own text under this key. Read when the filter is
+-- Creature emotes arrive with a literal %s for the name, which the chat frame
+-- fills in later, so the flee line is one fixed string. Read when the filter is
 -- enabled, after every locale file has loaded.
 local flee
 
@@ -134,8 +120,8 @@ function Module:EnableFleeFilter()
 	ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_MONSTER_EMOTE", FleeFilter)
 end
 
--- Someone who is away answers every whisper with the same line. It is shown once,
--- and again after a while.
+-- Someone who is away answers every whisper with the same line. It is shown once
+-- per AWAY_WINDOW.
 local AWAY_WINDOW = 300
 local MAX_AWAY = 100
 local awaySeen, awayCount = {}, 0
@@ -147,8 +133,8 @@ local function AwayFilter(_, event, msg, author)
 	local key = event .. "\001" .. author .. "\001" .. msg
 	local last, now = awaySeen[key], GetTime()
 	if last and now - last < AWAY_WINDOW then
-		-- The clock stands still within a frame, so at the same time it is the same
-		-- line, asked about by the next chat window that shows it.
+		-- The clock stands still within a frame, so an equal time is the same
+		-- line in the next chat window.
 		return now ~= last
 	end
 	if not last then
@@ -168,11 +154,9 @@ function Module:EnableAwayFilter()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Gold seller ads and blocked words
--- ---------------------------------------------------------------------------
 
--- Whispers included: sellers whisper strangers as much as they shout.
+-- Whispers included, since sellers whisper strangers too.
 local AD_EVENTS = {
 	"CHAT_MSG_CHANNEL",
 	"CHAT_MSG_SAY",
@@ -181,10 +165,9 @@ local AD_EVENTS = {
 	"CHAT_MSG_WHISPER",
 }
 
--- A line scoring this much or more is an ad. A web address alone (3) or real
--- money alone (3) stays below it, so a raid site link or "I paid 15 USD for the
--- sub" is shown. Either of them with two sales words, or a disguised address, is
--- enough.
+-- A web address or real money alone (3 points) stays below this, so a raid site
+-- link or "I paid 15 USD for the sub" is shown. Two sales words more, or a
+-- disguised address, make it an ad.
 local AD_THRESHOLD = 5
 
 local function Set(list)
@@ -195,15 +178,14 @@ local function Set(list)
 	return set
 end
 
--- Short endings like .me, .to, .us and .in are left out: "pm.me" or "log.in"
+-- Short endings such as .me, .to, .us and .in are left out: "pm.me" or "log.in"
 -- typed in passing would read as an address.
 local TLDS = Set({ "com", "net", "org", "info", "biz", "cn", "ru", "uk", "de", "fr", "eu", "tv", "cc", "vip", "top", "xyz", "shop", "store", "club", "online", "site", "pro", "ws", "su", "icu", "link", "live", "fun", "buzz", "io", "app", "games" })
 
 -- Sites players post for guild, raid and addon talk.
 local SAFE_SITES = { "discord.gg", "discord.com", "twitch.tv", "youtube.com", "youtu.be", "wowhead.com", "warcraftlogs.com", "raider.io", "curseforge.com", "wago.io", "battle.net", "blizzard.com", "worldofwarcraft.com", "github.com", "reddit.com", "imgur.com" }
 
--- Patterns for the words of a list, built once, since each line of chat is tried
--- against all of them.
+-- Built once, since each chat line is tried against all of them.
 local function Patterns(list, head, tail)
 	local patterns = {}
 	for i, word in ipairs(list) do
@@ -215,17 +197,18 @@ end
 local MONEY_WORDS = Patterns({ "usd", "eur", "euro", "euros", "paypal", "venmo", "cashapp", "skrill", "btc", "bitcoin", "usdt", "crypto", "rmt" }, "%f[%w]", "%f[%W]")
 local MONEY_PHRASES = { "real money", "irl money", "pay pal" }
 
--- "<word> gold" reads as selling gold, unless the next word makes it an item.
+-- "<word> gold" is a sale, unless the next word makes it an item.
 local GOLD_SALE_LEADS = Patterns({ "buy", "sell", "selling", "cheap", "cheapest", "wow", "wts", "legit" }, "%f[%a]", "%s+gold%f[%A]")
 local GOLD_SALE_TAILS = Patterns({ "gold%s+for%s+sale", "gold%s+shop", "gold%s+store", "gold%s+seller" }, "%f[%a]", "%f[%A]")
 local GOLD_ITEMS = Set({ "ore", "bar", "bars", "vein", "ring", "rings", "thread", "wire", "necklace", "band", "pearl", "coin", "coins", "dust", "leaf" })
 
--- One point each, three at most, so a chatty but honest trade line stays shown.
+-- One point each, three at most, so an honest trade line stays shown.
 local SALE_WORDS = Patterns({ "cheap", "cheapest", "discount", "discounts", "coupon", "promo", "code", "delivery", "deliver", "instant", "guarantee", "guaranteed", "website", "visit", "stock", "bonus", "lowest", "legit", "powerleveling", "powerlevel" }, "%f[%w]", "%f[%W]")
 local SALE_PATTERNS = { "24/7", "%d+%s*%%%s*off%f[%A]", "best%s+prices?%f[%A]", "power%s+level", "%f[%a]safe%s+and%s+fast%f[%A]", "%f[%a]fast%s+and%s+safe%f[%A]" }
 
--- Remove colour codes, textures and atlases. Links go entirely for the ad score
--- (an item called [Gold Ring] says nothing) but keep their text for blocked words.
+-- Strips color codes, textures and atlases. Links are removed for the ad score
+-- (an item called [Gold Ring] says nothing) but keep their text for blocked
+-- words.
 local function PlainText(msg, keepLinkText)
 	msg = gsub(msg, "|c%x%x%x%x%x%x%x%x", "")
 	msg = gsub(msg, "|cn[^:]*:", "")
@@ -248,8 +231,8 @@ end
 -- bullet and bullet operator.
 local DOT_LOOKALIKES = { "\227\128\130", "\194\183", "\226\128\162", "\226\136\153" }
 
--- "g o l d 4 u . c o m" back to "gold4u.com": a run of four or more one
--- character words is joined. Shorter runs ("a 5 g tip") are left as they are.
+-- "g o l d 4 u . c o m" back to "gold4u.com": a run of four or more one character
+-- words is joined. A shorter run ("a 5 g tip") stays.
 local function JoinSpacedLetters(text)
 	local out, run = {}, {}
 	local function flush()
@@ -274,7 +257,7 @@ local function JoinSpacedLetters(text)
 	return tconcat(out, " ")
 end
 
--- The disguises sellers use for a web address, undone.
+-- Undoes the ways sellers disguise a web address.
 local function Deobfuscate(text)
 	text = JoinSpacedLetters(text)
 	for _, dot in ipairs(DOT_LOOKALIKES) do
@@ -282,8 +265,8 @@ local function Deobfuscate(text)
 	end
 	text = gsub(text, "%s*[%(%[{<]%s*d[o0]t%s*[%)%]}>]%s*", ".")
 	text = gsub(text, "(%w)%s+d[o0]t%s+(%w)", "%1.%2")
-	-- A space before the dot ("gold4u .com") is how a seller writes it, not how a
-	-- sentence ends, so "in IF. Net profit" is left alone.
+	-- Sellers put a space before the dot ("gold4u .com"). A sentence does not, so
+	-- "in IF. Net profit" is left alone.
 	text = gsub(text, "(%w)%s+%.%s*(%a)", "%1.%2")
 	text = gsub(text, "(%w)%s*,%s*(com)%f[%W]", "%1.%2")
 	text = gsub(text, "(%w)%s*,%s*(net)%f[%W]", "%1.%2")
@@ -300,7 +283,7 @@ local function IsSafeSite(domain)
 	return false
 end
 
--- The first web address in a lowercased text, nil when there is none.
+-- Expects lowercased text. Returns the first web address or nil.
 local function FindSite(text)
 	for domain in gmatch(text, "[%w%-]+%.[%w%.%-]+") do
 		domain = gsub(domain, "[%.%-]+$", "")
@@ -372,14 +355,14 @@ local function SaleWordPoints(text)
 	return points > 3 and 3 or points
 end
 
--- Arrows, shapes, stars, hearts and dingbats (U+2180 to U+27BF): three or more in a line
--- is how ads catch the eye.
+-- Arrows, shapes, stars, hearts and dingbats (U+2180 to U+27BF). Ads use three or
+-- more in a line.
 local function DecorationCount(text)
 	local _, count = gsub(text, "\226[\134-\158][\128-\191]", "")
 	return count
 end
 
--- Score one message. Pure, so the tests call it with plain strings.
+-- Takes plain strings only, so the tests can call it.
 function Module.ScoreAd(msg)
 	if type(msg) ~= "string" or msg == "" then
 		return 0
@@ -393,7 +376,7 @@ function Module.ScoreAd(msg)
 	else
 		site = FindSite(Deobfuscate(plain))
 		if site then
-			-- Nobody disguises an address they are happy to have read.
+			-- Nobody disguises an honest address.
 			score = score + 5
 		end
 	end
@@ -423,9 +406,8 @@ function Module.IsAd(msg)
 end
 
 -- One case-insensitive pattern per entry. A word only matches whole, so "ass"
--- does not hide "class". Every UTF-8 byte counts as a letter for that edge, so
--- an accented word is matched whole too. Spaces inside a phrase match any run
--- of spaces.
+-- does not hide "class". Every UTF-8 byte counts as a letter, so accented words
+-- match whole too. Spaces in a phrase match any run of spaces.
 local WORD_CHARS = "%w\128-\255"
 function Module.ParseBlockedWords(text)
 	local patterns = {}
@@ -458,9 +440,9 @@ function Module.HasBlockedWord(msg, patterns)
 	return false
 end
 
--- Friends, Battle.net friends, guild, group, GMs and you are never judged.
--- Ownership goes by GUID so a look-alike name cannot pass. A secret GUID tells
--- nothing, so the line is judged by its text alone.
+-- Friends, Battle.net friends, guild, group, GMs and you are never judged. This
+-- goes by GUID, so a look-alike name cannot pass. With a secret GUID the line is
+-- judged by its text.
 function Module.IsExemptSender(author, flags, guid)
 	if flags == "GM" or flags == "DEV" then
 		return true
@@ -484,7 +466,6 @@ function Module.IsExemptSender(author, flags, guid)
 	return false
 end
 
--- The blocked list is rebuilt only when its text changes.
 local blockedSource, blockedPatterns
 local function BlockedPatterns(text)
 	if type(text) ~= "string" or text == "" then
@@ -497,7 +478,7 @@ local function BlockedPatterns(text)
 	return blockedPatterns[1] and blockedPatterns or nil
 end
 
--- Same answer for every chat window showing the line, worked out once.
+-- One answer per line for every chat window that shows it.
 local adVerdicts, adVerdictCount = {}, 0
 local MAX_VERDICTS = 200
 
@@ -514,7 +495,7 @@ function Module.AdMessageFilter(_, _, msg, author, _, _, _, flags, _, _, _, _, l
 	if type(msg) ~= "string" or IsSecret(msg) or IsSecret(author) then
 		return false
 	end
-	-- Some events carry 0 or no line ID: those are judged every time, never cached.
+	-- Lines without a usable ID are judged every time.
 	local cacheable = type(lineID) == "number" and lineID > 0
 	if cacheable and adVerdicts[lineID] ~= nil then
 		return adVerdicts[lineID]
@@ -536,8 +517,7 @@ function Module.AdMessageFilter(_, _, msg, author, _, _, _, flags, _, _, _, _, l
 	return hide
 end
 
--- Registered once at load and always on: the settings are read per line, so
--- turning either option on or off needs no reload.
+-- Always registered: the options are read per line, so they need no reload.
 local ChatFrameUtil = _G.ChatFrameUtil
 if ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter then
 	for _, event in ipairs(AD_EVENTS) do

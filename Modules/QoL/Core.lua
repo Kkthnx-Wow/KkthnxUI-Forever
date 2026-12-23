@@ -4,7 +4,7 @@
 	Purpose:
 		Small quality of life features, one per file, most off until switched on.
 		This file owns the module, starts each feature whose toggle is set, and
-		provides the one piece they share: a centre screen alert text.
+		provides the piece they share, a center screen alert text.
 
 			CombatAlert.lua      +Combat and -Combat text on entering or leaving combat
 			Durability.lua       a pulsing warning when gear is badly worn
@@ -23,21 +23,20 @@
 			FastLoot.lua         take all loot at once when auto looting
 			Reminders.lua        clickable icons for missing buffs, enchants, pet and talents
 			TrainAll.lua         a Train All button on class and profession trainers
-			QuestLevels.lua      quest levels in NPC quest lists and quest text titles
+			QuestLevels.lua      levels and the new quest star in NPC quest lists and titles
 			QuickDelete.lua      fill in the word the game asks for before deleting a good item
 			TradeInfo.lua        say who you are trading with on the trade window
 			FlightMap.lua        open the flight map straight from a flight master
-			FlightTimes.lua      time each flight, show it on the flight map and count down in the air
+			FlightTimes.lua      flight times on the flight map and a countdown in the air
 			FlightLengths.lua    the flown length of each route, used to estimate unflown ones
 			RareCard.lua         the card RareAlert shows, with waypoint and target buttons
 			BreathWarning.lua    a countdown before drowning or fatigue kills you
 			ShutdownWarning.lua  a countdown when the server announces a restart or shutdown
 			PetMood.lua          one line when a hunter's pet drops to Unhappy
 			CancelBuffs.lua      take off listed buffs such as costumes as soon as they land
-			FishingBar.lua       a fishing bar with pole, lure and cast buttons, and louder fishing sounds
+			FishingBar.lua       a bar with pole, lure and cast buttons, louder fishing sounds
 
-		A feature only registers its events when its toggle is on, so a switched
-		off feature costs nothing. Every toggle switches at once, see FEATURES
+		A feature registers its events only while its toggle is on, see FEATURES
 		below.
 -----------------------------------------------------------------------------]]
 
@@ -49,9 +48,8 @@ Module.enableAfterCombat = true
 local CreateFrame = CreateFrame
 local UIParent = UIParent
 
--- ---------------------------------------------------------------------------
 -- Shared alert text
--- ---------------------------------------------------------------------------
+
 -- Module:NewAlert(key, label, point, yOffset) returns a small object that owns
 -- one frame and one mover. Only features that are switched on register an alert,
 -- so a feature that is off never builds one.
@@ -79,7 +77,7 @@ function alertMixin:Build()
 	text:SetPoint("CENTER")
 	frame.Text = text
 
-	-- One group for a single flash, one looping group for a pulse.
+	-- One group for a single flash, a looping one for a pulse.
 	local flash = frame:CreateAnimationGroup()
 	local fadeIn = flash:CreateAnimation("Alpha")
 	fadeIn:SetFromAlpha(0)
@@ -165,14 +163,11 @@ function Module:NewAlert(key, label, point, yOffset)
 	return setmetatable({ key = key, label = label, point = point or "CENTER", yOffset = yOffset or 0 }, alertMixin)
 end
 
--- ---------------------------------------------------------------------------
 -- Lifecycle
--- ---------------------------------------------------------------------------
--- Each feature file attaches a Setup function. They are started in this order.
--- A third field marks a feature that switches on and off without a reload: its
--- events come off through StopFeature, and a Stop method name, when given, undoes
--- the rest. Hooks made with self:SecureHook or self:HookScript come off with the
--- events.
+
+-- Setup methods in starting order. A third field marks a feature that switches
+-- on and off without a reload. StopFeature takes off its events and its
+-- SecureHook and HookScript hooks, and a Stop method name undoes the rest.
 local FEATURES = {
 	{ "CombatAlert", "SetupCombatAlert", "StopCombatAlert" },
 	{ "LowDurability", "SetupDurability", "StopDurability" },
@@ -197,7 +192,8 @@ local FEATURES = {
 	{ "ConfirmBoPSolo", "SetupBoPConfirm", true },
 	{ "Reminders", "SetupReminders", "StopReminders" },
 	{ "TrainAll", "SetupTrainAll", "StopTrainAll" },
-	{ "QuestLevels", "SetupQuestLevels", true },
+	{ "QuestLevels", "SetupQuestTitles", true },
+	{ "ForeverStar", "SetupQuestTitles", true },
 	{ "FishingBar", "SetupFishingBar", "StopFishingBar" },
 	{ "FishingSounds", "SetupFishingSounds", "StopFishingSounds" },
 	{ "FlightMap", "SetupFlightMap", true },
@@ -250,7 +246,7 @@ function Module:ApplyFeature(key)
 	end
 end
 
--- Re-read the alert size on every alert that has been built, for the slider.
+-- For the size slider.
 function Module:Refresh()
 	for _, alert in pairs(self.alerts or {}) do
 		alert:Restyle()
@@ -266,7 +262,7 @@ function Module:RegisterAlert(key, label, point, yOffset)
 	end
 	local alert = self:NewAlert(key, label, point, yOffset)
 	self.alerts[key] = alert
-	-- Built now, hidden, so its mover is there in Move UI before the first alert.
+	-- Built now, hidden, so its mover is in Move UI before the first alert.
 	alert:Build()
 	return alert
 end

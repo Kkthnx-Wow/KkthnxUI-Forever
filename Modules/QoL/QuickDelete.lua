@@ -2,18 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/QuickDelete.lua
 	Purpose:
-		Fill in the word Blizzard makes you type before destroying a good item or
-		a quest item, so deleting one is a click on Yes like any other item.
+		Fill in the word Blizzard makes you type before destroying a good item
+		or a quest item, so deleting one takes a click on Yes.
 
-		Blizzard's dialog is left exactly as it is. Only the text of its edit box
-		is set, after Blizzard has shown it. The dialog's own text handler then
-		enables Yes, and Yes still runs Blizzard's own accept, which matters
-		because the delete call is restricted. Replacing the dialog definition
-		instead would run the delete from addon code.
-
-		The dialog still names the item, No or Escape still cancels, and the
-		box is left without focus so Enter does nothing to it. A delete takes a
-		click on Yes.
+		Only the text of the dialog's edit box is set, after Blizzard has shown
+		it. Yes still runs Blizzard's own accept, because the delete call is
+		restricted and a replaced dialog definition would run it from addon code.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -22,8 +16,7 @@ local Module = K:GetModule("QoL")
 
 local StaticPopup_FindVisible = StaticPopup_FindVisible
 
--- The two dialogs that ask for the typed word. Their gamepad versions are
--- already a plain Yes and No.
+-- The gamepad versions of these dialogs are already a plain Yes and No.
 local TYPED = {
 	DELETE_GOOD_ITEM = true,
 	DELETE_GOOD_QUEST_ITEM = true,
@@ -38,15 +31,13 @@ local function OnPopupShown(which)
 	if editBox and DELETE_ITEM_CONFIRM_STRING then
 		editBox:SetText(DELETE_ITEM_CONFIRM_STRING)
 		-- Blizzard focuses the box on show, and Enter in a filled box presses
-		-- Yes. Dropping the focus means an Enter meant for chat cannot destroy
-		-- the item. Escape still cancels through the dialog's own handling.
+		-- Yes. Without the focus an Enter meant for chat cannot destroy the
+		-- item, and Escape still cancels.
 		editBox:ClearFocus()
 	end
 end
 
--- Live feature: StopFeature switches the hook off.
 function Module:SetupQuickDelete()
-	-- A post hook. StaticPopup_Show has already built and shown the dialog by
-	-- the time this runs, and nothing it returns or does is changed.
+	-- A post hook, so StaticPopup_Show has already built and shown the dialog.
 	self:SecureHook("StaticPopup_Show", OnPopupShown)
 end

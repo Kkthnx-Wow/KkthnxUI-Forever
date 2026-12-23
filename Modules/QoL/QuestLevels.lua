@@ -2,21 +2,19 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/QuestLevels.lua
 	Purpose:
-		Put the quest level in front of quest titles where the game leaves it out.
-		Forever already writes "[12] Title" in the quest log, the objective
-		tracker and the map tooltips. The NPC windows do not, so this adds the
-		same prefix to:
-			the quest list in a gossip window
-			the quest list in a quest giver's greeting
-			the title at the top of a quest's text
+		Put the quest level in front of quest titles where the game leaves it
+		out, and a gold star on quests that are new in Forever
+		(Core/ForeverQuests.lua). That covers the quest list of a gossip window
+		and of a greeting, and the title of a quest's text. The quest log, the
+		tracker and the map have the level already.
 
-		It uses the game's own format, with a + for elite quests. The number takes
-		the title's own colour. These windows are parchment, where every
-		difficulty colour is too faint to read. Every change is a post hook on
-		text the game has just set, so nothing it does or reads is altered.
+		It uses the game's own format, with a + for elite quests, in the title's
+		own color, as every difficulty color is too faint on parchment. All
+		changes are post hooks on text the game has just set.
 
-		Switches on and off without a reload. Titles already prefixed keep the
-		prefix until the window draws them again.
+		The level and the star are two features that share these hooks, and the
+		engine keeps a shared hook on until both are off. Titles already
+		prefixed keep the prefix until the window draws them again.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -29,61 +27,47 @@ local setmetatable = setmetatable
 
 local C_QuestLog = C_QuestLog
 
--- Each title's prefixed text, kept here rather than on Blizzard's buttons.
+-- Kept here rather than on Blizzard's buttons.
 local prefixed = setmetatable({}, { __mode = "k" })
 
 -- "[12] " or "[12+] ".
-local function Prefix(questID, level)
+local function Level(questID, level)
+	if not Module:IsFeatureRunning("QuestLevels") then
+		return ""
+	end
 	if not level or level <= 0 then
 		level = questID and C_QuestLog.GetQuestDifficultyLevel(questID)
 	end
 	if not level or level <= 0 then
-		return nil
+		return ""
 	end
 	local elite = questID and C_QuestLog.IsEliteQuest and C_QuestLog.IsEliteQuest(questID) and "+" or ""
 	return format("[%d%s] ", level, elite)
 end
 
--- ---------------------------------------------------------------------------
--- Gossip
--- ---------------------------------------------------------------------------
+local function Prefix(questID, level)
+	local prefix = Level(questID, level) .. K.QuestStar(questID)
+	return prefix ~= "" and prefix or nil
+end
 
-local function OnGossipButton(_, button, elementData)
-	-- The callback cannot be taken off, so it checks the feature instead.
-	if not Module:IsFeatureRunning("QuestLevels") then
+-- The list is measured on a hidden button before it is drawn, and Setup fills
+-- that one and the rows alike. With the prefix on both, a title that takes a
+-- second line has room for it.
+local function OnGossipSetup(button, info)
+	if not (Module:IsFeatureRunning("QuestLevels") or Module:IsFeatureRunning("ForeverStar")) then
 		return
 	end
-	local info = elementData and elementData.info
-	if not info or not info.questID or not (elementData.availableQuestButton or elementData.activeQuestButton) then
-		return
-	end
-	if not button.UpdateTitleForQuest then
-		return
-	end
-	local prefix = Prefix(info.questID, info.questLevel)
+	local prefix = info and info.questID and Prefix(info.questID, info.questLevel)
 	if prefix then
 		button:UpdateTitleForQuest(info.questID, prefix .. info.title, info.isIgnored, info.isTrivial)
 	end
 end
 
-local gossipHooked = false
-
-local function HookGossip()
-	if gossipHooked then
-		return
-	end
-	local gossip = _G.GossipFrame
-	local scrollBox = gossip and gossip.GreetingPanel and gossip.GreetingPanel.ScrollBox
-	if not scrollBox or not scrollBox.RegisterCallback or not ScrollBoxListMixin then
-		return
-	end
-	gossipHooked = true
-	scrollBox:RegisterCallback(ScrollBoxListMixin.Event.OnInitializedFrame, OnGossipButton, Module)
+-- The game makes its buttons at the first gossip and copies these functions onto
+-- them, so a hook put on later, with the option, would miss them.
+for _, mixin in pairs({ _G.GossipAvailableQuestButtonMixin, _G.GossipActiveQuestButtonMixin }) do
+	hooksecurefunc(mixin, "Setup", OnGossipSetup)
 end
-
--- ---------------------------------------------------------------------------
--- Quest greeting
--- ---------------------------------------------------------------------------
 
 local function OnGreetingShow()
 	local panel = _G.QuestFrameGreetingPanel
@@ -114,10 +98,6 @@ local function OnGreetingShow()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Quest text title
--- ---------------------------------------------------------------------------
-
 local function OnShowTitle()
 	local header = _G.QuestInfoTitleHeader
 	local frame = _G.QuestInfoFrame
@@ -138,9 +118,8 @@ local function OnShowTitle()
 	end
 end
 
--- Live feature: StopFeature switches the hooks off.
-function Module:SetupQuestLevels()
-	HookGossip()
+-- Shared by both features. StopFeature switches the hooks off.
+function Module:SetupQuestTitles()
 	-- The panel's XML OnShow holds the function itself, so the script is hooked
 	-- for that path and the global for the refresh the quest frame calls by name.
 	local greeting = _G.QuestFrameGreetingPanel

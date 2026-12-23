@@ -2,15 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/CastVisuals.lua
 	Purpose:
-		Show a cast on the button it came from, the way the game's own buttons
-		do. A gold fill rises while the spell casts and drains while it
-		channels, a short flash marks a finished cast, a red one an interrupt, and
-		a ground targeted spell pulses while it waits for its target.
+		Shows a cast on the button it came from, the way the game's own buttons
+		do: a gold fill that rises with a cast and drains with a channel, a gold
+		flash for a finished cast, a red one for an interrupt, and a pulse while a
+		ground targeted spell waits for its target.
 
-		LibActionButtonKit says which buttons and hands over the client's
-		duration object for the cast. The fill is a status bar playing that
-		duration itself, and the flashes and pulse are animation groups, so
-		nothing runs in Lua while a cast is on screen.
+		LibActionButtonKit names the buttons and hands over the client's duration
+		object. The status bar plays that duration itself and the rest are
+		animation groups, so nothing runs in Lua while a cast is on screen.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -26,7 +25,7 @@ local INTERPOLATION = Enum.StatusBarInterpolation and Enum.StatusBarInterpolatio
 local ELAPSED = Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.ElapsedTime or 0
 local REMAINING = Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime or 1
 
--- button -> its visuals, built the first time that button casts.
+-- The visuals of each button, built the first time it casts.
 local visuals = setmetatable({}, { __mode = "k" })
 
 local function Fade(texture, from, to, duration)
@@ -85,8 +84,7 @@ local function OnCastStarted(_, button, kind, duration)
 	local v = visuals[button] or Build(button)
 	v.flashAnim:Stop()
 	v.flash:SetAlpha(0)
-	-- Without a duration object there is nothing to play, so no fill rather
-	-- than a guessed one.
+	-- Without a duration object there is no fill, rather than a guessed one.
 	if duration and v.fill.SetTimerDuration then
 		v.fill:SetTimerDuration(duration, INTERPOLATION, kind == "channel" and REMAINING or ELAPSED)
 		v.fill:Show()

@@ -3,19 +3,16 @@
 	File: Core/BlizzardFonts.lua
 	Purpose:
 		With General > Use Font in Blizzard Windows on, Blizzard's own windows
-		(quest log, mail, character sheet, tooltips, zone text ...) take the font
-		picked under General > Font, so they match the rest of the UI.
+		take the font picked under General > Font.
 
-		Only the typeface changes. Every font object keeps the size and outline
-		Blizzard gave it, so its frames still fit their text. And only font
-		objects drawn in the game's standard font are touched: the number, chat,
-		damage and title fonts use other faces and stay as they are, as do other
-		addons' fonts. The base font globals (STANDARD_TEXT_FONT and the like)
-		are never written, since Blizzard's secure code reads them.
+		Only the typeface changes, and only on font objects drawn in the
+		game's standard font. Number, chat, damage and title fonts use other
+		faces and stay, as do other addons' fonts. The base font globals
+		(STANDARD_TEXT_FONT and the like) are never written, since Blizzard's
+		secure code reads them.
 
-		Font objects are found by walking the globals once at login, and again
-		after a Blizzard addon loads, since those can bring font objects of their
-		own. Off, or with the game font picked, this does nothing.
+		Font objects are found by walking the globals at login, and again
+		after a Blizzard addon loads, since those can bring their own.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -29,7 +26,7 @@ local setmetatable = setmetatable
 local type = type
 
 local done = setmetatable({}, { __mode = "k" }) -- font objects already swapped
--- Tables already found not to be fonts, so later scans skip them too.
+-- Tables already found not to be fonts, so later scans skip them.
 local notFont = setmetatable({}, { __mode = "k" })
 local face -- the font file to use, nil when there is nothing to do
 
@@ -76,8 +73,7 @@ local function Swap(font, standard)
 	done[font] = true
 end
 
--- One pass over the globals, swapping every standard-face font not seen yet.
--- Returns how many fonts it looked at, for the test.
+-- One pass over the globals. Returns how many fonts it looked at, for the test.
 local function Scan()
 	if not face then
 		return 0
@@ -94,7 +90,8 @@ local function Scan()
 end
 K.ScanBlizzardFonts = Scan
 
--- Blizzard addons arrive in bursts, so one scan on the next frame covers them all.
+-- Blizzard addons arrive in bursts, so one scan on the next frame covers them
+-- all.
 local function OnAddonLoaded(_, _, name)
 	if face and type(name) == "string" and name:find("^Blizzard_") then
 		K.Coalesce("BlizzardFonts.Scan", 0, Scan)

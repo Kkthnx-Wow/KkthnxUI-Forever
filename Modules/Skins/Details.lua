@@ -2,22 +2,17 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/Details.lua
 	Purpose:
-		A native skin for the damage meter addon, so it matches the rest of the UI
-		without a separate skin addon.
+		A skin for the Details damage meter addon. It is registered through the
+		public Details:InstallSkin(name, table), so nothing is hooked, and it
+		only shows once a window picks it.
 
-		Details has a public Details:InstallSkin(name, table), so this does not
-		hook or touch Details at all. It registers a skin that appears in Details'
-		own skin list, and nothing changes until a window picks it.
-
-		The skin table is not written out by hand. A Details skin carries dozens of
-		nested properties that change between Details versions, and a hand written
-		copy goes stale on the next update. Instead this copies one of Details' own
-		skins at install time and overrides only the look, so every key the
-		installed version needs is already there.
+		A Details skin carries dozens of nested properties that change between
+		versions. This copies one of Details' own skins at install time and
+		overrides only the look, so every key the installed version needs is there.
 
 		Details resolves bar textures and fonts by LibSharedMedia name and
-		overwrites its own file fields from that name, so the overrides use names
-		this addon registers with LibSharedMedia rather than file paths.
+		overwrites its own file fields from that name, so the overrides use
+		names rather than file paths.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -28,12 +23,12 @@ local _G = _G
 
 local SKIN_NAME = "KkthnxUI"
 
--- Details' own skin used as the starting point. A clean one with no wallpaper art.
+-- The skin to copy, a clean one with no wallpaper art.
 local BASE_SKIN = "Minimalistic v2"
 
--- The LibSharedMedia names the skin points at. The statusbar is already shared by
--- Core/Media.lua. The font gets its own name here, because the name it is shared
--- under elsewhere is the generic "Normal".
+-- The LibSharedMedia names the skin points at. The statusbar is already shared
+-- by Core/Media.lua. The font is shared elsewhere under the generic "Normal",
+-- so it gets its own name here.
 local MEDIA_NAME = "KkthnxUI"
 
 local function RegisterFont()
@@ -57,10 +52,9 @@ local function BuildSkin(Details)
 	skin.author = "Kkthnx"
 	skin.version = K.Version
 	skin.site = "https://github.com/Kkthnx-Wow/KkthnxUI"
-	skin.desc = L["Matches the KkthnxUI palette: a dark panel, class coloured bars, and our bar texture and font."]
+	skin.desc = L["Matches the KkthnxUI palette: a dark panel, class-colored bars, and our bar texture and font."]
 
-	-- Our skin follows our palette and our addon, so it is rebuilt each session and
-	-- never cached into Details' saved data.
+	-- Rebuilt each session, never cached into Details' saved data.
 	skin.no_cache = true
 	skin.is_cached_skin = nil
 	skin.skin_options = nil
@@ -71,7 +65,7 @@ local function BuildSkin(Details)
 
 	props.skin = SKIN_NAME
 
-	-- Window body. Our panel colour, mostly opaque, no sidebars or status bar.
+	-- Window body, mostly opaque, no sidebars or status bar.
 	props.bg_r, props.bg_g, props.bg_b = colors.voidDark[1], colors.voidDark[2], colors.voidDark[3]
 	props.bg_alpha = 0.9
 	props.color = { 1, 1, 1, 1 }
@@ -81,7 +75,7 @@ local function BuildSkin(Details)
 		props.wallpaper.enabled = false
 	end
 
-	-- Bars. Our texture, class coloured, a dark track behind them.
+	-- Bars, class colored with a dark track behind them.
 	local row = props.row_info or {}
 	props.row_info = row
 	row.texture = MEDIA_NAME
@@ -93,7 +87,7 @@ local function BuildSkin(Details)
 	row.space = row.space or {}
 	row.space.between = 2
 
-	-- Bar text. Our font, off white, outlined so it holds up on any class colour.
+	-- Bar text, outlined so it holds up on any class color.
 	row.font_face = MEDIA_NAME
 	row.font_size = 12
 	row.textL_class_colors = false
@@ -102,12 +96,11 @@ local function BuildSkin(Details)
 	row.textL_outline = true
 	row.textR_outline = true
 
-	-- Bars sit flush. The border art for a bar lives in a Details own media set.
+	-- The border art for a bar lives in a Details media set of its own.
 	if type(row.backdrop) == "table" then
 		row.backdrop.enabled = false
 	end
 
-	-- Title text uses the accent.
 	local title = props.attribute_text or {}
 	props.attribute_text = title
 	title.enabled = true
@@ -139,8 +132,8 @@ local function Install()
 	return Details:InstallSkin(SKIN_NAME, skin)
 end
 
--- Put the skin on every Details window. A one click version of picking it in each
--- window's options, offered from our own config. Returns how many were changed.
+-- Offered from our own config, so nobody has to pick the skin in each window's
+-- options. Returns how many windows were changed.
 function Module:ApplyToAll()
 	local Details = _G.Details
 	if not (Details and Details.GetNumInstances) then
@@ -148,8 +141,8 @@ function Module:ApplyToAll()
 	end
 	if not (Details.skins and Details.skins[SKIN_NAME]) then
 		Install()
-		-- The base skin can be missing from a Details version, and then there is
-		-- no skin of ours to switch a window to.
+		-- The base skin can be missing from a Details version, and then there
+		-- is no skin of ours to switch a window to.
 		if not (Details.skins and Details.skins[SKIN_NAME]) then
 			return 0
 		end
@@ -171,7 +164,6 @@ function Module:OnEnable()
 		return
 	end
 
-	-- Details is a separate addon and may load before or after this one. Take it
-	-- now if it is already there, otherwise wait for it.
+	-- Details may load before or after this addon.
 	K.OnAddOnLoaded("Details", Install)
 end

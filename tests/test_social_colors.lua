@@ -1,6 +1,6 @@
--- Social colours (Skins/SocialColors.lua): Friends rows and /who rows take the
--- class palette and difficulty colours, a friend in another game keeps
--- Blizzard's label, and a redraw never stacks colour codes.
+-- Social colors (Skins/SocialColors.lua): Friends rows and /who rows take the
+-- class palette and difficulty colors, a friend in another game keeps
+-- Blizzard's label, and a redraw never stacks color codes.
 
 local env = sandbox.env
 env.FRIENDS_BUTTON_TYPE_WOW = 2
@@ -8,9 +8,15 @@ env.FRIENDS_BUTTON_TYPE_BNET = 3
 env.BNET_CLIENT_WOW = "WoW"
 env.FRIENDS_LEVEL_TEMPLATE = "Level %d %s"
 env.FRIENDS_WOW_NAME_COLOR_CODE = "|cfffde05c"
-env.GetAreaText = function() return "Elwynn Forest" end
-env.GetGuildInfo = function() return "Kkthnx" end
-env.UnitRace = function() return "Human" end
+env.GetAreaText = function()
+	return "Elwynn Forest"
+end
+env.GetGuildInfo = function()
+	return "Kkthnx"
+end
+env.UnitRace = function()
+	return "Human"
+end
 env.GetQuestDifficultyColor = function(level)
 	return level >= 60 and { r = 1, g = 0.1, b = 0.1 } or { r = 0.25, g = 0.75, b = 0.25 }
 end
@@ -23,12 +29,24 @@ local accounts = {
 	{ accountName = "|Kq2|k", gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Retailguy", className = "Mage", areaName = "Dornogal" } },
 }
 env.C_FriendList = {
-	GetFriendInfoByIndex = function(i) return friends[i] end,
-	GetWhoInfo = function() return nil end,
+	GetFriendInfoByIndex = function(i)
+		return friends[i]
+	end,
+	GetWhoInfo = function()
+		return nil
+	end,
 }
-env.C_BattleNet = { GetFriendAccountInfo = function(i) return accounts[i] end }
-env.BNet_GetBNetAccountName = function(info) return info.accountName end
-env.CanCooperateWithGameAccount = function(info) return info.gameAccountInfo.characterName ~= "Retailguy" end
+env.C_BattleNet = {
+	GetFriendAccountInfo = function(i)
+		return accounts[i]
+	end,
+}
+env.BNet_GetBNetAccountName = function(info)
+	return info.accountName
+end
+env.CanCooperateWithGameAccount = function(info)
+	return info.gameAccountInfo.characterName ~= "Retailguy"
+end
 env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", MAGE = "Mage" }
 
 local K, C = sandbox:loadCore()
@@ -38,11 +56,21 @@ local Social = sandbox:module("SocialColors")
 
 local function text()
 	local t = { value = "", r = 1, g = 1, b = 1 }
-	function t:SetText(v) self.value = v end
-	function t:GetText() return self.value end
-	function t:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end
-	function t:GetTextColor() return self.r, self.g, self.b end
-	function t:GetStringWidth() return 100 end
+	function t:SetText(v)
+		self.value = v
+	end
+	function t:GetText()
+		return self.value
+	end
+	function t:SetTextColor(r, g, b)
+		self.r, self.g, self.b = r, g, b
+	end
+	function t:GetTextColor()
+		return self.r, self.g, self.b
+	end
+	function t:GetStringWidth()
+		return 100
+	end
 	return t
 end
 

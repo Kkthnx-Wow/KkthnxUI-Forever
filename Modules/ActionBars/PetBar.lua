@@ -2,13 +2,11 @@
 	Addon: KkthnxUI
 	File: Modules/ActionBars/PetBar.lua
 	Purpose:
-		The pet action bar. Reuses Blizzard's pet buttons: reparent them onto our
-		own bar, skin them, and lay them out in a row. Blizzard keeps driving the
-		pet action state. Shown only while a pet with an action bar exists.
+		The pet action bar: Blizzard's pet buttons on our own bar, skinned and
+		laid out in a row. Blizzard keeps driving the pet action state.
 
-		The one thing the stock bar no longer does is check range, since that ran
-		from its OnUpdate and the bar itself is hidden. So it is done here, in the
-		colours the numbered bars use.
+		The stock bar checked range from its OnUpdate, which does not run while it
+		is hidden, so range is checked here, in the colors the numbered bars use.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -32,15 +30,14 @@ local RANGE_INDICATOR = RANGE_INDICATOR or "●"
 local KEY_COLOR = ACTIONBAR_HOTKEY_FONT_COLOR or CreateColor(1, 1, 1)
 local DEFAULT_RANGE_COLOR = { 0.8, 0.1, 0.1 }
 
--- button -> true while its ability is out of range. Kept out of the game's frames.
+-- Buttons whose ability is out of range. Kept out of the game's frames.
 local outOfRange = setmetatable({}, { __mode = "k" })
--- button -> true while we have its icon, or its key, coloured.
+-- Buttons whose icon, or key, we have colored.
 local iconTinted = setmetatable({}, { __mode = "k" })
 local keyTinted = setmetatable({}, { __mode = "k" })
 
--- Blizzard hides an empty pet button unless the grid is showing, and its own bar
--- draws slot art behind it. Ours has none, so an empty slot left a hole in the
--- row. A plain frame under each button, anchored to it, draws the same empty slot
+-- Blizzard hides an empty pet button unless the grid is showing, which would
+-- leave a hole in the row. A plain frame under each button draws the empty slot
 -- the other bars show. It is not protected, so the button's own show and hide in
 -- combat is left alone.
 local function CreateEmptySlot(bar, button)
@@ -58,7 +55,7 @@ local function CreateEmptySlot(bar, button)
 	return backing
 end
 
--- Colour one button for its range, or put back what the game would show.
+-- Colors one button for its range, or puts back what the game would show.
 local function PaintRange(button)
 	local db = C.ActionBar
 	local mode = db.RangeColoring or "button"
@@ -100,9 +97,9 @@ local function PaintRange(button)
 	end
 end
 
--- Ask the range of every pet ability. An out of range button is painted each time,
--- because the game writes the icon and the key on its own events. A secret answer
--- cannot be tested, so it counts as in range.
+-- An out of range button is painted each time, because the game writes the icon
+-- and the key on its own events. A secret answer cannot be tested, so it counts
+-- as in range.
 function Module:UpdatePetRange()
 	local bar = self.bars.PetBar
 	if not bar then
@@ -176,9 +173,9 @@ function Module:CreatePetBar()
 
 	K.CreateMover(bar, "PetBar", L["Pet Bar"], self:AuxBarDefaultPoint(), bar:GetWidth(), bar:GetHeight())
 
-	-- Only visible with a controllable pet, and never in a pet battle or while an
-	-- override, vehicle, possess, or shapeshift bar has taken over (some quests put
-	-- a bonus bar on the pet state, which otherwise showed this bar spuriously).
+	-- Only visible with a controllable pet, and never while an override, vehicle,
+	-- possess or shapeshift bar has taken over. Some quests put a bonus bar on the
+	-- pet state.
 	RegisterStateDriver(bar, "visibility", "[petbattle][overridebar][vehicleui][possessbar][shapeshift] hide; [pet] show; hide")
 	self:ApplyAuxHotKeys(bar, cfg)
 	self:SetupFade(bar, cfg)
@@ -186,7 +183,6 @@ function Module:CreatePetBar()
 	return bar
 end
 
--- Lay the pet buttons out from the current settings. Out of combat only.
 function Module:LayoutPetBar()
 	local bar = self.bars.PetBar
 	if not bar then

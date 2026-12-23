@@ -2,11 +2,11 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Slots.lua
 	Purpose:
-		The item buttons. They are built from Blizzard's container item button
-		template so click, drag, use, split, and the tooltip keep working with
-		no reimplementation, then reskinned to our border and squared icon. Each
-		button carries its own bag id, so a category can mix items from every bag
-		in one grid. Buttons live in a pool and are reused across relayouts.
+		The item buttons. They use Blizzard's container item button template, so
+		click, drag, use, split, and the tooltip keep working, and are reskinned with
+		a square icon. Each button carries its own bag id, so a category can mix items
+		from every bag in one grid. Buttons live in a pool and are reused across
+		relayouts.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -48,12 +48,10 @@ local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
 local NEW_ITEM_ATLAS_BY_QUALITY = NEW_ITEM_ATLAS_BY_QUALITY
 local REAGENT_BAG = Enum.BagIndex and Enum.BagIndex.ReagentBag or 5
 
--- Quest border colour (classic quest yellow). The bang itself is our own "!"
--- fontstring so it lines up on our button size.
+-- The classic quest yellow.
 local QUEST_COLOR = { 1, 0.82, 0 }
 
--- Colour a button border. A quality tint marks itself custom so the GUI colour
--- refresh leaves it alone, while common items track the configured border.
+-- A custom tint is left alone by the GUI's border color refresh.
 local function SetBorder(button, r, g, b, custom)
 	local border = button.KKUI_Border
 	if not border then
@@ -63,7 +61,7 @@ local function SetBorder(button, r, g, b, custom)
 	border:SetVertexColor(r, g, b, 1)
 end
 
--- The markers are drawn for a button of 34, the default, and follow the size.
+-- The markers are drawn for a button of 34 and follow its size.
 local MARKER_BASE = 34
 
 local function KeepSize(button, region)
@@ -86,9 +84,8 @@ local function SizeMarkers(button, size)
 	end
 end
 
--- One-time skin. Strip Blizzard's slot art and give the button our look. The
--- template's own regions (Count, Cooldown, JunkIcon, quest, glow) are kept and
--- reused, only repositioned to sit inside our border.
+-- The template's own regions (Count, Cooldown, JunkIcon, quest, glow) are kept
+-- and only moved inside the border.
 local function Skin(button)
 	if button.__kkuiSkinned then
 		return
@@ -118,9 +115,8 @@ local function Skin(button)
 	local icon = button.icon or _G[button:GetName() .. "IconTexture"]
 	if icon then
 		button.KKUI_Icon = icon
-		-- The item button template rounds the icon with common-iconmask. Inside our
-		-- square border that reads as a second inner frame with dark corners, so the
-		-- mask is taken off the icon and the overlays that share it.
+		-- The template rounds the icon with common-iconmask, which reads as a second
+		-- frame with dark corners inside a square border.
 		if button.Mask then
 			for _, region in ipairs({ icon, button.searchOverlay, button.ItemContextOverlay }) do
 				if region.RemoveMaskTexture then
@@ -144,8 +140,8 @@ local function Skin(button)
 		button.Count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
 	end
 
-	-- The junk coin sits top-left in the template, under our item level. Top-right
-	-- only holds the favourite star, which junk does not carry.
+	-- The junk coin sits top-left in the template, under the item level. Top-right
+	-- only holds the favorite star, which junk does not carry.
 	if button.JunkIcon then
 		button.JunkIcon:ClearAllPoints()
 		button.JunkIcon:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -1)
@@ -158,22 +154,21 @@ local function Skin(button)
 		K.StyleCooldownSwipe(button.Cooldown)
 	end
 
-	-- Item level, top-left, for equippable gear.
 	local ilvl = button:CreateFontString(nil, "OVERLAY")
 	K.SetFont(ilvl, 12, K.FontOutlineStyle())
 	ilvl:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
 	button.KKUI_ItemLevel = ilvl
 
-	-- Bind status, bottom-left, so it clears the stack count on the right.
+	-- Bind status, bottom-left, clear of the stack count on the right.
 	local bind = button:CreateFontString(nil, "OVERLAY")
 	K.SetFont(bind, 11, K.FontOutlineStyle())
 	bind:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 2, 2)
 	bind:SetTextColor(K.Colors.gold[1], K.Colors.gold[2], K.Colors.gold[3])
 	button.KKUI_Bind = bind
 
-	-- Our own quest bang, a crisp "!" we place ourselves. Blizzard's quest-bang
-	-- texture carries padding sized for the default bag button, so it never lines
-	-- up on ours. Top-left is free on quest items (they carry no item level).
+	-- Blizzard's quest bang texture carries padding sized for the default bag
+	-- button and does not line up here, so the QuestNormal atlas is placed
+	-- instead.
 	local questBang = button:CreateTexture(nil, "OVERLAY", nil, 2)
 	questBang:SetAtlas("QuestNormal")
 	questBang:SetSize(22, 22)
@@ -181,10 +176,9 @@ local function Skin(button)
 	questBang:Hide()
 	button.KKUI_QuestBang = questBang
 
-	-- Pawn upgrade arrow, right edge, shown when Pawn flags the item as an upgrade.
-	-- Uses Blizzard's own upgrade-arrow atlas so it needs nothing from Pawn but the
-	-- verdict. Gear has no stack count, so between the star and the bottom edge it
-	-- covers neither the item level nor the bind text on the left.
+	-- Pawn upgrade arrow, drawn with Blizzard's own atlas. Gear has no stack
+	-- count, so on the right edge it covers neither the item level nor the bind
+	-- text.
 	local pawn = button:CreateTexture(nil, "OVERLAY", nil, 2)
 	pawn:SetAtlas("bags-greenarrow")
 	pawn:SetSize(16, 16)
@@ -192,7 +186,6 @@ local function Skin(button)
 	pawn:Hide()
 	button.KKUI_Pawn = pawn
 
-	-- Favourite star, top-right, hidden until the item is pinned.
 	local star = button:CreateTexture(nil, "OVERLAY", nil, 2)
 	star:SetAtlas("auctionhouse-icon-favorite")
 	star:SetSize(12, 12)
@@ -200,9 +193,8 @@ local function Skin(button)
 	star:Hide()
 	button.KKUI_Fav = star
 
-	-- Equipment set marker. A small accent square on the bottom edge, shown on any
-	-- item that belongs to a saved equipment set, so a set piece is not sold or
-	-- deleted by mistake. A plain square needs no atlas to exist.
+	-- Marks items of a saved equipment set, so a set piece is not sold or deleted
+	-- by mistake.
 	local setMark = button:CreateTexture(nil, "OVERLAY", nil, 2)
 	setMark:SetSize(6, 6)
 	setMark:SetPoint("BOTTOM", button, "BOTTOM", 0, 2)
@@ -218,10 +210,8 @@ local function Skin(button)
 	KeepSize(button, button.NewItemTexture)
 	KeepSize(button, button.flash)
 
-	-- Alt-click pins or unpins the item. This hooks alongside the template's own
-	-- click handler rather than replacing it, so use, pickup, and split keep
-	-- working through Blizzard's secure path. Alt-click has no default bag action,
-	-- so nothing needs suppressing.
+	-- Alt-click pins or unpins the item. It has no default bag action, and a hook
+	-- leaves the template's secure click handler in place.
 	if not button.__kkuiFavHook then
 		button.__kkuiFavHook = true
 		button:HookScript("OnClick", function(self)
@@ -229,19 +219,16 @@ local function Skin(button)
 				Module:ToggleFavorite(self)
 			end
 		end)
-		-- Middle-click opens the assign menu. Hooked, never a script write on the
-		-- secure button, so the item use path stays clean.
+		-- Hooked, never a script write on the secure button, so the item use path
+		-- stays clean.
 		button:HookScript("OnMouseUp", function(self, mouseButton)
 			if mouseButton == "MiddleButton" and Module.ShowAssignMenu then
 				Module:ShowAssignMenu(self)
 			end
 		end)
-		-- The free slot button holds no item, so the template has nothing to show
-		-- for it. This explains it. Hooked after the template's own handler.
-		-- The tooltip is owned by the holder frame, which covers the button
-		-- exactly. GameTooltip refreshes itself through its owner's UpdateTooltip
-		-- several times a second, and the button's own one finds an empty slot and
-		-- hides the tooltip. The holder has none, so the tooltip stays up.
+		-- The template has nothing to show for the free slot button. The holder owns
+		-- the tooltip, since GameTooltip refreshes itself through its owner's
+		-- UpdateTooltip, and the button's own one finds an empty slot and hides it.
 		button:HookScript("OnEnter", function(self)
 			local free = self.__kkuiFree
 			if not free then
@@ -277,11 +264,9 @@ local function Skin(button)
 	end
 end
 
--- Pawn's own verdict on whether an item is an upgrade. Blizzard has no equivalent
--- API, so this only lights up when Pawn is installed. Pawn can answer nil while it
--- is still loading the item's data, so we ask again shortly after, a few times
--- per item. An item Pawn never settles on would otherwise keep a timer running
--- for the whole session.
+-- Blizzard has no upgrade API, so the arrow needs Pawn. Pawn can answer nil
+-- while it is still loading the item's data, so it is asked again, up to this
+-- many times per item.
 local PAWN_TRIES = 10
 
 function Module:UpdatePawn(button, link)
@@ -300,9 +285,8 @@ function Module:UpdatePawn(button, link)
 		return
 	end
 
-	-- Pawn raises its own error when asked before it has initialized, so until
-	-- then this counts as not ready yet. PawnIsReady is its public check, the
-	-- flag behind it is local to Pawn.
+	-- Pawn raises its own error when asked before it has initialized. PawnIsReady
+	-- is its public check for that.
 	local isUpgrade
 	local ready = _G.PawnIsReady
 	if ready and ready() then
@@ -310,8 +294,7 @@ function Module:UpdatePawn(button, link)
 	end
 	if isUpgrade == nil then
 		arrow:Hide()
-		-- Not ready yet, so ask again in a moment (guarded so a burst of
-		-- relayouts does not stack timers on the same button).
+		-- One timer per button, however many relayouts ask.
 		local tries = button.__pawnTries or 0
 		if not button.__pawnPending and tries < PAWN_TRIES then
 			button.__pawnTries = tries + 1
@@ -326,8 +309,7 @@ function Module:UpdatePawn(button, link)
 	end
 end
 
--- Pin or unpin the item in a slot, then relayout so it jumps to (or leaves) the
--- Favourites section.
+-- The relayout moves the item to or from the Favorites section.
 function Module:ToggleFavorite(button)
 	local info = C_Container.GetContainerItemInfo(button:GetBagID(), button:GetID())
 	local itemID = info and info.itemID
@@ -341,11 +323,11 @@ function Module:ToggleFavorite(button)
 	end
 end
 
--- Build one pooled item button. Buttons keep a stable name so their template
--- sub-frames resolve. Each item button lives inside its own plain holder frame. The holder carries the
--- bag id through SetID, so the secure template reads the bag as GetParent():GetID()
--- and we never write a field on the button itself. Writing the bag onto the button
--- taints the secure click and the client then forbids the protected UseContainerItem.
+-- Buttons keep a stable name so their template sub-frames resolve. Each lives
+-- in a plain holder frame that carries the bag id through SetID, which the
+-- secure template reads as GetParent():GetID(). A bag field written onto the
+-- button would taint the secure click, and the client then forbids the
+-- protected UseContainerItem.
 local function BuildSlot(container, index)
 	local holder = CreateFrame("Frame", nil, container)
 	local button = CreateFrame("ItemButton", container.slotPrefix .. index, holder, "ContainerFrameItemButtonTemplate")
@@ -355,9 +337,8 @@ local function BuildSlot(container, index)
 	return button
 end
 
--- Pull the next free button from a container's own pool, creating one the first
--- time it is needed. Each container keeps its own pool so the bag and bank grids
--- do not fight over the same buttons while both are open.
+-- Each container keeps its own pool, so the bag and bank grids do not share
+-- buttons while both are open.
 function Module:AcquireSlot(container)
 	container.pool = container.pool or {}
 	container.poolUsed = (container.poolUsed or 0) + 1
@@ -365,9 +346,8 @@ function Module:AcquireSlot(container)
 	local button = container.pool[index]
 	if not button then
 		-- A secure item button created in combat is tainted for good, and the client
-		-- then forbids the protected UseContainerItem on it, so right-click use dies
-		-- in delves and M+. Never build one in combat. The pool is pre-warmed out of
-		-- combat, and the combat-end refresh fills anything that was skipped.
+		-- then forbids the protected UseContainerItem on it. The refresh after combat
+		-- fills what was skipped.
 		if InCombatLockdown() then
 			container.poolUsed = container.poolUsed - 1
 			Module:RefreshAfterCombat()
@@ -381,9 +361,8 @@ function Module:AcquireSlot(container)
 	return button
 end
 
--- Build every item button a container could need while out of combat, so opening
--- the bags mid-fight only reuses clean buttons and never has to create a tainted
--- one. Tops the pool up to the container's current total slot count.
+-- Builds every item button a container could need while out of combat, since
+-- none can be created in a fight.
 function Module:PrewarmSlots(container)
 	if InCombatLockdown() or not container or not container.bags then
 		return
@@ -398,7 +377,6 @@ function Module:PrewarmSlots(container)
 	end
 end
 
--- Hide every pooled slot on a container and reset its cursor for the next layout.
 function Module:ReleaseSlots(container)
 	if container.pool then
 		for i = 1, #container.pool do
@@ -408,9 +386,8 @@ function Module:ReleaseSlots(container)
 	container.poolUsed = 0
 end
 
--- Grey vendor trash, or an item the player flagged as junk. Grey gear with a look
--- the character has not collected is not junk, and neither is a starred item,
--- since neither is sold.
+-- Neither a gray with a look the character has not collected nor a starred item
+-- is sold, so they are not junk.
 local function IsJunk(info)
 	local itemID = not IsSecret(info.itemID) and info.itemID or nil
 	if itemID and C.Bags.Favorites and C.Bags.Favorites[itemID] then
@@ -422,8 +399,6 @@ local function IsJunk(info)
 	return (grey or flagged) and not info.hasNoValue and true or false
 end
 
--- Grey out the icon while locked, and optionally for junk so the vendor trash
--- fades back and the good items lead the eye.
 local function Desaturated(info, isJunk)
 	return info.isLocked or (C.Bags.DesaturateJunk and isJunk) or false
 end
@@ -437,8 +412,8 @@ local function SetCooldown(button, bag, slot)
 	end
 end
 
--- Light refreshes for the events that change one look only (see Core.lua). Empty
--- slots carry no cooldown or lock, and are left as they are.
+-- For the events that change one look only (see Core.lua). Empty slots carry no
+-- cooldown or lock.
 function Module:UpdateSlotCooldown(button)
 	local bag, slot = button:GetParent():GetID(), button:GetID()
 	if C_Container.HasContainerItem(bag, slot) then
@@ -453,13 +428,10 @@ function Module:UpdateSlotLock(button)
 	end
 end
 
--- Bind a button to a bag slot and refresh all of its visuals from the client.
-function Module:UpdateSlot(button, bag, slot)
-	-- The bag rides on the holder frame (GetParent), never on the button. Writing a
-	-- bag field or the secure bagid attribute onto the button taints the click, and
-	-- the client then forbids the protected UseContainerItem, killing right-click
-	-- use. The template reads the bag through GetParent():GetID(), so the holder id
-	-- is all that is needed and none of it touches the secure button.
+-- info (optional) is the slot's GetContainerItemInfo when the caller has read
+-- it already. Returns the slot's quest info, for a caller that needs that next.
+function Module:UpdateSlot(button, bag, slot, info)
+	-- The bag id goes on the holder, never on the button (see BuildSlot).
 	local holder = button:GetParent()
 	holder:SetID(bag)
 	button:SetID(slot)
@@ -468,21 +440,20 @@ function Module:UpdateSlot(button, bag, slot)
 	button.__kkuiTotal = nil
 	button.__kkuiFreeBag = nil
 
-	local info = C_Container.GetContainerItemInfo(bag, slot)
+	info = info or C_Container.GetContainerItemInfo(bag, slot)
 	local size = C.Bags.ButtonSize
 	holder:SetSize(size, size)
 	SizeMarkers(button, size)
 
 	if not info then
-		-- Empty slot. Clear everything, keep it as a drop target.
+		-- An empty slot stays a drop target.
 		SetItemButtonTexture(button, nil)
-		-- The game's own empty slot art, so an empty square reads like the rest of
-		-- the client's bags. The next item texture replaces it.
+		-- The game's own empty slot art. The next item texture replaces it.
 		local empty = button.KKUI_Icon
-		-- Empty slots show a greyed bag icon, the way the game's combined bags do.
-		-- A special bag (quiver, ammo pouch, soul bag) only takes one kind of item,
-		-- so it shows its own icon, and every general slot shows the backpack one.
-		-- The keyring (bag -1 on Forever) has its own key chain slot art instead.
+		-- Empty slots show a grayed bag icon, as the game's combined bags do. A
+		-- special bag (quiver, ammo pouch, soul bag) shows its own icon, a general
+		-- slot the backpack one, and the keyring (bag -1 on Forever) its key chain
+		-- art.
 		local keyring = bag == Module.KeyringBag
 		local bagIcon
 		if empty and bag >= -1 and not keyring then
@@ -493,15 +464,13 @@ function Module:UpdateSlot(button, bag, slot)
 			bagIcon = bagIcon or BACKPACK_ICON
 		end
 		if empty and empty.SetAtlas then
-			-- Under a bag icon the game uses its darker blank slot art.
-			-- SetAtlas sets the atlas's own coordinates and replaces the item crop, so
-			-- nothing is reset after it. A 0 to 1 reset here showed the key chain and
-			-- blank art, which are single cells of a sheet, as the whole sheet shrunk.
+			-- Under a bag icon the game uses its darker blank slot art. SetAtlas sets
+			-- the coordinates of that one cell, so resetting them to 0 and 1 would show
+			-- the whole sheet.
 			empty:SetAtlas((keyring and "bags-item-slot-keychain") or (bagIcon and "bags-item-slot-blank") or "bags-item-slot64")
 			if keyring then
-				-- The key chain art carries its own bevel a little inside its edge,
-				-- which left a dark ring inside our border and a small emblem. Cropped
-				-- inside its own cell by the same 8% the item icons lose.
+				-- The key chain art carries its own bevel, so it is cropped inside its own
+				-- cell by the same 8% the item icons lose.
 				local left, top, _, bottom, right = empty:GetTexCoord()
 				local dx, dy = (right - left) * 0.08, (bottom - top) * 0.08
 				empty:SetTexCoord(left + dx, right - dx, top + dy, bottom - dy)
@@ -511,8 +480,7 @@ function Module:UpdateSlot(button, bag, slot)
 		SetItemButtonCount(button, 0)
 		SetItemButtonDesaturated(button, false)
 		SetItemButtonTextureVertexColor(button, 1, 1, 1)
-		-- The bag icon sits on its own layer over the slot art, tinted with the
-		-- game's own color. That color has half alpha, so the dark art shows through.
+		-- The game's own tint has half alpha, so the dark slot art shows through.
 		local overlay = button.KKUI_EmptyBag
 		if bagIcon then
 			if not overlay then
@@ -523,7 +491,7 @@ function Module:UpdateSlot(button, bag, slot)
 				button.KKUI_EmptyBag = overlay
 			end
 			overlay:SetTexture(bagIcon)
-			-- Client color data, read here rather than cached at load.
+			-- Client color data, read here and not cached at load.
 			local tint = _G.EMPTY_BAG_SLOT_EFFECT_COLOR
 			if tint then
 				overlay:SetVertexColor(tint:GetRGBA())
@@ -573,20 +541,18 @@ function Module:UpdateSlot(button, bag, slot)
 		button.KKUI_EmptyBag:Hide()
 	end
 	SetItemButtonTexture(button, info.iconFileID)
-	-- SetItemButtonTexture puts the crop back to the full texture, so the Skin()
-	-- crop is lost on the first update. Without it the icon's own baked-in rounded
-	-- frame shows inside ours.
+	-- SetItemButtonTexture puts the crop back to the full texture, and the icon's
+	-- own rounded frame would show inside the border.
 	if button.KKUI_Icon then
 		button.KKUI_Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	end
 	SetItemButtonCount(button, info.stackCount)
-	-- Inside the border, two pixels each side, for a four digit stack.
+	-- Two pixels inside the border on each side, for a four digit stack.
 	K.FitCountText(button.Count, button:GetWidth() - 4)
 
 	local quality = info.quality
 	local isJunk = IsJunk(info)
 	SetItemButtonDesaturated(button, Desaturated(info, isJunk))
-	-- Red icon on gear this character cannot use.
 	if C.Bags.TintUnusable and self:IsUnusableGear(bag, slot, info.itemID) then
 		SetItemButtonTextureVertexColor(button, 1, 0.1, 0.1)
 	else
@@ -595,22 +561,20 @@ function Module:UpdateSlot(button, bag, slot)
 
 	K.SetQualityBorder(button.KKUI_Border, quality)
 
-	-- Favourite star.
 	if button.KKUI_Fav then
 		button.KKUI_Fav:SetShown(not IsSecret(info.itemID) and info.itemID and C.Bags.Favorites[info.itemID] and true or false)
 	end
 
-	-- Junk coin on grey items.
 	if button.JunkIcon then
 		button.JunkIcon:SetShown(C.Bags.JunkIcon and isJunk or false)
 	end
 
-	-- Quest items. A quest-coloured border, plus our own ! bang on items that
-	-- start a quest (a quest id that is not yet an active objective).
+	-- Quest items get a yellow border, and the bang when they start a quest (a
+	-- quest id that is not yet active).
 	local quest = C_Container.GetContainerItemQuestInfo(bag, slot)
 	local isStarter = quest and quest.questID and not quest.isActive
 	if button.IconQuestTexture then
-		button.IconQuestTexture:Hide() -- Blizzard's misaligned bang, ours replaces it
+		button.IconQuestTexture:Hide() -- misaligned here, KKUI_QuestBang replaces it
 	end
 	if button.KKUI_QuestBang then
 		button.KKUI_QuestBang:SetShown(C.Bags.QuestColor and isStarter and true or false)
@@ -631,7 +595,7 @@ function Module:UpdateSlot(button, bag, slot)
 		end
 		button.NewItemTexture:SetShown(show)
 		-- The template's glow starts at alpha 0 and only its animations make it
-		-- visible, the same pair Blizzard's own bags play.
+		-- visible.
 		local glow, flash = button.newitemglowAnim, button.flashAnim
 		if glow and flash then
 			if show then
@@ -648,21 +612,18 @@ function Module:UpdateSlot(button, bag, slot)
 
 	SetCooldown(button, bag, slot)
 
-	-- Item level for gear.
 	if button.KKUI_ItemLevel then
 		local text = ""
 		if C.Bags.ShowItemLevel and not IsSecret(info.itemID) and info.itemID then
-			-- Only true gear carries a meaningful item level. Gate on the Weapon and
-			-- Armor item classes (the approach the item level display addons use) so
-			-- consumables, reagents, quest items, and containers stay clean. Cosmetic
-			-- shirts and tabards are Armor but have no level worth showing.
+			-- Only weapons and armor carry a meaningful item level. Shirts and tabards
+			-- are Armor but have none worth showing.
 			local _, _, _, equipLoc, _, classID = C_Item.GetItemInfoInstant(info.itemID)
 			local weaponClass = Enum.ItemClass and Enum.ItemClass.Weapon or 2
 			local armorClass = Enum.ItemClass and Enum.ItemClass.Armor or 4
 			local isGear = (classID == weaponClass or classID == armorClass) and equipLoc ~= "INVTYPE_BODY" and equipLoc ~= "INVTYPE_TABARD"
 			if isGear then
-				-- One location reused for every slot, so a relayout with bags open
-				-- does not build a mixin table per gear item.
+				-- One location reused for every slot, so a relayout does not build a table
+				-- per gear item.
 				if not slotLocation then
 					slotLocation = ItemLocation:CreateEmpty()
 				end
@@ -671,8 +632,8 @@ function Module:UpdateSlot(button, bag, slot)
 				if C_Item.DoesItemExist(loc) then
 					local level = C_Item.GetCurrentItemLevel(loc)
 					if level and level > 1 then
-						-- White below uncommon, as on the character window. The border
-						-- colour it would get can be too dark to read on an icon.
+						-- White below uncommon, as on the character window. The border color can
+						-- be too dark to read on an icon.
 						local r, g, b, isQuality = K.ItemQualityColor(quality)
 						if not isQuality then
 							r, g, b = 1, 1, 1
@@ -686,16 +647,15 @@ function Module:UpdateSlot(button, bag, slot)
 		button.KKUI_ItemLevel:SetText(text)
 	end
 
-	-- Pawn upgrade arrow (only when Pawn is installed).
 	self:UpdatePawn(button, info.hyperlink)
 
-	-- Bind-on-equip / bind-to-account marker on gear that has not bound yet.
+	-- Bind on equip or bind on use, on an item that has not bound yet.
 	if button.KKUI_Bind then
 		local text = ""
 		if C.Bags.ShowItemBind and info.hyperlink and not info.isBound and not IsSecret(info.itemID) then
 			local bindType = select(14, C_Item.GetItemInfo(info.hyperlink))
 			if bindType == nil then
-				-- Not cached yet, ItemInfoArrived redraws once it is.
+				-- Not cached yet. ItemInfoArrived redraws once it is.
 				Module.pendingItems[info.itemID] = true
 			elseif bindType == 2 then
 				text = "BoE"
@@ -706,7 +666,6 @@ function Module:UpdateSlot(button, bag, slot)
 		button.KKUI_Bind:SetText(text)
 	end
 
-	-- Equipment set marker.
 	if button.KKUI_Set then
 		local inSet = false
 		if C.Bags.ShowEquipmentSet then
@@ -714,4 +673,5 @@ function Module:UpdateSlot(button, bag, slot)
 		end
 		button.KKUI_Set:SetShown(inSet and true or false)
 	end
+	return quest
 end

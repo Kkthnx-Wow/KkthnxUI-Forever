@@ -2,38 +2,22 @@
 	Addon: KkthnxUI
 	File: Modules/WorldMap/TravelPins.lua
 	Purpose:
-		Travel pins on the world map: flight masters of your faction, dungeon and
-		raid entrances, and boats, zeppelins and the like. Forever draws none of
-		these itself, the game's flight point layer is switched off by
-		C_TaxiMap.ShouldMapShowTaxiNodes and its entrance layer needs Encounter
-		Journal data Forever does not have.
+		Travel pins on the world map: flight masters, instance entrances, boats
+		and zeppelins, spirit healers, innkeepers, campfires, trainers, rares
+		you have met and quests you can pick up. Forever draws no flight points
+		(C_TaxiMap.ShouldMapShowTaxiNodes is off), and its entrance layer needs
+		Encounter Journal data it does not have.
 
-		Flight points and classic entrances come from TravelData.lua, generated
-		from the client's own tables. Spirit healers, innkeepers, the starting
-		zone campfires and trainers come from ServiceData.lua:
-		the client holds no NPCs, so those are thott.bot's
-		community positions, with Wowhead Classic's for most spirit healers.
-		Trainers show for your class and the professions you know, and those
-		standing together share one pin.
-		For graveyards Forever added or moved, the map also shows any graveyard
-		C_DeathInfo hands back and every spirit healer you resurrect at, learned
-		for the account. Docks, zeppelin towers and Forever's new
+		TravelData.lua comes from the client's own tables and ServiceData.lua
+		from players, since the client holds no NPCs. ServiceGaps.lua,
+		QuestPins.lua and SleepingBagTrail.lua add the rest. Spirit healers you
+		resurrect at are learned for the account. Docks and Forever's new
 		dungeons have no position in the client, so /kk mappin records one where
-		you stand, kept for the account and shown at once, and /kk mappins hands
-		the list over to copy, so it can be built into the data.
+		you stand and /kk mappins lists them to copy into the data.
 
-		The Cozy Sleeping Bag's quest chain shows its next hiding place
-		(SleepingBagTrail.lua) until you have the bag.
-
-		Each kind has its own switch in the map's filter menu and in the config.
-		Hovering a pin names it, a left click sets a waypoint there. Dungeon and
-		raid pins show their level, and with the Dungeon Journal addon loaded a
-		right click opens that dungeon in it.
-
-		Nothing of Blizzard's map is written. The pins are frames of our own on
-		a frame of ours over the canvas, moved by hooks on the map's own
-		OnMapChanged and OnCanvasScaleChanged, so they keep their size on screen
-		at every zoom.
+		Nothing of Blizzard's map is written. The pins are our own frames over
+		the canvas, moved by hooks on OnMapChanged and OnCanvasScaleChanged, so
+		they keep their size on screen at every zoom.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -48,6 +32,7 @@ local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
 local GetProfessionInfo = _G.GetProfessionInfo
 local GetProfessions = _G.GetProfessions
+local GetQuestDifficultyColor = GetQuestDifficultyColor
 local GetRealZoneText = _G.GetRealZoneText
 local concat = table.concat
 local format = string.format
@@ -58,13 +43,9 @@ local tonumber = tonumber
 local tostring = tostring
 local type = type
 
--- The four switches. Captured kinds fold into these: a boat, zeppelin, tram or
--- portal is a transport.
--- The atlases are the ones the retail map uses, %s being Alliance, Horde or
--- Neutral. A pin takes its atlas's own size the way the game's map pins do
--- (BaseMapPoiPinMixin uses the atlas size), so the kinds match. size is used
--- only for the plain file a client without the atlas falls back to, and rares
--- keep a fixed size.
+-- Every pin kind and its switch. The atlases are the ones the retail map uses, %s
+-- being Alliance, Horde or Neutral. A pin takes its atlas's own size, as
+-- BaseMapPoiPinMixin does. size is for the fallback file and for kinds marked fixed.
 local KINDS = {
 	flight = { setting = "TravelFlight", atlases = { "TaxiNode_%s", "FlightPath" }, size = 18, file = "Interface\\Minimap\\Tracking\\FlightMaster" },
 	dungeon = { setting = "TravelDungeon", atlases = { "Dungeon" }, size = 20, file = "Interface\\Minimap\\Tracking\\Profession" },
@@ -72,26 +53,30 @@ local KINDS = {
 	transport = { setting = "TravelTransport", atlases = { "TaxiNode_Continent_%s_Timed", "TaxiNode_Continent_Neutral" }, size = 20, file = "Interface\\Minimap\\Tracking\\FlightMaster" },
 	-- Rares you have met, from the rare alert's history (QoL/RareAlert.lua).
 	rare = { setting = "TravelRares", atlases = { "VignetteKill" }, size = 18, fixed = true, file = "Interface\\Minimap\\Tracking\\Profession" },
-	-- These two atlases are 44 and 32 pixels, so they are drawn at half and
-	-- a little over half that, the size of the map's own pins.
+	-- These two atlases are 44 and 32 pixels, drawn at the size of the map's
+	-- own pins.
 	spirit = { setting = "TravelSpirit", atlases = { "RaidFrame-Icon-Rez" }, size = 22, fixed = true, file = "Interface\\RaidFrame\\Raid-Icon-Rez" },
 	inn = { setting = "TravelInn", atlases = { "Crosshair_innkeeper_32" }, size = 18, fixed = true, file = "Interface\\Minimap\\Tracking\\Innkeeper" },
 	-- The fixed campfire in each starting zone, where the camping quests begin.
-	-- Fires players place cannot be shown, the game tells addons nothing of them.
+	-- The game tells addons nothing of the fires players place.
 	camp = { setting = "TravelCamp", atlases = {}, size = 20, fixed = true, file = K.MediaFolder .. "Textures\\Campfire.tga" },
 	-- Class trainers take the class icon (29 pixels), profession trainers the
 	-- profession's glyph on a badge, so this file is only the fallback.
 	trainer = { setting = "TravelTrainer", atlases = {}, size = 20, fixed = true, file = "Interface\\Minimap\\Tracking\\Class" },
 	-- The Cozy Sleeping Bag's next hiding place (SleepingBagTrail.lua).
 	trail = { setting = "TravelTrail", atlases = {}, size = 20, fixed = true, file = K.MediaFolder .. "Textures\\SleepingBag.tga" },
+	-- Quests you can pick up (QuestPins.lua), with the game's own mark.
+	quest = { setting = "TravelQuests", atlases = { "QuestNormal" }, size = 20, fixed = true, file = "Interface\\GossipFrame\\AvailableQuestIcon" },
 }
 local FACTION_ATLAS = { A = "Alliance", H = "Horde", N = "Neutral" }
-local KIND_ORDER = { "flight", "dungeon", "raid", "transport", "spirit", "inn", "trainer", "camp", "trail", "rare" }
+local KIND_ORDER = { "quest", "flight", "dungeon", "raid", "transport", "spirit", "inn", "trainer", "camp", "trail", "rare" }
 
 local CAPTURE_KINDS = { boat = "transport", zeppelin = "transport", tram = "transport", portal = "transport", dungeon = "dungeon", raid = "raid" }
 
 local function KindLabel(kind)
-	if kind == "flight" then
+	if kind == "quest" then
+		return L["Available Quests"]
+	elseif kind == "flight" then
 		return L["Flight Masters"]
 	elseif kind == "dungeon" then
 		return L["Dungeon Entrances"]
@@ -117,13 +102,12 @@ local function HasAtlas(atlas)
 	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) ~= nil
 end
 
--- The profession glyphs are 10 to 20 pixels and made for this round badge. As on
--- Blizzard's quest pins, both keep their own size around a 20 pixel button.
+-- The profession glyphs are 10 to 20 pixels and made for this round badge. As
+-- on Blizzard's quest pins, both keep their own size around a 20 pixel button.
 local BADGE = "UI-QuestPoi-QuestNumber"
 
--- The first atlas this client has, else the file, and the pin sized to it.
--- icon is a trainer's own picture: an atlas name or a texture file ID. glyph
--- says that the atlas goes on a badge.
+-- The first atlas this client has, else the file. icon is a trainer's own picture,
+-- an atlas name or a texture file ID. glyph says that the atlas goes on a badge.
 local function ApplyIcon(pin, kind, faction, icon, glyph)
 	local info = KINDS[kind]
 	pin.Icon:ClearAllPoints()
@@ -182,28 +166,53 @@ local function PlayerFaction()
 	return faction == "Alliance" and "A" or faction == "Horde" and "H" or "N"
 end
 
--- ---------------------------------------------------------------------------
--- Instance levels and the Dungeon Journal addon
--- ---------------------------------------------------------------------------
+-- Instance levels
 
--- The client's recommended level for each instance, by instance map ID, from
--- its LFGDungeons and ContentTuning tables (build 1.60.1.71309). The client
--- keeps one level, not a range, so this is only the fallback when the Dungeon
--- Journal addon is not loaded or has no entry. Both Ahn'Qiraj raids, Hyjal
--- Summit and The Barrow Deeps have no row there and take the level cap.
+-- The client's recommended level by instance map ID, from its LFGDungeons and
+-- ContentTuning tables (build 1.60.1.71309). Only the fallback without a
+-- Dungeon Journal entry, which has a range. Both Ahn'Qiraj raids, Hyjal Summit
+-- and The Barrow Deeps have no row there and take the level cap.
 local INSTANCE_LEVEL = {
-	[389] = 13, [3065] = 13, [2999] = 15, [36] = 16, [43] = 17, [33] = 18,
-	[48] = 22, [34] = 23, [47] = 24, [90] = 25, [2998] = 26, [2959] = 28,
-	[189] = 30, [129] = 34, [70] = 35, [2970] = 35, [3039] = 40, [209] = 42,
-	[349] = 42, [109] = 45, [230] = 48, [2994] = 48, [229] = 53, [429] = 54,
-	[329] = 55, [2974] = 55, [289] = 57, [3001] = 60,
-	[309] = 60, [249] = 60, [409] = 60, [469] = 60,
-	[509] = 60, [531] = 60, [2981] = 60, [3052] = 60,
+	[389] = 13,
+	[3065] = 13,
+	[2999] = 15,
+	[36] = 16,
+	[43] = 17,
+	[33] = 18,
+	[48] = 22,
+	[34] = 23,
+	[47] = 24,
+	[90] = 25,
+	[2998] = 26,
+	[2959] = 28,
+	[189] = 30,
+	[129] = 34,
+	[70] = 35,
+	[2970] = 35,
+	[3039] = 40,
+	[209] = 42,
+	[349] = 42,
+	[109] = 45,
+	[230] = 48,
+	[2994] = 48,
+	[229] = 53,
+	[429] = 54,
+	[329] = 55,
+	[2974] = 55,
+	[289] = 57,
+	[3001] = 60,
+	[309] = 60,
+	[249] = 60,
+	[409] = 60,
+	[469] = 60,
+	[509] = 60,
+	[531] = 60,
+	[2981] = 60,
+	[3052] = 60,
 }
 
--- Instances the journal splits into wings, by instance map ID. Its own
--- instance table names none of these four, so they are listed here by the
--- journal's entry names.
+-- Instances the journal splits into wings, by instance map ID. Its own instance
+-- table names none of these four, so its entry names are listed here.
 local JOURNAL_WINGS = {
 	[189] = { "Scarlet Monastery: Graveyard", "Scarlet Monastery: Library", "Scarlet Monastery: Armory", "Scarlet Monastery: Cathedral" },
 	[229] = { "Lower Blackrock Spire", "Upper Blackrock Spire" },
@@ -211,8 +220,8 @@ local JOURNAL_WINGS = {
 	[429] = { "Dire Maul: East", "Dire Maul: West", "Dire Maul: North" },
 }
 
--- The journal's namespace, read when needed so its load order never matters
--- and a missing or older journal simply means no journal features.
+-- Read when needed, so the journal's load order never matters. A missing or
+-- older journal means no journal features.
 local function Journal()
 	local ns = _G.ForeverDungeonJournal_NS
 	if type(ns) == "table" and type(ns.DB) == "table" and type(ns.OpenBossPage) == "function" and type(ns.ToggleJournal) == "function" then
@@ -220,7 +229,7 @@ local function Journal()
 	end
 end
 
--- The journal entry for an instance, a wing list, or nothing.
+-- Returns an entry, a list of wings, or nothing.
 local function JournalEntry(ns, id)
 	if not (ns and id) then
 		return
@@ -236,7 +245,7 @@ local function JournalEntry(ns, id)
 	end
 end
 
--- "13-20" or a single number from a journal entry.
+-- Entries hold "13-20" or a single number.
 local function EntryLevels(ns, key)
 	local entry = ns.DB[key]
 	local level = type(entry) == "table" and entry.level
@@ -252,8 +261,8 @@ local function EntryLevels(ns, key)
 	end
 end
 
--- The level text for an instance: the journal's range when it has one, a
--- split instance spanning all its wings, else the client's own level.
+-- The journal's range when it has one, a split instance spanning all its wings,
+-- else the client's own level.
 local function LevelText(id)
 	if not id or id <= 0 then
 		return
@@ -302,13 +311,40 @@ local function JournalName(ns, key)
 	return key
 end
 
--- ---------------------------------------------------------------------------
 -- Pins
--- ---------------------------------------------------------------------------
 
 local holder
 local pins = {}
 local used = 0
+
+-- A long tooltip would run off the screen.
+local MOST_QUESTS = 15
+
+-- The quests of a pin, under each giver's name.
+local function AddQuests(group)
+	local muted = K.Colors.muted
+	local left = MOST_QUESTS
+	for _, giver in ipairs(group.givers) do
+		if left > 0 then
+			GameTooltip:AddLine(giver.name, 1, 1, 1)
+		end
+		for _, quest in ipairs(giver.quests) do
+			if left > 0 then
+				local title = Module.QuestTitle(quest.id)
+				local color = title and GetQuestDifficultyColor(quest.level)
+				local text = K.QuestStar(quest.id) .. (title and format("[%d] %s", quest.level, title) or _G.RETRIEVING_DATA)
+				GameTooltip:AddLine(text, color and color.r or muted[1], color and color.g or muted[2], color and color.b or muted[3])
+				if quest.unsure then
+					GameTooltip:AddLine(L["May need an earlier quest first."], muted[1], muted[2], muted[3])
+				end
+			end
+			left = left - 1
+		end
+	end
+	if left < 0 then
+		GameTooltip:AddLine(format(L["%d more"], -left), muted[1], muted[2], muted[3])
+	end
+end
 
 local function OnEnter(self)
 	local info = self.info
@@ -316,6 +352,13 @@ local function OnEnter(self)
 		return
 	end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	if info.quests then
+		AddQuests(info.quests)
+		local muted = K.Colors.muted
+		GameTooltip:AddLine(L["Click to set a waypoint here."], muted[1], muted[2], muted[3])
+		GameTooltip:Show()
+		return
+	end
 	GameTooltip:AddLine(info.name, 1, 1, 1)
 	if info.trainers then
 		-- Several standing together, one line each.
@@ -430,7 +473,16 @@ local function Place(mapID, x, y, kind, name, faction, detail, instanceID, icon,
 	info.mapID, info.x, info.y = mapID, x, y
 	info.name, info.label, info.faction, info.detail = name, KindLabel(kind), faction, detail
 	info.instanceID = instanceID
-	info.trainers = nil
+	info.trainers, info.quests = nil, nil
+	-- A frame that was a quest pin goes back to its spot.
+	if pin.raised and kind ~= "quest" then
+		pin.raised = nil
+		pin:ClearAllPoints()
+		pin:SetPoint("CENTER")
+		pin:SetFrameLevel(pin.anchor:GetFrameLevel() + 1)
+		pin.glow:Hide()
+		pin.count:Hide()
+	end
 	pin:Show()
 	return info
 end
@@ -451,9 +503,7 @@ end
 
 local IsContinent = Module.IsContinent
 
--- ---------------------------------------------------------------------------
--- Spirit healers beyond the data
--- ---------------------------------------------------------------------------
+-- Spirit healers
 
 -- Closer than this on the map is the same graveyard.
 local SAME_SPOT = 0.02
@@ -463,13 +513,12 @@ local function LearnedSpirits(mapID)
 	return all and all[mapID] or {}
 end
 
--- Whether a spirit healer at x, y is already shown from the data (and, unless
--- dataOnly, from what you have learned).
-local function KnownSpirit(mapID, x, y, dataOnly)
+-- Shown from the data or, unless dataOnly, from what you have learned.
+local function KnownSpirit(services, mapID, x, y, dataOnly)
 	local function near(px, py)
 		return math.abs(px - x) < SAME_SPOT and math.abs(py - y) < SAME_SPOT
 	end
-	for _, entry in ipairs(Module.ServiceData and Module.ServiceData[mapID] or {}) do
+	for _, entry in ipairs(services) do
 		if entry[3] == "spirit" and near(entry[1], entry[2]) then
 			return true
 		end
@@ -484,9 +533,8 @@ local function KnownSpirit(mapID, x, y, dataOnly)
 	return false
 end
 
--- The game's own graveyard list for a map. On retail that is the graveyards
--- you may pick while dead; whether Forever fills it is not known yet, so an
--- empty list is the normal case.
+-- On retail these are the graveyards you may pick while dead. Whether Forever
+-- fills the list is not known, so an empty one is the normal case.
 local function GameGraveyards(mapID)
 	local get = C_DeathInfo and C_DeathInfo.GetGraveyardsForMap
 	local list = get and get(mapID)
@@ -503,11 +551,11 @@ local function GameGraveyards(mapID)
 	return spots
 end
 
--- CONFIRM_XP_LOSS: you have just asked a spirit healer to resurrect you, so
+-- Runs on CONFIRM_XP_LOSS. You have asked a spirit healer to resurrect you, so
 -- you stand beside one. Kept for the account, one entry per graveyard.
 local function LearnSpirit()
 	local mapID, x, y = K.PlayerMapXY()
-	if not mapID or KnownSpirit(mapID, x, y) then
+	if not mapID or KnownSpirit(Module.Services(mapID), mapID, x, y) then
 		return
 	end
 	local db = _G.KkthnxUIDB
@@ -521,13 +569,11 @@ local function LearnSpirit()
 end
 Module.LearnSpiritHealer = LearnSpirit
 
--- ---------------------------------------------------------------------------
 -- Trainers
--- ---------------------------------------------------------------------------
 
 -- Trainers closer than this on the map share a pin. A city hall holds three for
--- one class, and their pins would cover each other: a pin is 20 of the windowed
--- map's 697 by 465 units.
+-- one class, and a pin is 20 of the windowed map's 697 by 465 units, so theirs
+-- would cover each other.
 local TOGETHER_X, TOGETHER_Y = 0.03, 0.043
 
 local CLASS_ICON = "groupfinder-icon-class-" .. (K.Class or ""):lower()
@@ -552,8 +598,8 @@ local ROLE_LABEL = {
 	portal = L["Portal Trainer"],
 }
 
--- The professions you know, by skill line ID: the name in your language and the
--- icon. GetProfessions leaves a hole for each one you lack.
+-- By skill line ID, with the name in your language and the icon. GetProfessions
+-- leaves a hole for each one you lack.
 local function KnownProfessions()
 	local known = {}
 	if not (GetProfessions and GetProfessionInfo) then
@@ -582,19 +628,20 @@ local function RankName(rank)
 	return _G.ARTISAN
 end
 
--- The ranks a profession trainer teaches: "Expert" or "Apprentice - Artisan".
+-- "Expert" or "Apprentice - Artisan". Rank 0 is unknown, so nothing is said.
 local function RankText(low, high)
 	if not low then
 		return L["Special recipes"]
+	elseif low == 0 then
+		return
 	elseif low == high then
 		return RankName(low)
 	end
 	return RankName(low) .. " - " .. RankName(high)
 end
 
--- What a trainer teaches you: its label, the ranks, the pin's icon and whether
--- that is a glyph for the badge. Nothing for another class or a profession you
--- do not know.
+-- Returns the label, the ranks, the pin's icon and whether that is a glyph for
+-- the badge. Nothing for another class or a profession you do not know.
 local function TrainerInfo(entry, known)
 	local teaches = entry[7]
 	if type(teaches) == "string" then
@@ -655,6 +702,35 @@ local function PlaceTrainers(mapID, services, faction)
 	end
 end
 
+-- A little above the giver's spot, so the pin of a trainer or innkeeper who has
+-- quests stays in view.
+local function PlaceQuests(mapID, faction)
+	for _, group in ipairs(Module.QuestPins(mapID, faction)) do
+		local info = Place(mapID, group.x, group.y, "quest", group.givers[1].name)
+		info.quests = group
+		local pin = pins[used]
+		if not pin.glow then
+			pin.glow = pin:CreateTexture(nil, "BACKGROUND")
+			pin.glow:SetAtlas("UI-QuestPoi-OuterGlow")
+			pin.glow:SetSize(36, 36)
+			pin.glow:SetPoint("CENTER")
+			pin.glow:SetVertexColor(1, 0.8, 0.27)
+			pin.count = pin:CreateFontString(nil, "OVERLAY")
+			K.SetFont(pin.count, 11, "OUTLINE")
+			pin.count:SetPoint("BOTTOMRIGHT", 6, -2)
+		end
+		if not pin.raised then
+			pin.raised = true
+			pin:ClearAllPoints()
+			pin:SetPoint("BOTTOM", pin.anchor, "CENTER", 0, 2)
+			pin:SetFrameLevel(pin.anchor:GetFrameLevel() + 2)
+		end
+		pin.glow:SetShown(group.new == true)
+		pin.count:SetText(group.count > 1 and group.count or "")
+		pin.count:Show()
+	end
+end
+
 local function Refresh()
 	if not holder then
 		return
@@ -670,7 +746,7 @@ local function Refresh()
 		return
 	end
 
-	-- Map Reveal draws its tiles on the exploration pin, so sit just above it.
+	-- Map Reveal draws its tiles on the exploration pin, so sit right above it.
 	-- That pin lives near the bottom of the game's pin levels, so the quest and
 	-- other game pins stay on top of ours.
 	if map.EnumeratePinsByTemplate then
@@ -682,13 +758,12 @@ local function Refresh()
 	end
 
 	local faction = PlayerFaction()
-	-- Like retail, a continent shows none of these. Flight points, entrances,
-	-- boats and zeppelins wait until you open a zone.
+	-- Like retail, a continent shows none of these.
 	local zone = not IsContinent(mapID)
 	local data = zone and Module.TravelData and Module.TravelData[mapID]
 	for _, entry in ipairs(data or {}) do
 		local kind = entry[3]
-		-- Like retail, flight points, boats and zeppelins of the other faction are hidden.
+		-- Like retail, those of the other faction are hidden.
 		local sided = kind == "flight" or kind == "transport"
 		if Enabled(kind) and (not sided or entry[5] == "N" or entry[5] == faction) then
 			local instanceID = (kind == "dungeon" or kind == "raid") and entry[4] or nil
@@ -698,7 +773,7 @@ local function Refresh()
 
 	-- Spirit healers for everyone, innkeepers and campfires of your faction and
 	-- neutral ones.
-	local services = zone and Module.ServiceData and Module.ServiceData[mapID]
+	local services = zone and Module.Services(mapID)
 	for _, entry in ipairs(services or {}) do
 		local kind, side = entry[3], entry[5]
 		local sided = kind ~= "spirit"
@@ -710,15 +785,18 @@ local function Refresh()
 	if services and Enabled("trainer") then
 		PlaceTrainers(mapID, services, faction)
 	end
+	if zone and faction ~= "N" and Enabled("quest") and Module.QuestPins then
+		PlaceQuests(mapID, faction)
+	end
 	if zone and Enabled("spirit") then
 		local spiritName = L["Spirit Healer"]
 		for _, spot in ipairs(LearnedSpirits(mapID)) do
-			if not KnownSpirit(mapID, spot[1], spot[2], true) then
+			if not KnownSpirit(services, mapID, spot[1], spot[2], true) then
 				Place(mapID, spot[1], spot[2], "spirit", spiritName, nil)
 			end
 		end
 		for _, spot in ipairs(GameGraveyards(mapID)) do
-			if not KnownSpirit(mapID, spot[1], spot[2]) then
+			if not KnownSpirit(services, mapID, spot[1], spot[2]) then
 				Place(mapID, spot[1], spot[2], "spirit", spot[3] or spiritName, nil)
 			end
 		end
@@ -750,8 +828,7 @@ local function Refresh()
 		end
 	end
 
-	-- Captured pins are all entrances and transports, so they show only on the
-	-- zone they were taken in.
+	-- Captured pins show only on the zone they were taken in.
 	local captures = _G.KkthnxUIDB and _G.KkthnxUIDB.mapPins
 	if captures and #captures > 0 then
 		for _, capture in ipairs(captures) do
@@ -765,9 +842,7 @@ local function Refresh()
 end
 Module.RefreshTravelPins = Refresh
 
--- ---------------------------------------------------------------------------
 -- Capture
--- ---------------------------------------------------------------------------
 
 -- /kk mappin <boat|zeppelin|tram|portal|dungeon|raid> <name>
 function Module:CaptureMapPin(text)
@@ -783,8 +858,7 @@ function Module:CaptureMapPin(text)
 		end
 		return
 	end
-	-- Once captures are built into the addon's own data they would show twice, so
-	-- this drops every one at once.
+	-- Once captures are built into the addon's own data they would show twice.
 	if kind == "clear" then
 		local list = _G.KkthnxUIDB.mapPins
 		local count = list and #list or 0
@@ -814,7 +888,7 @@ function Module:CaptureMapPin(text)
 	Refresh()
 end
 
--- /kk mappins. One line per pin, ready to copy.
+-- For /kk mappins, one line per pin, ready to copy.
 function Module:ExportMapPins()
 	local list = _G.KkthnxUIDB and _G.KkthnxUIDB.mapPins
 	if not list or #list == 0 then
@@ -828,17 +902,15 @@ function Module:ExportMapPins()
 	K.ShowCopyText(format(L["Map Pins (%d)"], #lines), concat(lines, "\n"))
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 local function AddFilterMenu()
 	if not (_G.Menu and _G.Menu.ModifyMenu) then
 		return
 	end
 	_G.Menu.ModifyMenu("MENU_WORLD_MAP_TRACKING", function(_, root)
-		-- Blizzard's own filter menu still opens in combat, just without ours.
-		-- A menu edit cannot be taken back, so with the pins off it adds nothing.
+		-- In combat Blizzard's own filter menu still opens, without ours. A
+		-- menu edit cannot be taken back, so with the pins off it adds nothing.
 		if not C.WorldMap.TravelPins or K.MenuBlocked(true) then
 			return
 		end
@@ -852,12 +924,22 @@ local function AddFilterMenu()
 				K:SetConfig({ "WorldMap", setting }, C.WorldMap[setting] == false)
 				Refresh()
 			end)
+			if kind == "quest" then
+				for _, filter in ipairs({ { L["New Quests Only"], "TravelQuestsNew" }, { L["Low-Level Quests"], "TravelQuestsLow" } }) do
+					root:CreateCheckbox(filter[1], function()
+						return C.WorldMap[filter[2]]
+					end, function()
+						K:SetConfig({ "WorldMap", filter[2] }, not C.WorldMap[filter[2]])
+						Refresh()
+					end)
+				end
+			end
 		end
 	end)
 end
 
--- Redraws an open map, a frame later so a quest just handed in already reads as
--- completed and the Cozy Sleeping Bag pin moves on.
+-- A frame later, so a quest that was handed in already reads as completed and
+-- the Cozy Sleeping Bag pin moves on.
 local function QuestChanged()
 	C_Timer.After(0, function()
 		local map = _G.WorldMapFrame
@@ -867,15 +949,31 @@ local function QuestChanged()
 	end)
 end
 
--- A profession learned or dropped while the map is open. Skill points fire this
--- too, so bursts are folded.
-local function SkillsChanged()
+-- The game had to ask the server for these.
+local function TitlesArrived()
+	for i = 1, used do
+		if pins[i].info.quests and GameTooltip:IsOwned(pins[i]) then
+			OnEnter(pins[i])
+			return
+		end
+	end
+end
+
+local function QuestLoaded()
+	if holder and holder:IsVisible() then
+		K.Coalesce("TravelPinsTitles", 0.1, TitlesArrived)
+	end
+end
+
+-- A new level, a profession learned or dropped, or the game's own quest offers
+-- arriving while the map is open. These come in bursts.
+local function PlayerChanged()
 	K.Coalesce("TravelPinsSkills", 0.5, QuestChanged)
 end
 
 local menuAdded
 
--- Live feature: StopTravelPins hides what is drawn; the holder and pin frames are kept.
+-- StopTravelPins hides what is drawn. The holder and pin frames are kept.
 function Module:SetupTravelPins()
 	local map = _G.WorldMapFrame
 	if not (map and map.GetCanvas and map.GetMapID) then
@@ -886,7 +984,7 @@ function Module:SetupTravelPins()
 		holder = CreateFrame("Frame", nil, canvas)
 		holder:SetAllPoints(canvas)
 		-- Pin frame levels are absolute and start well above the canvas, so the
-		-- real level is set on every refresh, just over the exploration pin.
+		-- real level is set on every refresh.
 	end
 	holder:Show()
 
@@ -894,10 +992,15 @@ function Module:SetupTravelPins()
 	self:SecureHook(map, "OnCanvasScaleChanged", Rescale)
 	self:HookScript(map, "OnShow", Refresh)
 	self:RegisterEvent("CONFIRM_XP_LOSS", LearnSpirit)
+	self:RegisterEvent("GOSSIP_SHOW", Module.LearnService)
+	self:RegisterEvent("TRAINER_SHOW", Module.LearnTrainer)
 	self:RegisterEvent("QUEST_ACCEPTED", QuestChanged)
 	self:RegisterEvent("QUEST_TURNED_IN", QuestChanged)
 	self:RegisterEvent("QUEST_REMOVED", QuestChanged)
-	self:RegisterEvent("SKILL_LINES_CHANGED", SkillsChanged)
+	self:RegisterEvent("SKILL_LINES_CHANGED", PlayerChanged)
+	self:RegisterEvent("PLAYER_LEVEL_UP", PlayerChanged)
+	self:RegisterEvent("QUESTLINE_UPDATE", PlayerChanged)
+	self:RegisterEvent("QUEST_DATA_LOAD_RESULT", QuestLoaded)
 	if not menuAdded then
 		menuAdded = true
 		AddFilterMenu()
@@ -914,15 +1017,15 @@ function Module:StopTravelPins()
 	holder:Hide()
 end
 
--- Match the feature to C.WorldMap.TravelPins, at load and from the options
--- window. Does nothing while the map tweaks are off.
+-- Runs at load and from the options window. Does nothing while the map tweaks
+-- are off.
 function Module:ApplyTravelPins()
 	if not self.mapTweaks then
 		return
 	end
 	if C.WorldMap.TravelPins then
 		self:StartFeature("TravelPins", self.SetupTravelPins)
-		-- No map canvas yet: leave it stopped so a later apply tries again.
+		-- No map canvas yet, so leave it stopped and a later apply tries again.
 		if not holder then
 			self:StopFeature("TravelPins")
 		end

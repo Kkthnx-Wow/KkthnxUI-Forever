@@ -2,7 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/CombatText/Feeds.lua
 	Purpose:
-		Reads UNIT_COMBAT for the player and the target and sends each hit to the right scroll area.
+		Reads UNIT_COMBAT for the player and the target and sends each hit to the
+		right scroll area.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -16,10 +17,10 @@ local UnitIsFriend = UnitIsFriend
 local UnitCanAttack = UnitCanAttack
 local IsSecret = K.IsSecret
 
--- How long after a cast succeeds its icon is still put on the next hit.
+-- Seconds after a cast succeeds in which its icon is still put on a hit.
 local ICON_WINDOW = 1.0
 
--- UNIT_COMBAT action names that mean the hit did nothing, with their words.
+-- UNIT_COMBAT actions that mean the hit did nothing.
 local AVOIDS = {
 	MISS = L["Miss"],
 	DODGE = L["Dodge"],
@@ -40,15 +41,13 @@ local SOAKED = { ABSORB = true, BLOCK = true, RESIST = true }
 -- The icon may be a secret value, so only its time says whether there is one.
 local lastIcon, lastIconTime
 
--- Outgoing text may show only alone, or in a group when the player allows it.
 function Module.OutgoingAllowed()
 	local o = C.CombatText
 	return o.Outgoing and (o.OutgoingInGroup or not IsInGroup())
 end
 
--- The amount may be a secret value: it only goes through the game's number
--- formatter (AbbreviateNumbers with Short Numbers on, else BreakUpLargeNumbers)
--- into the message, never compared, joined or turned into text here.
+-- The amount may be a secret value, so it only goes through the game's number
+-- formatters and is never compared, joined or turned into text here.
 local function FormatAmount(amount)
 	if C.CombatText.ShortNumbers and K.AbbreviateNumbers then
 		return K.AbbreviateNumbers(amount)
@@ -59,15 +58,14 @@ local function FormatAmount(amount)
 	return amount
 end
 
--- The word for a hit that was absorbed, blocked or resisted, or nil.
 local function SoakedWord(flagText)
 	if not IsSecret(flagText) and SOAKED[flagText] then
 		return AVOIDS[flagText]
 	end
 end
 
--- The amount in front of that word, empty when it is zero. A secret cannot be
--- compared with zero, so the game's own string functions do it.
+-- Empty when the amount is zero. A secret cannot be compared with zero, so the
+-- game's own string functions do it.
 local function SoakedAmount(amount, prefix)
 	local util = C_StringUtil
 	if util and util.TruncateWhenZero and util.WrapString then
@@ -80,8 +78,7 @@ local function IsCrit(flagText)
 	return not IsSecret(flagText) and flagText == "CRITICAL"
 end
 
--- Damage and miss words on the target are only shown on something the player
--- can attack. A secret or missing answer counts as no.
+-- A secret or missing answer counts as no.
 local function CanAttackTarget()
 	local canAttack = UnitCanAttack("player", "target")
 	return not IsSecret(canAttack) and canAttack and true or false
@@ -182,7 +179,7 @@ local function OnCastSucceeded(_, _, unit, _, spellID)
 	end
 end
 
--- A swing is not a spell, so the last spell's icon is dropped rather than put on it.
+-- A swing is not a spell, so it must not get the last spell's icon.
 local function OnSwing()
 	lastIcon, lastIconTime = nil, nil
 end

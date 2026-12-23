@@ -2,11 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Units/Target.lua
 	Purpose:
-		Target and focus. Both are the player frame mirrored: portrait on the
-		right, name above health, debuffs above the name, buffs below, and a
-		detached castbar.
-
-		Focus is the same shape at a smaller size, so the two share one builder.
+		Target and focus, the player frame mirrored: portrait on the right, name above
+		health, debuffs above the name, buffs below (or above, by option), and a
+		detached castbar. Focus is the same shape at a smaller size.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -44,7 +42,7 @@ local function BuildMirrored(self, cfg, nameSize, style)
 		self:Tag(threat, "[kkui:threat]", "player")
 	end
 
-	-- Name first so it sits directly above health, then the aura panels on top.
+	-- The name goes first, so it sits directly above health and the auras on top.
 	Build.Name(self, nameSize)
 	Build.Auras(self, cfg)
 end
@@ -55,8 +53,7 @@ Module.Styles.Target = function(self)
 
 	BuildMirrored(self, cfg, 12, "target")
 
-	-- Top of the centre column between the player and target frames, the player
-	-- bar under it.
+	-- Between the player and target frames, with the player bar under it.
 	local _, top = Module.CastColumn()
 	Build.DetachedCastbar(self, "TargetCastbar", "Target Castbar", "Target", { "BOTTOM", UIParent, "BOTTOM", 0, top }, "right")
 end
@@ -67,7 +64,7 @@ Module.Styles.Focus = function(self)
 
 	BuildMirrored(self, cfg, 11, "focus")
 
-	-- Under the focus frame so it reads as focus and follows it when moved. The
-	-- icon goes on the left, the focus target frame hangs below on the right.
+	-- Under the focus frame, so it follows it when moved. The icon goes on the
+	-- left, as the focus target frame hangs below on the right.
 	Build.DetachedCastbar(self, "FocusCastbar", "Focus Castbar", "Focus", { "TOPRIGHT", self, "BOTTOMRIGHT", 0, -Module.GAP }, "left")
 end

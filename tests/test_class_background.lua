@@ -1,5 +1,5 @@
--- Character and inspect window background: our own art, or the order hall class art, cut to the
--- shape of the area so it is never stretched.
+-- Character and inspect window background: our own art, or the order hall class
+-- art, cut to the shape of the area so it is never stretched.
 local env = sandbox.env
 local known = {
 	["orderhalltalents-background-monk"] = { file = 1360700, leftTexCoord = 0, rightTexCoord = 0.5, topTexCoord = 0, bottomTexCoord = 1, width = 300, height = 400 },

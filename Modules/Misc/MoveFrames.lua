@@ -3,35 +3,20 @@
 	File: Modules/Misc/MoveFrames.lua
 	Purpose:
 		Drag Blizzard's windows out of the way, and size them with Ctrl and the
-		mouse wheel, for as long as the session lasts.
+		mouse wheel, for as long as the session lasts. Shift and right click puts
+		a window back at its own place and size.
 
-		Nothing is saved and no position is kept. A dragged window stays where
-		it was dropped until Blizzard's panel layout places it again, which
-		happens when it or another managed window opens or closes. That is
-		deliberate. A size set with Ctrl and the wheel lasts the session only
-		(it is put back when a window that Blizzard rescales to fit the screen
-		shows again), so a reload brings every window back at Blizzard's size.
-		Shift and right click on a window puts it back where Blizzard had it,
-		at its own size.
+		No position is kept, on purpose: a dragged window stays until Blizzard's
+		panel layout places it again. It remains part of the panel system, so
+		Escape and panel pushing keep working.
 
-		The window stays part of the panel system, so Escape, panel pushing and
-		Blizzard's own layout keep working, and no layout attribute is ever
-		written onto a Blizzard frame.
+		A press lands on whatever frame under the cursor takes the mouse. Some
+		windows are covered by a full size child (the character pane, the
+		reputation list), so that child is hooked too and moves its window.
 
-		How a drag reaches the window. A press lands on whatever frame under the
-		cursor takes the mouse. For most windows that is the window itself around
-		its edges and title. Some are covered by a full size child (the character
-		pane, the reputation list), so that child is hooked too and moves its
-		window. Interactive children such as lists and buttons keep their clicks.
-		The world map is dragged by a strip of ours over its title row, since its
-		border frame covers the whole map.
-
-		Rules kept on Blizzard frames:
-			- Only HookScript, never SetScript, so their own handlers still run.
-			- No fields written on them. Our state lives in weak tables.
-			- Nothing is touched in combat. A protected window is never moved or
-			  scaled in combat, and frames that arrive in combat are hooked once it
-			  ends.
+		Blizzard's frames get HookScript only, never SetScript, and no fields or
+		layout attributes. Nothing is touched in combat, and frames that arrive
+		then are hooked once it ends.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -52,21 +37,17 @@ local type = type
 
 local IsSecret = K.IsSecret
 
--- Frame to hook -> what it moves.
+-- Frame to hook, and what it moves:
 --   true      the frame moves itself
 --   "parent"  the frame moves its parent
 --   "Path"    the frame moves the named frame ("Name" or "Name.key.key")
 --
--- Every name here exists in the Forever 1.60.1 client: checked by loading its
--- Blizzard addon and resolving it, or for the Legacy and guild rename windows,
--- from the Forever UI source (Blizzard_LegacySystem loads only on Forever).
--- Retail windows whose addon the client refuses to load (the dungeon finder,
--- Encounter Journal, keystones, PvP queue, landing page) are not listed, and
--- neither is the retail stable or profession book, which Forever does not
--- create. The list is walked again as each Blizzard addon loads, so load on
--- demand windows are picked up then.
+-- Every name here exists in the Forever 1.60.1 client. Retail windows whose addon
+-- the client refuses to load (the dungeon finder, Encounter Journal, keystones,
+-- PvP queue, landing page) are not listed, and neither is the retail stable or
+-- profession book, which Forever does not create.
 --
--- Left out on purpose
+-- Left out on purpose:
 --   Edit Mode places itself. The world map is handled on its own (below).
 --   Bank and loot windows are replaced by our bags and loot modules.
 --   Death Recap and the stopwatch already drag on their own.
@@ -170,19 +151,17 @@ local SCALE_STEP, SCALE_MIN, SCALE_MAX = 0.05, 0.5, 1.5
 local MAP_STRIP_LEFT, MAP_STRIP_RIGHT, MAP_STRIP_HEIGHT = 58, 70, 22
 
 local hooked = {} -- names already hooked, so a rescan skips them
-local targetOf = setmetatable({}, { __mode = "k" }) -- hooked frame -> window it moves
+local targetOf = setmetatable({}, { __mode = "k" }) -- the window a hooked frame moves
 local watched = setmetatable({}, { __mode = "k" }) -- windows with our OnShow/OnHide hooks
-local scales = setmetatable({}, { __mode = "k" }) -- window -> scale set with the wheel
-local ownScale = setmetatable({}, { __mode = "k" }) -- window -> its scale before the wheel
-local home = setmetatable({}, { __mode = "k" }) -- window -> Blizzard's last anchor, and the scale it was given at
-local applied = setmetatable({}, { __mode = "k" }) -- window -> the offsets we last anchored it at
-local wheelFrames = setmetatable({}, { __mode = "k" }) -- frame -> "pending", "hooked" or false (left alone)
+local scales = setmetatable({}, { __mode = "k" }) -- a window's scale set with the wheel
+local ownScale = setmetatable({}, { __mode = "k" }) -- a window's scale before the wheel
+local home = setmetatable({}, { __mode = "k" }) -- Blizzard's last anchor of a window, and the scale it was given at
+local applied = setmetatable({}, { __mode = "k" }) -- the offsets we last anchored a window at
+local wheelFrames = setmetatable({}, { __mode = "k" }) -- "pending", "hooked" or false (left alone)
 local dragging -- the window being dragged, if any
 local worldMap -- WorldMapFrame, once hooked
 
--- ---------------------------------------------------------------------------
--- Pure helpers (exposed on the module for tests)
--- ---------------------------------------------------------------------------
+-- Pure helpers
 
 -- Resolve "Name" or "Name.key.key" without creating anything along the way.
 local function Resolve(path)
@@ -243,9 +222,7 @@ function Module.IsOwnAnchor(point, relativeTo, relativePoint, x, y, last)
 	return (x - last[1]) ^ 2 + (y - last[2]) ^ 2 < 0.01
 end
 
--- ---------------------------------------------------------------------------
 -- Placing a window
--- ---------------------------------------------------------------------------
 
 local function Locked(frame)
 	return InCombatLockdown() and frame:IsProtected()
@@ -334,9 +311,7 @@ local function Reset(frame)
 	applied[frame] = nil
 end
 
--- ---------------------------------------------------------------------------
 -- Dragging
--- ---------------------------------------------------------------------------
 
 local function StopDrag()
 	local frame = dragging
@@ -346,8 +321,7 @@ local function StopDrag()
 	dragging = nil
 	frame:StopMovingOrSizing()
 	-- StartMoving marks the window as user placed, which would make the client
-	-- write it to layout-cache.txt and restore it next session. This feature
-	-- deliberately forgets, so take the mark off again.
+	-- write it to layout-cache.txt and restore it next session.
 	frame:SetUserPlaced(false)
 	-- Anchor the drop ourselves, so it is known as ours and the reset never takes
 	-- it for the game's place.
@@ -448,11 +422,9 @@ local function AddWheel(frame)
 	wheelFrames[frame] = Module.WantsWheel(frame) and "pending" or false
 end
 
--- Turn the wheel on for the listed frames while Ctrl is down and off when it
--- comes up. The script is hooked the first time, so a frame the player never
--- Ctrl-wheels over gets nothing. A protected frame is skipped in combat (its
--- EnableMouseWheel would be blocked); PLAYER_REGEN_DISABLED turns them all off
--- first, while that is still allowed.
+-- Takes the wheel while Ctrl is down. The scripts are hooked on the first press,
+-- so nothing is hooked before that. EnableMouseWheel on a protected frame is
+-- blocked in combat, so PLAYER_REGEN_DISABLED turns them all off first.
 local wheelOn = false
 local function SetWheelCapture(on)
 	if on == wheelOn then
@@ -524,11 +496,9 @@ local function Hook(name, spec)
 	Watch(target)
 end
 
--- The map's border frame covers the whole map at HIGH strata, so enabling the
--- mouse on it, or on its title container (above the maximize button), would
--- swallow clicks meant for the map. A strip of ours over the free part of the
--- title row takes the drag instead. Only the windowed map moves; the maximized
--- one is the game's and the WorldMap module's.
+-- The map's border frame covers the whole map at HIGH strata, so the mouse on it,
+-- or on its title container, would swallow clicks meant for the map. A strip of
+-- ours over the title row takes the drag. The maximized map is not moved.
 local function HookWorldMap()
 	if worldMap or C.Misc.MoveFramesWorldMap == false then
 		return

@@ -13,23 +13,20 @@ local Module = K:GetModule("ActionBars")
 
 local _G = _G
 
--- button -> the slot art behind its icon, for Masque.lua to put away. Kept here
+-- The slot art behind each button's icon, for Masque.lua to put away. Kept here
 -- because some of these are the game's own buttons.
 Module.SlotArt = setmetatable({}, { __mode = "k" })
 
--- The border set's button states, so every button reads the same, a soft
--- inner glow on hover, an inner shadow while pressed, and a gold inner ring
--- while checked (active stance, toggled-on pet ability). Shared by the library
--- buttons and the stock buttons we reuse. The icon is inset 1, so are these.
--- The border itself also lights on hover, which StyleButtonStates adds.
+-- The border set's hover, pressed and checked looks, shared by the library
+-- buttons and the stock buttons we reuse. Inset 1, like the icon.
 function Module:StyleInteractionTextures(button)
 	K.StyleButtonStates(button, 1)
 end
 
 -- Pet autocast. The game shows four corners on an ability that can autocast and
 -- a spinning ring while its autocast is on. Its overlay is a fixed size and
--- pokes past our border, so both are fitted to the button: the corners to the
--- icon (inset 1, like it), just inside the border, and the ring around it.
+-- pokes past our border, so the corners are fitted to the icon and the ring
+-- around the button.
 function Module:SkinAutoCast(button)
 	local overlay = button.AutoCastOverlay
 	if not overlay then
@@ -48,11 +45,9 @@ function Module:SkinAutoCast(button)
 	end
 end
 
--- Skin a stock Blizzard button (stance, extra, zone) with our slot + border,
--- for buttons we reuse rather than build through LibActionButtonKit.
--- noSlot is for a button laid over another that already draws the slot and
--- border (a totem action button on its element slot), so the art under it
--- stays visible.
+-- Skins a stock Blizzard button we reuse with our slot and border. noSlot is for
+-- a button laid over another that already draws them (a totem action button on
+-- its element slot), so the art under it stays visible.
 function Module:StyleAuxButton(button, noSlot)
 	if not button or button.__auxStyled then
 		return
@@ -78,7 +73,7 @@ function Module:StyleAuxButton(button, noSlot)
 	end
 
 	-- Pet and stance buttons inherit the 12.0 ActionButtonTemplate, so they carry
-	-- the same leftover slot art the main buttons do. Hide it under our slot.
+	-- the same slot art the main buttons do.
 	if button.SlotArt then
 		button.SlotArt:SetAlpha(0)
 	end
@@ -123,8 +118,8 @@ function Module:StyleAuxButton(button, noSlot)
 end
 
 -- The flash on the pet's attack button, the same wash the numbered bars use. The
--- game shows and hides it. StyleAuxButton takes the stock art off every button it
--- skins, and this puts a texture back for the only ones that flash.
+-- game shows and hides it. StyleAuxButton clears the stock art of every button
+-- it skins, so this puts a texture back.
 function Module:StylePetFlash(button)
 	local flash = button.Flash
 	if not flash then
@@ -154,8 +149,8 @@ function Module:GetButtonOptions(key, bindName)
 			mana = db.ManaColor or { 0.5, 0.5, 1.0 },
 		},
 		showMacroName = bar.MacroName and true or false,
-		-- Four letters fit inside a button at the default sizes. A longer name was
-		-- cut by the font string to one letter and an ellipsis.
+		-- Four letters fit inside a button at the default sizes. The font string
+		-- cuts a longer name to one letter and an ellipsis.
 		macroNameLength = 4,
 		showHotKey = bar.HotKey and true or false,
 		showCount = bar.Count ~= false,
@@ -164,22 +159,19 @@ function Module:GetButtonOptions(key, bindName)
 end
 
 -- The action bar font settings on one font string. Every bar's key, count and
--- macro text goes through here, so a change in the options reaches them all.
--- sizeOffset shrinks or grows it from the set size (macro names run smaller).
+-- macro text goes through here. sizeOffset is added to the set size.
 function Module:ApplyHotKeyFont(fontString, sizeOffset)
 	local db = C.ActionBar
 	local flag = db.FontFlag ~= "NONE" and db.FontFlag or ""
 	fontString:SetFont(K.GetFont(db.Font), db.FontSize + (sizeOffset or 0), flag)
 end
 
--- Fonts for a button's text, from the action bar font settings.
 function Module:ApplyButtonFonts(button)
 	self:ApplyHotKeyFont(button.HotKey)
 	self:ApplyHotKeyFont(button.Count)
 	self:ApplyHotKeyFont(button.Name, -2)
 end
 
--- Apply our border, fonts and anchors on a single library button.
 function Module:StyleButton(button)
 	if button.__styled then
 		return
@@ -191,9 +183,9 @@ function Module:StyleButton(button)
 	local hotkey = button.HotKey
 	local macro = button.Name
 
-	-- Blizzard slot atlas as the button background. The atlas has transparent
-	-- padding, so we stretch it a couple pixels past every edge to make the
-	-- opaque art reach the button edges (any overshoot tucks under the border).
+	-- The slot atlas has transparent padding, so it is stretched 2 past every edge
+	-- to make the opaque art reach the button edges. Any overshoot tucks under the
+	-- border.
 	local slot = button:CreateTexture(nil, "BACKGROUND", nil, -8)
 	slot:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
 	slot:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
@@ -209,9 +201,9 @@ function Module:StyleButton(button)
 		icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
 	end
 
-	-- Cooldowns. Crop to the icon and give the dark radial swipe a real texture,
-	-- since SetCooldownFromDurationObject never sets one. Charges keep their edge
-	-- only. Loss of control gets the swipe in a dark red.
+	-- The swipe gets a real texture, since SetCooldownFromDurationObject never
+	-- sets one. Charges keep their edge only. Loss of control swipes in a dark
+	-- red.
 	for _, cooldown in ipairs({ button.cooldown, button.chargeCooldown, button.lossOfControlCooldown }) do
 		cooldown:ClearAllPoints()
 		cooldown:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
@@ -232,16 +224,13 @@ function Module:StyleButton(button)
 	button.Flash:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
 	button.Flash:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
 
-	-- Clean interaction-state textures. Pushed and hover glow, checked outline.
 	self:StyleInteractionTextures(button)
 	self:ApplyButtonFonts(button)
 
 	K.CreateBorder(button)
 
-	-- Shorten the hotkey text and keep it shortened on rebind.
 	Module:StyleHotKey(button)
 
-	-- Text placement.
 	if count then
 		count:ClearAllPoints()
 		count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)

@@ -3,18 +3,15 @@
 	File: Modules/Skins/GearInfo.lua
 	Purpose:
 		Beside each equipment slot on the Character and Inspect windows: a green
-		marker on an enchanted slot (the enchant shows on hover), a red one when
-		an enchantable slot has none at the level cap, and the gems socketed in
-		the item (an empty socket shows as such).
+		marker on an enchanted slot, a red one when an enchantable slot has none
+		at the level cap, and the gems socketed in the item.
 
-		Forever draws its own socket display only for timerunning characters, so
-		normal characters would otherwise see no gems at all. Everything here is
-		read from the item link and C_Item, with no tooltip scan, so it needs no
-		extra data and nothing here can be secret except the link itself, which is
-		checked first.
+		Forever draws its own socket display only for timerunning characters.
+		Everything here is read from the item link and C_Item, so only the link
+		itself can be secret, and it is checked first.
 
-		Called from CharacterSlots.lua on every slot refresh. All widgets are ours,
-		parented to the slot, and no Blizzard table is written to.
+		Called from CharacterSlots.lua on every slot refresh. All widgets are
+		ours, and no Blizzard table is written to.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -35,7 +32,7 @@ local GetInventoryItemQuality = GetInventoryItemQuality
 local GetMaxLevelForPlayerExpansion = GetMaxLevelForPlayerExpansion
 local IsSecret = K.IsSecret
 
--- Gems still loading, per slot button (weak), so a slot waits once per gem.
+-- Gems still loading, per slot button, so a slot waits once per gem.
 local gemWaits = setmetatable({}, { __mode = "k" })
 local ipairs = ipairs
 local C_TooltipInfo = _G.C_TooltipInfo
@@ -48,13 +45,11 @@ local MAX_GEMS = 3
 local MISSING_ICON = 134400 -- inv_misc_questionmark
 local EMPTY_SOCKET_ATLAS = "character-emptysocket" -- Blizzard's own, used by the slot socket display
 
--- Slots that take a permanent enchant, by inventory slot id, as in this era:
--- Enchanting covers back, chest, wrist, hands, feet and weapons, and on Forever
--- the neck and a held off hand too (spells 1249019 and 1219577). An arcanum fits the
--- head and legs, a shoulder enchant the shoulders, and a scope the ranged slot.
--- Rings are left out, ring enchanting came later (the Retail list had them,
--- which flagged every ring). The ranged slot only counts for the items that can
--- carry one, see Enchantable.
+-- Slots that take a permanent enchant, by inventory slot ID. Enchanting covers
+-- back, chest, wrist, hands, feet and weapons, and on Forever the neck and a
+-- held off hand too (spells 1249019 and 1219577). An arcanum fits the head and
+-- legs, a shoulder enchant the shoulders, and a scope the ranged slot (see
+-- Enchantable). There is no ring enchanting in this era.
 local ENCHANTABLE = {
 	[1] = "HEADSLOT",
 	[2] = "NECKSLOT",
@@ -73,8 +68,8 @@ local ENCHANTABLE = {
 -- A scope fits a bow, gun or crossbow, never a wand or a thrown weapon.
 local SCOPE_SUBCLASSES = { [2] = true, [3] = true, [18] = true }
 
--- Whether the item in this slot can carry a permanent enchant. Weapons, shields and
--- held items each have their own, so anything in the off hand can.
+-- Weapons, shields and held items each have their own enchants, so anything in
+-- the off hand can carry one.
 local function Enchantable(id, link)
 	if not ENCHANTABLE[id] then
 		return false
@@ -89,10 +84,9 @@ local function Enchantable(id, link)
 	return classID == Enum.ItemClass.Weapon and SCOPE_SUBCLASSES[subClassID] == true
 end
 
--- The enchant's own words from the game's tooltip data, "Agility +8" from the
--- "Enchanted: Agility +8" line, read only when the marker is hovered.
--- Pattern characters in another language's string are escaped first, then its
--- %s becomes the capture.
+-- Finds "Agility +8" in the "Enchanted: Agility +8" line of the game's tooltip
+-- data. Pattern characters in another language's string are escaped first, then
+-- its %s becomes the capture.
 local function LinePattern(line)
 	if not line then
 		return nil
@@ -122,22 +116,20 @@ end
 -- The enchanting trade icon for an enchanted slot.
 local ENCHANTED_ICON = 136244 -- trade_engraving
 
--- Which way the strip grows from a slot. Left column slots grow rightward, right
--- column slots leftward, and the weapon row grows rightward above its slots so it
--- never lands on the neighbouring weapon or the popout arrow.
+-- Left column slots grow rightward, right column slots leftward. The weapon row
+-- grows rightward above its slots, so it never lands on the neighboring weapon
+-- or the popout arrow.
 local LEFT_COLUMN = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [9] = true, [15] = true, [19] = true }
 local WEAPONS = { [16] = true, [17] = true, [18] = true }
 
--- Our widgets per slot, kept out of the Blizzard frames.
+-- Kept out of the Blizzard frames.
 local overlays = setmetatable({}, { __mode = "k" })
 
 local function Enabled()
 	return C.Skins and C.Skins.GearInfo
 end
 
--- ---------------------------------------------------------------------------
 -- Widgets
--- ---------------------------------------------------------------------------
 
 local function OnLeave()
 	GameTooltip:Hide()
@@ -165,8 +157,7 @@ local function OnEnter(self)
 	GameTooltip:Show()
 end
 
--- One icon with a one pixel coloured edge. The frame owns the mouse so the
--- tooltip works, and the slot beneath is left alone.
+-- The frame owns the mouse so the tooltip works, and the slot beneath is left alone.
 local function NewIcon(slot)
 	local frame = CreateFrame("Frame", nil, slot)
 	frame:SetSize(ICON_SIZE, ICON_SIZE)
@@ -200,7 +191,6 @@ local function GetOverlay(slot)
 	return overlay
 end
 
--- Put the next free widget at the next position along the strip.
 local function Place(slot, overlay, id)
 	local index = overlay.used + 1
 	overlay.used = index
@@ -215,17 +205,14 @@ local function Place(slot, overlay, id)
 		frame:SetPoint("TOPRIGHT", slot, "TOPLEFT", -ICON_GAP - step, -2)
 	end
 	frame.gemID, frame.isMissing, frame.isEnchanted, frame.slotName = nil, nil, nil, nil
-	-- An empty socket draws an atlas, which leaves the atlas crop on the texture,
-	-- and SetTexture keeps it. A reused icon would then show only a corner of
-	-- the next gem or enchant icon, so the icon crop goes back first.
+	-- An empty socket's atlas leaves its crop on the texture, and SetTexture
+	-- keeps it, so the icon crop is set again for the next gem or enchant.
 	frame.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
 	frame:Show()
 	return frame
 end
 
--- ---------------------------------------------------------------------------
 -- Update
--- ---------------------------------------------------------------------------
 
 local function EnchantID(link)
 	local text = strmatch(link, "item:%d+:(%d*)")
@@ -233,9 +220,8 @@ local function EnchantID(link)
 	return id and id > 0 and id or nil
 end
 
--- A missing enchant is only worth a warning on a character at the level cap.
--- While leveling nearly every slot is unenchanted and the paper doll filled with
--- red markers. An unknown or hidden level counts as not at the cap.
+-- While leveling nearly every slot is unenchanted, so the warning waits for the
+-- level cap. An unknown or hidden level counts as not at the cap.
 local function AtLevelCap(unit)
 	local level = unit and UnitLevel(unit)
 	if IsSecret(level) or not level then
@@ -244,8 +230,8 @@ local function AtLevelCap(unit)
 	return level >= GetMaxLevelForPlayerExpansion()
 end
 
--- Grey and white gear is about to be replaced, so nobody enchants it. An unknown
--- quality still gets the warning.
+-- Gray and white gear is about to be replaced. An unknown quality still gets
+-- the warning.
 local function WorthEnchanting(unit, id)
 	local quality = GetInventoryItemQuality(unit, id)
 	if IsSecret(quality) or not quality then
@@ -262,7 +248,7 @@ local function Clear(overlay)
 	end
 end
 
--- Called with the link of the item in the slot, or nil when the slot is empty.
+-- link is nil when the slot is empty.
 function Module.UpdateGear(slot, unit, id, link)
 	if not Enabled() then
 		return
@@ -276,7 +262,6 @@ function Module.UpdateGear(slot, unit, id, link)
 	local slotGlobal = ENCHANTABLE[id]
 	if Enchantable(id, link) then
 		if EnchantID(link) then
-			-- An enchanted slot shows so, the enchant itself on hover.
 			local frame = Place(slot, overlay, id)
 			local positive = K.Colors.positive
 			frame.isEnchanted = true

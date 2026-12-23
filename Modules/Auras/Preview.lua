@@ -2,11 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Auras/Preview.lua
 	Purpose:
-		A layout preview for the player buffs, debuffs, and weapon enchants. The
-		aura blocks are driven by Blizzard's intrinsic and only ever hold real
-		auras, so to check size, spacing, and position without waiting on a real
-		buff, this fills each block with placeholder icons on demand. Toggled with
-		/kk auras.
+		Placeholder icons for the player buffs, debuffs and weapon enchants, to judge
+		size, spacing and position. Blizzard's container only ever holds real auras,
+		so the icons are drawn on the holders. Toggled with /kk auras.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -17,11 +15,9 @@ local _G = _G
 local CreateFrame = CreateFrame
 local GetTime = GetTime
 
--- A stand-in icon that reads clearly against the frames.
 local PLACEHOLDER = "Interface\\ICONS\\Spell_Nature_MoonGlow"
 
--- The four dispel schools, so a debuff preview shows the same border colours the
--- engine tints real debuffs with (magic, curse, disease, poison).
+-- The dispel school colors the engine tints real debuffs with.
 local DISPEL_TINTS = {
 	{ 0.20, 0.60, 1.00 }, -- Magic
 	{ 0.60, 0.00, 1.00 }, -- Curse
@@ -40,11 +36,9 @@ local DISPEL_ATLASES = {
 -- Seconds, so the preview shows every unit a timer can have.
 local SAMPLE_TIMES = { 45, 3540, 7200, 172800 }
 
--- Fill a holder with count placeholder icons laid out the way the real container
--- grows, from the top-right, leftwards, wrapping down after perRow. When tints is
--- given, each icon's border cycles through those colours. shift moves the whole
--- block left by that many cells, the way the real buff block makes room for
--- weapon enchants (MakeRoomForEnchants).
+-- Laid out as the real container grows: from the top right, leftward, then down
+-- after perRow. shift moves the block left by that many cells, as the real one
+-- makes room for weapon enchants (MakeRoomForEnchants).
 local function FillBlock(store, holder, count, size, perRow, spacing, tints, shift)
 	if not holder then
 		return
@@ -65,7 +59,6 @@ local function FillBlock(store, holder, count, size, perRow, spacing, tints, shi
 			local badge = icon:CreateTexture(nil, "OVERLAY", nil, 3)
 			badge:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
 			icon.Badge = badge
-			-- The same timer the live icons get, above the border.
 			local timer = K.AuraIconText(icon, size, K.AuraTimerSize(size))
 			timer:SetDrawLayer("OVERLAY", 7)
 			timer:SetPoint("CENTER", icon, "BOTTOM", 0, 0)
@@ -94,7 +87,6 @@ local function FillBlock(store, holder, count, size, perRow, spacing, tints, shi
 		end
 		icon:Show()
 	end
-	-- Fewer icons per row leaves some of an earlier fill over.
 	for i = count + 1, #store do
 		store[i]:Hide()
 	end
@@ -106,16 +98,13 @@ local function HideStore(store)
 	end
 end
 
--- Draw the buff and debuff stand-ins from the current settings. Also run after a
--- setting changes while the preview is up.
 function Module:RefreshPreview()
 	if not self.PreviewOn then
 		return
 	end
 	local db = C.Auras
-	-- Two full rows of each so wrapping and the down-growth are visible.
-	-- The enchant stand-ins take the start of the buff row when they hang off the
-	-- buff block, so the buff stand-ins start after them.
+	-- More than one row of each, so wrapping shows. The enchant stand-ins take the
+	-- start of the buff row when they hang off the buff block.
 	local enchantShift = (self.EnchantButtons and self.enchantAnchor) and #self.EnchantButtons or 0
 	FillBlock(self.PreviewBuffs, _G.KKUI_PlayerBuffsAnchor, db.PerRow + 4, db.BuffSize, db.PerRow, db.Spacing, nil, enchantShift)
 	FillBlock(self.PreviewDebuffs, _G.KKUI_PlayerDebuffsAnchor, db.PerRow + 4, db.DebuffSize, db.PerRow, db.Spacing, DISPEL_TINTS)
@@ -140,7 +129,6 @@ function Module:ToggleTest()
 	if self.PreviewOn then
 		self:RefreshPreview()
 
-		-- Force both weapon-enchant buttons to show with a fake five-minute timer.
 		if self.EnchantButtons then
 			for _, button in ipairs(self.EnchantButtons) do
 				button.Icon:SetTexture(PLACEHOLDER)

@@ -26,9 +26,11 @@ K.ClassColorRGB = function()
 	return 0.1, 0.2, 0.3
 end
 local function Color(r, g, b)
-	return { GetRGB = function()
-		return r, g, b
-	end }
+	return {
+		GetRGB = function()
+			return r, g, b
+		end,
+	}
 end
 K.oUF = { objects = {}, colors = { reaction = { [2] = Color(0.8, 0, 0), [4] = Color(0.8, 0.7, 0), [5] = Color(0, 0.6, 0) } } }
 sandbox:load("Modules/Nameplates/Core.lua")

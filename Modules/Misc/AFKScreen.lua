@@ -4,35 +4,22 @@
 	Purpose:
 		A full-screen view for while the player is away. The interface is hidden
 		the way the game's own Hide UI key does it and the camera turns slowly.
-		The time and date sit top left, a card of this session's numbers bottom
-		left, the character in the middle, and on the right one panel with the
-		time away, who and where the player is, gold, gear, bags, experience and
-		the whispers and guild chat that came in meanwhile. Across the top, a
-		card turns through short facts and tips (AFKFacts.lua) every
-		FACT_INTERVAL seconds; a click on it, or the Right key, shows the next.
+		Around the character sit the time, the session numbers, a card of facts
+		(AFKFacts.lua) and a panel with details and incoming messages.
 
-		Options beside the screen itself: the facts (Misc.AFKFacts), the rested
-		bonus gained while away on the session card (Misc.AFKRested), and a
-		line in the message list when new mail arrives (Misc.AFKMail).
+		It opens only when the AFK flag turns on, never in combat, while dead or
+		in a cinematic, movie or pet battle. It waits while the player casts,
+		types or has a question on screen: hiding the interface under a group
+		invite turns the invite down, and under the countdown of /quit it stops
+		the quit. An open trade would close too.
 
-		When it opens:
-		  Only when the AFK flag turns on, and never in combat, while dead, in a
-		  cinematic, movie or pet battle. While casting or typing it waits and
-		  tries again, since crafting a stack or writing a line is not being away.
+		It closes when the flag clears, on any key, click or gamepad button, and
+		for anything the player has to see or answer (EXIT_EVENTS). The interface
+		is shown again before combat lockdown starts, since PLAYER_REGEN_DISABLED
+		fires ahead of it.
 
-		When it closes:
-		  The AFK flag clears, or any key, click or gamepad button. It also steps
-		  aside for anything the player has to answer, all of which the game
-		  shows on the hidden interface: combat, a ready check, a summons, a
-		  resurrection, a group, duel or trade request, a dungeon or battleground
-		  invite, the logout countdown, a cinematic or movie, a pet battle, death
-		  and leaving the world. The interface is shown again before combat
-		  lockdown starts, since PLAYER_REGEN_DISABLED fires ahead of it.
-
-		Session numbers:
-		  Counted from login. They are kept in the saved variables against the
-		  moment of login, so a reload carries on with them and a new login
-		  starts over.
+		Session numbers are saved against the moment of login, so a reload carries
+		on with them and a new login starts over.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -99,7 +86,7 @@ local INNER_WIDTH = PANEL_WIDTH - PAD * 2
 local CARD_WIDTH = 312
 local CARD_INNER = CARD_WIDTH - PAD * 2
 local ROW_HEIGHT = GAP * 4
-local LABEL_WIDTH = 120
+local LABEL_WIDTH = GAP * 21
 local ICON_SIZE = GAP * 8
 local XP_BAR_HEIGHT = GAP * 3
 -- The bar's border band sits a little outside its edge, so the bar is pulled
@@ -108,8 +95,8 @@ local BAR_INSET = 2
 -- The money string's coin icons carry a 2px right offset of their own.
 local COIN_NUDGE = 2
 -- Message list height in lines, growing as messages come in.
-local LINE_HEIGHT = 18
-local LINE_SPACING = 4
+local LINE_HEIGHT = 17
+local LINE_SPACING = 3
 local MIN_LINES = 3
 local MAX_SHOWN_LINES = 12
 local MAX_LINES = 100
@@ -133,19 +120,17 @@ local FACT_WIDTH = 540
 local FACT_TEXT_SIZE = 16
 local FACT_LINES = 2
 local FACT_LINE_HEIGHT = 20
--- Keys that can show the next fact instead of closing the screen, but only
--- while nothing is bound to them: a key with a game action (Right turns the
--- character by default) must still bring the player back.
+-- Keys that show the next fact instead of closing the screen. One with a game
+-- action bound to it (Right turns the character by default) still brings the
+-- player back.
 local NEXT_FACT_KEYS = {
 	RIGHT = true,
 	PADDRIGHT = true,
 }
 
--- Animation IDs from the game's animation data. The character waves once on
--- open, then every EMOTE_INTERVAL seconds of standing it plays the next emote
--- in the list, so the screen is alive without fidgeting. An emote the model
--- lacks is skipped. A one-shot emote ends when its animation does, with
--- ONESHOT_LIMIT as a backstop. The dance loops, so it is given a length.
+-- Animation IDs from the game's animation data. An emote the model lacks is
+-- skipped. A one-shot emote ends with its animation, with ONESHOT_LIMIT as a
+-- backstop. The dance loops, so it is given a length.
 local ANIM_STAND = 0
 local WAVE = { id = 67 }
 local EMOTES = {
@@ -196,7 +181,12 @@ local EXIT_EVENTS = {
 	"DUEL_REQUESTED",
 	"DUEL_TO_THE_DEATH_REQUESTED",
 	"TRADE_SHOW",
+	"START_LOOT_ROLL",
+	"LFG_ROLE_CHECK_SHOW",
+	"QUEST_ACCEPT_CONFIRM",
+	"GUILD_INVITE_REQUEST",
 	"PLAYER_CAMPING",
+	"PLAYER_QUITING",
 	"PLAYER_DEAD",
 	"CINEMATIC_START",
 	"PLAY_MOVIE",
@@ -204,6 +194,18 @@ local EXIT_EVENTS = {
 	"PLAYER_LEAVING_WORLD",
 	"PLAYER_LOGOUT",
 }
+
+-- Questions of the game's that must not be on screen when the interface is hidden.
+local QUESTION_POPUPS = {
+	"PARTY_INVITE",
+	"CONFIRM_SUMMON",
+	"DUEL_REQUESTED",
+	"DUEL_TO_THE_DEATH_REQUESTED",
+	"QUEST_ACCEPT",
+	"QUEST_ACCEPT_LOG_FULL",
+	"QUIT",
+}
+local QUESTION_FRAMES = { "LFGInvitePopup", "GuildInviteFrame", "LFDRoleCheckPopup", "TradeFrame" }
 
 -- Panel values that can change while the player is away.
 local DETAIL_EVENTS = {
@@ -265,10 +267,6 @@ local factAge = 0 -- seconds the current fact has been up
 local session
 local countXP
 
--- ---------------------------------------------------------------------------
--- Helpers
--- ---------------------------------------------------------------------------
-
 local function Color(token)
 	local c = K.Colors[token]
 	return c[1], c[2], c[3]
@@ -283,10 +281,10 @@ local function Text(parent, size, token, justify)
 	return fs
 end
 
-local function Hairline(parent, width)
+local function Divider(parent, width)
 	local line = parent:CreateTexture(nil, "ARTWORK")
-	line:SetSize(width, 1)
-	line:SetColorTexture(Color("line"))
+	K.StyleLine(line, Color("line"))
+	line:SetWidth(width)
 	return line
 end
 
@@ -331,7 +329,7 @@ local function FormatDate()
 	return format(_G.FULLDATE, weekday, month, now.day, now.year, now.month)
 end
 
--- A secret value counts as busy, since it can not be looked at.
+-- A secret value counts as busy, since it cannot be looked at.
 local function IsBusy()
 	local cast = UnitCastingInfo("player")
 	if IsSecret(cast) or cast ~= nil then
@@ -342,6 +340,21 @@ local function IsBusy()
 		return true
 	end
 	return GetCurrentKeyBoardFocus() ~= nil
+end
+
+local function QuestionWaiting()
+	for _, which in ipairs(QUESTION_POPUPS) do
+		if _G.StaticPopup_FindVisible(which) then
+			return true
+		end
+	end
+	for _, name in ipairs(QUESTION_FRAMES) do
+		local frame = _G[name]
+		if frame and frame:IsShown() then
+			return true
+		end
+	end
+	return false
 end
 
 local function InCombat()
@@ -363,9 +376,7 @@ local function IsLeveling()
 	return not K.IsPlayerAtMaxLevel()
 end
 
--- ---------------------------------------------------------------------------
 -- Session numbers
--- ---------------------------------------------------------------------------
 
 -- The wall clock moment of login. GetSessionTime counts from login, so this is
 -- the same number across reloads of one login.
@@ -425,9 +436,7 @@ function Module.RestedGainText(gained, maximum)
 	return format(L["+%d%% of a level"], floor(percent + 0.5)), "positive"
 end
 
--- ---------------------------------------------------------------------------
 -- Screen content
--- ---------------------------------------------------------------------------
 
 local function RefreshStats()
 	local rows = ui.stats
@@ -591,9 +600,7 @@ local function AddNotice(text)
 	SetCount()
 end
 
--- ---------------------------------------------------------------------------
 -- Facts
--- ---------------------------------------------------------------------------
 
 local function ShowFact()
 	factAge = 0
@@ -645,9 +652,7 @@ local function TickFacts()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Model
--- ---------------------------------------------------------------------------
 
 local function PlayEmote(model, emote)
 	if not model:HasAnimation(emote.id) then
@@ -707,9 +712,7 @@ local function OnTick()
 	UpdateEmote(ui.model)
 end
 
--- ---------------------------------------------------------------------------
 -- Building
--- ---------------------------------------------------------------------------
 
 local function BuildClock()
 	ui.clock = Text(root, 72, "text")
@@ -821,14 +824,13 @@ local function BuildPanel()
 	ui.timer = Text(panel, 48, "highlight")
 	ui.timer:SetPoint("TOPLEFT", ui.since, "BOTTOMLEFT", 0, -GAP)
 
-	local line = Hairline(panel, INNER_WIDTH)
+	local line = Divider(panel, INNER_WIDTH)
 	line:SetPoint("TOPLEFT", ui.timer, "BOTTOMLEFT", 0, -PAD)
 
 	-- Class icon, name and level, with the faction emblem across from them.
-	-- The class icon in a bordered slot, styled like the UI's other icons.
 	local classIcon = CreateFrame("Frame", nil, panel)
 	classIcon:SetSize(ICON_SIZE, ICON_SIZE)
-	classIcon:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -PAD)
+	classIcon:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, K.LINE_SPARE - PAD)
 	K.CreateBackground(classIcon, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.9)
 	K.CreateBorder(classIcon)
 	local classArt = classIcon:CreateTexture(nil, "ARTWORK")
@@ -838,7 +840,7 @@ local function BuildPanel()
 
 	local faction = panel:CreateTexture(nil, "ARTWORK")
 	faction:SetSize(ICON_SIZE, ICON_SIZE)
-	faction:SetPoint("TOPRIGHT", line, "BOTTOMRIGHT", 0, -PAD)
+	faction:SetPoint("TOPRIGHT", line, "BOTTOMRIGHT", 0, K.LINE_SPARE - PAD)
 	local factionAtlas = FACTION_ATLAS[K.Faction]
 	if factionAtlas then
 		faction:SetAtlas(factionAtlas)
@@ -857,11 +859,11 @@ local function BuildPanel()
 	ui.guild:SetPoint("TOPLEFT", classIcon, "BOTTOMLEFT", 0, -GAP * 2)
 	ui.guild:SetWidth(INNER_WIDTH)
 
-	line = Hairline(panel, INNER_WIDTH)
+	line = Divider(panel, INNER_WIDTH)
 	line:SetPoint("TOPLEFT", ui.guild, "BOTTOMLEFT", 0, -PAD)
 
 	ui.zone = Row(panel, L["Location"], INNER_WIDTH, LABEL_WIDTH)
-	ui.zone:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -GAP)
+	ui.zone:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, K.LINE_SPARE - GAP)
 	ui.gold = Row(panel, L["Gold"], INNER_WIDTH, LABEL_WIDTH)
 	ui.gold:SetPoint("TOPLEFT", ui.zone, "BOTTOMLEFT", 0, 0)
 	ui.gold.value:SetPoint("RIGHT", ui.gold, "RIGHT", -COIN_NUDGE, 0)
@@ -896,13 +898,13 @@ local function BuildPanel()
 	xpText:SetPoint("CENTER", fill, "CENTER", 0, 0)
 	ui.xpBar, ui.xpRest, ui.xpFill, ui.xpText = xpBar, rest, fill, xpText
 
-	ui.divider = Hairline(panel, INNER_WIDTH)
+	ui.divider = Divider(panel, INNER_WIDTH)
 
 	ui.messages = Text(panel, 14, "accent")
-	ui.messages:SetPoint("TOPLEFT", ui.divider, "BOTTOMLEFT", 0, -PAD)
+	ui.messages:SetPoint("TOPLEFT", ui.divider, "BOTTOMLEFT", 0, K.LINE_SPARE - PAD)
 	ui.messages:SetText(L["Messages"])
 	ui.count = Text(panel, 14, "muted", "RIGHT")
-	ui.count:SetPoint("TOPRIGHT", ui.divider, "BOTTOMRIGHT", 0, -PAD)
+	ui.count:SetPoint("TOPRIGHT", ui.divider, "BOTTOMRIGHT", 0, K.LINE_SPARE - PAD)
 
 	local inbox = CreateFrame("ScrollingMessageFrame", nil, panel)
 	inbox:SetPoint("TOPLEFT", ui.messages, "BOTTOMLEFT", 0, -GAP * 2)
@@ -929,10 +931,10 @@ local function BuildPanel()
 	ui.empty:SetWordWrap(true)
 	ui.empty:SetText(L["Whispers and guild chat that come in while you are away show here."])
 
-	local footerLine = Hairline(panel, INNER_WIDTH)
+	local footerLine = Divider(panel, INNER_WIDTH)
 	footerLine:SetPoint("TOPLEFT", inbox, "BOTTOMLEFT", 0, -GAP * 2)
 	ui.footer = Text(panel, 12, "muted")
-	ui.footer:SetPoint("TOPLEFT", footerLine, "BOTTOMLEFT", 0, -PAD)
+	ui.footer:SetPoint("TOPLEFT", footerLine, "BOTTOMLEFT", 0, K.LINE_SPARE - PAD)
 	ui.footer:SetText(L["Press any key to come back"])
 
 	panel:SetPoint("BOTTOMLEFT", ui.footer, "BOTTOMLEFT", -PAD, -PAD)
@@ -1008,9 +1010,7 @@ local function Build()
 	ui.model = model
 end
 
--- ---------------------------------------------------------------------------
 -- Open and close
--- ---------------------------------------------------------------------------
 
 local function CancelRetry()
 	if retryTimer then
@@ -1081,6 +1081,7 @@ local function PlaceModel()
 	local room = right - left - GAP * 4
 	facts:SetWidth(room < FACT_WIDTH and room or FACT_WIDTH)
 	ui.factText:SetWidth(facts:GetWidth() - PAD * 2)
+	ui.factLabel:SetWidth(facts:GetWidth() - PAD * 2 - 120)
 end
 
 function Module:Open(test)
@@ -1169,7 +1170,7 @@ function Module:TryOpen()
 	if InCombat() or UnitIsDead("player") or InSceneOrBattle() then
 		return
 	end
-	if IsBusy() then
+	if IsBusy() or QuestionWaiting() then
 		retryTimer = C_Timer.NewTimer(RETRY_DELAY, function()
 			retryTimer = nil
 			Module:TryOpen()
@@ -1179,9 +1180,7 @@ function Module:TryOpen()
 	self:Open(false)
 end
 
--- ---------------------------------------------------------------------------
 -- Events
--- ---------------------------------------------------------------------------
 
 -- The flag is gone: book the stretch away.
 local function BackAgain()
@@ -1224,12 +1223,23 @@ function Module:OnRestriction()
 	K.Coalesce("AFKScreen.Flag", 0, ReadFlag)
 end
 
+local function CloseIfAsked()
+	if QuestionWaiting() then
+		Module:Close()
+	end
+end
+
 function Module:OnExitEvent(event, ...)
 	-- A duel the Automation module turns down needs no answer.
 	if (event == "DUEL_REQUESTED" or event == "DUEL_TO_THE_DEATH_REQUESTED") and C.Automation.Enable and C.Automation.DeclineDuels then
 		return
 	end
-	-- Nor does an invite from a stranger that is turned away.
+	if event == "GUILD_INVITE_REQUEST" or event == "QUEST_ACCEPT_CONFIRM" then
+		-- We may answer these ourselves, so look once that is done.
+		K.Coalesce("AFKScreen.Question", 0.1, CloseIfAsked)
+		return
+	end
+	-- An invite from a stranger that is turned away needs no answer either.
 	if event == "PARTY_INVITE_REQUEST" and K.DeclinesInvite((...), (select(7, ...))) then
 		return
 	end
@@ -1342,9 +1352,7 @@ function Module:OnLogout()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Test mode
--- ---------------------------------------------------------------------------
 
 -- /kk afktest. Opens the screen without the AFK flag, with one sample message,
 -- so the layout can be checked. Any key closes it, as on the real screen.
@@ -1354,7 +1362,11 @@ function Module:ToggleTest()
 		return
 	end
 	if InCombat() then
-		K.Print(L["The AFK screen can not open in combat."])
+		K.Print(L["The AFK screen cannot open in combat."])
+		return
+	end
+	if QuestionWaiting() then
+		K.Print(L["Answer the question on your screen first."])
 		return
 	end
 	if not wasAFK then
@@ -1372,9 +1384,8 @@ end
 
 function Module:OnEnable()
 	StartSession()
-	-- Always listened to, so turning the option on works without a reload and
-	-- the session numbers count whether or not the screen is used. The option
-	-- itself is read each time the flag turns on.
+	-- Always listened to, so the option works without a reload and the session
+	-- numbers count without the screen. The option is read as the flag turns on.
 	self:RegisterEvent("PLAYER_FLAGS_CHANGED", "OnFlagsChanged")
 	self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", "OnRestriction")
 	self:RegisterEvent("PLAYER_XP_UPDATE", "OnXPUpdate")

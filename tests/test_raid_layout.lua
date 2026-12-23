@@ -1,9 +1,6 @@
--- The raid frame layouts (UnitFrames/Core.lua SpawnRaid) and the test preview
--- (UnitFrames/Test.lua). Groups run as columns of five (pillars) or as rows of
--- five, in any of eight growth directions, and must never overlap or leave the
--- box the mover drags. Big raids can switch to a second, shorter set by a macro
--- condition. The preview shows the party or the raid, never both on top of each
--- other (they did, seen in game with /kk test on 1.1.15).
+-- Raid layouts (UnitFrames/Core.lua) and their preview (UnitFrames/Test.lua):
+-- columns or rows of five never overlap or leave the mover's box, big raids can
+-- use a shorter set, and the preview shows party or raid, never both.
 
 sandbox:loadCore()
 sandbox:setupConfig()
@@ -77,8 +74,8 @@ end
 check(orientOk, "each growth direction gives the header point, column anchor and corner it needs")
 check(Module.RaidOrient("NONSENSE") == Module.RaidOrient("DOWN_RIGHT"), "an unknown direction falls back to down, then right")
 
--- The pillar grid is unchanged from before rows were added: group 6 of a five
--- wide grid opens the second line, under the group numbers' room.
+-- Group 6 of a five wide pillar grid opens the second line, under the room kept
+-- for the group numbers.
 local W, H, SP, ROOM = 80, 42, 6, 16
 local gx, gy = Module.RaidGroupSlot(6, 5, W, H * 5 + SP * 4, SP, ROOM, false)
 check(gx == 0 and gy == ROOM + (H * 5 + SP * 4) + SP + ROOM, "pillars keep their old place for the second line")

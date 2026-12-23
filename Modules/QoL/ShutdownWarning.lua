@@ -3,18 +3,15 @@
 	File: Modules/QoL/ShutdownWarning.lua
 	Purpose:
 		Warn in the middle of the screen when the server announces a restart or
-		shutdown, so a chat line is not the only notice.
+		shutdown.
 
 		Read from the server's own system lines, "[SERVER] Restart in 1:30",
-		"[SERVER] Shutdown in 14:00" and "[SERVER] Restart cancelled". These are
-		sent by the server itself and are not one of the game's strings, so the
-		feature only works on realms that send them.
+		"[SERVER] Shutdown in 14:00" and "[SERVER] Restart cancelled". They are not
+		among the game's strings, so the feature only works on realms that send them.
 
-		More than a minute out, each server line flashes once, so a long countdown
-		does not sit on screen for a quarter of an hour. The last minute stays up
-		and counts down every second, with the raid warning sound as it starts and
-		again at ten seconds. A one second ticker runs only while a countdown is
-		known.
+		More than a minute out, each server line flashes once. The last minute
+		stays up and counts down every second. The ticker runs only while a
+		countdown is known.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]

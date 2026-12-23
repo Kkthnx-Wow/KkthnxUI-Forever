@@ -2,17 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/AutoAccept.lua
 	Purpose:
-		Three small accept-for-me automations, each off until switched on.
+		Accepts summons, resurrections and group invites, each off until switched on.
 
-		Summons are accepted after a delay, so a summon into somewhere dangerous can
-		still be cancelled by hand, and only once you are out of combat. Resurrection
-		requests are accepted out of combat only, so a wipe is never undone mid
-		encounter by accident. Group invites are accepted only from friends,
-		Battle.net friends and guild members, going by the sender's GUID, and never
-		while you are already grouped or queued.
-
-		Each handler checks its toggle when it fires, so a change applies without a
-		reload.
+		A summon waits first, so it can still be canceled by hand, and is taken out of
+		combat only. Resurrections are never taken during a fight. Invites are taken
+		only from friends, Battle.net friends and guild members, going by the sender's
+		GUID, and never while you are grouped or queued.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -22,6 +17,7 @@ local Module = K:GetModule("Automation")
 local C_InstanceEncounter = C_InstanceEncounter
 local C_SummonInfo = C_SummonInfo
 local C_Timer = C_Timer
+local GetTime = GetTime
 local AcceptGroup = AcceptGroup
 local AcceptResurrect = AcceptResurrect
 local GetCorpseRecoveryDelay = GetCorpseRecoveryDelay
@@ -38,14 +34,11 @@ local IsSecret = K.IsSecret
 -- Seconds a summon waits before it is taken, long enough to cancel it by hand.
 local SUMMON_DELAY = 10
 
--- ---------------------------------------------------------------------------
 -- Summons
--- ---------------------------------------------------------------------------
+
 local function TakeSummon(summoner, area)
-	-- The popup may have been answered or replaced during the wait, so only take
-	-- the same summon that was announced, while its popup is still open. The last
-	-- test is the one Blizzard's own Accept button makes; where it fails the popup
-	-- stays for you.
+	-- The popup may have been answered or replaced during the wait.
+	-- PlayerCanTeleport is the test Blizzard's own Accept button makes.
 	if not C.Automation.AutoSummon or not IsSummonConfirmationDialogVisible() or not PlayerCanTeleport() then
 		return
 	end
@@ -84,9 +77,8 @@ local function OnSummon()
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Resurrections
--- ---------------------------------------------------------------------------
+
 -- A dead player is out of combat even while the group still fights the boss. The
 -- popup stays for you then, since the moment to get up is yours to pick.
 local function OnResurrect()
@@ -104,15 +96,16 @@ local function OnResurrect()
 	StaticPopup_Hide("RESURRECT")
 end
 
--- ---------------------------------------------------------------------------
 -- Group invites
--- ---------------------------------------------------------------------------
-local lastInviter
 
--- Accept through the dialog's own button when it is up. Its OnAccept accepts and
--- marks the dialog, and its OnHide declines any invite that was not marked, so
--- accepting and then hiding it ourselves sent a decline straight after. Run a
--- frame later, since the dialog is shown from the same event.
+local lastInviter, lastInviteAt = nil, 0
+-- Long enough for one invite to come through, short enough that a second try
+-- after a withdrawn or failed one is accepted as well.
+local SAME_INVITE = 5
+
+-- Accept through the dialog's own button when it is up: its OnHide declines any
+-- invite its OnAccept did not mark. Run a frame later, since the dialog is
+-- shown from the same event.
 local function AcceptInvite()
 	local dialog = StaticPopup_FindVisible("PARTY_INVITE")
 	local button = dialog and dialog.GetButton1 and dialog:GetButton1()
@@ -131,18 +124,18 @@ local function OnInvite(_, _, _, tank, healer, damage, _, _, guid)
 	if tank or healer or damage then
 		return
 	end
-	-- Already grouped, queued, or the same person asking again after a decline.
+	-- Already grouped, queued, or the invite that was accepted last.
 	local queue = _G.QueueStatusButton
-	if IsInGroup() or (queue and queue:IsShown()) or guid == lastInviter then
+	if IsInGroup() or (queue and queue:IsShown()) or (guid == lastInviter and GetTime() - lastInviteAt < SAME_INVITE) then
 		return
 	end
 	if K.IsKnownPlayer(guid) then
-		lastInviter = guid
+		lastInviter, lastInviteAt = guid, GetTime()
 		C_Timer.After(0, AcceptInvite)
 	end
 end
 
-local function OnRosterUpdate()
+local function ForgetInviter()
 	lastInviter = nil
 end
 
@@ -151,7 +144,8 @@ function Module:SetupAutoAccept()
 	self:RegisterEvent("CANCEL_SUMMON", CancelSummonTimer)
 	self:RegisterEvent("RESURRECT_REQUEST", OnResurrect)
 	self:RegisterEvent("PARTY_INVITE_REQUEST", OnInvite)
-	self:RegisterEvent("GROUP_ROSTER_UPDATE", OnRosterUpdate)
+	self:RegisterEvent("PARTY_INVITE_CANCEL", ForgetInviter)
+	self:RegisterEvent("GROUP_ROSTER_UPDATE", ForgetInviter)
 end
 
 function Module:StopAutoAccept()

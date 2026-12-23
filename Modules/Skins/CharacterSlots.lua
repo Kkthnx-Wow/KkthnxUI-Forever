@@ -2,16 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/CharacterSlots.lua
 	Purpose:
-		Equipment slots on the Character and Inspect frames, in our look: a
-		square icon in our border, the border tinted by item quality, and the item
-		level on the slot.
+		Equipment slots on the Character and Inspect frames, in our look: a square
+		icon in our border, tinted by item quality, with the item level on it.
 
-		WoW Forever has its own character frame with sockets drawn by the slot
-		itself, so this does not move or resize anything. It only restyles the
-		regions of each slot and reacts to the game's own slot update, which means
-		it needs no events of its own and never touches secure state.
-
-		Inspect is load on demand, so its slots are picked up when its addon loads.
+		It only restyles the regions of each slot and reacts to the game's own
+		slot update, so it never touches secure state. Inspect is load on
+		demand, so its slots are picked up when its addon loads.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -50,9 +46,8 @@ local SLOT_NAMES = {
 	"Ammo",
 }
 
--- The gear slots by frame name. The game's bag bar and profession gear buttons
--- run the same PaperDollItemSlotButton_Update, so the hook has to skip them or
--- they get this slot look and an item level on top of the bag bar's own skin.
+-- The game's bag bar and profession gear buttons run the same
+-- PaperDollItemSlotButton_Update, so the hook has to skip them.
 local OUR_SLOTS = {}
 for _, prefix in ipairs({ "Character", "Inspect" }) do
 	for _, name in ipairs(SLOT_NAMES) do
@@ -60,8 +55,7 @@ for _, prefix in ipairs({ "Character", "Inspect" }) do
 	end
 end
 
--- Inventory ids where an item level means nothing (shirt and tabard).
--- Ammo is id 0 and stacks, so it has no level either.
+-- Shirt and tabard have no meaningful item level. Ammo is ID 0 and stacks.
 local NO_LEVEL = { [0] = true, [4] = true, [19] = true }
 
 local ILVL_SIZE = 11
@@ -72,9 +66,8 @@ local function Enabled()
 	return C.Skins and C.Skins.CharacterSlots
 end
 
--- Blizzard's slot update calls SetItemButtonTexture, which puts the crop back to
--- the full texture every time. A crop set once at setup is gone after the first
--- update, so it is applied again on every refresh.
+-- Blizzard's slot update calls SetItemButtonTexture, which resets the crop, so
+-- this runs on every refresh.
 local function CropIcon(slot)
 	local icon = slot.icon or (slot:GetName() and _G[slot:GetName() .. "IconTexture"])
 	if icon then
@@ -82,12 +75,7 @@ local function CropIcon(slot)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Skinning
--- ---------------------------------------------------------------------------
-
--- One time. Take the stock slot art off, crop the icon, and add our border and
--- item level text. The icon is kept, the game draws the item into it.
+-- Runs once per slot. The icon is kept, since the game draws the item into it.
 local function Style(slot)
 	if slot.KKUI_Styled then
 		return
@@ -107,13 +95,12 @@ local function Style(slot)
 	if slot.IconOverlay then
 		slot.IconOverlay:Hide()
 	end
-	-- Forever draws the ornate slot frame on a child frame, separate from the
-	-- button's own textures.
+	-- Forever draws the ornate slot frame on a child frame.
 	if slot.BorderFrame then
 		slot.BorderFrame:SetAlpha(0)
 	end
-	-- The ammo slot has no BorderFrame, its frame art is a texture on the button
-	-- itself, so any slot art of that family is found by atlas name.
+	-- The ammo slot has no BorderFrame. Its frame art is a texture on the
+	-- button, so any slot art of that family is found by atlas name.
 	for _, region in ipairs({ slot:GetRegions() }) do
 		local atlas = region.GetAtlas and region:GetAtlas()
 		if atlas and strfind(atlas, "UI%-Character%-Info%-GearSlot") then
@@ -123,8 +110,8 @@ local function Style(slot)
 
 	local icon = slot.icon or (slot:GetName() and _G[slot:GetName() .. "IconTexture"])
 	if icon then
-		-- The template rounds the icon with a mask, which reads as a second frame
-		-- inside our square border, so the mask comes off.
+		-- The template rounds the icon with a mask, which reads as a second
+		-- frame inside our square border.
 		if slot.Mask and icon.RemoveMaskTexture then
 			icon:RemoveMaskTexture(slot.Mask)
 		end
@@ -142,21 +129,18 @@ local function Style(slot)
 	level:SetPoint("TOPLEFT", slot, "TOPLEFT", 3, -3)
 	slot.KKUI_ItemLevel = level
 
-	-- The stock count is wider than the slot from three digits on, so its first
-	-- digit ended up under the border and the arrow.
+	-- The stock count is wider than the slot from three digits on.
 	if slot.Count and strfind(slot:GetName() or "", "AmmoSlot$") then
 		slot.Count:SetDrawLayer("OVERLAY", 7)
 		K.SetFont(slot.Count, AMMO_COUNT_SIZE, K.FontOutlineStyle())
-		-- At a low UI scale the game draws small fonts larger, and 195 read as 95.
+		-- At a low UI scale the game draws small fonts larger, which cuts digits off.
 		K.ShrinkToAskedSize(slot.Count, AMMO_COUNT_SIZE)
 		slot.Count:ClearAllPoints()
 		slot.Count:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 2)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Refresh
--- ---------------------------------------------------------------------------
 
 local function SlotUnit(slot)
 	local name = slot:GetName() or ""
@@ -182,7 +166,7 @@ local function Refresh(slot)
 	local id = slot:GetID()
 	local link = unit and GetInventoryItemLink(unit, id)
 
-	-- Gems and the missing enchant marker (GearInfo.lua), cleared when the slot is empty.
+	-- Gems and the missing enchant marker (GearInfo.lua).
 	if Module.UpdateGear then
 		Module.UpdateGear(slot, unit, id, not IsSecret(link) and link and link or nil)
 	end
@@ -201,7 +185,7 @@ local function Refresh(slot)
 
 	local quality = GetInventoryItemQuality(unit, id)
 	K.SetQualityBorder(border, quality)
-	-- The item level reads in the quality colour, white for common.
+	-- The item level reads in the quality color, white for common.
 	local r, g, b, isQuality = K.ItemQualityColor(quality)
 	if not isQuality then
 		r, g, b = 1, 1, 1
@@ -218,7 +202,6 @@ local function Refresh(slot)
 	end
 end
 
--- Every slot of one frame, found by name.
 local function RefreshAll(prefix)
 	for _, name in ipairs(SLOT_NAMES) do
 		local slot = _G[prefix .. name .. "Slot"]
@@ -228,9 +211,7 @@ local function RefreshAll(prefix)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Hooks
--- ---------------------------------------------------------------------------
 
 local inspectHooked = false
 
@@ -240,8 +221,8 @@ local function HookInspect()
 	end
 	inspectHooked = true
 	hooksecurefunc("InspectPaperDollItemSlotButton_Update", Refresh)
-	-- Item data for another player arrives a moment after the frame opens, so the
-	-- first pass can miss levels. One more pass once the frame has settled.
+	-- Item data for another player arrives a moment after the frame opens, so
+	-- the first pass can miss levels.
 	if _G.InspectFrame then
 		_G.InspectFrame:HookScript("OnShow", function()
 			C_Timer.After(0.5, function()

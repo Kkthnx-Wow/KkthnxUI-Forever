@@ -24,7 +24,7 @@ tram;Ironforge, Deeprun Tram;1455;0.7650;0.5100;0;-4838.32;-1318.42;A
 # Forever's new transports. Each dock is a stop (a node that waits) on the
 # transport's own path in the client's TaxiPathNode table, build 1.60.1.71346: the
 # Dalaran Skycutter (path 11398), Mulgore Skycutter (11457), Mistbound (11616) and
-# the Steamwheedle Port boat (11391). Sides from thott.bot's quests: Zephras Isle's
+# the Steamwheedle Port boat (11391). Sides from the quests that lead there: Zephras Isle's
 # Alliance quest leads to Dalaran, its Horde quest to Mulgore. The Lordamere Lake dock
 # shows on Alterac Mountains and Silverpine Forest, like the City of Dalaran.
 zeppelin;Zephras Isle, Dalaran Skycutter to Lordamere Lake;2521;0.6580;0.8380;2991;1848.30;569.10;A

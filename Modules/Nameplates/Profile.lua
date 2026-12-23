@@ -40,7 +40,7 @@ local running = false
 local startedAt = 0
 local frames = 0
 
--- key -> { n = calls, total = ms, max = ms }
+-- { n = calls, total = ms, max = ms } by key.
 local stats = {}
 -- Plate time measured at the outermost level in the current frame, so nested
 -- timings (an element inside a plate add) are not counted twice.
@@ -93,7 +93,8 @@ local function ElementKey(func, event)
 	local key = byEvent[event]
 	if not key then
 		local name = oUF.ElementNames[func] or tostring(func)
-		-- Plate adds and target changes are split out, every unit event is one bucket.
+		-- Plate adds and target changes are split out. Every unit event is one
+		-- bucket.
 		local when = (event == "NAME_PLATE_UNIT_ADDED" or event == "PLAYER_TARGET_CHANGED") and event or "events"
 		key = format("element %s (%s)", name, when)
 		byEvent[event] = key
@@ -111,9 +112,9 @@ local function EventKey(event)
 	return key
 end
 
--- Checkpoints inside the aura button setup (Core/AuraContainer.lua). Each
--- label gets the time since the previous checkpoint, a call with no label
--- starts the clock.
+-- Checkpoints inside the aura button setup (Core/AuraContainer.lua). Each label
+-- gets the time since the previous checkpoint. A call with no label starts the
+-- clock.
 local markAt = 0
 local function AuraMark(label)
 	local now = debugprofilestop()
@@ -123,15 +124,13 @@ local function AuraMark(label)
 	markAt = now
 end
 
--- ---------------------------------------------------------------------------
 -- Wrapping
--- ---------------------------------------------------------------------------
 
--- object -> { kind = original script }
+-- Original scripts by object, then by script kind.
 local originals = {}
--- wrapper -> true, so a wrapper is never wrapped again
+-- Our wrappers, so none is wrapped again.
 local isWrapper = setmetatable({}, { __mode = "k" })
--- object -> true once its SetScript is hooked (hooks cannot be removed)
+-- Objects whose SetScript is hooked, since hooks cannot be removed.
 local setScriptHooked = setmetatable({}, { __mode = "k" })
 
 local function Wrap(object, kind, label, fn)
@@ -233,9 +232,7 @@ local function Unwrap()
 	wipe(wrappedPlates)
 end
 
--- ---------------------------------------------------------------------------
 -- Frame timing
--- ---------------------------------------------------------------------------
 
 local clock = CreateFrame("Frame")
 clock:Hide()
@@ -256,9 +253,7 @@ clock:SetScript("OnUpdate", function(_, elapsed)
 	frameWork, frameAdds = 0, 0
 end)
 
--- ---------------------------------------------------------------------------
--- Addon-wide numbers from the game's own profiler
--- ---------------------------------------------------------------------------
+-- Game profiler
 
 local function Metric(name)
 	local enum = Enum.AddOnProfilerMetric
@@ -269,10 +264,6 @@ local function Metric(name)
 end
 
 local COUNTERS = { "CountTimeOver1Ms", "CountTimeOver5Ms", "CountTimeOver10Ms", "CountTimeOver50Ms" }
-
--- ---------------------------------------------------------------------------
--- Report
--- ---------------------------------------------------------------------------
 
 local function Report()
 	local seconds = GetTime() - startedAt
@@ -333,9 +324,7 @@ local function Report()
 	K.ShowCopyText(L["Nameplate Profile"], tconcat(out, "\n"))
 end
 
--- ---------------------------------------------------------------------------
 -- Start and stop
--- ---------------------------------------------------------------------------
 
 local function Start()
 	if not Module.driver then
@@ -393,4 +382,3 @@ K.Debug.Command("plates", "Time the nameplate work, start and stop with the same
 		Start()
 	end
 end)
-

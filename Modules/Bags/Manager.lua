@@ -2,15 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Manager.lua
 	Purpose:
-		The bag sections panel, opened from a button on the bag window. It lists
-		the sections in the same top to bottom order the bags draw them, with
-		groups as folding parents and their member sections nested underneath.
+		The bag sections panel, opened from a button on the bag window. It lists the
+		sections in the order the bags draw them, with groups as folding parents.
 
 		Each row carries an on switch (an off section stops catching items and they
-		fall to the next one that fits), its live item count, up and down arrows
-		for its place among its siblings, and a menu for the rest. An item dropped
-		on a section row is filed under that section. The list is virtual, a fixed
-		set of row frames reused as it scrolls, so a long list costs nothing.
+		fall to the next one that fits), its item count, arrows for its place among
+		its siblings, and a menu for the rest. An item dropped on a section row is
+		filed under that section. A fixed set of row frames is reused as the list
+		scrolls.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -88,8 +87,7 @@ local function SmallButton(parent, label, width, onClick)
 	button.Text:SetText(label)
 	-- Longer in other languages.
 	button:SetWidth(math.max(width, math.ceil(button.Text:GetStringWidth() or 0) + 12))
-	-- Handed to the button so the skin finds it and colours it for rest, hover
-	-- and disabled like every other skinned button.
+	-- Handed to the button, so the skin colors it for rest, hover and disabled.
 	button:SetFontString(button.Text)
 	K.SkinButton(button)
 	button:SetScript("OnClick", onClick)
@@ -123,9 +121,7 @@ local function ArrowButton(row, up)
 	return button
 end
 
--- ---------------------------------------------------------------------------
 -- Row menu
--- ---------------------------------------------------------------------------
 
 local function ShowRowMenu(owner, node)
 	if not (node and MenuUtil and MenuUtil.CreateContextMenu) or K.MenuBlocked() then
@@ -182,9 +178,7 @@ local function ShowRowMenu(owner, node)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Rows
--- ---------------------------------------------------------------------------
 
 local function RowOnEnter(self)
 	self.Hover:Show()
@@ -257,7 +251,7 @@ local function CreateRow(panel)
 
 	local hover = row:CreateTexture(nil, "BACKGROUND")
 	hover:SetAllPoints()
-	-- The shared hover strength, so every list row lights the same.
+	-- The shared hover strength of every list row.
 	hover:SetColorTexture(1, 1, 1, K.GradientAlpha.hover)
 	hover:Hide()
 	row.Hover = hover
@@ -388,9 +382,7 @@ local function Flatten(panel)
 	return list
 end
 
--- ---------------------------------------------------------------------------
 -- Panel
--- ---------------------------------------------------------------------------
 
 function Module:BuildManager()
 	if self.Manager then
@@ -456,21 +448,16 @@ function Module:BuildManager()
 
 	local hint = f:CreateFontString(nil, "OVERLAY")
 	K.SetFont(hint, 11, "")
-	hint:SetPoint("TOPLEFT", newGroup, "BOTTOMLEFT", 0, -8)
+	hint:SetPoint("TOPLEFT", newGroup, "BOTTOMLEFT", 0, -6)
 	hint:SetWidth(WIDTH - PAD * 2)
 	hint:SetJustifyH("LEFT")
 	hint:SetWordWrap(true)
 	hint:SetTextColor(muted[1], muted[2], muted[3])
 	hint:SetText(L["Drop an item on a section to file it there. Right-click a row for more."])
 
-	-- Thin scroll track on the right edge, shown only when the list overflows.
-	local track = f:CreateTexture(nil, "ARTWORK")
-	track:SetColorTexture(1, 1, 1, 0.05)
-	track:SetWidth(3)
-	f.Track = track
+	-- How far down the list is, shown only when it overflows.
 	local thumb = f:CreateTexture(nil, "OVERLAY")
-	thumb:SetColorTexture(muted[1], muted[2], muted[3], 0.6)
-	thumb:SetWidth(3)
+	K.StyleLine(thumb, K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3], 1, true)
 	f.Thumb = thumb
 
 	f:EnableMouseWheel(true)
@@ -517,16 +504,12 @@ function Module:RefreshManager()
 	f:SetHeight(LIST_TOP + listH + PAD)
 
 	local scrollable = #list > VISIBLE
-	f.Track:SetShown(scrollable)
 	f.Thumb:SetShown(scrollable)
 	if scrollable then
-		f.Track:ClearAllPoints()
-		f.Track:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -LIST_TOP)
-		f.Track:SetHeight(listH)
 		local thumbH = max(16, listH * VISIBLE / #list)
 		local travel = listH - thumbH
 		f.Thumb:ClearAllPoints()
-		f.Thumb:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -LIST_TOP - travel * f.offset / (#list - VISIBLE))
+		f.Thumb:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -LIST_TOP - travel * f.offset / (#list - VISIBLE))
 		f.Thumb:SetHeight(thumbH)
 	end
 end

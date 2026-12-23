@@ -1,8 +1,6 @@
--- Tooltip review fixes (Modules/Tooltip): aura tooltips are read through the
--- UnitAura post call, which covers every aura setter the buff frame uses
--- (SetUnitAuraByAuraInstanceID among them), never call Show, and follow the
--- Show IDs option live. The inline icon crop leaves markup that already
--- carries its own texcoords alone.
+-- Aura tooltips are read through the UnitAura post call, which covers every
+-- aura setter, never call Show, and follow Show IDs live. The inline icon crop
+-- leaves markup with its own texcoords alone.
 local env = sandbox.env
 
 local UNIT_AURA = 7
@@ -175,9 +173,8 @@ check(Has(lines, "Source:: Not collected") or Has(lines, "Source:: Collected"), 
 check(Has(lines, "Vendor: Katie Hunter"), "the mount's source text shows")
 check(tip.shows == 0, "the mount source does not Show the tooltip")
 
--- ---------------------------------------------------------------------------
 -- Inline icon crop
--- ---------------------------------------------------------------------------
+
 local CROP = "0:0:64:64:5:59:5:59"
 local function Crop(text)
 	tip.rows = {}

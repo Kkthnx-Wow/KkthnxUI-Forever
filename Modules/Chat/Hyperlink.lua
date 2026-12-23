@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/Hyperlink.lua
 	Purpose:
-		Show a tooltip when the mouse rests on a chat hyperlink (item, spell,
-		achievement, quest) without having to click it. Kept safe with pcall so an
-		unsupported link type never errors.
+		Shows a tooltip when the mouse rests on a chat link (item, spell,
+		achievement, quest). pcall covers link types the tooltip does not support.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -17,12 +16,12 @@ local pcall = pcall
 local NUM_FRAMES = Constants.ChatFrameConstants.MaxChatWindows
 
 local function OnHyperlinkEnter(frame, link)
-	-- A link inside a secret message can itself be secret, and cannot be matched.
+	-- A link inside a secret message can be secret too and cannot be matched.
 	if not C.Chat.HyperlinkTooltip or K.IsSecret(link) then
 		return
 	end
 	local kind = link:match("^(%a+):")
-	-- Only object links have a useful tooltip, plain URLs and player links do not.
+	-- URLs, players and channels have no useful tooltip.
 	if not kind or kind == "kkurl" or kind == "player" or kind == "channel" or kind == "BNplayer" then
 		return
 	end
@@ -35,16 +34,14 @@ local function OnHyperlinkEnter(frame, link)
 	end
 end
 
--- Only a tooltip this window took is hidden, so leaving a link does not close one
--- that something else owns.
+-- Leaving a link must not close a tooltip that something else owns.
 local function OnHyperlinkLeave(frame)
 	if GameTooltip:IsOwned(frame) then
 		GameTooltip:Hide()
 	end
 end
 
--- Hook one window. Idempotent, and also called from StyleFrame so a whisper or new
--- tab opened after login gets the tooltips too.
+-- Safe to call twice. StyleFrame calls it too, for windows opened after login.
 function Module:HookHyperlinkFrame(frame)
 	if frame and not frame.__kkuiHyperlink then
 		frame.__kkuiHyperlink = true

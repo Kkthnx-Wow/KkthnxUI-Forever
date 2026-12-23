@@ -2,19 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Bank.lua
 	Purpose:
-		The bank window. It reuses the shared container, layout and item buttons
-		from Core.lua and Slots.lua, pointed at the bank's containers.
+		The bank window, built on the shared container, layout and item buttons from
+		Core.lua and Slots.lua. The Forever bank is one base container plus bag slots
+		you buy, all reported through C_Bank as "tabs". Only the character bank can be
+		viewed on this client.
 
-		Built against the WoW Forever 1.60.1 bank (the Camelot BankFrame). That
-		bank is one base container plus bag slots you buy and fill with bags, all
-		reported through C_Bank as "tabs". Only the character bank can be viewed on
-		this client, so there is no bank type switch here.
-
-		The stock BankFrame keeps running. It is parked out of sight but still
-		shown, so Blizzard goes on tracking the active bank type itself and a right
-		click on a bag item deposits into the bank. Nothing here writes to the stock
-		frame or its panel: a value of ours there would be read by Blizzard's
-		protected item use and block it.
+		The stock BankFrame is parked out of sight but still shown, so Blizzard goes
+		on tracking the active bank type and a right click on a bag item deposits into
+		the bank. Never write to that frame or its panel: Blizzard's protected item
+		use would read the value and be blocked.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -39,8 +35,8 @@ local CHARACTER = Enum.BankType.Character
 -- Height of the row under the title band that holds the deposit button.
 local ACTION_ROW = 26
 
--- The container ids that make up the bank, the base container, then one per bag
--- slot that has been bought. Read fresh so a new bag shows without a reload.
+-- The base container, then one per bag slot that has been bought. Read fresh so
+-- a new bag shows without a reload.
 function Module:GetBankBags()
 	local ids = {}
 	local tabs = C_Bank.FetchPurchasedBankTabIDs(CHARACTER)
@@ -52,7 +48,6 @@ function Module:GetBankBags()
 	return ids
 end
 
--- Point the bank window at the current containers and relayout.
 function Module:RefreshBankBags()
 	local f = self.BankFrame
 	if not f then
@@ -67,9 +62,9 @@ function Module:RefreshBankBags()
 	end
 end
 
--- The deposit button only exists where the game can sort bag items into the bank
--- by itself. Decided when the bank opens, since the answer is not reliable before
--- a banker is in range.
+-- Only shown where the game can sort bag items into the bank by itself. Decided
+-- when the bank opens, since the answer is not reliable before a banker is in
+-- range.
 local function UpdateDepositButton(f)
 	local supported = C_Bank.DoesBankTypeSupportAutoDeposit and C_Bank.AutoDepositItemsIntoBank and C_Bank.DoesBankTypeSupportAutoDeposit(CHARACTER)
 	f.Deposit:SetShown(supported and true or false)
@@ -83,8 +78,9 @@ function Module:SetupBank()
 	f.extraTop = 0
 	self.BankFrame = f
 
-	-- Closing our window by hand has to end the bank interaction, or the banker
-	-- stays engaged until you walk away. Skipped when the client already closed it.
+	-- Closing the window by hand has to end the bank interaction, or the banker
+	-- stays engaged until you walk away. Skipped when the client already closed
+	-- it.
 	f:HookScript("OnHide", function()
 		local manager = _G.C_PlayerInteractionManager
 		local types = Enum.PlayerInteractionType
@@ -96,9 +92,8 @@ function Module:SetupBank()
 		end
 	end)
 
-	-- Deposit button, 6 under the search box like any two bordered neighbours.
-	-- The items keep the same 10 below it that they keep below the search box
-	-- in the bags window.
+	-- 6 under the search box. The items keep the same 10 below it that they keep
+	-- below the search box in the bags window.
 	local deposit = CreateFrame("Button", "$parentDeposit", f)
 	deposit:SetSize(90, 20)
 	deposit:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -36)
@@ -119,19 +114,16 @@ function Module:SetupBank()
 	-- No mover. Dragged by itself, and right-clicking its close button puts it back.
 	K.MakeWindowDraggable(f, "BankWindow", { "TOPLEFT", UIParent, "TOPLEFT", 60, -60 }, "Bank")
 
-	-- Per character gold breakdown on hover of the money text.
 	if self.AttachGoldTooltip then
 		self:AttachGoldTooltip(f)
 	end
 
-	-- The bag slot bar, below the bank window.
 	if self.CreateBankBar then
 		self:CreateBankBar(f)
 	end
 
-	-- Park the stock bank. It stays shown under the sink, so BankFrame still reports
-	-- its active bank type and the bank stays open server side.
-	-- After a reload in combat, parked as soon as the fight ends.
+	-- The stock bank stays shown under the sink, so BankFrame still reports its
+	-- active bank type and the bank stays open server side.
 	if _G.BankFrame then
 		local function Park()
 			_G.BankFrame:SetParent(self:GetBlizzardSink())

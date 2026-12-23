@@ -2,14 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Elements/Auras.lua
 	Purpose:
-		Buff and debuff displays for the unit frames, built on Blizzard's Midnight
-		CustomAuraContainer intrinsic through K.CreateAuraContainer. Addons can no
-		longer read auras from tainted code on 12.1, so Blizzard renders the aura
-		buttons and we only style them.
+		Buff and debuff rows for the unit frames, built on Blizzard's
+		CustomAuraContainer intrinsic through K.CreateAuraContainer. Addon code cannot
+		read auras in combat, so Blizzard renders the buttons and we style them.
 
-		A tiny oUF element (KKUIAuras) keeps each frame's containers pointed at the
-		frame's current unit, so target swaps, secure party/raid assignment, and
-		nameplate recycling all repoint the auras automatically.
+		The oUF element KKUIAuras keeps each frame's containers on the frame's current
+		unit through target swaps, secure group assignment and nameplate recycling.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -25,13 +23,16 @@ local min = math.min
 local ipairs = ipairs
 local pcall = pcall
 
--- ---------------------------------------------------------------------------
 -- Unit tracking element
--- ---------------------------------------------------------------------------
 
--- Point every attached container at the frame's current unit. oUF calls this on
--- enable and whenever the unit changes (target/focus swap, group assignment,
--- nameplate add), so the containers always follow the right unit.
+-- What a friend and an enemy show can differ, see DebuffFilterFor.
+local function SetFilters(self, container, unit)
+	local cfg = self.__kkuiKey and Module.Config(self.__kkuiKey)
+	K.SetAuraFilter(container, "debuffs", Module.DebuffFilterFor(unit, cfg))
+	K.SetAuraFilter(container, "buffs", Module.BuffFilterFor(unit, cfg))
+end
+
+-- oUF calls this on enable and whenever the unit changes.
 local function Update(self)
 	local element = self.KKUIAuras
 	local unit = self.unit
@@ -40,14 +41,29 @@ local function Update(self)
 	end
 	for i = 1, #element do
 		local container = element[i]
-		-- SetUnit to a new token already refreshes everything. SetUnit to the same
-		-- token (e.g. "target") is a no-op, so the container would keep the previous
-		-- unit's auras when you retarget, and UpdateAllAuras forces that re-read.
-		-- Doing both every time read every plate's auras twice on each plate add.
+		if container.__kkuiByReaction then
+			SetFilters(self, container, unit)
+		end
+		-- SetUnit to the token it already has (such as "target") is a no-op that
+		-- keeps the last unit's auras, so that case forces a read. A new token reads
+		-- them itself, and doing both would read every plate's auras twice.
 		if container.GetUnit and container:GetUnit() == unit then
 			pcall(container.UpdateAllAuras, container)
 		else
 			pcall(container.SetUnit, container, unit)
+		end
+	end
+end
+
+-- A target can turn on you, or be charmed, without being picked again. Only a
+-- filter that changed is applied.
+local function UpdateReaction(self, _, unit)
+	if unit ~= self.unit then
+		return
+	end
+	for _, container in ipairs(self.KKUIAuras) do
+		if container.__kkuiByReaction then
+			SetFilters(self, container, unit)
 		end
 	end
 end
@@ -60,15 +76,23 @@ local function Enable(self)
 	if self.KKUIAuras then
 		self.KKUIAuras.__owner = self
 		self.KKUIAuras.ForceUpdate = ForceUpdate
+		if self.KKUIAuras.byReaction then
+			self:RegisterEvent("UNIT_FACTION", UpdateReaction)
+			self:RegisterEvent("UNIT_FLAGS", UpdateReaction)
+		end
 		return true
 	end
 end
 
-local function Disable() end
+local function Disable(self)
+	if self.KKUIAuras and self.KKUIAuras.byReaction then
+		self:UnregisterEvent("UNIT_FACTION", UpdateReaction)
+		self:UnregisterEvent("UNIT_FLAGS", UpdateReaction)
+	end
+end
 
 oUF:AddElement("KKUIAuras", Update, Enable, Disable)
 
--- Register a container so the element keeps it pointed at the frame's unit.
 local function Track(self, container)
 	if not container then
 		return
@@ -76,53 +100,85 @@ local function Track(self, container)
 	self.KKUIAuras = self.KKUIAuras or {}
 	tinsert(self.KKUIAuras, container)
 end
--- Exposed so the nameplate style (a separate module) can track its container too.
+-- For the nameplate style, which is a separate module.
 K.TrackAuraContainer = Track
 
--- ---------------------------------------------------------------------------
 -- Builders
--- ---------------------------------------------------------------------------
 
--- Which debuffs an enemy's frame shows.
-local function EnemyDebuffFilter()
-	return C.Unitframe.Auras.OnlyPlayerDebuffs and "HARMFUL|PLAYER" or "HARMFUL"
+-- The filter options as the game's filters. It sorts the auras itself, so this
+-- works where addons cannot read them.
+local NARROW = {
+	Mine = "|PLAYER",
+	Castable = "|RAID",
+	Dispel = "|RAID_PLAYER_DISPELLABLE",
+}
+
+local function EnemyDebuffFilter(cfg)
+	local mode = cfg and cfg.EnemyDebuffFilter or "Default"
+	if mode == "Default" then
+		mode = C.Unitframe.Auras.OnlyPlayerDebuffs and "Mine" or "All"
+	end
+	return "HARMFUL" .. (NARROW[mode] or "")
 end
 Module.EnemyDebuffFilter = EnemyDebuffFilter
 
--- The numbers of the buff and debuff rows: icons per row, spacing, debuff size
--- and buff size.
+-- For a frame that shows friend and foe alike. Only an enemy's debuffs are cut
+-- down to yours: on you or your tank it is the enemy's that matter.
+function Module.DebuffFilterFor(unit, cfg)
+	if unit and UnitCanAttack("player", unit) then
+		return EnemyDebuffFilter(cfg)
+	end
+	return "HARMFUL" .. (cfg and NARROW[cfg.DebuffFilter] or "")
+end
+
+function Module.BuffFilterFor(unit, cfg)
+	local mode
+	if unit and UnitCanAttack("player", unit) then
+		mode = cfg and cfg.EnemyBuffFilter
+	else
+		mode = cfg and cfg.BuffFilter
+	end
+	return "HELPFUL" .. (NARROW[mode] or "")
+end
+
+local function FollowReaction(self, container)
+	if container then
+		container.__kkuiByReaction = true
+		self.KKUIAuras.byReaction = true
+	end
+end
+
+-- Icons per row, spacing, debuff size and buff size.
 local function RowNumbers(cfg)
 	local db = C.Unitframe.Auras
 	local width = cfg.Width or 220
 	local perRow = max(1, db.PerRow)
 	local spacing = db.Spacing
-	-- The size sliders are a ceiling. A row can never be wider than the frame, so the
-	-- icon shrinks to fit when the chosen size would not (a narrow focus frame, or a
-	-- high icons per row count).
+	-- The size sliders are a ceiling. The icons shrink when a row would be wider
+	-- than the frame.
 	local fit = max(8, floor((width - (perRow - 1) * spacing) / perRow))
 	return perRow, spacing, min(db.DebuffSize or fit, fit), min(db.BuffSize or fit, fit)
 end
 
 -- Debuffs sit above the frame and grow right then up, buffs below growing right
--- then down, filling the frame width.
+-- then down.
 function Build.Auras(self, cfg)
 	local db = C.Unitframe.Auras
 	local perRow, spacing, debuffSize, buffSize = RowNumbers(cfg)
-	local filter = EnemyDebuffFilter()
+	local filter = Module.DebuffFilterFor(self.unit, cfg)
+	local buffFilter = Module.BuffFilterFor(self.unit, cfg)
 
-	-- Buffs above the frame. The containers are secure and never grow to fit what
-	-- they show, so a second row cannot sit on top of the first. One container
-	-- holds both groups instead, debuffs first so they stay nearest the frame,
-	-- and the buffs carry on in the same rows above them.
+	-- The containers are secure and never grow to fit what they show, so a second
+	-- row cannot sit on top of the first. One container holds both groups, debuffs
+	-- first so they stay nearest the frame.
 	if cfg.Buffs and cfg.BuffsAbove then
 		local slots = {}
 		if cfg.Debuffs then
 			slots[#slots + 1] = { key = "debuffs", filter = filter, max = db.NumDebuffs, size = debuffSize }
 		end
-		-- Only the buffs cancel on right-click. The debuffs stay click-through, so a
-		-- right-click on them still turns the camera.
+		-- The debuffs stay click-through, so a right-click on them turns the camera.
 		local isPlayer = self.unit == "player"
-		slots[#slots + 1] = { key = "buffs", filter = "HELPFUL", max = db.NumBuffs, cancel = isPlayer, noDispel = true, size = buffSize }
+		slots[#slots + 1] = { key = "buffs", filter = buffFilter, max = db.NumBuffs, cancel = isPlayer, noDispel = true, size = buffSize }
 		local container = K.CreateAuraContainer(self, {
 			point = { "BOTTOMLEFT", self.__stackUp or self, "TOPLEFT", 0, Module.GAP },
 			size = cfg.Debuffs and debuffSize or buffSize,
@@ -136,15 +192,15 @@ function Build.Auras(self, cfg)
 			resizable = true,
 			slots = slots,
 		})
-		-- Debuffs is the name test mode previews, so the combined row shows there.
+		-- Test mode previews this name, so the combined row shows there.
 		self.KKUI_Debuffs = container
 		Track(self, container)
+		FollowReaction(self, container)
 		return
 	end
 
 	if cfg.Debuffs then
-		-- Sit 6px above the name gradient (the stack-up anchor) rather than the
-		-- frame's top, so the debuffs clear the name texture cleanly.
+		-- Above the name gradient (the stack-up anchor), not the frame's top.
 		local anchorTo = self.__stackUp or self
 		local container = K.CreateAuraContainer(self, {
 			point = { "BOTTOMLEFT", anchorTo, "TOPLEFT", 0, Module.GAP },
@@ -155,13 +211,13 @@ function Build.Auras(self, cfg)
 			growthH = "Right",
 			growthV = "Up",
 			dispelBorder = true,
-			-- The raid-frame dispel badge in the corner, same as the player debuffs.
 			dispelIcon = true,
 			resizable = true,
 			slots = { { key = "debuffs", filter = filter, max = db.NumDebuffs } },
 		})
 		self.KKUI_Debuffs = container
 		Track(self, container)
+		FollowReaction(self, container)
 	end
 
 	if cfg.Buffs then
@@ -173,25 +229,26 @@ function Build.Auras(self, cfg)
 			anchorPoint = "TOPLEFT",
 			growthH = "Right",
 			growthV = "Down",
-			-- The container reads cancel at the top level when it wires the buttons,
-			-- so it has to be here as well as on the slot.
+			-- The container reads cancel at the top level when it wires the buttons, so
+			-- it has to be here as well as on the slot.
 			cancel = self.unit == "player",
 			resizable = true,
-			slots = { { key = "buffs", filter = "HELPFUL", max = db.NumBuffs, cancel = self.unit == "player" } },
+			slots = { { key = "buffs", filter = buffFilter, max = db.NumBuffs, cancel = self.unit == "player" } },
 		})
 		self.KKUI_Buffs = container
 		Track(self, container)
+		FollowReaction(self, container)
 	end
 end
 
--- Give the rows Build.Auras made the numbers the settings hold now. Returns
--- false when the icons could not be resized yet, see K.UpdateAuraContainer.
+-- Returns false when the icons could not be resized yet, see
+-- K.UpdateAuraContainer.
 function Module.ConfigureAuras(self, cfg)
 	local db = C.Unitframe.Auras
 	local perRow, spacing, debuffSize, buffSize = RowNumbers(cfg)
 	local groups = {
-		debuffs = { size = debuffSize, max = db.NumDebuffs, filter = EnemyDebuffFilter() },
-		buffs = { size = buffSize, max = db.NumBuffs },
+		debuffs = { size = debuffSize, max = db.NumDebuffs, filter = Module.DebuffFilterFor(self.unit, cfg) },
+		buffs = { size = buffSize, max = db.NumBuffs, filter = Module.BuffFilterFor(self.unit, cfg) },
 	}
 	local done = true
 	for _, key in ipairs({ "KKUI_Debuffs", "KKUI_Buffs" }) do
@@ -203,18 +260,26 @@ function Module.ConfigureAuras(self, cfg)
 	return done
 end
 
--- The aura groups a party or raid debuff row is made of. Healers usually only
--- want what they can act on, so with GroupDispelOnly the row holds what the
--- player's raid can dispel, then the debuffs the game flags for raid frames in
--- combat (boss mechanics) that are not already in the first group. The second
--- filter excludes the first, so nothing shows twice. Off, every debuff shows.
+-- With GroupDispelOnly the row holds what your group can dispel, then the
+-- debuffs the game flags for raid frames in combat (boss mechanics). The second
+-- filter excludes the first, so nothing shows twice.
 local DISPELLABLE = "HARMFUL|RAID_PLAYER_DISPELLABLE"
 local BOSS_MECHANICS = "HARMFUL|RAID_IN_COMBAT|!RAID_PLAYER_DISPELLABLE"
 local BOSS_SLOTS = 2
 local RAID_DEBUFF_SPACING = 3
 
-local function GroupDebuffSlots(count, bossSlots)
-	if C.Unitframe.GroupDispelOnly then
+-- By the frame's own setting or the shared one.
+local function DispelOnly(self)
+	local cfg = self.__kkuiKey and Module.Config(self.__kkuiKey)
+	local mode = cfg and cfg.GroupDebuffFilter or "Default"
+	if mode == "Default" then
+		return C.Unitframe.GroupDispelOnly
+	end
+	return mode == "Dispel"
+end
+
+local function GroupDebuffSlots(dispelOnly, count, bossSlots)
+	if dispelOnly then
 		return {
 			{ key = "gdispel", filter = DISPELLABLE, max = count },
 			{ key = "gboss", filter = BOSS_MECHANICS, max = bossSlots or BOSS_SLOTS },
@@ -223,14 +288,12 @@ local function GroupDebuffSlots(count, bossSlots)
 	return { { key = "gdebuffs", filter = "HARMFUL", max = count } }
 end
 
--- Compact debuff row beside a group frame's health bar. side "right" clears the
--- party portrait, "left" is the default for the raid. slots replaces the group
--- filters for frames on enemies, such as the boss frames.
+-- side "right" clears the party portrait, "left" is the default. slots replaces
+-- the group filters for frames on enemies, such as the boss frames.
 function Build.GroupDebuffs(self, count, size, side, slots)
 	local spacing = Module.GAP
-	-- The container is a 1 px point the icons flow up from, so it sits on the bar's
-	-- bottom corner. Pinned to the bar's middle, the first row started halfway up
-	-- the bar and a second row rose well above the frame.
+	-- The container is a 1 px point the icons flow up from. On the bar's middle
+	-- the first row would start halfway up it.
 	local point, anchorPoint, growthH
 	if side == "right" then
 		point = { "BOTTOMLEFT", self.Health, "BOTTOMRIGHT", spacing, 0 }
@@ -250,15 +313,16 @@ function Build.GroupDebuffs(self, count, size, side, slots)
 		growthV = "Up",
 		dispelBorder = true,
 		resizable = true,
-		slots = slots or GroupDebuffSlots(count),
+		slots = slots or GroupDebuffSlots(DispelOnly(self), count),
 	})
 	self.KKUI_Debuffs = container
 	Track(self, container)
 	return container
 end
 
--- One icon in the middle of a group frame while the game counts one of its buffs as
--- a big defensive cooldown. Which spells those are is the game's own list.
+-- One icon in the middle of a group frame while the game counts one of its
+-- buffs as a big defensive cooldown. Which spells those are is the game's own
+-- list.
 local function BigDefensiveSize(barHeight)
 	return max(8, min(24, barHeight - 4))
 end
@@ -288,7 +352,7 @@ function Build.BigDefensive(self, barHeight)
 	Track(self, container)
 end
 
--- A new size for that icon. Returns false when it has to wait.
+-- Returns false when it has to wait.
 function Module.ConfigureBigDefensive(self, barHeight)
 	local container = self.KKUI_BigDefensive
 	if not container then
@@ -302,7 +366,7 @@ function Module.ConfigureBigDefensive(self, barHeight)
 	return done
 end
 
--- A new icon size for that row. filter is for the frames on enemies.
+-- filter is for the frames on enemies.
 function Module.ConfigureGroupDebuffs(self, size, filter)
 	local container = self.KKUI_Debuffs
 	if not container then
@@ -315,14 +379,13 @@ function Module.ConfigureGroupDebuffs(self, size, filter)
 	return K.UpdateAuraContainer(container, nil, nil, groups)
 end
 
--- Debuffs laid over the bottom corner of a raid frame, which has no room beside
--- it. Same filters as the party row, growing in from the right edge. They wear
--- the soft shadow the nameplate auras use, tinted by dispel school, since a hard
--- border on a 14 pixel icon left little of the spell art to read. The groups
--- add up to one row, so a second row never climbs out of the frame.
+-- Raid debuffs lie over the bottom corner of the frame, which has no room
+-- beside it. They wear the nameplate auras' soft shadow, tinted by dispel
+-- school, since a hard border on a 14 pixel icon left little of the art to
+-- read.
 local function RaidDebuffCount(count, size, room)
-	-- One row only, so a count wider than the bar is cut to what fits across it.
-	-- Floored, since an imported setting can hold a fraction.
+	-- One row only, so the count is cut to what fits across the bar. Floored,
+	-- since an imported setting can hold a fraction.
 	count = max(1, floor(count))
 	if room then
 		count = max(1, min(count, floor((room + RAID_DEBUFF_SPACING) / (size + RAID_DEBUFF_SPACING))))
@@ -330,8 +393,7 @@ local function RaidDebuffCount(count, size, room)
 	return count
 end
 
--- How a row of count icons is shared between the dispel group and the boss one.
--- With room for a single icon it is the dispel.
+-- The dispel group and the boss one share the row. A single icon is the dispel.
 local function SplitRaidDebuffs(count)
 	if count == 1 then
 		return 1, 0
@@ -342,10 +404,10 @@ end
 function Build.RaidDebuffs(self, count, size, room)
 	count = RaidDebuffCount(count, size, room)
 	local slots
-	if C.Unitframe.GroupDispelOnly then
-		slots = GroupDebuffSlots(SplitRaidDebuffs(count))
+	if DispelOnly(self) then
+		slots = GroupDebuffSlots(true, SplitRaidDebuffs(count))
 	else
-		slots = GroupDebuffSlots(count)
+		slots = GroupDebuffSlots(false, count)
 	end
 	local container = K.CreateAuraContainer(self, {
 		point = { "BOTTOMRIGHT", self.Health, "BOTTOMRIGHT", -2, 2 },

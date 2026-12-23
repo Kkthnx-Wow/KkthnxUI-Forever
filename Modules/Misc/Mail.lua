@@ -2,21 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/Mail.lua
 	Purpose:
-		The mailbox jobs Blizzard leaves you to do one click at a time.
+		The mailbox jobs Blizzard leaves you to do one click at a time: taking
+		only the gold, emptying one opened mail, and seeing what is attached
+		without opening anything. Open All Mail is left to Blizzard.
 
-		Open All Mail already exists and is good, so this does not reimplement it.
-		What is missing is taking only the gold and leaving the items, emptying a
-		single opened mail in one click, and seeing what is attached without
-		opening anything.
-
-		Retrieval is paced the way Blizzard paces its own: the server processes one
-		mail command at a time, so each step waits on C_Mail.IsCommandPending
-		rather than firing on a fixed schedule. OPEN_ALL_MAIL_MIN_DELAY is 0.15 in
-		MailFrame.lua and the same floor is used here, so a slow server stretches
-		the gap instead of dropping requests on the floor.
-
-		C_Mail.SetOpeningAll is set for the duration, which is what stops the
-		inbox re-sorting under the loop while it runs.
+		The server processes one mail command at a time, so each step waits on
+		C_Mail.IsCommandPending rather than a fixed schedule. C_Mail.SetOpeningAll
+		is set for the duration, which stops the inbox re-sorting under the loop.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -36,8 +28,8 @@ local C_Item = C_Item
 local CoinString = K.CoinString
 local wipe, pairs, select, format = wipe, pairs, select, string.format
 
--- Matches OPEN_ALL_MAIL_MIN_DELAY in Blizzard's mail frame. Anything shorter
--- just queues requests the server will not answer any faster.
+-- Matches OPEN_ALL_MAIL_MIN_DELAY in Blizzard's MailFrame.lua. Anything shorter
+-- queues requests the server will not answer any faster.
 local STEP_DELAY = 0.15
 
 local goldRunner, inboxIndex, collecting
@@ -50,9 +42,7 @@ local attachCount, attachName, attachTexture, attachQuality = {}, {}, {}, {}
 -- after the inbox changed.
 local attachRows, attachRowsFor = {}, nil
 
--- ---------------------------------------------------------------------------
 -- Collect gold
--- ---------------------------------------------------------------------------
 
 -- The gold of one mail the button may take. COD mail wants a payment
 -- confirmation, and mail from a Game Master is left to be opened by hand, as
@@ -111,8 +101,7 @@ local function OnGoldUpdate(self, elapsed)
 	if self.wait > 0 then
 		return
 	end
-	-- One command at a time. Until the server answers the last one, waiting is
-	-- the only correct thing to do.
+	-- One command at a time, so wait until the server has answered the last one.
 	if C_Mail.IsCommandPending() then
 		self.wait = STEP_DELAY
 		return
@@ -144,9 +133,7 @@ local function StartCollecting()
 	goldRunner:SetScript("OnUpdate", OnGoldUpdate)
 end
 
--- ---------------------------------------------------------------------------
--- Take every attachment on the open mail
--- ---------------------------------------------------------------------------
+-- Take all
 
 -- The mail Take All was pressed on, by index and by what it says. Taking the last
 -- attachment can delete the mail, and the next mail then moves into its index,
@@ -207,9 +194,7 @@ local function OnTakeUpdate(self, elapsed)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Attachment tooltip
--- ---------------------------------------------------------------------------
 
 local function ForgetAttachments()
 	attachRowsFor = nil
@@ -285,9 +270,7 @@ local function ShowAttachments(self)
 	tooltip:Show()
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 local function StopTakeAll()
 	local takeAll = Module.TakeAllButton
@@ -303,11 +286,9 @@ local function BuildButtons()
 		return
 	end
 
-	-- Open All Mail already handles the full sweep, so this sits beside it rather
-	-- than replacing it. The bottom row is full (page buttons either side of Open
-	-- All), so it goes in the strip under the title, on the right, beside the
-	-- centred "too much mail" warning. It keeps the stock red button look so it
-	-- reads as part of the mail frame like Open All does.
+	-- Open All Mail handles the full sweep, so this sits beside it. The bottom
+	-- row is full (page buttons either side of Open All), so it goes in the strip
+	-- under the title, right of the centered "too much mail" warning.
 	local gold = CreateFrame("Button", "KKUI_MailCollectGold", inbox, "UIPanelButtonTemplate")
 	gold:SetSize(100, 22)
 	gold:SetPoint("TOPRIGHT", inbox, "TOPRIGHT", -8, -30)
@@ -325,7 +306,7 @@ local function BuildButtons()
 		_G.GameTooltip:Show()
 	end)
 	gold:SetScript("OnLeave", _G.GameTooltip_Hide)
-	-- Greyed out with no gold waiting, but the tooltip still says what it does.
+	-- Grayed out with no gold waiting, but the tooltip still says what it does.
 	gold:SetMotionScriptsWhileDisabled(true)
 	Module.GoldButton = gold
 	UpdateGoldButton()

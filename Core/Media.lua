@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Core/Media.lua
 	Purpose:
-		Central media registry. Stored on C.Media (never a saved profile) so it
-		survives config rebuilds. Accessors fall back to LibSharedMedia when a
-		requested name is not one of ours.
+		The media registry. Stored on C.Media, never in a saved profile, so it
+		survives config rebuilds. Names that are not ours fall back to
+		LibSharedMedia.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -14,11 +14,9 @@ local pairs = pairs
 local floor = math.floor
 local media = K.MediaFolder
 
--- Two copies of the library can be in play. Ours is embedded under a suffixed
--- name so it can never fight another addon's, but a private copy shares nothing:
--- every other addon publishes into and reads from the real LibSharedMedia-3.0. So
--- prefer the real one whenever some addon has brought it along, and fall back to
--- our own when we are running alone, which at least keeps Fetch working.
+-- Our embedded copy has a suffixed name so it cannot clash with another
+-- addon's, but it shares nothing. The real LibSharedMedia-3.0 is preferred when
+-- some addon brings it, and ours keeps Fetch working without one.
 K.LibSharedMedia = LibStub and (LibStub("LibSharedMedia-3.0", true) or LibStub("LibSharedMedia-3.0-KkthnxUI", true))
 
 C.Media = {
@@ -26,12 +24,10 @@ C.Media = {
 		Normal = STANDARD_TEXT_FONT,
 		Combat = _G.DAMAGE_TEXT_FONT or STANDARD_TEXT_FONT,
 	},
-	-- Every bar texture we actually ship. Most of these sat in Media/Statusbars
-	-- unlisted, so they were on disk but could never be picked.
+	-- Every bar texture we ship.
 	Statusbars = {
 		["KkthnxUI Blizzard"] = media .. "Statusbars\\KkthnxUI_Blizzard.tga",
-		-- The default. The name stays as it was when this was an atlas, since the
-		-- defaults and saved profiles refer to it by that name.
+		-- The default. Defaults and saved profiles refer to it by this name.
 		["KkthnxUI Forever"] = media .. "Statusbars\\KkthnxUI_Forever.tga",
 		["KkthnxUI Metallic"] = media .. "Statusbars\\KkthnxUI_Metallic.tga",
 		["KkthnxUI Minimal"] = media .. "Statusbars\\KkthnxUI_Minimal.tga",
@@ -58,22 +54,25 @@ C.Media = {
 	},
 	Textures = {
 		White8x8 = "Interface\\BUTTONS\\WHITE8X8",
-		-- The spark on the moving edge of a bar, gold, for thin, medium and tall
+		-- The gold spark on the moving edge of a bar, for thin, medium and tall
 		-- bars. K.SetSpark picks one. Built by Tools/sparks.py.
 		SparkSmall = media .. "Textures\\Spark_Small.tga",
 		SparkMedium = media .. "Textures\\Spark_Medium.tga",
 		SparkLarge = media .. "Textures\\Spark_Large.tga",
-		-- The UI icon sheet: white, so each icon takes the palette colour it is
+		-- The UI icon sheet: white, so each icon takes the palette color it is
 		-- drawn in. Set one by name with K.Icon.
 		UIIcons = media .. "Textures\\UIIcons.tga",
+		-- The divider line with round ends, lying and standing. Set with
+		-- K.StyleLine, built by Tools/rounded-line.py.
+		Line = media .. "Textures\\Line.tga",
+		LineVertical = media .. "Textures\\LineVertical.tga",
 	},
 	Sounds = {},
 }
 
--- Cursor trail art, in the order the options list it. Every atlas here is on
--- the Forever client. White and soft art takes the trail colour cleanly, gold or
--- orange art blends with it. The first four keep their old keys, so a saved
--- shape still resolves.
+-- In the order the options list it. Every atlas here is on the Forever client.
+-- White and soft art takes the trail color cleanly, gold or orange art blends
+-- with it. The first four keep their old keys for saved shapes.
 C.Media.TrailGlows = {
 	{ key = "Glow", text = "Soft Glow", file = [[Interface\GLUES\Models\UI_Draenei\GenericGlow64]] },
 	{ key = "Spark", text = "Star", file = [[Interface\Cooldown\star4]] },
@@ -96,7 +95,6 @@ C.Media.TrailRibbons = {
 	{ key = "Solid", text = "Solid", file = [[Interface\Buttons\WHITE8X8]] },
 }
 
--- Look an entry up by key in one of the lists above.
 function K.FindTrailArt(list, key)
 	for _, entry in ipairs(list) do
 		if entry.key == key then
@@ -106,22 +104,19 @@ function K.FindTrailArt(list, key)
 	return list[1]
 end
 
--- Put a trail entry on a texture or line, atlas or file.
 function K.SetTrailArt(region, entry)
 	if entry.atlas then
 		region:SetAtlas(entry.atlas, false)
 	else
 		region:SetTexture(entry.file)
-		-- SetAtlas leaves its crop behind and SetTexture keeps it, so a region that
-		-- showed an atlas before would draw only that corner of the new file.
+		-- SetTexture keeps the crop SetAtlas left behind.
 		region:SetTexCoord(0, 1, 0, 1)
 	end
 end
 
--- Dress a texture as the spark of a bar this tall, and size it. Call it again when
--- the height changes. Placing it is up to the caller. Set inside on a bar with a
--- border: tips reaching past it would show as loose dots on the far side of the
--- border. Without it they reach a little past the bar.
+-- Dresses and sizes a spark for a bar this tall. Call it again when the height
+-- changes. Set inside on a bar with a border, where tips reaching past it would
+-- show as loose dots on the far side.
 function K.SetSpark(spark, barHeight, inside)
 	local textures = C.Media.Textures
 	local file, width = textures.SparkLarge, 28
@@ -133,8 +128,8 @@ function K.SetSpark(spark, barHeight, inside)
 	spark:SetTexture(file)
 	spark:SetBlendMode("ADD")
 	if inside then
-		-- The art tapers to a point at both ends. Only the middle is used, so the
-		-- line is as bright and nearly as wide at the border as in the middle.
+		-- The art tapers to a point at both ends. Only the middle is used, so
+		-- the line is as bright and nearly as wide at the border.
 		spark:SetTexCoord(0, 1, 0.26, 0.74)
 		spark:SetSize(width, barHeight)
 	else
@@ -143,7 +138,7 @@ function K.SetSpark(spark, barHeight, inside)
 	end
 end
 
--- Give a spark a colour of its own. The gold goes first, or it muddies the tint.
+-- Desaturated first, or the gold muddies the tint.
 function K.TintSpark(spark, r, g, b, a)
 	spark:SetDesaturated(true)
 	spark:SetVertexColor(r, g, b, a or 1)
@@ -152,14 +147,12 @@ end
 local statusbars = C.Media.Statusbars
 local fonts = C.Media.Fonts
 
--- Bar textures that are atlas names rather than files. A StatusBar takes either
--- through SetStatusBarTexture, but a plain Texture needs SetAtlas for these, and
--- they are never handed to other addons as a file path. Every bar we ship is a
--- file today, so this is empty. It stays because the unit frame bars and
--- K.SyncSharedMedia ask it, and an atlas bar added here needs nothing else.
+-- Bar textures that are atlas names, which a plain Texture needs SetAtlas for
+-- and other addons never get as a file path. Every bar we ship is a file today,
+-- so this is empty.
 K.StatusbarAtlases = {}
 
--- Put a bar texture from the list above on a plain Texture region.
+-- For a plain Texture region.
 function K.SetTextureAsset(texture, asset)
 	if K.StatusbarAtlases[asset] then
 		texture:SetAtlas(asset, false)
@@ -168,8 +161,8 @@ function K.SetTextureAsset(texture, asset)
 	end
 end
 
--- Where each UI icon sits in UIIcons.tga, as column and row of its 32 px
--- cell in the 256 px sheet. Tools/ui-icons.py builds the sheet in this order.
+-- Column and row of each icon's 32 px cell in the 256 px sheet.
+-- Tools/ui-icons.py builds the sheet in this order.
 local ICON_CELLS = {
 	["arrow-up"] = { 0, 0 },
 	["arrow-down"] = { 1, 0 },
@@ -197,9 +190,26 @@ local ICON_CELLS = {
 	["reset"] = { 7, 2 },
 	["gear"] = { 0, 3 },
 	["warning"] = { 1, 3 },
+	["quest-ready"] = { 2, 3 },
+	["quest-normal"] = { 3, 3 },
+	["quest-failed"] = { 4, 3 },
+	["quest-timed"] = { 5, 3 },
+	["quest-group"] = { 6, 3 },
+	["quest-dungeon"] = { 7, 3 },
+	["quest-raid"] = { 0, 4 },
+	["quest-pvp"] = { 1, 4 },
+	["quest-repeat"] = { 2, 4 },
+	["quest-class"] = { 3, 4 },
+	["quest-profession"] = { 4, 4 },
+	["quest-delivery"] = { 5, 4 },
+	["quest-kill"] = { 6, 4 },
+	["quest-collect"] = { 7, 4 },
+	["quest-talk"] = { 0, 5 },
+	["quest-explore"] = { 1, 5 },
+	["star"] = { 2, 5 },
 }
 
--- Tex coords for each icon, left, right, top, bottom.
+-- left, right, top, bottom
 local ICON_STEP = 32 / 256
 K.IconCoords = {}
 for name, cell in pairs(ICON_CELLS) do
@@ -207,8 +217,8 @@ for name, cell in pairs(ICON_CELLS) do
 	K.IconCoords[name] = { x, x + ICON_STEP, y, y + ICON_STEP }
 end
 
--- Put a UI icon on a texture. Returns false, and leaves the texture alone,
--- for a name the sheet does not have.
+-- Returns false, and leaves the texture alone, for a name the sheet does not
+-- have.
 function K.Icon(texture, name)
 	local coords = texture and K.IconCoords[name]
 	if not coords then
@@ -219,8 +229,8 @@ function K.Icon(texture, name)
 	return true
 end
 
--- The player's own coin art, used for money everywhere the Coin Icons option
--- reaches: our text, chat lines and Blizzard's money buttons.
+-- Our own coin art, used for money everywhere the Coin Icons option reaches:
+-- our text, chat lines and Blizzard's money buttons.
 K.CoinTextures = {
 	Gold = media .. "Textures\\Coin_Gold.tga",
 	Silver = media .. "Textures\\Coin_Silver.tga",
@@ -234,12 +244,9 @@ local function BlizzardCoins(copper)
 	return C_CurrencyInfo.GetCoinTextureString(copper)
 end
 
--- Money as text, laid out like C_CurrencyInfo.GetCoinTextureString: only the
--- coins that are not zero, "0" and a copper for nothing at all, and thousands
--- separators in the gold. The icons take the text height (:0) so they sit right
--- in any font size. Money is never a secret value in the API docs, but anything
--- that is not a plain number still goes to Blizzard, which can take a secret
--- where arithmetic here could not.
+-- Laid out like C_CurrencyInfo.GetCoinTextureString: only the coins that are
+-- not zero, "0" and a copper for nothing at all. The icons take the text height
+-- (:0). Blizzard gets any secret, which arithmetic here cannot take.
 function K.CoinString(copper)
 	if not (C.Chat and C.Chat.CoinIcons) or type(copper) ~= "number" or K.IsSecret(copper) then
 		return BlizzardCoins(copper)
@@ -265,10 +272,10 @@ function K.CoinString(copper)
 	return text
 end
 
--- Blizzard's coin pictures in text, as the game's money formatters and other
--- addons write them: |TInterface\MoneyFrame\UI-GoldIcon:14:14:2:0|t, and the
--- atlas form this client uses in tooltips, |A:coin-gold:14:14:2:0|a. Matched in
--- lower case with either slash, so any spelling, size or offset counts.
+-- Blizzard's coin pictures in text:
+-- |TInterface\MoneyFrame\UI-GoldIcon:14:14:2:0|t, and the atlas form this
+-- client uses in tooltips, |A:coin-gold:14:14:2:0|a. Matched in lower case with
+-- either slash, so any spelling, size or offset counts.
 local BLIZZARD_COINS = {
 	goldicon = GOLD_ICON,
 	silvericon = SILVER_ICON,
@@ -287,7 +294,7 @@ local function SwapAtlasCoin(atlas)
 	return BLIZZARD_COINS[atlas:lower()]
 end
 
--- The text with our coins in place of Blizzard's. Not for secret text.
+-- Not for secret text.
 function K.CoinMarkup(text)
 	if text:find("|T", 1, true) then
 		text = text:gsub("|T([^|]-)|t", SwapFileCoin)
@@ -298,7 +305,7 @@ function K.CoinMarkup(text)
 	return text
 end
 
--- Resolve a statusbar texture by name, falling back to LSM then our default.
+-- Falls back to LSM, then to our default.
 function K.GetTexture(name)
 	if statusbars[name] then
 		return statusbars[name]
@@ -309,12 +316,12 @@ function K.GetTexture(name)
 			return hit
 		end
 	end
-	-- A name we no longer ship (the old "KkthnxUI" bar) or a removed shared
-	-- texture lands here, so this must be a texture that exists.
+	-- A name we no longer ship or a removed shared texture lands here, so this
+	-- must be a texture that exists.
 	return statusbars["KkthnxUI Forever"]
 end
 
--- Resolve a font by name, falling back to LSM then the game font.
+-- Falls back to LSM, then to the game font.
 function K.GetFont(name)
 	if not name then
 		return fonts.Normal
@@ -331,20 +338,17 @@ function K.GetFont(name)
 	return fonts.Normal
 end
 
--- Borders are deliberately absent from both directions below. Ours are a single
--- strip holding all eight edge pieces, cropped by K.CreateBorder, not the edgeFile
--- a shared border is. Publishing ours would hand other addons a texture they would
--- draw wrong, and pulling theirs in would fill our border dropdown with entries
--- that cannot render in our frames.
+-- Borders are left out on purpose. Ours are one strip with all eight edge
+-- pieces, cropped by K.CreateBorder, not the edgeFile a shared border is, so
+-- neither side could draw the other's.
 local SHARED_TYPES = {
 	{ "statusbar", statusbars },
 	{ "font", fonts },
 	{ "sound", C.Media.Sounds },
 }
 
--- Publish our media so other addons can pick it, then pull in everything they have
--- registered so it shows up in our own dropdowns. Ours win a name clash, since a
--- name in C.Media is what our defaults refer to.
+-- Publishes our media for other addons, then pulls in what they registered.
+-- Ours win a name clash, since our defaults refer to the names in C.Media.
 function K.SyncSharedMedia()
 	local LSM = K.LibSharedMedia
 	if not LSM then
@@ -376,10 +380,9 @@ end
 
 K.SyncSharedMedia()
 
--- Addons that load after us register their media later, so pick those up as they
--- arrive rather than only taking a snapshot at login. The callback names the one
--- entry just added, so only that is copied. A full sync per entry made a media
--- pack of a few hundred files rescan every table a few hundred times at load.
+-- Addons that load after us register their media later. The callback names the
+-- one entry added, so only that is copied: a full sync per entry would rescan
+-- every table a few hundred times for a large media pack.
 local SHARED_BY_TYPE = {}
 for _, entry in pairs(SHARED_TYPES) do
 	SHARED_BY_TYPE[entry[1]] = entry[2]
@@ -398,8 +401,8 @@ end
 
 WatchSharedMedia()
 
--- The addon that brings the real library can load after us. Move over to it as
--- soon as it is there, or neither side would ever see the other's media.
+-- The addon that brings the real library can load after us. Move over to it
+-- then, or neither side sees the other's media.
 if LibStub and not LibStub("LibSharedMedia-3.0", true) then
 	local finder = CreateFrame("Frame")
 	finder:RegisterEvent("ADDON_LOADED")

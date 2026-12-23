@@ -1,6 +1,6 @@
--- Chat gaps: bare web addresses, guild Discord and community chat in every
--- chat feature, class colours that switch off again, /tt, page scrolling and
--- the switch for watching your own name.
+-- Chat gaps: bare web addresses, guild Discord and community chat in every chat
+-- feature, class colors that switch off again, /tt, page scrolling and the
+-- switch for watching your own name.
 local env = sandbox.env
 
 local filters = {}
@@ -46,9 +46,8 @@ for _, file in ipairs({ "Emojis", "Keywords", "LinkInfo", "Extras" }) do
 end
 local Chat = K:GetModule("Chat")
 
--- ---------------------------------------------------------------------------
 -- Web addresses
--- ---------------------------------------------------------------------------
+
 local function Linked(text)
 	return Chat.LinkURLs(text):match("|Hkkurl:([^|]+)|h")
 end
@@ -71,9 +70,8 @@ end
 local two = Chat.LinkURLs("discord.gg/a and wowhead.com/b")
 check(select(2, two:gsub("|Hkkurl:", "")) == 2, "two addresses in a line both link")
 
--- ---------------------------------------------------------------------------
--- Every feature covers the same player chat
--- ---------------------------------------------------------------------------
+-- Player chat events
+
 local function Count(event)
 	return filters[event] and #filters[event] or 0
 end
@@ -95,9 +93,8 @@ check(urlEvents.CHAT_MSG_GUILD_DISCORD and urlEvents.CHAT_MSG_COMMUNITIES_CHANNE
 
 check(Chat.ShortenLine("|Hchannel:GUILD_DISCORD|h[Discord]|h hi") == "|Hchannel:GUILD_DISCORD|h[D]|h hi", "the Discord tag is shortened")
 
--- ---------------------------------------------------------------------------
--- Your own name as a keyword
--- ---------------------------------------------------------------------------
+-- Own name as keyword
+
 local lineID = 0
 local function Keyword(msg, id)
 	local out = msg
@@ -136,9 +133,8 @@ now = 110
 Keyword("healer two", 0)
 check(sounds == 2, "a later line with no ID still chimes (got " .. sounds .. ")")
 
--- ---------------------------------------------------------------------------
--- Class colours switch on and off
--- ---------------------------------------------------------------------------
+-- Class colors
+
 local colored = {}
 env.ToggleChatColorNamesByClassGroup = function(on, group)
 	colored[group] = on
@@ -160,9 +156,8 @@ C.Chat.ClassColorNames = false
 Chat:UpdateClassColors()
 check(colored.SAY == false, "on and off again works a second time")
 
--- ---------------------------------------------------------------------------
 -- Wheel
--- ---------------------------------------------------------------------------
+
 local shift, ctrl, did
 env.IsShiftKeyDown = function()
 	return shift
@@ -185,9 +180,8 @@ check(Wheel(1) == "ScrollUp" and Wheel(-1) == "ScrollDown", "the plain wheel scr
 check(Wheel(1, false, true) == "PageUp" and Wheel(-1, false, true) == "PageDown", "Ctrl scrolls a page")
 check(Wheel(1, true) == "ScrollToTop" and Wheel(-1, true) == "ScrollToBottom", "Shift jumps to the end")
 
--- ---------------------------------------------------------------------------
 -- /tt
--- ---------------------------------------------------------------------------
+
 local sent, opened, printed, locked
 env.C_ChatInfo.SendChatMessage = function(msg, kind, _, target)
 	sent = kind .. ">" .. target .. ">" .. msg

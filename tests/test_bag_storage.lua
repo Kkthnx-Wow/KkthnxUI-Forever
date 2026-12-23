@@ -27,6 +27,7 @@ env.Enum = {
 	BankType = { Character = 0 },
 	PlayerInteractionType = { Banker = 8, Merchant = 5, Auctioneer = 21, MailInfo = 17 },
 	TooltipDataType = { Item = 0 },
+	UITextureSliceMode = { Stretched = 0, Tiled = 1 },
 	-- Only the classes this test's items have.
 	ItemClass = { Consumable = 0, Container = 1, Weapon = 2, Gem = 3, Armor = 4, Reagent = 5, Projectile = 6, Tradegoods = 7, ItemEnhancement = 8, Recipe = 9, Quiver = 11, Questitem = 12, Key = 13, Miscellaneous = 15, Glyph = 16, Battlepet = 17, Profession = 19, Housing = 20 },
 	ItemMiscellaneousSubclass = { CompanionPet = 2, Mount = 5, MountEquipment = 6 },
@@ -183,9 +184,7 @@ local function own()
 	return store and store.chars["Player-1-AAA"] or {}
 end
 
--- ---------------------------------------------------------------------------
 -- Saving
--- ---------------------------------------------------------------------------
 
 put(0, 1, 2589, 20)
 put(0, 2, 2589, 5)
@@ -257,9 +256,7 @@ sandbox:fire("MAIL_CLOSED")
 sandbox:runTimers()
 check(own().mail == "2589=12", "an inbox gone with its window does not empty the list")
 
--- ---------------------------------------------------------------------------
 -- Other characters
--- ---------------------------------------------------------------------------
 
 local chars = env.KkthnxUIDB.itemStorage.chars
 chars["Player-1-BBB"] = { name = "Banker", class = "MAGE", level = 5, realm = "Azeroth", bags = "2589=3 6948", keys = "", bank = "2589=40", worn = "", mail = "2589" }
@@ -309,9 +306,7 @@ lines = {}
 post(tt, { id = 2589 })
 check(#lines == 1, "the option leaves just your own line")
 
--- ---------------------------------------------------------------------------
 -- The window
--- ---------------------------------------------------------------------------
 
 -- The skins are not what is tested here, and the fake frames lack their parts.
 for _, name in ipairs({ "SkinButton", "SkinEditBox", "SkinCloseButton", "StyleButtonStates", "CreateGradientBackground", "CreateBackground", "CreateBorder", "RegisterGamepadFrame", "SetQualityBorder", "FitCountText", "SetFont" }) do
@@ -371,9 +366,7 @@ Bags:RefreshViewer()
 check(window.key == "Player-1-AAA", "a forgotten character makes room for your own")
 check(select(2, Bags:OtherCounts(2589)) == 1, "and no longer counts")
 
--- ---------------------------------------------------------------------------
 -- A whole section
--- ---------------------------------------------------------------------------
 
 Bags.BagFrame = { bags = { 0 } }
 Bags.BankFrame = { bags = { 6 } }

@@ -2,15 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/LevelAnnouncer.lua
 	Purpose:
-		Say how long each level took when you ding, locally or in party or guild
-		chat. /say is not offered, the game refuses it outside instances unless a
-		key press sends it. The clock for the current level is saved per character with
-		time(), so it survives a reload, a relog and zone changes. Only a level up
-		resets it, and time spent logged out counts. Switched on after a level has
-		started, the first ding shows no time because there is nothing to measure.
+		Say how long each level took when you ding, locally or in party or guild chat.
+		/say is not offered, since outside instances the game refuses it without a key
+		press. A channel that is not available falls back to a local line.
 
-		Chat routes fall back to a local line when the channel is not available,
-		for example the party route while solo.
+		The clock for the current level is saved per character with time(), so
+		time spent logged out counts. Switched on in the middle of a level, the
+		first ding shows no time.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -36,10 +34,10 @@ local function FormatDuration(seconds)
 	return format("%dh %dm %ds", floor(minutes / 60), minutes % 60, seconds % 60)
 end
 
--- One saved clock per character, kept in the account saved variables. Keyed by
--- the character key. The old "FirstName-Realm" key was shared by every character
--- with that first name on Forever, and the realm is blank at load, so an entry
--- still under it may belong to another character and is dropped.
+-- One clock per character, in the account saved variables. The old
+-- "FirstName-Realm" key was shared by every character with that first name on
+-- Forever, and the realm is blank at load, so an entry under it may belong to
+-- another character and is dropped.
 local function Clock()
 	local clocks = KkthnxUIDB.levelClock or {}
 	KkthnxUIDB.levelClock = clocks
@@ -62,8 +60,7 @@ end
 
 local function Send(text)
 	local channel = C.QoL.LevelChannel
-	-- Chat is locked to addons during encounters, in PvP and in some maps, so
-	-- the line stays in our own chat frame then.
+	-- Chat is locked to addons during encounters, in PvP and in some maps.
 	if K.ChatLocked() then
 		K.Print(text)
 	elseif channel == "PARTY" and IsInGroup() then
@@ -107,7 +104,6 @@ end
 function Module:SetupLevelAnnouncer()
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", OnEnterWorld)
 	self:RegisterEvent("PLAYER_LEVEL_UP", OnLevelUp)
-	-- Switched on live there is no loading screen, so check the clock now. At
-	-- login this runs a moment before the loading screen event, to the same end.
+	-- Switched on live there is no loading screen, so check the clock now.
 	OnEnterWorld()
 end

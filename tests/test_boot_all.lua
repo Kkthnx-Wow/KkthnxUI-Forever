@@ -1,26 +1,18 @@
 --[[-----------------------------------------------------------------------------
-	Boot smoke test: the whole addon, libraries included, loads in XML order in
-	the sandbox, then logs in the way the client does:
-		ADDON_LOADED("KkthnxUI"), PLAYER_LOGIN, PLAYER_ENTERING_WORLD(true, false),
-		then ADDON_LOADED for each load-on-demand Blizzard addon the UI waits on
-		(as the player opens those windows), timers drained after each step.
-	Any Lua error raised by a file while loading, by an event handler, or passed
-	to geterrorhandler (the engine's safeCall routes module errors there) fails
-	the test with its stack and the last missing APIs (holes) that were called.
+	Boot test: the whole addon, libraries included, loads in XML order in the
+	sandbox (tests/lib/wowapi.lua) and logs in the way the client does, then gets
+	ADDON_LOADED for each load-on-demand Blizzard addon the UI waits on and a
+	minute of ordinary play. Timers are drained after each step.
 
-	It also fails when loading creates a global that is not on the allow-list
-	below: a forgotten `local` shows up here instead of in somebody's /dump.
+	A Lua error while loading, in an event handler or passed to geterrorhandler
+	(the engine's safeCall routes module errors there) fails the test, with its
+	stack and the last missing APIs (holes) called. So does a new global that is
+	not on the allow-list below, such as a forgotten `local`.
 
-	Boots run: a first login as a warrior (no saved variables), a /reload of
-	that character (its KkthnxUIDB fed back in), then a first login as each
-	other class, since several modules only run for one class. Each boot has
-	its own sandbox; all errors land in the test's list with the boot named.
+	The boots are a warrior's first login, a /reload of that character with its
+	KkthnxUIDB fed back in, and a first login as each other class.
 
-	KKUI_BOOT_HOLES=1 also lists the missing APIs the boots called (holes),
-	most called first: the place to look for the next fake worth writing.
-
-	The fake game lives in tests/lib/wowapi.lua. When this test fails, decide
-	first whether the fake is wrong (fix wowapi.lua) or the addon is (report it).
+	KKUI_BOOT_HOLES=1 also lists the holes the boots called, most called first.
 -----------------------------------------------------------------------------]]
 
 local G = getfenv(0)
@@ -29,9 +21,7 @@ local WoWAPI = G.require("wowapi")
 
 local isHole = Sandbox.isHole
 
--- ---------------------------------------------------------------------------
 -- Error capture
--- ---------------------------------------------------------------------------
 
 -- The last holes called before an error usually name the missing fake.
 local recentHoles = {}
@@ -94,13 +84,11 @@ local function drainTimers(sb)
 	return guard
 end
 
--- ---------------------------------------------------------------------------
 -- Globals
--- ---------------------------------------------------------------------------
--- Allowed: the addon namespace and its saved variables, named frames (the client
--- puts every named frame in _G itself), slash command and keybinding names (the
--- client reads them from _G), and the globals the embedded libraries are
--- documented to create.
+
+-- Allowed: the addon namespace and its saved variables, named frames, slash
+-- command and keybinding names (the client keeps all three in _G), and the
+-- globals the embedded libraries are documented to create.
 
 local allowedNames = {
 	GetMinimapShape = true, -- asked by addons that put buttons on the map
@@ -143,9 +131,7 @@ local function newGlobals(sb, before)
 	return unexpected
 end
 
--- ---------------------------------------------------------------------------
 -- Boot
--- ---------------------------------------------------------------------------
 
 local function boot(sb, label, class, savedDB)
 	local env = sb.env
@@ -185,7 +171,7 @@ local function boot(sb, label, class, savedDB)
 	local K = sb.ns[1]
 	check(type(K) == "table" and env.KkthnxUI == sb.ns, label .. ": KkthnxUI global is the addon namespace")
 
-	-- SavedVariables are read in just before ADDON_LOADED.
+	-- SavedVariables are read in right before ADDON_LOADED.
 	phase = label .. ": ADDON_LOADED"
 	env.KkthnxUIDB = savedDB
 	fire(sb, "ADDON_LOADED", "KkthnxUI", false)

@@ -8,17 +8,13 @@
 		  yellow  something of yours reaches, or you are too close for your
 		          main ranged attack
 		  red     nothing of yours reaches
-		  grey    the game gave no answer that settles it
+		  gray    the game gave no answer that settles it
 		The main attack is melee or ranged by class (druids by form), or set by
 		hand in the options.
 
-		It only runs while it has a target to show: the bar is hidden, and with
-		it its update, the rest of the time. Text and colour are only set when
-		they change.
-
-		/kk rangecal measures the interact distances, against a party member
-		or solo by walking straight back from a target that stands still, and
-		saves what it finds in KkthnxUIDB.rangeCalibration.
+		The bar, and its update with it, is hidden without a target to show. /kk
+		rangecal measures the interact distances and saves what it finds in
+		KkthnxUIDB.rangeCalibration.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -83,9 +79,7 @@ local function Round(yards)
 	return math_floor(yards + 0.5)
 end
 
--- ---------------------------------------------------------------------------
 -- Reading
--- ---------------------------------------------------------------------------
 
 local function MainIsMelee()
 	local mode = C.Unitframe.RangeDisplay.Mode
@@ -106,9 +100,8 @@ local function MainRanged(list)
 			return list[i]
 		end
 	end
-	-- A hunter is judged by Auto Shot alone. Without it the longest plain spell
-	-- would be Hunter's Mark at 100 yards, which called almost any distance in
-	-- range, so there is no main attack instead.
+	-- A hunter is judged by Auto Shot alone. The longest plain spell would be
+	-- Hunter's Mark at 100 yards, which calls almost any distance in range.
 	if K.Class == "HUNTER" then
 		return nil
 	end
@@ -137,11 +130,9 @@ local function State(lo, hi, inMelee, kind)
 		main = MainRanged(list)
 	end
 	if main then
-		-- The game's own answer for the main attack wins. The band only says the
-		-- unit is somewhere between two ranges, so near the edge of the main
-		-- attack's reach it guessed green while the attack itself, and the faded
-		-- target frame that asks it, said out of range. The band is the fallback
-		-- for when the spell gives no answer.
+		-- The game's own answer for the main attack wins. The band only puts the
+		-- unit between two ranges, so near the edge of the attack's reach it can
+		-- be wrong. It is the fallback for when the spell gives no answer.
 		local live = RangeKit.Answer(main.id)
 		if live == true then
 			return "main"
@@ -201,14 +192,10 @@ local function Update()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- /kk rangeinfo
--- ---------------------------------------------------------------------------
 
--- Prints what the bar is working from for the current target: every probe with
--- its range and its answer, the interact checks, the band and the state it
--- picked, and Auto Shot asked directly. For telling a wrong band from a wrong
--- colour without guessing.
+-- Prints what the bar is working from for the current target, to tell a wrong
+-- band from a wrong color.
 local function Answer(value)
 	if value == nil then
 		return L["no answer"]
@@ -272,6 +259,7 @@ function Module:PrintRangeInfo()
 	if K.Class == "HUNTER" then
 		local info = C_Spell.GetSpellInfo(AUTO_SHOT)
 		local autoAttack = C_Spell.IsAutoAttackSpell and C_Spell.IsAutoAttackSpell(AUTO_SHOT)
+		-- stylua: ignore
 		K.Print(string_format(L["Auto Shot asked directly: %s, range %s to %s yd, counted as auto attack %s"],
 			Answer(IsSpellInRange(AUTO_SHOT, "target")),
 			info and tostring(info.minRange) or "?",
@@ -280,9 +268,7 @@ function Module:PrintRangeInfo()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Visibility
--- ---------------------------------------------------------------------------
 
 local function ShouldShow()
 	local db = C.Unitframe.RangeDisplay
@@ -332,26 +318,22 @@ function Module:UNIT_FACTION()
 	self:Refresh()
 end
 
--- ---------------------------------------------------------------------------
 -- Calibration
--- ---------------------------------------------------------------------------
 
--- /kk rangecal measures where each interact check really flips, in the same
--- yards spell ranges use, so LibRangeKit can carry measured numbers. Run it
--- again to stop, print and save the results (KkthnxUIDB.rangeCalibration).
+-- /kk rangecal measures where each interact check flips, in the yards spell
+-- ranges use, so LibRangeKit can carry measured numbers. Run it again to stop,
+-- print and save the results.
 --
--- Party mode, with a group member targeted: the game gives the exact distance
--- to a group member, so every check's cutoff is read straight off it. A
--- spell's cutoff minus its listed range is the reach the game adds, and taking
--- that off an interact cutoff gives the interact range in spell yards.
+-- Party mode, with a group member targeted: the game gives the exact distance, so
+-- every cutoff is read straight off it. A spell's cutoff minus its listed range
+-- is the reach the game adds, and taking that off an interact cutoff gives the
+-- interact range in spell yards.
 --
--- Solo mode, any other target that stands still: you walk straight back from
--- it, and the game gives your own position. Each check flips from yes to no at
--- one spot on that line. Two spells with different listed ranges pin the
--- line's scale and direction, and every other flip is read off it. The spells
--- in between double as a check: when they do not land where their listed range
--- says, the walk was not straight or the target moved, and the run is marked
--- as not to be trusted.
+-- Solo mode, any other target that stands still: you walk straight back from it,
+-- and each check flips at one spot on that line. Two spells with different listed
+-- ranges pin the line's scale and direction. When the spells in between miss
+-- their listed range, the walk was not straight or the target moved, and the run
+-- is not trusted.
 
 -- Off by more than this and a solo run is not trusted.
 local SOLO_TOLERANCE = 0.5
@@ -411,12 +393,11 @@ local function SoloTick()
 	end
 end
 
--- Reads solo flips off the line. rows: { listed, ref, flips, sumX, sumY }.
+-- Reads solo flips off the line. rows: { listed, ref, flips, sumX, sumY }, where
 -- ref marks a spell with a plain listed range that can anchor the line. Sets
--- row.value (spell yards) on every row with flips and returns the worst miss
--- and the number of different anchor ranges that flipped, or nil when fewer
--- than two did. Two ranges fix the scale, so only a third can check it.
--- Kept free of game calls so it can be tested on its own.
+-- row.value (spell yards) on every row with flips and returns the worst miss and
+-- the number of different anchor ranges that flipped, or nil when fewer than two
+-- did. Two ranges fix the scale, so only a third can check it.
 function Module.SolveLine(rows)
 	local near, far
 	local ranges, distinct = {}, 0
@@ -637,9 +618,7 @@ local function CalibrationGuard()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Building and settings
--- ---------------------------------------------------------------------------
 
 function Module:ApplySettings()
 	if not holder then
@@ -653,7 +632,7 @@ function Module:ApplySettings()
 	end
 	status:SetStatusBarTexture(K.GetTexture(C.Unitframe.Texture))
 	K.SetFont(text, db.FontSize, K.FontOutlineStyle())
-	-- Colour is re-applied on the next update.
+	-- Color is re-applied on the next update.
 	lastState = nil
 	self:Refresh()
 end
@@ -683,8 +662,8 @@ function Module:OnEnable()
 	text:SetPoint("CENTER", status, "CENTER", 0, 0)
 
 	K.CreateMover(holder, "RangeDisplay", L["Range Display"], { "CENTER", UIParent, "CENTER", 0, -160 }, db.Width, db.Height)
-	-- Polled while the bar is up. Range has no event, and the ticker runs nothing
-	-- between polls where a throttled OnUpdate ran on every frame.
+	-- Polled while the bar is up, since range has no event. The ticker runs
+	-- nothing between polls, unlike a throttled OnUpdate.
 	K.NewTicker(holder, POLL, Update)
 
 	inCombat = InCombatLockdown() and true or false

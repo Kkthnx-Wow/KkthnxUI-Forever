@@ -15,16 +15,36 @@ K.OnAddOnLoaded = function(addon, fn)
 	waiting[addon][#waiting[addon] + 1] = fn
 end
 
--- ---------------------------------------------------------------------------
 -- Blizzard's frames, watched
--- ---------------------------------------------------------------------------
 
 local theirs, before, touched = {}, {}, {}
 local BANNED = {
-	"SetScript", "HookScript", "Show", "Hide", "SetShown", "SetPoint", "SetAllPoints", "ClearAllPoints",
-	"SetSize", "SetWidth", "SetHeight", "SetScale", "SetParent", "SetFrameLevel", "SetFrameStrata",
-	"SetNormalTexture", "SetPushedTexture", "SetHighlightTexture", "SetDisabledTexture",
-	"SetText", "SetEnabled", "Enable", "Disable", "EnableMouse", "SetAttribute", "SetHitRectInsets",
+	"SetScript",
+	"HookScript",
+	"Show",
+	"Hide",
+	"SetShown",
+	"SetPoint",
+	"SetAllPoints",
+	"ClearAllPoints",
+	"SetSize",
+	"SetWidth",
+	"SetHeight",
+	"SetScale",
+	"SetParent",
+	"SetFrameLevel",
+	"SetFrameStrata",
+	"SetNormalTexture",
+	"SetPushedTexture",
+	"SetHighlightTexture",
+	"SetDisabledTexture",
+	"SetText",
+	"SetEnabled",
+	"Enable",
+	"Disable",
+	"EnableMouse",
+	"SetAttribute",
+	"SetHitRectInsets",
 }
 
 local function Watch(object, label)
@@ -118,6 +138,13 @@ local invite = Frame("Frame", "LFGInvitePopup", env.UIParent)
 Frame("Frame", nil, invite, "Border")
 Button("LFGInvitePopupAcceptButton", invite, nil, true)
 Button("LFGInvitePopupDeclineButton", invite, nil, true)
+local pvp = Frame("Frame", "PVPReadyDialog", env.UIParent)
+Frame("Frame", nil, pvp, "Border")
+Region(pvp, "background")
+Region(pvp, "bottomArt")
+Button("PVPReadyDialogCloseButton", pvp)
+Button("PVPReadyDialogEnterBattleButton", pvp, "enterButton", true)
+Button("PVPReadyDialogLeaveQueueButton", pvp, "leaveButton", true)
 
 for object in pairs(theirs) do
 	local keys = {}
@@ -143,9 +170,7 @@ local function Written()
 	return nil
 end
 
--- ---------------------------------------------------------------------------
--- What the skin makes, by the frame it hangs on
--- ---------------------------------------------------------------------------
+-- Skin parts by frame
 
 local borders, panels = {}, {}
 local realBorder = K.CreateBorder
@@ -188,18 +213,14 @@ end
 sandbox:load("Modules/Skins/Popups.lua")
 local Module = sandbox:module("Popups")
 
--- ---------------------------------------------------------------------------
 -- Off
--- ---------------------------------------------------------------------------
 
 C.Skins.Popups = false
 Module:OnEnable()
 check(#borders == 0 and #panels == 0 and next(waiting) == nil, "switched off, nothing is styled or waited for")
 check(dialogs[1].BG.Top:GetAlpha() == 1, "and Blizzard's art stays")
 
--- ---------------------------------------------------------------------------
 -- On
--- ---------------------------------------------------------------------------
 
 -- A forbidden dialog throws on anything but IsForbidden.
 local locked = dialogs[4]
@@ -251,10 +272,9 @@ check(ready.YesButton.Left:GetAlpha() == 0 and Count(borders, ready.NoButton) ==
 check(role.Border:GetAlpha() == 0 and Count(panels, role) == 1 and Count(borders, role.acceptButton) == 2, "the role check")
 check(role.CloseButton.NormalArt:GetAlpha() == 0 and Count(borders, role.CloseButton) == 1, "and its close button")
 check(invite.Border:GetAlpha() == 0 and Count(borders, env.LFGInvitePopupDeclineButton) == 2, "the invite that asks for a role")
+check(pvp.Border:GetAlpha() == 0 and pvp.background:GetAlpha() == 0 and Count(borders, pvp.enterButton) == 2 and Count(borders, pvp.leaveButton) == 2, "the battleground that is ready")
 
--- ---------------------------------------------------------------------------
 -- Used again
--- ---------------------------------------------------------------------------
 
 -- What Blizzard does on the next show: other buttons, a text box, new states.
 local made = #borders
@@ -283,9 +303,7 @@ end
 Module:OnEnable()
 check(#borders == made, "a second pass adds nothing")
 
--- ---------------------------------------------------------------------------
 -- A window that loads later
--- ---------------------------------------------------------------------------
 
 check(waiting.Blizzard_QuestTimer ~= nil and waiting.Blizzard_FrameXML == nil, "only the missing window is waited for")
 local timer = Frame("Frame", "QuestTimerFrame", env.UIParent)
@@ -301,9 +319,7 @@ check(timer.Border:GetAlpha() == 0 and header.CenterBG:GetAlpha() == 0 and Count
 check(#touched == 0 and rawget(timer, "KKUI_Border") == nil, "with nothing left on them")
 check(#sandbox.errors == 0, "no errors")
 
--- ---------------------------------------------------------------------------
--- The names, in Blizzard's code
--- ---------------------------------------------------------------------------
+-- Names in Blizzard's code
 
 local root = G.os.getenv("KKUI_BLIZZARD_CODE") or "../../../BlizzardInterfaceCode/Interface/AddOns"
 local function Has(path, texts)
@@ -318,13 +334,23 @@ local function Has(path, texts)
 	end
 end
 Has("/Blizzard_StaticPopup_Game/GameDialog.xml", {
-	'name="StaticPopup4"', 'parentKey="BG" useParentLevel="true"', 'parentKey="Bottom"', 'parentKey="Top"', 'parentKey="ButtonContainer"',
-	'parentKey="Button1"', 'parentKey="Button4"', 'parentKey="ExtraButton"', 'parentKey="EditBox"', 'parentKey="MoneyInputFrame"',
-	'parentKey="ItemFrame"', 'parentKey="NameFrame"',
+	'name="StaticPopup4"',
+	'parentKey="BG" useParentLevel="true"',
+	'parentKey="Bottom"',
+	'parentKey="Top"',
+	'parentKey="ButtonContainer"',
+	'parentKey="Button1"',
+	'parentKey="Button4"',
+	'parentKey="ExtraButton"',
+	'parentKey="EditBox"',
+	'parentKey="MoneyInputFrame"',
+	'parentKey="ItemFrame"',
+	'parentKey="NameFrame"',
 })
 Has("/Blizzard_FrameXML/Mainline/ReadyCheck.xml", { 'name="ReadyCheckListenerFrame"', 'parentKey="Bg"', 'parentKey="NineSlice"', 'parentKey="YesButton"', 'parentKey="NoButton"' })
 Has("/Blizzard_FrameXML/Mainline/RolePoll.xml", { 'name="RolePollPopup"', 'parentKey="Border"', 'parentKey="CloseButton"', 'parentKey="acceptButton"' })
 Has("/Blizzard_LFGUtil/Shared/LFGInvitePopup.xml", { 'name="LFGInvitePopup"', 'parentKey="Border"', 'name="$parentAcceptButton"', 'name="$parentDeclineButton"' })
+Has("/Blizzard_LFGUtil/Mainline/PVPHelper.xml", { 'name="PVPReadyDialog"', 'parentKey="Border"', 'parentKey="background"', 'parentKey="bottomArt"', 'name="$parentCloseButton"', 'parentKey="enterButton"', 'parentKey="leaveButton"' })
 Has("/Blizzard_QuestTimer/Mainline/Blizzard_QuestTimer.xml", { 'name="QuestTimerFrame"', 'parentKey="Border"', 'parentKey="Header"' })
 Has("/Blizzard_SharedXML/Shared/Dialog/DialogTemplates.xml", { 'parentKey="LeftBG"', 'parentKey="CenterBG"', 'parentKey="RightBG"' })
 Has("/Blizzard_MoneyFrame/Mainline/MoneyInputFrame.xml", { 'parentKey="left"', 'parentKey="right"', 'name="$parentMiddle"', 'parentKey="gold"', 'parentKey="silver"', 'parentKey="copper"' })

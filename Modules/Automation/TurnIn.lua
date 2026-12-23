@@ -3,9 +3,9 @@
 	File: Modules/Automation/TurnIn.lua
 	Purpose:
 		Handing quests in: continuing through the progress page and completing the
-		quest. On a choice of rewards the reward mode decides: leave it, mark the
-		one that sells for the most, or take that one. Quests that cost gold to
-		hand in can be left to you.
+		quest. On a choice of rewards the reward mode decides: leave it, mark the one
+		that sells for the most, or take that one. Quests that cost gold to hand in
+		can be left to you.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -31,6 +31,7 @@ local CanDualWield = CanDualWield
 local UnitLevel = UnitLevel
 local Enum = Enum
 local ipairs = ipairs
+local Unfit = LibStub("LibUnfitKit-1.0")
 
 local COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 -- Filling an empty slot beats any item level gain.
@@ -45,7 +46,6 @@ local function CostsGold()
 	return not IsSecret(money) and money and money > 0 or false
 end
 
--- Continue past the progress page when the quest can be turned in.
 function Module:OnQuestProgress()
 	if not self:CanAutomate(true) then
 		return
@@ -66,9 +66,7 @@ function Module:OnQuestProgress()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Reward choice
--- ---------------------------------------------------------------------------
 
 -- The reward button the quest window drew for choice number index.
 local function GetChoiceButton(index)
@@ -128,10 +126,11 @@ local function HideMarker()
 	end
 end
 
--- The choice that sells for the most. Returns nil and the first uncached item
--- when a value is still loading, and nil when nothing has any value at all.
+-- The choice that sells for the most, or nil when nothing has a value. The
+-- second return is the first uncached item while a value is still loading. The
+-- third is true when another choice sells for as much.
 local function FindBestChoice(numChoices)
-	local bestIndex, bestValue = nil, 0
+	local bestIndex, bestValue, isTied = nil, 0, false
 	for index = 1, numChoices do
 		local _, _, count, _, _, itemID = GetQuestItemInfo("choice", index)
 		if not IsSecret(itemID) and itemID then
@@ -144,19 +143,18 @@ local function FindBestChoice(numChoices)
 				value = value * count
 			end
 			if value > bestValue then
-				bestValue = value
-				bestIndex = index
+				bestIndex, bestValue, isTied = index, value, false
+			elseif value == bestValue then
+				isTied = true
 			end
 		end
 	end
-	return bestIndex
+	return bestIndex, nil, isTied
 end
 
 -- How much a reward would raise the slot it goes in, or nil when it would not.
--- With Pawn loaded its own verdict decides and the gain is just "yes". Without
--- it the item level is compared, and only against a worn piece of the same
--- armor or weapon kind, so a warrior is never steered to cloth because the
--- robe happens to be higher. A slot with nothing in it counts as a clear gain.
+-- With Pawn loaded its verdict decides and the gain is 1. Otherwise item level
+-- is compared, and only against a worn piece of the same armor or weapon kind.
 local MAIN_HAND_SLOT = 16
 local MAIN_HAND_ONLY = { MAIN_HAND_SLOT }
 
@@ -183,8 +181,8 @@ local function UpgradeGain(index)
 		return nil
 	end
 
-	-- Pawn errors when asked before it is ready, so until then our own
-	-- comparison below answers.
+	-- Pawn errors when asked before it is ready. Until then the comparison below
+	-- answers.
 	local pawn = _G.PawnShouldItemLinkHaveUpgradeArrowUnbudgeted
 	local ready = _G.PawnIsReady
 	if pawn and ready and ready() then
@@ -201,9 +199,8 @@ local function UpgradeGain(index)
 		return nil
 	end
 
-	-- With a two-hander worn the off hand is empty but not free. An off-hand
-	-- piece is no upgrade then, and a one-hand weapon only competes with the
-	-- main hand.
+	-- With a two-hander worn the off hand is empty but not free. An off-hand piece
+	-- is no upgrade then, and a one-hand weapon only competes with the main hand.
 	if slots[#slots] == 17 and MainHandIsTwoHanded() then
 		if equipLoc ~= "INVTYPE_WEAPON" then
 			return nil
@@ -214,7 +211,7 @@ local function UpgradeGain(index)
 		slots = MAIN_HAND_ONLY
 	end
 
-	-- For a ring or a one-hand weapon the weaker of the two slots is the one to beat.
+	-- Of two ring or one-hand weapon slots, the weaker one is the one to beat.
 	local best
 	for _, slot in ipairs(slots) do
 		local worn = ItemLocation:CreateFromEquipmentSlot(slot)
@@ -237,19 +234,19 @@ local function UpgradeGain(index)
 	return best
 end
 
--- Whether any choice is gear you can wear, now or once you reach its level. Then
--- the pick is about your gear, not gold, and a best seller is only marked, never
--- taken for you. Trinkets count here too, though nothing can compare them.
+-- Whether any choice is gear you can wear, now, at a higher level, or once a
+-- trainer teaches you the weapon. The pick is then about your gear, so a best
+-- seller is only marked. Trinkets count too, though nothing can compare them.
 local function HasWearableChoice(numChoices, trinketsOnly)
 	for index = 1, numChoices do
 		local isUsable = select(5, GetQuestItemInfo("choice", index))
 		local link = GetQuestItemLink("choice", index)
 		if not IsSecret(link) and link then
-			local _, _, _, equipLoc, _, classID = C_Item.GetItemInfoInstant(link)
+			local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
 			local isTrinket = equipLoc == "INVTYPE_TRINKET"
 			if (isTrinket or not trinketsOnly and K.GearSlotsFor[equipLoc]) and (classID == Enum.ItemClass.Weapon or classID == Enum.ItemClass.Armor) then
 				local minLevel = select(5, C_Item.GetItemInfo(link))
-				if isUsable or (minLevel and minLevel > UnitLevel("player")) then
+				if isUsable or (minLevel and minLevel > UnitLevel("player")) or Unfit.ClassCanUse(K.Class, classID, subclassID, equipLoc) then
 					return true
 				end
 			end
@@ -259,19 +256,20 @@ local function HasWearableChoice(numChoices, trinketsOnly)
 end
 
 -- The choice that raises a slot the most, or nil when none is an upgrade. The
--- second return is true when another choice is just as good, as with two pieces
--- for an empty slot, so the first one listed is never taken for that alone.
+-- second return is true when any other choice is an upgrade too, since which
+-- slot matters more is the player's call.
 local function FindUpgradeChoice(numChoices)
-	local bestIndex, bestGain, isTied = nil, 0, false
+	local bestIndex, bestGain, found = nil, 0, 0
 	for index = 1, numChoices do
 		local gain = UpgradeGain(index)
-		if gain and gain > bestGain then
-			bestIndex, bestGain, isTied = index, gain, false
-		elseif gain and gain == bestGain then
-			isTied = true
+		if gain then
+			found = found + 1
+			if gain > bestGain then
+				bestIndex, bestGain = index, gain
+			end
 		end
 	end
-	return bestIndex, isTied
+	return bestIndex, found > 1
 end
 
 -- Items the reward page will hand over, every fixed reward plus the one choice.
@@ -279,10 +277,9 @@ local function RewardItemCount(numChoices)
 	return (GetNumQuestRewards() or 0) + (numChoices > 0 and 1 or 0)
 end
 
--- Take the reward, unless the bags cannot hold it. With no free slot at all the
--- game would refuse, so the quest is held and the window left to you rather than
--- trying. Fewer free slots than items is still tried, since rewards can stack
--- onto what you carry, and a refusal then holds the quest just the same.
+-- With no free slot at all the game would refuse, so the quest is held. Fewer
+-- free slots than items is still tried, since rewards can stack onto what you
+-- carry.
 function Module:TakeReward(questID, choice, numChoices)
 	if RewardItemCount(numChoices) > 0 and self.FreeBagSlots() == 0 then
 		self:HoldQuest(questID, "bags")
@@ -293,7 +290,6 @@ function Module:TakeReward(questID, choice, numChoices)
 	end
 end
 
--- Complete the quest, dealing with a choice of rewards as the mode says.
 local pendingQuestID
 function Module:OnQuestComplete()
 	HideMarker()
@@ -326,10 +322,9 @@ function Module:OnQuestComplete()
 		return
 	end
 
-	local bestIndex, waitingItem = FindBestChoice(numChoices)
+	local bestIndex, waitingItem, isTied = FindBestChoice(numChoices)
 	if waitingItem then
-		-- Run again once, when the item arrives, and only if the same quest is
-		-- still on screen by then.
+		-- Run again once the item arrives, if the same quest is still on screen.
 		if pendingQuestID ~= questID then
 			pendingQuestID = questID
 			self:WaitForItemData(waitingItem, function()
@@ -345,8 +340,7 @@ function Module:OnQuestComplete()
 	end
 	pendingQuestID = nil
 
-	-- An upgrade for what you wear beats the best seller when that is wanted.
-	local isUpgrade, isTied = false, false
+	local isUpgrade = false
 	if C.AutoQuest.PreferUpgrades then
 		local upgrade, tied = FindUpgradeChoice(numChoices)
 		if upgrade then
@@ -354,20 +348,20 @@ function Module:OnQuestComplete()
 		end
 	end
 
-	-- Nothing sells for anything, so there is no best to pick. Leave it to you.
+	-- Nothing sells for anything, so there is no best to pick.
 	if not bestIndex then
 		self:LeaveToPlayer(questID)
 		return
 	end
 
-	-- Gear you could wear is your call unless it is the one clear upgrade: the robe
-	-- that sells for 2 copper more is not taken over the plate you would wear.
+	-- Gear you could wear is your call unless it is the one clear upgrade, so a
+	-- robe worth 2 copper more is not taken over the plate you would wear.
 	local isClear
 	if isUpgrade then
 		-- A trinket is never compared, so next to one no upgrade is clear.
 		isClear = not isTied and not HasWearableChoice(numChoices, true)
 	else
-		isClear = not HasWearableChoice(numChoices)
+		isClear = not isTied and not HasWearableChoice(numChoices)
 	end
 	if mode == "TAKE" and turnIn and isClear then
 		self:TakeReward(questID, bestIndex, numChoices)
@@ -388,8 +382,8 @@ function Module:SetupTurnIn()
 	self:RegisterEvent("QUEST_FINISHED", "OnQuestFinished")
 end
 
--- Switched off with a reward page open: a reward still waiting for its item data
--- must not be taken, and the marker must not stay on the game's button.
+-- With a reward page open, a reward still waiting for its item data must not be
+-- taken, and the marker must not stay on the game's button.
 function Module:StopTurnIn()
 	self:OnQuestFinished()
 end

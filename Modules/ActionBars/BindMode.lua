@@ -3,27 +3,17 @@
 	File: Modules/ActionBars/BindMode.lua
 	Purpose:
 		Keybind mode for the action bars. The stock bars are hidden, so the game's
-		own quick keybind mode has nothing to point at. In this mode every button
-		that can carry a key is marked and shows its key. Hover one and press a
-		key, a mouse button or the wheel to bind it. Escape clears the keys on the
-		button under the pointer.
+		own quick keybind mode has nothing to point at. Hover a marked button and
+		press a key, a mouse button or the wheel to bind it. Escape clears its
+		keys.
 
-		Changes are held until Save, and Cancel puts every key back as it was. A
-		panel at the top holds Save, Cancel, the character-only switch and a line
-		saying what the last key press did, including a key moved off another
-		action. Keys are saved as ordinary game bindings, so they show in the key
-		bindings window like any other.
+		Changes are held until Save, and Cancel puts every key back. Keys are
+		saved as ordinary game bindings. It covers the numbered, pet, stance,
+		aspect and totem bars and the quest item button, as far as they are on
+		screen.
 
-		Covered: the numbered bars, the pet and stance bars (the game's own
-		buttons, so their game bindings), the quest item
-		button and the aspect bar. A bar that is hidden at the time, such as the
-		pet bar with no pet out, is not offered.
-
-		Nothing is built until the mode is first used, and nothing runs while it is
-		off. It cannot be used in combat. If combat starts, changes made so far are
-		saved and the mode closes.
-
-		Open it with /kk bind (or /kkbind) or from the Action Bars page.
+		Bindings cannot change in combat, so if a fight starts the changes made so
+		far are saved and the mode closes.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -82,9 +72,9 @@ local GAME_BARS = {
 local active
 local changes = 0 -- key presses since the mode opened, held until Save
 local command -- the binding of the button under the pointer
-local commands = {} -- button -> the game binding it stands for
+local commands = {} -- the game binding each button stands for
 local hooked = {} -- buttons that already carry the hover hook
-local markers = {} -- button -> its marker, made on first use and reused
+local markers = {} -- the marker of each button, made on first use and reused
 
 -- The capture frame takes the keyboard while the mode is on. The overlay sits
 -- over the hovered button, so a click on it cannot cast whatever is underneath.
@@ -223,8 +213,7 @@ local function Build()
 	panel.Save = save
 end
 
--- A dark wash and the button's key over every button the mode can bind, so the
--- whole layout reads at a glance.
+-- A dark wash and the button's key, over every button the mode can bind.
 local function GetMarker(button)
 	local marker = markers[button]
 	if marker then
@@ -383,7 +372,6 @@ local function Leave()
 	capture:Hide()
 end
 
--- Write the changes into the set the checkbox asks for.
 local function Commit()
 	local want = panel.Character:GetChecked() and CHARACTER_SET or ACCOUNT_SET
 	if want == ACCOUNT_SET and GetCurrentBindingSet() == CHARACTER_SET then
@@ -457,10 +445,10 @@ local function MapButtons()
 		WatchBar(Module.bars[def.key], def.bindName)
 	end
 	WatchButton(_G.KKUI_QuestItemButton, "CLICK KKUI_QuestItemButton:LeftButton")
-	-- The game has no bindings for its totem buttons, so a key clicks one by
-	-- name, which is also what their hotkey text reads. The slot buttons under
-	-- them take no clicks. Only the page on show is offered, and each page keeps
-	-- its own keys.
+	-- The game has no bindings for its totem buttons, so a key clicks one by name,
+	-- which is also what their hotkey text reads. The slot buttons under them take
+	-- no clicks. Only the page on show is offered, and each page keeps its own
+	-- keys.
 	local totems = Module.bars.TotemBar
 	if totems and totems:IsShown() then
 		for _, button in ipairs(totems.buttons) do
@@ -518,10 +506,10 @@ capture:SetScript("OnKeyDown", function(_, key)
 end)
 
 capture:SetScript("OnEvent", function()
-	-- Bindings cannot be changed in combat. This event comes just before the
-	-- lockdown, so what was done so far can still be kept. Going back to account
-	-- keys drops the character's own, so that waits for the Save button and the
-	-- changes stay with the character.
+	-- Bindings cannot be changed in combat. This event comes before the lockdown,
+	-- so what was done so far can still be kept. Going back to account keys drops
+	-- the character's own, so that needs the Save button and the changes stay with
+	-- the character.
 	if changes > 0 then
 		if GetCurrentBindingSet() == CHARACTER_SET then
 			SaveBindings(CHARACTER_SET)
@@ -551,8 +539,6 @@ overlay:SetScript("OnMouseDown", function(_, mouseButton)
 	Bind(Modifiers() .. key)
 end)
 
--- The wheel can carry a binding too, so it is read from the overlay the same way
--- as the extra mouse buttons.
 overlay:EnableMouseWheel(true)
 overlay:SetScript("OnMouseWheel", function(_, delta)
 	if not command then
@@ -570,8 +556,8 @@ function Module:ToggleBindMode()
 		K.Print(L["Keybind mode cannot be used in combat."])
 		return
 	end
-	-- Any bar will do. Bar 1 has its own off switch, and the other bars, the
-	-- pet, stance and aspect bars can all still take keys without it.
+	-- Any bar will do. Bar 1 has its own off switch, and the other bars can take
+	-- keys without it.
 	if not (C.ActionBar and C.ActionBar.Enable and next(Module.bars)) then
 		K.Print(L["The action bars are not enabled."])
 		return

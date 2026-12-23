@@ -2,15 +2,10 @@
 	Addon: KkthnxUI
 	File: Config/GUI/About.lua
 	Purpose:
-		The About page. A header with the logo and version, where to find
-		KkthnxUI (Discord, GitHub, CurseForge), how to support it, the people who helped build it and
-		a letter of thanks.
-
-		The game cannot open a web page, so each link sits in a box that selects
-		itself on click, ready for Ctrl+C. Typing in a box puts the link back.
-
-		Everything is placed by one pass that runs again whenever the page width
-		changes, so the cards, columns and wrapped text stay lined up at any size.
+		The About page: links, ways to support KkthnxUI, the people who helped
+		build it and a letter of thanks. The game cannot open a web page, so each
+		link sits in a box that selects itself on click, ready for Ctrl+C.
+		Everything is placed by one pass that runs again when the page width changes.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -29,22 +24,22 @@ local MUTED = K.Colors.muted
 local POSITIVE = K.Colors.positive
 local SECONDARY = K.Colors.secondary
 
--- The gold and blue K mark on a clear background, 256 pixels so it stays sharp.
+-- 256 pixels on a clear background, so it stays sharp.
 local LOGO = "Interface\\AddOns\\KkthnxUI\\Media\\KkthnxUI_Forever_Logo"
 -- Both from Tools/about-art.py. The sheet has four cells, the last one empty.
 local DONATE_ICONS = "Interface\\AddOns\\KkthnxUI\\Media\\Textures\\DonateIcons"
 local SANTA_HAT = "Interface\\AddOns\\KkthnxUI\\Media\\Holiday\\SantaHat"
 local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 
--- The card spacing every other page uses, and the 6 between bordered neighbours.
-local TOP_PAD, CARD_GAP, PAD, GAP = 8, 14, 12, 6
+-- The card spacing every other page uses, and the 6 between bordered neighbors.
+local TOP_PAD, CARD_GAP, PAD, GAP = 6, 12, 12, 6
 -- Where a titled card's content starts, under its title and rule.
-local BODY_TOP = 38
+local BODY_TOP = 40
 
 local LOGO_SIZE = 76
--- The santa hat: its band spans the flat top of the K's upright, and its underside
--- overlaps that edge by two pixels, so no gap shows wherever the page stops. The header is HAT_ROOM taller
--- with it, or the top of the page would cut it off.
+-- The hat's band spans the flat top of the K's upright and overlaps that edge by
+-- two pixels, so no gap shows. The header is HAT_ROOM taller with it, or the top of
+-- the page would cut it off.
 local HAT_SIZE, HAT_X, HAT_Y, HAT_ROOM = 52, -4, 22, 8
 local CHIP_SIZE = 28
 local LINK_ROW = CHIP_SIZE + 10
@@ -66,8 +61,8 @@ local SUPPORT = {
 	{ label = "Ko-fi", donate = 3, url = "https://ko-fi.com/kkthnx", note = L["Leave a small tip"] },
 }
 
--- Contributors and supporters, in the order they read. A class gives the name
--- its class icon, and its class colour unless the name brings colours of its own.
+-- In the order they read. A class gives the name its class icon, and its class
+-- color unless the name brings colors of its own.
 local CONTRIBUTORS = {
 	{ name = "Aftermathh" },
 	{ name = "Alteredcross", class = "ROGUE" },
@@ -107,7 +102,7 @@ local SPECIAL = {
 	{ name = "GitHub Contributors", color = "|cff33cc33", icon = "INV_Scroll_03" },
 }
 
--- Paragraphs of the closing letter. The first is the greeting.
+-- The first paragraph is the greeting.
 local LETTER = {
 	"To everyone who has supported KkthnxUI since the WOTLK days...",
 	"None of this would be possible without the incredible people who have stood behind me, believed in this project, and stuck with me through every expansion, every challenge, and every moment of doubt.",
@@ -118,9 +113,7 @@ local LETTER = {
 	"Here's to many more years of adventure together!",
 }
 
--- ---------------------------------------------------------------------------
--- Pieces
--- ---------------------------------------------------------------------------
+-- Cards and links
 
 -- The soft titled card the other pages use, so this page sits in the same frame.
 local function Card(parent, title)
@@ -134,10 +127,9 @@ local function Card(parent, title)
 		text:SetText(title)
 
 		local rule = card:CreateTexture(nil, "ARTWORK")
-		rule:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.25)
-		rule:SetHeight(1)
-		rule:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -28)
-		rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -28)
+		K.StyleLine(rule, ACCENT[1], ACCENT[2], ACCENT[3], 0.6)
+		rule:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -29)
+		rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -29)
 	end
 	return card
 end
@@ -166,7 +158,6 @@ local function Text(parent, size, color, outline)
 	return text
 end
 
--- A small bordered tag for the header, sized to its text.
 local function Tag(parent, label)
 	local tag = CreateFrame("Frame", nil, parent)
 	K.GradientBG(tag, 0.16, 0.17, 0.19, 0.9, 0.10, 0.10, 0.12, 0.9)
@@ -198,9 +189,8 @@ local function SetClassIcon(texture, class)
 	return false
 end
 
--- A box holding one link. A click selects all of it, and any typing puts the
--- link back, so it can be copied but never edited by accident. The note under
--- the label says when the link is ready to copy.
+-- A click selects the whole link and typing puts it back, so it can be copied but
+-- not edited. The note under the label says when it is ready to copy.
 local function LinkBox(parent, url, note, noteText)
 	local edit = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
 	edit:SetHeight(22)
@@ -237,8 +227,7 @@ local function LinkBox(parent, url, note, noteText)
 	return edit
 end
 
--- A card with a line of text and a row for each link: icon, name, note, the box
--- and its Copy button.
+-- Each row has an icon, a name, a note, the box and its Copy button.
 local function LinkList(parent, title, hintText, links)
 	local card = Card(parent, title)
 	local hint = Text(card, 11, MUTED)
@@ -283,14 +272,9 @@ local function LinkList(parent, title, hintText, links)
 	return list
 end
 
--- ---------------------------------------------------------------------------
--- Page
--- ---------------------------------------------------------------------------
-
 GUI.CustomPanels = GUI.CustomPanels or {}
 
 function GUI.CustomPanels.About(parent)
-	-- Header: the logo on a faint accent wash, the name, the tagline and tags.
 	local hero = CreateFrame("Frame", nil, parent)
 	K.GradientBG(hero, ACCENT[1] * 0.45, ACCENT[2] * 0.45, ACCENT[3] * 0.45, 0.55, 0.10, 0.10, 0.12, 0.55)
 
@@ -300,7 +284,6 @@ function GUI.CustomPanels.About(parent)
 	logo:SetPoint("LEFT", hero, "LEFT", PAD + 4, -room / 2)
 	logo:SetTexture(LOGO)
 
-	-- In December, like the rest of the decorations, the K wears a santa hat.
 	if room > 0 then
 		local hat = hero:CreateTexture(nil, "ARTWORK", nil, 1)
 		hat:SetSize(HAT_SIZE, HAT_SIZE)
@@ -324,7 +307,7 @@ function GUI.CustomPanels.About(parent)
 	local tags = {
 		Tag(hero, L["Version"] .. " " .. K.Version),
 		Tag(hero, L["Build"] .. " " .. (K.Build or "?")),
-		Tag(hero, L["By"] .. " Josh \"Kkthnx\" Russell"),
+		Tag(hero, L["By"] .. ' Josh "Kkthnx" Russell'),
 	}
 	for i, tag in ipairs(tags) do
 		if i == 1 then
@@ -334,15 +317,14 @@ function GUI.CustomPanels.About(parent)
 		end
 	end
 
-	-- Links, and under them the ways to support the work. Both cards are the same
-	-- list, so their boxes share one column.
+	-- Links, and under them the ways to support the work. Both are the same list,
+	-- so their boxes share one column.
 	local lists = {
 		LinkList(parent, L["Links"], L["The game cannot open a browser. Click a link or Copy, press Ctrl+C, then paste it into your browser."], LINKS),
 		LinkList(parent, L["Support KkthnxUI"], L["KkthnxUI is free. If you enjoy it and want to give something back, these are the ways to do it."], SUPPORT),
 	}
 	local textWidth = math_max(lists[1].textWidth, lists[2].textWidth)
-	-- Every box starts past the longest label or note, so they line up as one
-	-- column and never cover the text beside them.
+	-- Past the longest label or note, so the boxes line up as one column.
 	local boxOffset = math_floor(10 + textWidth + 14 + 0.5)
 	for _, list in ipairs(lists) do
 		for i, box in ipairs(list.boxes) do
@@ -350,8 +332,7 @@ function GUI.CustomPanels.About(parent)
 		end
 	end
 
-	-- Contributors: a class icon slot on every name, empty for the ones without a
-	-- class, so all the names start on the same line.
+	-- A name without a class keeps an empty icon slot, so all the names line up.
 	local contributors = Card(parent, L["Thank You"])
 	local tribute = Text(contributors, 12, SECONDARY)
 	tribute:SetPoint("TOPLEFT", contributors, "TOPLEFT", PAD, -BODY_TOP)
@@ -376,7 +357,6 @@ function GUI.CustomPanels.About(parent)
 	end
 	local nameColumn = math_floor(NAME_ICON + 6 + widest + 24)
 
-	-- Special thanks: one bordered tile each, sharing the width.
 	local special = Card(parent, L["Special Thanks"])
 	local tiles = {}
 	for i, entry in ipairs(SPECIAL) do
@@ -396,7 +376,6 @@ function GUI.CustomPanels.About(parent)
 		tiles[i] = tile
 	end
 
-	-- The letter, signed at the bottom right.
 	local letter = Card(parent, L["Forever Grateful"])
 	local paragraphs = {}
 	for i, body in ipairs(LETTER) do
@@ -423,7 +402,6 @@ function GUI.CustomPanels.About(parent)
 		heart:SetPoint("RIGHT", signature, "LEFT", -6, 0)
 	end
 
-	-- One pass places everything for the page width.
 	local function Place()
 		local width = math_floor(parent:GetWidth())
 		if width < 100 then
@@ -432,13 +410,11 @@ function GUI.CustomPanels.About(parent)
 		local inner = width - PAD * 2
 		local y = TOP_PAD
 
-		-- Header.
 		hero:ClearAllPoints()
 		hero:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
 		hero:SetSize(width, LOGO_SIZE + PAD * 2 + room)
 		y = y + hero:GetHeight() + CARD_GAP
 
-		-- Links and support.
 		for _, list in ipairs(lists) do
 			list.hint:SetWidth(inner)
 			local rowTop = BODY_TOP + math_floor(list.hint:GetStringHeight() + 0.5) + 10
@@ -452,7 +428,7 @@ function GUI.CustomPanels.About(parent)
 			y = y + list.card:GetHeight() + CARD_GAP
 		end
 
-		-- Contributors, as many columns as fit, spread across the full width.
+		-- As many columns as fit, spread across the full width.
 		tribute:SetWidth(inner)
 		local namesTop = BODY_TOP + math_floor(tribute:GetStringHeight() + 0.5) + 12
 		local columns = math_max(1, math_floor(inner / nameColumn))
@@ -469,7 +445,6 @@ function GUI.CustomPanels.About(parent)
 		contributors:SetSize(width, namesTop + rows * NAME_ROW + PAD - 4)
 		y = y + contributors:GetHeight() + CARD_GAP
 
-		-- Special thanks, the tiles sharing the width with a 6 gap.
 		local tileWidth = (inner - GAP * (#tiles - 1)) / #tiles
 		for i, tile in ipairs(tiles) do
 			tile:ClearAllPoints()
@@ -481,7 +456,6 @@ function GUI.CustomPanels.About(parent)
 		special:SetSize(width, BODY_TOP + TILE_HEIGHT + PAD)
 		y = y + special:GetHeight() + CARD_GAP
 
-		-- Letter.
 		local textY = BODY_TOP
 		for _, paragraph in ipairs(paragraphs) do
 			paragraph:ClearAllPoints()

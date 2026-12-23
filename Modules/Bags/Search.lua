@@ -2,9 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Search.lua
 	Purpose:
-		The bag search language. Plain text still finds what it always did (a
-		substring of the name, type, subtype, quality word and bind tag), and on
-		top of that:
+		The bag search language. Plain text finds a substring of the name, type,
+		subtype, quality word and bind tag. On top of that:
 			a & b         both terms
 			a | b, a ; b  either term (& binds tighter, so "a & b | c" is (a & b) | c)
 			!a            everything a does not match
@@ -29,7 +28,7 @@ local select = select
 local tonumber = tonumber
 local type = type
 local gsub = string.gsub
-local lower = string.lower
+local lower = K.Lower
 local find = string.find
 local match = string.match
 local IsSecret = K.IsSecret or function()
@@ -39,9 +38,7 @@ end
 local Search = {}
 Module.Search = Search
 
--- ---------------------------------------------------------------------------
 -- Vocabulary
--- ---------------------------------------------------------------------------
 
 -- Quality words, English first. The client's own names join them at lookup
 -- (ITEM_QUALITYn_DESC), so a German client also takes "episch".
@@ -133,9 +130,7 @@ local KEYWORD_ALIASES = {
 	trash = "junk",
 }
 
--- ---------------------------------------------------------------------------
 -- Parse
--- ---------------------------------------------------------------------------
 
 local function Trim(s)
 	return (gsub(s, "^%s*(.-)%s*$", "%1"))
@@ -209,10 +204,10 @@ local function ParseTerm(text)
 	return { kind = "text", word = text, keyword = KEYWORD_ALIASES[text] or text, negate = negate }, match(text, "[<>=~]") ~= nil
 end
 
--- The whole search box into a query, or nil when there is nothing to filter by.
--- query = { { term, term }, { term } }: any group whose terms all match.
--- The second value is true when a term makes no sense yet ("ilvl<4o"). The rest then matches more than was asked for, which is fine for
--- dimming items and not for moving them.
+-- The whole search box as a query, or nil when there is nothing to filter by.
+-- query = { { term, term }, { term } }: any group whose terms all match. The
+-- second value is true when a term makes no sense yet ("ilvl<4o"). The rest
+-- then matches more than was asked for, so nothing may be moved by it.
 function Search.Parse(text)
 	if type(text) ~= "string" then
 		return nil
@@ -241,9 +236,7 @@ function Search.Parse(text)
 	return query, incomplete
 end
 
--- ---------------------------------------------------------------------------
 -- Match
--- ---------------------------------------------------------------------------
 
 local function Compare(v, op, n)
 	if op == ">" then
@@ -299,9 +292,7 @@ function Search.Match(query, facts)
 	return false
 end
 
--- ---------------------------------------------------------------------------
--- Facts (reads the game)
--- ---------------------------------------------------------------------------
+-- Facts
 
 local POOR = Enum and Enum.ItemQuality and Enum.ItemQuality.Poor or 0
 local WEAPON, ARMOR = 2, 4
@@ -312,8 +303,8 @@ local function AddFlag(flags, word)
 	end
 end
 
--- Grey vendor trash with a look already collected, the half of the junk test
--- that only changes with the item. A flagged item is junk too (VolatileFlags).
+-- The half of the junk test that only changes with the item. A flagged item is
+-- junk too (VolatileFlags).
 local function IsGreyJunk(info)
 	if info.hasNoValue then
 		return false
@@ -384,7 +375,7 @@ local function StaticFacts(bag, slot, info, itemID)
 		AddFlag(flags, _G[equipLoc])
 	end
 
-	-- Item level only means something on gear, the same rule the level text uses.
+	-- Item level only means something on gear.
 	if classID == WEAPON or classID == ARMOR then
 		flags.gear = true
 		if link and C_Item.GetDetailedItemLevelInfo then
@@ -423,9 +414,8 @@ local function StaticFacts(bag, slot, info, itemID)
 	return facts
 end
 
--- The flags the player can change without a relayout: flagging an item as junk
--- or a favourite, and the new glow going away. A type or quality word that
--- already set one of them (the Junk subtype) keeps it set.
+-- What the player can change without a relayout. A type or quality word that
+-- already set one of these flags (the Junk subtype) keeps it set.
 local VOLATILE = { "junk", "new", "favourite" }
 
 local function VolatileFlags(facts, kept, bag, slot, info, itemID)
@@ -464,19 +454,18 @@ function Search.Facts(bag, slot, info)
 	return facts
 end
 
--- What a search can ask about an item that is only remembered (Viewer.lua): all
--- but its quest, equipment set and new state, which belong to a bag slot.
+-- For an item that is only remembered (Viewer.lua). It has no quest, equipment
+-- set or new state, which belong to a bag slot.
 function Search.LinkFacts(info)
 	local facts = StaticFacts(nil, nil, info, info.itemID)
 	facts.flags.junk = facts.flags.junk or IsGreyJunk(info) or nil
 	return facts
 end
 
--- The same facts, kept in cache (one table per window) so the next keystroke
--- reuses what this one read. A slot is read again once its item, stack or bind
--- state changes. The window wipes its cache on every relayout, which follows
--- quest log, equipment set and bag changes. Values the client hides as secret
--- are never kept, they cannot be compared.
+-- The same facts, kept in cache (one table per window) for the next keystroke.
+-- A slot is read again once its item, stack or bind state changes, and every
+-- relayout wipes the cache. Secret values cannot be compared, so they are never
+-- kept.
 function Search.CachedFacts(cache, bag, slot, info)
 	local link, count, bound = info.hyperlink, info.stackCount, info.isBound
 	if not cache or IsSecret(link) or IsSecret(count) or IsSecret(bound) then

@@ -3,24 +3,15 @@
 	File: Modules/ActionBars/AspectBar.lua
 	Purpose:
 		A hunter's aspects on a bar of their own. On this client aspects are plain
-		spells, not stance bar forms, so the stance bar never shows them.
+		spells, not stance bar forms. Each has one secure button, created out of
+		combat and cast by name, which picks the highest rank learned. Only known
+		aspects are laid out.
 
-		One secure spell button per aspect the client has, created once out of
-		combat and cast by name, which picks the highest rank learned. Only the
-		ones the hunter knows are laid out, the rest stay hidden. The aspect on
-		you is marked checked: one you cast wins over a group aspect from
-		another hunter, which is only marked when none of yours is up.
-
-		The bar has the stance bar's settings (size, spacing, per row, opacity,
-		mouseover, combat fade, hotkey) and its own mover, above the pet bar by
-		default.
-
-		Each aspect has its own key binding (Bindings.xml, KKUI_AspectButton1 to
-		9 in the order below), so a key stays on its aspect wherever the button
-		sits. They show in the game's key bindings window and in /kk bind. A key
-		press follows the game's cast on key down setting, a mouse click always
-		casts on release. The library tells them apart (Kit:SetupClicks), since the
-		game does not tell an addon's button.
+		Each aspect has its own key binding (Bindings.xml, KKUI_AspectButton1 to 9
+		in the order below), so a key stays on its aspect wherever the button
+		sits. A key press follows the game's cast on key down setting, a mouse
+		click always casts on release. The library tells them apart
+		(Kit:SetupClicks), since the game does not tell an addon's button.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -50,13 +41,13 @@ local canaccesstable = _G.canaccesstable
 
 -- First ranks, in bar order. The position is also the button's number, and so
 -- its binding. A spell this client does not have is skipped, so Viper, Falcon
--- and Lionheart only appear where the game adds them.
+-- and Heart of the Lion only appear where the game adds them.
 local ASPECTS = {
 	13165, -- Aspect of the Hawk
 	13163, -- Aspect of the Monkey
 	415423, -- Aspect of the Viper
 	469145, -- Aspect of the Falcon
-	409580, -- Aspect of the Lionheart
+	409580, -- Heart of the Lion
 	5118, -- Aspect of the Cheetah
 	13159, -- Aspect of the Pack
 	13161, -- Aspect of the Beast
@@ -79,14 +70,12 @@ for index, id in ipairs(ASPECTS) do
 	_G["BINDING_NAME_" .. BindingCommand(index)] = GetSpellName(id) or format(L["Aspect Bar Button %d"], index)
 end
 
--- ---------------------------------------------------------------------------
 -- Drawing
--- ---------------------------------------------------------------------------
 
--- The aspect on you. Your own wins, another hunter's group aspect only counts
--- when none of yours is up. A source that cannot be read counts as another's.
--- While auras are restricted the read can fail or come back out of reach, and
--- then the second return is true so the last known mark stays.
+-- The aspect on you. Your own wins, and another hunter's group aspect only
+-- counts when none of yours is up. A source that cannot be read counts as
+-- another's. While auras are restricted the read can fail, and then the second
+-- return is true so the last known mark stays.
 local function ActiveButton(bar)
 	local fallback
 	for _, button in ipairs(bar.buttons) do
@@ -124,8 +113,8 @@ local function UpdateChecked(bar)
 	end
 end
 
--- Grey while it cannot be cast, blue while the mana is short, as the action
--- buttons are tinted.
+-- Gray while it cannot be cast, blue while the mana is short, as on the action
+-- buttons.
 local function UpdateUsable(bar)
 	local mana = C.ActionBar.ManaColor or { 0.5, 0.5, 1.0 }
 	for _, button in ipairs(bar.buttons) do
@@ -143,7 +132,7 @@ local function UpdateUsable(bar)
 	end
 end
 
--- The duration object path, so no cooldown value is ever compared.
+-- A duration object, so no cooldown value is ever compared.
 local function UpdateCooldowns(bar)
 	for _, button in ipairs(bar.buttons) do
 		local spell = spellOf[button]
@@ -167,8 +156,8 @@ local function UpdateHotKeys(bar)
 end
 
 -- The saved bindings click a button as the left mouse button would, which cannot
--- be told from the mouse. Each key is sent on as a key press instead. Called from
--- ReassignBindings, out of combat.
+-- be told from the mouse. Each key is sent on as a key press instead. Called
+-- from ReassignBindings, out of combat.
 function Module:RouteAspectKeys()
 	local bar = self.bars.AspectBar
 	if not bar then
@@ -198,14 +187,11 @@ local function HideTooltip(self)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Buttons and layout
--- ---------------------------------------------------------------------------
 
 local function CreateAspectButton(bar, index, id, name)
 	local button = CreateFrame("CheckButton", "KKUI_AspectButton" .. index, bar, "SecureActionButtonTemplate")
-	-- The library's clicks: a bound key can cast on press, a mouse click always
-	-- casts on release. RouteAspectKeys binds the keys the way they need.
+	-- A bound key can cast on press, a mouse click always casts on release.
 	Module.Kit:SetupClicks(button, bar)
 	button:SetAttribute("type", "spell")
 	button:SetAttribute("spell", name)
@@ -231,7 +217,7 @@ local function CreateAspectButton(bar, index, id, name)
 	-- Scripts first. The style below hooks them for the hover glow, and setting a
 	-- script afterwards would throw those hooks away.
 	-- A check button flips its own checked mark on every click. The mark follows
-	-- the aura, so it is put back until the aura says otherwise.
+	-- the aura, so it is put back.
 	button:SetScript("PostClick", function()
 		UpdateChecked(bar)
 	end)
@@ -240,7 +226,7 @@ local function CreateAspectButton(bar, index, id, name)
 
 	Module:StyleAuxButton(button)
 	-- The pet bar sits right below and marks its active buttons in gold, so the
-	-- active aspect takes the class colour to stand apart.
+	-- active aspect takes the class color to stand apart.
 	local color = K.ClassColor
 	K.SetCheckedColor(button, color.r, color.g, color.b)
 	button:Hide()
@@ -294,7 +280,7 @@ end
 
 -- Moves and shows protected buttons, so a change in combat waits for it to end.
 -- SPELLS_CHANGED also fires on zoning and mounting, so the bar is only laid out
--- again when the known set moved.
+-- again when the known set changed.
 function Module:UpdateAspectBar()
 	local bar = self.bars.AspectBar
 	if not bar then
@@ -310,13 +296,13 @@ function Module:UpdateAspectBar()
 	if set ~= bar.knownSet then
 		self:LayoutAspectBar()
 	end
-	-- Spells change on zoning and mounting too, so the driver is only touched when
-	-- the bar goes from no aspects to some or back.
+	-- The driver is only touched when the bar goes from no aspects to some or
+	-- back.
 	local want = bar.known > 0
 	if want ~= bar.driverOn then
 		bar.driverOn = want
 		if want then
-			RegisterStateDriver(bar, "visibility", "[petbattle][vehicleui][overridebar] hide; show")
+			RegisterStateDriver(bar, "visibility", "[petbattle][vehicleui][overridebar][possessbar] hide; show")
 		else
 			UnregisterStateDriver(bar, "visibility")
 			bar:Hide()
@@ -371,12 +357,11 @@ function Module:CreateAspectBar()
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", function()
 		Module:UpdateAspectBar()
 	end)
-	-- Aspects change rarely and the player's auras change many times a second in
-	-- a fight, so an event that only ticked, stacked or refreshed an aura (no
-	-- aura added or removed) cannot have changed the aspect and is skipped. A
-	-- payload that is missing, a full update or one that cannot be read rescans.
-	-- In combat the table itself can be readable while its fields are secret,
-	-- and testing a secret errors, so each field is checked before it is used.
+	-- The player's auras change many times a second in a fight, so an event with
+	-- no aura added or removed is skipped. A missing, full or unreadable payload
+	-- rescans.
+	-- In combat the table can be readable while its fields are secret, and testing
+	-- a secret errors, so each field is checked first.
 	self:RegisterUnitEvent("UNIT_AURA", function(_, _, _, info)
 		if type(info) == "table" and not IsSecret(info) and not (canaccesstable and not canaccesstable(info)) then
 			local full, added, removed = info.isFullUpdate, info.addedAuras, info.removedAuraInstanceIDs
@@ -386,7 +371,7 @@ function Module:CreateAspectBar()
 		end
 		UpdateChecked(bar)
 	end, "player")
-	-- Marks left alone while auras were withheld are set again once they are not.
+	-- Marks left alone while auras were withheld are set again here.
 	self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
 		UpdateChecked(bar)
 	end)

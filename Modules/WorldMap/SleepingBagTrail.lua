@@ -2,20 +2,18 @@
 	Addon: KkthnxUI
 	File: Modules/WorldMap/SleepingBagTrail.lua
 	Purpose:
-		The quest chain that rewards the Cozy Sleeping Bag, a trail of hidden
-		notes across both continents. TravelPins.lua asks this file which pins to
-		show and shows only the next hiding place, picked from the quests you
-		have finished or have in your log. Once you have the bag, or have done
-		the last quest, nothing shows.
+		The quest chain that rewards the Cozy Sleeping Bag, a trail of hidden notes
+		across both continents. TravelPins.lua asks this file for the next hiding
+		place, picked from the quests you have finished or have in your log.
 
-		Every quest starts and ends at an object, so a step is "go to the next
-		hiding place". Alliance start in Westfall, Horde in the Barrens, and each
-		then goes to the other one. From there the chain is the same for both.
+		Every quest starts and ends at an object. Alliance start in Westfall,
+		Horde in the Barrens, and each then goes to the other one. From there
+		the chain is the same for both.
 
-		Positions are the quest objects as thott.bot's community data, Wowhead's
-		Forever guide and the WoW Forever Bots server all place them, in uiMap
-		0-1 space. The cart up Thoradin's Wall is no quest object: its spot is
-		where a player stood on it in game (2026-12-13), world -619.5, -1735.0.
+		Positions are the quest objects in uiMap 0-1 space, checked against
+		Efficient Games' data (credit in ServiceData.lua). The cart up
+		Thoradin's Wall is no quest object. Its spot is where a player stood on
+		it in game (2026-12-13), world -619.5, -1735.0.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -33,7 +31,7 @@ local WESTFALL, BARRENS, STONETALON = 1436, 1413, 1442
 local LOCH_MODAN, ARATHI, HILLSBRAD = 1432, 1417, 1424
 
 -- Each spot is one or more pins { mapID, x, y, name, note, way }. A way pin
--- only shows the way to a quest object; no quest is taken or handed in there.
+-- only shows the way to a quest object. No quest is taken or handed in there.
 local SPOTS = {
 	westfall = {
 		{ WESTFALL, 0.374, 0.506, L["Burned-Out Remains"], L["In the wrecked cart at the Alexston Farmstead."] },
@@ -59,8 +57,8 @@ local SPOTS = {
 	},
 }
 
--- Each quest, where it is taken and where it is handed in. Stepping Stones'
--- plank sits by the remains the first quest ends at.
+-- Where each quest is taken and handed in. Stepping Stones' plank sits by the
+-- remains the first quest ends at.
 local CHAINS = {
 	A = {
 		{ quest = 79008, from = "westfall", to = "barrens" },
@@ -80,7 +78,7 @@ local CHAINS = {
 	},
 }
 
--- A few warnings only one side needs, by spot, shown when that spot is next.
+-- Warnings only one side needs, by spot, shown when that spot is next.
 local SIDE_NOTES = {
 	A = {
 		litter = L["Come in from Ashenvale by the Talondeep Path: the way in from the Barrens passes Honor's Stand, a Horde camp."],
@@ -111,8 +109,8 @@ local function HasBag()
 	return (count or 0) > 0
 end
 
--- The step you are on: the spot to go to and whether you hand a quest in
--- there (true) or take one (false). nil once the chain is done.
+-- Returns the spot to go to and whether you hand a quest in there (true) or
+-- take one (false). Nil once the chain is done.
 function Module.SleepingBagStep(faction)
 	local chain = CHAINS[faction]
 	if not chain or HasBag() then
@@ -129,8 +127,8 @@ function Module.SleepingBagStep(faction)
 	return nil
 end
 
--- The pins for one map: a list of { x, y, name, detail, action }. action is
--- "in" to hand the quest in there, "take" to take it, nil on a way pin.
+-- Returns a list of { x, y, name, detail, action }. action is "in" to hand the
+-- quest in there, "take" to take it, nil on a way pin.
 function Module.SleepingBagPins(mapID, faction)
 	local spot, turnIn = Module.SleepingBagStep(faction)
 	if not spot then

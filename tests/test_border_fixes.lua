@@ -1,6 +1,6 @@
--- Border colours and hover glows: the style stays the one the session began with,
--- a chat link tooltip and a switched off option keep no quality colour, and no
--- button loses its hover glow to a later SetScript.
+-- Border colors and hover glows: the style stays the one the session began
+-- with, a chat link tooltip and a switched off option keep no quality color,
+-- and no button loses its hover glow to a later SetScript.
 local env = sandbox.env
 local open = getfenv(0).io.open
 
@@ -30,9 +30,7 @@ local K, C = sandbox:loadCore()
 sandbox:setupConfig({})
 K.CreateMover = function() end
 
--- ---------------------------------------------------------------------------
 -- The style of the session
--- ---------------------------------------------------------------------------
 
 C.General.BorderStyle = "KkthnxUI"
 check(type(K.LockBorderStyle) == "function", "the style can be fixed for the session")
@@ -45,9 +43,7 @@ check(K.GetBorderMedia("Border"):find("\\KkthnxUI\\Border", 1, true) ~= nil, "a 
 check(K.GetBorderMetrics() == size, "its size too")
 check(K.GetBorderStyle and K.GetBorderStyle() == "KkthnxUI", "and the proc glow can ask which one is drawn")
 
--- ---------------------------------------------------------------------------
 -- Tooltips
--- ---------------------------------------------------------------------------
 
 local function Tip()
 	local tt = sandbox.newFrame(sandbox, "GameTooltip")
@@ -98,9 +94,7 @@ game.KKUI_Border.__customColor = true
 game:SetOwner(env.UIParent, "ANCHOR_NONE")
 check(not game.KKUI_Border.__customColor, "on the game's main tooltip too")
 
--- ---------------------------------------------------------------------------
 -- Hover glows
--- ---------------------------------------------------------------------------
 
 -- The glow is hooked on OnEnter and OnLeave, so a SetScript further down in the
 -- same function takes it away. Every file the addon loads is read for that.

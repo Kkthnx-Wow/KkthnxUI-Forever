@@ -2,11 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/BugReport.lua
 	Purpose:
-		A friendly in-game bug report form. Fill in what happened, press Generate,
-		and it writes a tidy report already stamped with your version, build, and
-		client details, then hands it back selected for copying. Paste it straight
-		into a new GitHub issue. The build stamp lets a report be pinned to the exact
-		build it came from.
+		A bug report form. It turns the answers into a report stamped with the
+		version, build and client details, selected for copying into a new GitHub
+		issue.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -24,9 +22,8 @@ local GetLocale = GetLocale
 
 local ISSUES_URL = "https://github.com/Kkthnx-Wow/KkthnxUI-Forever/issues/new"
 
--- One labelled input row. Single-line boxes for short answers, a taller scrolling
--- box for the longer ones, both skinned to match the rest of the UI. The hint is
--- greyed placeholder text that shows what to write and clears the moment you type.
+-- One labeled input row, a single-line box or a taller scrolling one for longer
+-- answers.
 local function CreateField(parent, label, hint, multiline, height)
 	local title = parent:CreateFontString(nil, "OVERLAY")
 	K.SetFont(title, 12, K.FontOutlineStyle())
@@ -38,10 +35,9 @@ local function CreateField(parent, label, hint, multiline, height)
 	K.CreateBackground(box, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.85)
 	K.CreateBorder(box)
 
-	-- A multiline box scrolls. An EditBox does not clip its own text, so anchoring a
-	-- tall paste straight to the frame let a long Lua error draw over the rest of the
-	-- window. The scroll frame clips it and Blizzard's ScrollingEdit helpers keep the
-	-- caret in view while typing.
+	-- An EditBox does not clip its own text, so a long paste would draw over the
+	-- rest of the window. The scroll frame clips it, and Blizzard's ScrollingEdit
+	-- helpers keep the caret in view.
 	local scroll
 	if multiline then
 		scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
@@ -98,17 +94,18 @@ local function CreateField(parent, label, hint, multiline, height)
 		edit:SetScript("OnEnterPressed", edit.ClearFocus)
 	end
 
-	-- Placeholder. A soft grey example that hides while the box has text or focus.
+	-- Placeholder, hidden while the box has text or focus.
 	if hint then
 		-- Draw the hint on the scroll frame for a multiline box. A child frame covers
 		-- its parent's textures, so a hint left on the box would sit behind it.
 		local ghost = (scroll or box):CreateFontString(nil, "OVERLAY")
 		K.SetFont(ghost, 12, K.FontOutlineStyle())
-		ghost:SetPoint("TOPLEFT", 8, -5)
-		ghost:SetPoint("BOTTOMRIGHT", -8, 5)
+		-- Where the typed text starts, see the insets above.
+		ghost:SetPoint("TOPLEFT", 6, -4)
+		ghost:SetPoint("BOTTOMRIGHT", -6, 4)
 		ghost:SetJustifyH("LEFT")
 		ghost:SetJustifyV(multiline and "TOP" or "MIDDLE")
-		-- Muted, not disabled grey. The hint is an instruction and needs 4.5:1.
+		-- Muted, not disabled gray. The hint is an instruction and needs 4.5:1.
 		ghost:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 		ghost:SetText(hint)
 
@@ -130,7 +127,7 @@ end
 
 function Module:BuildReport()
 	local frame = CreateFrame("Frame", "KKUI_BugReport", UIParent)
-	frame:SetSize(520, 660)
+	frame:SetSize(520, 686)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("DIALOG")
 	frame:EnableMouse(true)
@@ -152,63 +149,56 @@ function Module:BuildReport()
 
 	local sub = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(sub, 11, K.FontOutlineStyle())
-	sub:SetPoint("TOP", title, "BOTTOM", 0, -2)
-	sub:SetWidth(492)
+	sub:SetPoint("TOP", title, "BOTTOM", 0, -3)
+	sub:SetWidth(496)
 	sub:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	sub:SetText(L["Fill in what you can, Generate, copy with Ctrl+C, paste into a new GitHub issue."])
 
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -4, -4)
+	close:SetPoint("TOPRIGHT", -6, -6)
 	K.SkinCloseButton(close)
 
-	-- The fields, named to match the GitHub bug template headings exactly, each with
-	-- a plain example so people know the kind of detail that helps.
-	local happened = CreateField(frame, L["What happened"],
-		L["Describe the problem in a sentence or two. Example: the minimap clock sits on top of the tracking button."], true, 60)
-	local steps = CreateField(frame, L["Steps to reproduce"],
-		L["List the steps that lead to it, one per line. Example:\n1. Log in\n2. Open the world map\n3. Hover a quest pin"], true, 70)
-	local expected = CreateField(frame, L["What you expected"],
-		L["What should have happened instead."], true, 46)
-	local errorText = CreateField(frame, L["Error text (turn on with /console scriptErrors 1)"],
-		L["Paste any red Lua error here. Turn errors on first with /console scriptErrors 1, then reproduce the bug."], true, 60)
-	local extra = CreateField(frame, L["Anything else"],
-		L["Other addons involved, when it started, anything unusual. Optional."], true, 46)
+	-- Named to match the GitHub bug template headings exactly.
+	local happened = CreateField(frame, L["What happened"], L["Describe the problem in a sentence or two. Example: the minimap clock sits on top of the tracking button."], true, 60)
+	local steps = CreateField(frame, L["Steps to reproduce"], L["List the steps that lead to it, one per line. Example:\n1. Log in\n2. Open the world map\n3. Hover a quest pin"], true, 70)
+	local expected = CreateField(frame, L["What you expected"], L["What should have happened instead."], true, 46)
+	local errorText = CreateField(frame, L["Error text (turn on with /console scriptErrors 1)"], L["Paste any red Lua error here. Turn errors on first with /console scriptErrors 1, then reproduce the bug."], true, 60)
+	local extra = CreateField(frame, L["Anything else"], L["Other addons involved, when it started, anything unusual. Optional."], true, 46)
 
 	frame.fields = { happened, steps, expected, errorText, extra }
 
 	-- The line above takes two rows in some languages.
-	local y = -40 - math.max(12, math.ceil(sub:GetStringHeight() or 0))
+	local y = -42 - math.max(12, math.ceil(sub:GetStringHeight() or 0))
 	for _, box in ipairs(frame.fields) do
-		box.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y)
-		box:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y - 16)
-		box:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
-		y = y - 16 - box:GetHeight() - 10
+		box.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, y)
+		box:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, y - 18)
+		box:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
+		y = y - 18 - box:GetHeight() - 12
 	end
 
-	-- Does it still happen on a clean KkthnxUI-only setup? A tick instead of typing.
 	local clean = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-	clean:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y)
+	clean:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, y)
 	K.SkinCheckBox(clean)
 	local cleanLabel = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(cleanLabel, 12, K.FontOutlineStyle())
-	cleanLabel:SetPoint("LEFT", clean, "RIGHT", 4, 0)
+	cleanLabel:SetPoint("LEFT", clean, "RIGHT", 6, 0)
 	cleanLabel:SetText(L["Bug still happens with only KkthnxUI Forever enabled"])
-	K.ClickableLabel(clean, cleanLabel, 4)
+	K.ClickableLabel(clean, cleanLabel, 6)
 	y = y - 28
 
 	-- The generated report, selected and ready to copy.
 	local outLabel = frame:CreateFontString(nil, "OVERLAY")
 	K.SetFont(outLabel, 12, K.FontOutlineStyle())
-	outLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, y)
-	outLabel:SetWidth(492)
+	outLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, y)
+	outLabel:SetWidth(496)
 	outLabel:SetJustifyH("LEFT")
 	outLabel:SetTextColor(K.Colors.accent[1], K.Colors.accent[2], K.Colors.accent[3])
 	outLabel:SetText(L["Generated report (copy this)"])
 
 	local outBox = CreateFrame("Frame", nil, frame)
 	-- Under the label, which changes its text and can take two rows.
-	outBox:SetPoint("TOPLEFT", outLabel, "BOTTOMLEFT", 0, -4)
-	outBox:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
+	outBox:SetPoint("TOPLEFT", outLabel, "BOTTOMLEFT", 0, -6)
+	outBox:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
 	outBox:SetPoint("BOTTOM", frame, "BOTTOM", 0, 48)
 	K.CreateBackground(outBox, K.Colors.bg[1], K.Colors.bg[2], K.Colors.bg[3], 0.85)
 	K.CreateBorder(outBox)
@@ -229,10 +219,10 @@ function Module:BuildReport()
 	out:SetScript("OnEscapePressed", out.ClearFocus)
 	scroll:SetScrollChild(out)
 
-	-- Placeholder so the empty box reads as intentional before you generate.
+	-- Placeholder until a report is generated.
 	local outHint = outBox:CreateFontString(nil, "ARTWORK")
 	K.SetFont(outHint, 12, K.FontOutlineStyle())
-	outHint:SetPoint("TOPLEFT", 10, -8)
+	outHint:SetPoint("TOPLEFT", 6, -6)
 	outHint:SetTextColor(K.Colors.muted[1], K.Colors.muted[2], K.Colors.muted[3])
 	outHint:SetText(L["Your report appears here after you press Generate."])
 	out:HookScript("OnTextChanged", function(self)
@@ -242,13 +232,13 @@ function Module:BuildReport()
 	-- Buttons along the bottom.
 	local generate = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	generate:SetSize(140, 24)
-	generate:SetPoint("BOTTOMLEFT", 14, 14)
+	generate:SetPoint("BOTTOMLEFT", 12, 12)
 	generate:SetText(L["Generate"])
 	K.SkinButton(generate)
 
 	local link = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	link:SetSize(180, 24)
-	link:SetPoint("BOTTOMRIGHT", -14, 14)
+	link:SetPoint("BOTTOMRIGHT", -12, 12)
 	link:SetText(L["Show GitHub link"])
 	K.SkinButton(link)
 
@@ -269,9 +259,8 @@ function Module:BuildReport()
 		outLabel:SetTextColor(K.Colors.jade[1], K.Colors.jade[2], K.Colors.jade[3])
 	end)
 
-	-- Start clean every time the window opens. The window is built once and reused,
-	-- so without this the previous report is still sitting in the fields, and the
-	-- next one gets filed with the last bug's text.
+	-- The window is built once and reused, so clear it, or the next report gets
+	-- filed with the last bug's text.
 	local outLabelText = outLabel:GetText()
 	frame:SetScript("OnHide", function(self)
 		for _, box in ipairs(self.fields) do
@@ -290,9 +279,8 @@ function Module:BuildReport()
 	return frame
 end
 
--- Turn the answers into a report that mirrors the GitHub bug template heading for
--- heading, with the setup block stamped for you. Blank answers get a gentle
--- placeholder so the shape of the report always reads the same.
+-- Mirrors the GitHub bug template heading for heading. Blank answers get a
+-- placeholder, so the report always has the same shape.
 function Module:Compose(happened, steps, expected, errorText, extra, cleanOnly)
 	local function orBlank(text)
 		text = text and text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -320,7 +308,7 @@ function Module:Compose(happened, steps, expected, errorText, extra, cleanOnly)
 		"",
 		"**Your setup**",
 		format("- KkthnxUI Forever: %s (build %s)", K.Version or "?", K.Build or "?"),
-		-- The client build number, since a game patch can change behaviour while the
+		-- The client build number, since a game patch can change behavior while the
 		-- version and interface number stay the same.
 		format("- Game: %s %s build %s (interface %s)", flavor, version or "?", build or "?", tocversion or "?"),
 		format("- Locale: %s", GetLocale() or "?"),

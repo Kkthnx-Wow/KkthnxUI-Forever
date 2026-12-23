@@ -3,10 +3,10 @@
 	Author: Josh "Kkthnx" Russell
 	File: Core/Engine.lua
 	Purpose:
-		Boot the shared namespace and the module framework.
-		K is the engine table, C is the config table, L is the locale table.
-		Modules register through K:NewModule and receive a lightweight event
-		dispatcher so no module needs its own hand rolled event frame.
+		The shared namespace and the module framework. K is the engine table,
+		C the config table, L the locale table. Modules register through
+		K:NewModule and share one event dispatcher, so none needs an event
+		frame of its own.
 -----------------------------------------------------------------------------]]
 
 local AddOnName, Engine = ...
@@ -23,20 +23,16 @@ Engine[3] = L
 
 K.Version = C_AddOns.GetAddOnMetadata(AddOnName, "Version") or "dev"
 
--- Build tag for tracking day to day changes while the public Version stays put.
--- Bump this every time you push a change so a bug report can be pinned to an exact
--- build. Format is YYYY.MM.DD.N, N being the build number for that day.
+-- Raise this with every push, so a bug report can be pinned to an exact build.
+-- YYYY.MM.DD.N, N being the build number for that day.
 K.Build = "2026.12.21.3"
 
--- oUF embeds itself onto our shared addon namespace, so it is reachable here
--- because every file in the addon receives the same private table.
+-- oUF embeds itself into the private table every file of the addon receives.
 K.oUF = Engine.oUF
 
 _G.KkthnxUI = Engine
 
--- ---------------------------------------------------------------------------
 -- Local caching
--- ---------------------------------------------------------------------------
 
 local ipairs = ipairs
 local pairs = pairs
@@ -56,18 +52,11 @@ local canaccessvalue = canaccessvalue
 local issecretvalue = issecretvalue
 local C_Timer_After = C_Timer.After
 
--- ---------------------------------------------------------------------------
--- Client build
--- ---------------------------------------------------------------------------
--- This addon only runs on WoW Forever, so there is no client flavor to detect.
--- The interface number is kept for the bug report and the debug header.
-
+-- Kept for the bug report and the debug header.
 local _, _, _, wowTOC = GetBuildInfo()
 K.TOCVersion = wowTOC
 
--- ---------------------------------------------------------------------------
--- Safe call helper (never let one module break the chain)
--- ---------------------------------------------------------------------------
+-- Safe calls
 
 local function errorHandler(err)
 	return geterrorhandler()(err)
@@ -80,11 +69,11 @@ local function safeCall(func, ...)
 end
 K.SafeCall = safeCall
 
--- ---------------------------------------------------------------------------
 -- Merged updates
--- ---------------------------------------------------------------------------
--- K.Coalesce(key, delay, fn) runs the latest fn once, delay seconds after the first call.
--- fn may queue the key again, and should read live state, not what held when queued.
+
+-- K.Coalesce(key, delay, fn) runs the latest fn once, delay seconds after the
+-- first call. fn may queue the key again, and should read live state, not what
+-- held when queued.
 local coalesceJobs = {}
 
 local function coalesce(key, delay, fn)
@@ -119,39 +108,31 @@ function K.IsCoalescePending(key)
 	return key ~= nil and coalesceJobs[key] ~= nil
 end
 
--- ---------------------------------------------------------------------------
 -- Module framework
--- ---------------------------------------------------------------------------
--- A module is a plain table with an OnEnable method. Modules can also declare
--- an OnInitialize method that runs once SavedVariables are ready. Each module
--- gets RegisterEvent / UnregisterEvent mixed in, backed by a single shared
--- dispatch frame that fans events out to the modules that asked for them.
 
-local modules = {}        -- name -> module table
-local moduleOrder = {}    -- ordered list for deterministic enable order
-local moduleMixin = {}    -- shared methods mixed into every module
+-- A module is a plain table with an OnEnable method, and optionally an
+-- OnInitialize method that runs once SavedVariables are ready.
 
--- Shared event dispatch frame. One frame, one OnEvent, keyed by event then
--- module so registration and dispatch stay O(1) per handler.
+local modules = {} -- name -> module table
+local moduleOrder = {} -- ordered list for deterministic enable order
+local moduleMixin = {} -- shared methods mixed into every module
+
+-- One frame for every module, keyed by event and then module.
 local dispatch = CreateFrame("Frame")
 -- event -> { [module] = { handler, ... } }
--- A module keeps a LIST of handlers per event, not a single one. Several files
--- share one module (Automation owns both AutoRepair and SellJunk, and both want
--- MERCHANT_SHOW), so storing one handler per module let whichever registered last
--- silently replace the other.
+-- A list, because several files share one module: both AutoRepair and SellJunk
+-- in Automation want MERCHANT_SHOW.
 local eventMap = {}
 -- module -> event -> frame, for RegisterUnitEvent below.
 local unitFrames = {}
--- event -> modules in the order they first registered for it, and a set to keep
--- that list free of duplicates. Dispatch walks this list, not the map, so every
--- module sees an event in the same order on every login. pairs over the map has no
--- defined order, which made one module's handler race another's.
+-- event -> modules in the order they first registered for it, and a set that
+-- keeps the list free of duplicates. Dispatch walks this list, since pairs over
+-- the map has no defined order and handlers would race.
 local eventOrder = {}
 local inOrder = {}
 
 local function CallHandler(module, handler, event, ...)
 	if handler == true then
-		-- No explicit handler. Call self[event](self, event, ...)
 		local fn = module[event]
 		if fn then
 			fn(module, event, ...)
@@ -174,24 +155,22 @@ dispatch:SetScript("OnEvent", function(_, event, ...)
 	end
 	for m = 1, #order do
 		local module = order[m]
-		-- A module that unregistered while this event was being dispatched has no
-		-- list any more and is skipped.
+		-- A module that unregistered during this dispatch has no list any more.
 		local list = handlers[module]
 		if list then
-			-- Only the handlers present when dispatch began run, so one added
-			-- during it waits for the next event. A handler that unregisters
-			-- itself (RegisterEventOnce) is removed with tremove, which shifts its
-			-- next sibling into the same index. That index is then run again
-			-- rather than stepped past, so the sibling is not skipped.
+			-- A handler added during dispatch waits for the next event. One
+			-- that unregisters itself (RegisterEventOnce) shifts its next
+			-- sibling into the same index, which is then run again so the
+			-- sibling is not skipped.
 			local remaining = #list
 			local i = 1
 			while i <= remaining and i <= #list do
 				local handler = list[i]
 				-- One handler throwing must not stop the rest of the addon
-				-- hearing the event. The error still goes to the error handler.
+				-- hearing the event.
 				xpcall(CallHandler, errorHandler, module, handler, event, ...)
-				-- The module dropped the whole event, so its other handlers stop
-				-- here too rather than running once more from this local list.
+				-- The module dropped the whole event, so its other handlers
+				-- stop here too.
 				if handlers[module] ~= list then
 					break
 				end
@@ -205,10 +184,8 @@ dispatch:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
--- module:RegisterEvent("EVENT", handler)
---   handler may be a function, a method name string, or nil (uses self.EVENT).
---   Registering twice with the same handler is a no-op, so a re-run of a setup
---   function cannot stack duplicates.
+-- handler is a function, a method name, or nil for self.EVENT. Registering the
+-- same handler twice does nothing, so a repeated setup cannot stack duplicates.
 function moduleMixin:RegisterEvent(event, handler)
 	local handlers = eventMap[event]
 	if not handlers then
@@ -223,9 +200,8 @@ function moduleMixin:RegisterEvent(event, handler)
 		handlers[self] = list
 	end
 	-- Inside StartFeature, remember the handler so StopFeature can take it out.
-	-- One that was already registered is marked shared: the feature leans on it
-	-- but did not add it, so its stop leaves it alone, and the feature that did
-	-- add it keeps it while this one still runs.
+	-- One that was already registered is marked shared, and this feature's stop
+	-- leaves it alone.
 	local recording = self.__recording
 	for i = 1, #list do
 		if list[i] == handler then
@@ -252,8 +228,7 @@ function moduleMixin:RegisterEvent(event, handler)
 	end
 end
 
--- Drop this module's handlers for an event. Pass the handler to remove just that
--- one and leave the module's other handlers for the same event in place.
+-- With a handler, removes only that one and leaves the module's others.
 function moduleMixin:UnregisterEvent(event, handler)
 	local handlers = eventMap[event]
 	if not handlers then
@@ -303,14 +278,9 @@ function moduleMixin:UnregisterAllEvents()
 	end
 end
 
--- Unit events filtered by the game. The shared dispatch frame hears an event for
--- every unit, so a module that only cares about the player still ran its handler
--- for every nameplate and raid member. Each module and event gets its own frame
--- registered with RegisterUnitEvent instead. The unit list belongs to that frame,
--- so it is one unit set per module and event, the last call's. unitFrames is
--- declared with the other event tables above, since UnregisterAllEvents uses it.
--- Walks the list the way the shared dispatcher does, so a handler that removes
--- itself does not make its next sibling get skipped.
+-- The shared dispatch frame hears an event for every nameplate and raid member,
+-- so each module and event gets its own frame with RegisterUnitEvent. The frame
+-- holds one unit set, the last call's.
 local function UnitDispatch(frame, event, ...)
 	local list = frame.handlers
 	local remaining = #list
@@ -326,8 +296,7 @@ local function UnitDispatch(frame, event, ...)
 	end
 end
 
--- module:RegisterUnitEvent("UNIT_EVENT", handler, "unit1"[, "unit2"])
---   handler takes the same forms as RegisterEvent.
+-- handler takes the same forms as in RegisterEvent. unit2 is optional.
 function moduleMixin:RegisterUnitEvent(event, handler, unit1, unit2)
 	local byEvent = unitFrames[self]
 	if not byEvent then
@@ -360,7 +329,7 @@ function moduleMixin:RegisterUnitEvent(event, handler, unit1, unit2)
 	end
 end
 
--- Removes one handler, or all of them for the event when handler is nil.
+-- Without a handler, removes all of them for the event.
 function moduleMixin:UnregisterUnitEvent(event, handler)
 	local frame = unitFrames[self] and unitFrames[self][event]
 	if not frame then
@@ -381,12 +350,10 @@ function moduleMixin:UnregisterUnitEvent(event, handler)
 	end
 end
 
--- Register a one-shot event that unregisters itself after the first fire.
 function moduleMixin:RegisterEventOnce(event, handler)
 	local once
 	once = function(mod, evt, ...)
-		-- Remove only this wrapper, so a sibling handler the same module registered
-		-- for the event keeps running.
+		-- Only this wrapper, so a sibling handler for the event keeps running.
 		mod:UnregisterEvent(evt, once)
 		if type(handler) == "string" then
 			local fn = mod[handler]
@@ -405,19 +372,20 @@ function moduleMixin:RegisterEventOnce(event, handler)
 	self:RegisterEvent(event, once)
 end
 
--- Feature records hold { event, handler, unit event, shared }. Hooks and buckets put their
--- record in the event slot and one of these in the unit slot, so HandOver needs no special case.
+-- Feature records hold { event, handler, unit event, shared }. Hooks and
+-- buckets put their record in the event slot and one of these in the unit slot,
+-- so HandOver needs no special case.
 local HOOK, BUCKET = "hook", "bucket"
 
--- ---------------------------------------------------------------------------
--- Hooks that can be switched off
--- ---------------------------------------------------------------------------
--- hooksecurefunc and HookScript cannot be undone, so each module and target gets one wrapper
--- with a switch: Unhook turns it off, hooking again turns it back on without stacking.
+-- Hooks
+
+-- hooksecurefunc and HookScript cannot be undone, so each module and target
+-- gets one wrapper with a switch: Unhook turns it off, hooking again turns it
+-- back on without stacking.
 --   module:SecureHook(table, "method", handler)
 --   module:SecureHook("GlobalFunction", handler)
 --   module:HookScript(frame, "OnShow", handler)
--- handler is a function (gets the hooked call's arguments) or a method name (module:name(...)).
+-- handler is a function (gets the hooked call's arguments) or a method name.
 
 local GLOBAL = {}
 -- kind ("func" or "script") -> target -> method or script -> module -> record.
@@ -458,7 +426,7 @@ local function Hook(module, kind, target, method, handler)
 	local recording = module.__recording
 	local record = FindHook(kind, target, method, module)
 	if record and record.active then
-		-- Already on: a feature hooking it again did not add it, so its stop leaves it on.
+		-- Already on: this feature did not add it, so its stop leaves it on.
 		record.handler = handler
 		if recording then
 			recording[#recording + 1] = { record, nil, HOOK, true }
@@ -473,7 +441,7 @@ local function Hook(module, kind, target, method, handler)
 		local function wrapper(...)
 			RunHook(record, ...)
 		end
-		-- Hook first: if the game refuses (no such function), nothing is stored.
+		-- First, so nothing is stored when the game refuses (no such function).
 		if kind == "script" then
 			target:HookScript(method, wrapper)
 		elseif target == GLOBAL then
@@ -508,9 +476,7 @@ function moduleMixin:HookScript(frame, script, handler)
 	Hook(self, "script", frame, script, handler)
 end
 
--- Switch off this module's hook on a function or a frame script.
---   module:Unhook(table, "method"), module:Unhook("GlobalFunction"),
---   module:Unhook(frame, "OnShow")
+-- Takes (table, "method"), ("GlobalFunction") or (frame, "OnShow").
 function moduleMixin:Unhook(target, method)
 	if type(target) == "string" then
 		target, method = GLOBAL, target
@@ -539,8 +505,8 @@ function moduleMixin:IsHooked(target, method)
 	return false
 end
 
--- No module calls this today. It is kept as part of the module API, next to
--- the per-hook switches above, and tests/test_engine_hooks.lua covers it.
+-- No module calls this today. It is kept as part of the module API, and
+-- tests/test_engine_hooks.lua covers it.
 function moduleMixin:UnhookAll()
 	local list = moduleHooks[self]
 	if list then
@@ -550,14 +516,14 @@ function moduleMixin:UnhookAll()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Event buckets
--- ---------------------------------------------------------------------------
--- module:RegisterBucketEvent(events, interval, handler) calls handler(module, args) once per window.
--- args counts first event arguments (unit, bag id); a secret one is left out of args.
--- No module uses buckets today, they use K.Coalesce. Buckets are kept as module
--- API for a handler that needs the counted arguments, and
--- tests/test_engine_coalesce.lua covers them.
+
+-- module:RegisterBucketEvent(events, interval, handler) calls handler(module,
+-- args) once per window. args counts first event arguments (unit, bag ID), and
+-- a secret one is left out.
+-- No module uses buckets today, they use K.Coalesce. Kept as module API for a
+-- handler that needs the counted arguments, and tests/test_engine_coalesce.lua
+-- covers them.
 
 local function FireBucket(bucket)
 	if not bucket.live then
@@ -595,8 +561,8 @@ function moduleMixin:RegisterBucketEvent(events, interval, handler)
 		end
 		coalesce(bucket, interval, fire)
 	end
-	-- The bucket's own events are recorded as the bucket, not one by one, so a
-	-- feature's stop also drops a window that is still collecting.
+	-- Recorded as the bucket and not one by one, so a feature's stop also drops
+	-- a window that is still collecting.
 	local recording = self.__recording
 	self.__recording = nil
 	for i = 1, #events do
@@ -620,9 +586,9 @@ function moduleMixin:UnregisterBucket(bucket)
 	end
 end
 
--- A feature inside a module that can be switched on and off without a reload.
--- StopFeature undoes the events, buckets and hooks that setup registered on this module.
--- CVars, reparented frames and frames with their own events need their own undo, or a reload.
+-- A feature that can be switched without a reload. StopFeature undoes the
+-- events, buckets and hooks that setup registered on this module. CVars,
+-- reparented frames and frames with their own events need their own undo.
 function moduleMixin:StartFeature(key, setup, ...)
 	local features = self.__features
 	if not features then
@@ -638,15 +604,14 @@ function moduleMixin:StartFeature(key, setup, ...)
 	self.__recording = recorded
 	local ok = safeCall(setup, self, ...)
 	self.__recording = previous
-	-- A setup that errored part way must not leave the feature marked running
-	-- with half its handlers live. Undo what it did register.
+	-- A setup that errored part way must not leave half its handlers live.
 	if not ok then
 		self:StopFeature(key)
 	end
 end
 
--- Another running feature of this module that leans on the same handler. It
--- becomes the owner, so the handler comes off when that feature stops.
+-- Another running feature that leans on the same handler becomes the owner, so
+-- the handler comes off when that feature stops.
 local function HandOver(features, event, handler, unit)
 	for _, recorded in pairs(features) do
 		for i = 1, #recorded do
@@ -689,7 +654,7 @@ function moduleMixin:IsFeatureRunning(key)
 	return self.__features ~= nil and self.__features[key] ~= nil
 end
 
--- Create or fetch a module by name.
+-- Creates the module, or returns the one of that name.
 function K:NewModule(name)
 	if modules[name] then
 		return modules[name]
@@ -708,9 +673,8 @@ function K:GetModule(name, silent)
 	return module
 end
 
--- ---------------------------------------------------------------------------
--- Lifecycle driver
--- ---------------------------------------------------------------------------
+-- Lifecycle
+
 -- OnInitialize runs on our ADDON_LOADED (SavedVariables ready).
 -- OnEnable runs on PLAYER_LOGIN (game data ready), in registration order.
 
@@ -734,9 +698,8 @@ local function InitializeModules()
 	end
 end
 
--- A module that builds secure frames sets enableAfterCombat. Loading in combat
--- (a /reload mid fight) leaves the client refusing to create or configure those,
--- so such a module is enabled when combat ends instead.
+-- A module that builds secure frames sets enableAfterCombat. After a /reload
+-- mid fight the client refuses to create or configure those until combat ends.
 local function EnableModules()
 	for _, module in ipairs(moduleOrder) do
 		if module.enabledState and not module.__enabled and module.OnEnable then

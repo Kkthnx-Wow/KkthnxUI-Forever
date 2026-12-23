@@ -2,8 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/WorldMap/Waypoint.lua
 	Purpose:
-		Waypoints on the game's own map pin. Both ways set the user waypoint and
-		super-track it, so the game draws its own pin and on-screen arrow.
+		Waypoints on the game's own map pin, super-tracked so the marker in
+		Navigation.lua follows them.
 
 			/way 45 60            the zone you are in
 			/way 45.2 60.8        tenths work too, a comma between the two is fine
@@ -13,8 +13,8 @@
 
 			Alt+click on the world map sets it where you clicked.
 
-		The map click goes through the canvas click handler registry, which the map
-		runs through securecallfunction, so our handler never taints the map.
+		The map runs its canvas click handlers through securecallfunction, so
+		ours never taints the map.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -47,7 +47,7 @@ local NAMED_TYPES = {
 	[Enum.UIMapType.Dungeon] = true,
 }
 
--- lower case name -> list of map IDs, built the first time a name is typed.
+-- Lower case name -> list of map IDs, built the first time a name is typed.
 local nameIndex
 
 local function MapName(mapID)
@@ -63,10 +63,9 @@ local function CurrentMapID()
 	return mapID
 end
 
--- Every zone and continent under the top of the map tree the player is in.
--- Walking up from the player's own map avoids hard coding a world map ID.
--- Built into a new table and kept only when it found something, so a lookup
--- made somewhere the tree cannot be read tries again next time.
+-- Every zone and continent under the top of the map tree the player is in, so
+-- no world map ID is hard coded. Kept only when it found something, so a lookup
+-- made where the tree cannot be read tries again next time.
 local function BuildNameIndex()
 	local index = {}
 	local root = CurrentMapID()
@@ -99,8 +98,7 @@ local function BuildNameIndex()
 	end
 end
 
--- A name can repeat (a zone and its phased copy), so take the first copy that
--- takes a waypoint.
+-- A name can repeat (a zone and its phased copy).
 local function FirstUsable(list)
 	for _, mapID in ipairs(list) do
 		if C_Map.CanSetUserWaypointOnMap(mapID) then
@@ -152,7 +150,7 @@ local function SetWaypoint(mapID, x, y)
 	return true
 end
 
--- The travel pins (TravelPins.lua) set their waypoint through the same path.
+-- The travel pins (TravelPins.lua) set their waypoint through this too.
 Module.SetWaypointAt = SetWaypoint
 
 local function ClearWaypoint()
@@ -221,9 +219,9 @@ local function HandleSlash(msg)
 			mapID, ambiguous = FindMapByName(name)
 			if not mapID then
 				if ambiguous then
-					K.Print(L["More than one zone starts with \"%s\". Type more of the name."], name)
+					K.Print(L['More than one zone starts with "%s". Type more of the name.'], name)
 				else
-					K.Print(L["No zone called \"%s\" was found."], name)
+					K.Print(L['No zone called "%s" was found.'], name)
 				end
 				return
 			end
@@ -233,8 +231,8 @@ local function HandleSlash(msg)
 	SetWaypoint(mapID, x, y)
 end
 
--- Alt+click on the map canvas. Returning true stops the click there, so the
--- map does not also zoom into the zone under the cursor.
+-- Returning true stops the click there, so the map does not also zoom into the
+-- zone under the cursor.
 local function OnCanvasClick(map, button, cursorX, cursorY)
 	if button ~= "LeftButton" or not IsAltKeyDown() then
 		return false
@@ -253,8 +251,8 @@ function Module:SetupWaypoints()
 	if not C.WorldMap.Waypoints then
 		return
 	end
-	-- UiMapPoint is Blizzard Lua, loaded for this client family. Without it there
-	-- is nothing to hand SetUserWaypoint, so stay off rather than half work.
+	-- UiMapPoint is Blizzard Lua, loaded for this client family. Without it
+	-- there is nothing to hand to SetUserWaypoint.
 	if not (UiMapPoint and UiMapPoint.CreateFromCoordinates and C_Map.SetUserWaypoint and C_SuperTrack) then
 		return
 	end

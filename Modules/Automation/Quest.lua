@@ -3,17 +3,12 @@
 	File: Modules/Automation/Quest.lua
 	Purpose:
 		Hands-off questing, part of the Automation module. This file owns the shared
-		quest helpers (pause key, NPC blocklist, the accept and turn-in tests) and
-		the event wiring. The per-stage handlers live in sibling files so each
-		stays readable:
-			Accept.lua  gossip quests, quest lists, detail, and auto-popups
-			TurnIn.lua  progress, completion, and reward selection
-			Gossip.lua  clicking through a single-option gossip
-		QuestExceptions.lua lists the quests and NPCs that are always left to you.
-		Each window is handled one quest at a time. Picking a quest swaps the
-		window, so the next quest is handled when the NPC shows its list again.
-		The whole thing pauses while a modifier is held, so nothing runs away from
-		you when you actually want to read a quest.
+		helpers (pause key, NPC blocklist, the accept and turn-in tests, holds) and
+		the event wiring. The handlers live in Accept.lua, TurnIn.lua and Gossip.lua,
+		and QuestExceptions.lua lists what is always left to you.
+
+		Each window is handled one quest at a time. Picking a quest swaps the window,
+		so the next one is handled when the NPC shows its list again.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -42,8 +37,7 @@ local C_QuestLog = C_QuestLog
 local C_Timer = C_Timer
 local Item = Item
 
--- Automation stops while the pause key is held, so you can read or decline a
--- quest by hand. NONE turns the pause off entirely.
+-- NONE turns the pause off entirely.
 local function KeyHeld()
 	local key = C.AutoQuest.PauseKey
 	if key == "SHIFT" then
@@ -56,10 +50,9 @@ local function KeyHeld()
 	return false
 end
 
--- Holding the key as you open an NPC pauses the whole visit, so letting go to
--- click a quest and read it does not accept it the moment its page opens. The
--- visit ends once the gossip and quest windows are both closed. A visit that
--- somehow never closes stops counting after VISIT_TIMEOUT.
+-- Holding the key as you open an NPC pauses the whole visit, so letting go does
+-- not accept the quest you are reading. The visit ends once the gossip and
+-- quest windows are both closed, or after VISIT_TIMEOUT seconds.
 local VISIT_TIMEOUT = 120
 local pausedAt, pausedNPC
 
@@ -73,8 +66,8 @@ function Module:IsPaused()
 	return pausedAt ~= nil
 end
 
--- The GUID of the NPC the open window belongs to, or nil when there is none
--- or the client keeps it secret.
+-- The GUID of the NPC the open window belongs to, or nil when there is none or
+-- it is secret.
 local function VisitNPC()
 	local guid = UnitGUID("npc")
 	if not IsSecret(guid) and guid then
@@ -83,8 +76,7 @@ local function VisitNPC()
 end
 
 -- Called by every NPC window handler as it opens. A pause belongs to the NPC it
--- was started at: opening a different one without the key, before the last
--- visit's grace ran out, starts fresh rather than staying paused.
+-- was started at, so opening another one without the key ends it.
 function Module:StartVisit()
 	local npc = VisitNPC()
 	if KeyHeld() then
@@ -99,9 +91,9 @@ local function WindowOpen(name)
 	return frame and frame:IsShown()
 end
 
--- GOSSIP_CLOSED and QUEST_FINISHED. Picking a quest from a gossip list closes
--- one window and opens the other, the second only once the server answers, so
--- look again a while later rather than at once.
+-- Runs on GOSSIP_CLOSED and QUEST_FINISHED. Picking a quest from a gossip list
+-- closes one window and opens the other only once the server answers, so the
+-- check waits VISIT_GRACE seconds.
 local VISIT_GRACE = 2
 
 function Module:EndVisit()
@@ -120,9 +112,7 @@ function Module:ValidQuest(questID)
 	return not IsSecret(questID) and questID and questID ~= 0
 end
 
--- ---------------------------------------------------------------------------
 -- NPC blocklist
--- ---------------------------------------------------------------------------
 
 -- The NPC the open gossip or quest window belongs to, or nil for a player, an
 -- object, or a GUID the client keeps secret.
@@ -200,11 +190,8 @@ function Module:ToggleBlockedNPC()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Tests shared by the handlers
--- ---------------------------------------------------------------------------
 
--- Nothing runs while paused or while talking to a blocked NPC.
 function Module:CanAutomate(atNPC)
 	if atNPC then
 		self:StartVisit()
@@ -224,8 +211,8 @@ function Module:IsRepeatable(questID, frequency, isRepeatable)
 	if isRepeatable or (frequency and frequency ~= 0) then
 		return true
 	end
-	-- A list entry that carried its flags has already answered. The open quest
-	-- window below belongs to some other quest while a list is showing.
+	-- A list entry that carried its flags has already answered. While a list is
+	-- showing, the open quest window belongs to some other quest.
 	if frequency ~= nil or isRepeatable ~= nil then
 		return false
 	end
@@ -238,7 +225,6 @@ function Module:IsRepeatable(questID, frequency, isRepeatable)
 	return C_QuestLog.IsRepeatableQuest(questID) or false
 end
 
--- The quest log refuses new quests once it is full, so do not try.
 function Module:IsQuestLogFull()
 	local _, numQuests = C_QuestLog.GetNumQuestLogEntries()
 	local maxQuests = C_QuestLog.GetMaxNumQuestsCanAccept()
@@ -264,8 +250,7 @@ local function GetRisk(questID, stage)
 	return risk and risk[stage] and risk or nil
 end
 
--- Said once per quest and stage, and only from the quest's own page: in a list
--- the quest simply stays where it is.
+-- Said once per quest and stage, and only from the quest's own page.
 local notedRisks = {}
 function Module:NoteRisk(questID, stage)
 	if not self:ValidQuest(questID) then
@@ -279,9 +264,9 @@ function Module:NoteRisk(questID, stage)
 	end
 end
 
--- Should this quest be picked up? isTrivial, frequency and isRepeatable are the
--- list entry's own flags when the caller has them. hasStarted is for an escort a
--- party member already set off, where waiting would only leave you out.
+-- isTrivial, frequency and isRepeatable are the list entry's own flags when the
+-- caller has them. hasStarted is for an escort a party member already set off,
+-- where waiting would leave you out.
 function Module:ShouldAccept(questID, isTrivial, frequency, isRepeatable, hasStarted)
 	if not C.AutoQuest.Accept or not self:ValidQuest(questID) then
 		return false
@@ -307,8 +292,8 @@ function Module:ShouldAccept(questID, isTrivial, frequency, isRepeatable, hasSta
 	return not self:IsQuestLogFull()
 end
 
--- Should this quest be handed in? Grey quests always are, since you already
--- hold them. Repeatable ones usually eat materials, so they follow their toggle.
+-- Gray quests are always handed in, since you already hold them. Repeatable
+-- ones usually eat materials, so they follow their toggle.
 function Module:ShouldTurnIn(questID, frequency, isRepeatable)
 	if not C.AutoQuest.TurnIn or not self:ValidQuest(questID) or GetRisk(questID, "turnIn") then
 		return false
@@ -318,8 +303,8 @@ function Module:ShouldTurnIn(questID, frequency, isRepeatable)
 			return false
 		end
 		-- A turn-in for a quest you are not on is a repeatable donation (cloth,
-		-- scourgestones), which the NPC's list does not flag. IsOnQuest, not the
-		-- log index, which misses a quest under a collapsed zone header.
+		-- scourgestones), which the NPC's list does not flag. The log index would
+		-- miss a quest under a collapsed zone header.
 		local onQuest = C_QuestLog.IsOnQuest
 		if onQuest and not onQuest(questID) then
 			return false
@@ -328,11 +313,9 @@ function Module:ShouldTurnIn(questID, frequency, isRepeatable)
 	return not self:IsLeftToPlayer(questID)
 end
 
--- Quests the turn-in stage left for you to finish by hand: a gold cost, a reward
--- to choose, or nothing worth taking. The NPC's list passes over them, so they
--- do not get picked again on every visit and crowd out the other quests.
--- Kept with the settings that decided it, so a changed setting gives each of them
--- another look.
+-- Quests left for you to finish by hand: a gold cost, a reward to choose, or
+-- nothing worth taking. The NPC's list passes over them. Kept with the settings
+-- that decided it, so a changed setting gives each another look.
 local leftAlone = {}
 
 local function TurnInSettings()
@@ -350,16 +333,11 @@ function Module:IsLeftToPlayer(questID)
 	return questID ~= nil and leftAlone[questID] == TurnInSettings()
 end
 
--- ---------------------------------------------------------------------------
 -- Failure guard
--- ---------------------------------------------------------------------------
--- The game refuses a turn-in with full bags, then shows the NPC's window again.
--- Without memory of that, the window picked the same quest and tried again,
--- forever. Now every action we take is recorded, a refusal that follows it puts
--- that quest on hold, and the hold lifts when the thing that blocked it changes:
--- bag space for a full inventory, gold for a gold cost, or a short wait for the
--- rest. On top of that no quest gets the same action more than twice in a short
--- window, so a refusal we do not recognise cannot loop either.
+
+-- The game refuses a turn-in with full bags, then shows the NPC's window again,
+-- which would loop. A refusal puts the quest on hold until what blocked it
+-- changes. An unknown refusal is caught by the limit on repeated tries.
 
 local GetTitleText = GetTitleText
 local C_Container = C_Container
@@ -384,7 +362,7 @@ local function ToPattern(text)
 		return nil
 	end
 	text = gsub(text, "([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
-	-- A single %s or %d in the client string stands for the quest name or a count.
+	-- One %s or %d in the client string stands for the quest name or a count.
 	text = gsub(text, "%%[sd]", ".+")
 	return "^" .. text .. "$"
 end
@@ -440,7 +418,7 @@ local function QuestName(questID)
 end
 Module.QuestName = QuestName
 
--- Put a quest on hold and say so once.
+-- Says so once per quest and reason.
 function Module:HoldQuest(questID, reason)
 	if not self:ValidQuest(questID) then
 		return
@@ -452,7 +430,7 @@ function Module:HoldQuest(questID, reason)
 	end
 end
 
--- Is this quest on hold? A hold past its timeout lifts here.
+-- A hold past its timeout lifts here.
 function Module:IsHeld(questID)
 	local hold = questID and holds[questID]
 	if not hold then
@@ -465,8 +443,8 @@ function Module:IsHeld(questID)
 	return true
 end
 
--- Ask before taking an action on a quest. Records it, and says no when the quest
--- is on hold or has had this action twice already in the window.
+-- Records an action on a quest before it is taken. Returns false when the quest
+-- is on hold or has had this action ATTEMPT_LIMIT times in the window.
 function Module:TryAction(kind, questID)
 	if not self:ValidQuest(questID) or self:IsHeld(questID) then
 		return false
@@ -482,7 +460,7 @@ function Module:TryAction(kind, questID)
 		attempts[key] = record
 	end
 	if record.count >= ATTEMPT_LIMIT then
-		-- It keeps coming back without a refusal we know of.
+		-- It keeps coming back without a refusal that is known here.
 		self:HoldQuest(questID, REPEAT)
 		return false
 	end
@@ -491,7 +469,6 @@ function Module:TryAction(kind, questID)
 	return true
 end
 
--- A quest that went through clears everything we held about it.
 function Module:ForgetQuest(questID)
 	if not questID then
 		return
@@ -506,7 +483,7 @@ function Module:ForgetQuest(questID)
 	end
 end
 
--- A refusal right after one of our actions is pinned on that quest.
+-- A refusal right after an action is pinned on that quest.
 function Module:OnQuestError(_, _, message)
 	if not lastAction or IsSecret(message) or not message then
 		return
@@ -524,8 +501,8 @@ function Module:OnQuestError(_, _, message)
 	end
 end
 
--- Lift holds once what blocked them has changed. Bag holds lift when a slot
--- opens up compared to when the hold began, gold holds on any money change.
+-- Bag holds lift when a slot opens up compared to when the hold began, item
+-- holds on any bag change.
 function Module:OnBagsChanged()
 	if not next(holds) then
 		return
@@ -550,7 +527,7 @@ function Module:OnQuestDone(_, questID)
 	self:ForgetQuest(questID)
 end
 
--- Item values are needed to pick the best quest reward, and may be cold.
+-- Item values are needed to pick the best reward, and may not be cached.
 function Module:WaitForItemData(itemID, callback)
 	Item:CreateFromItemID(itemID):ContinueOnItemLoad(callback)
 end
@@ -562,7 +539,7 @@ local function RegisterQuests(self)
 	if self.SetupTurnIn then
 		self:SetupTurnIn()
 	end
-	-- The failure guard. Refusals, and the changes that lift a hold.
+	-- Refusals, and the changes that lift a hold.
 	self:RegisterEvent("UI_ERROR_MESSAGE", "OnQuestError")
 	self:RegisterEvent("BAG_UPDATE_DELAYED", "OnBagsChanged")
 	self:RegisterEvent("PLAYER_MONEY", "OnMoneyChanged")
@@ -572,9 +549,8 @@ local function RegisterQuests(self)
 	self:RegisterEvent("QUEST_FINISHED", "EndVisit")
 end
 
--- Wired from the Automation module's OnEnable, and called again when the option
--- changes. Gated on its own toggle so the rest of the module still runs when
--- auto-quest is off.
+-- Called from the Automation module's OnEnable and again when the option
+-- changes.
 function Module:SetupQuests()
 	if not C.AutoQuest.Enable then
 		if self:StopFeature("AutoQuest") and self.StopTurnIn then
@@ -583,8 +559,8 @@ function Module:SetupQuests()
 		return
 	end
 
-	-- A short delay after login lets the quest APIs settle before we hook in. The
-	-- option can be switched off again in that second.
+	-- The quest APIs need a moment to settle after login. The option can be
+	-- switched off again in that second.
 	C_Timer.After(1, function()
 		if C.AutoQuest.Enable then
 			self:StartFeature("AutoQuest", RegisterQuests)

@@ -2,21 +2,14 @@
 	Addon: KkthnxUI
 	File: Modules/Minimap/Performance.lua
 	Purpose:
-		The framerate and latency datatext, reading like "100fps - 10ms". The two
-		numbers are graded against our shared palette (jade, gold, ember, crimson)
-		so a glance tells you whether things are healthy, while the fps and ms
-		labels take a colour of your choosing (white, class, or custom).
+		The framerate and latency datatext, reading like "100fps - 10ms".
 
-		Hovering gives the detail, and it stays live while the pointer is on it:
-		  Framerate now, plus the average and the low over the last minute.
-		  Home and world latency, each with what it covers, since the game only
-		  measures them every 30 seconds and the two are easy to mix up.
-		  Download and upload separately.
-		  Addon CPU from the game's own profiler: how much of each frame all
-		  addons take, then the costliest ones with their share. The share is
-		  worked out the way the game's addon list does, so the numbers agree.
-		  Holding Shift shows more addons and their memory. Memory is only
-		  measured while Shift is held, since reading it walks every addon.
+		Hovering gives the detail, live while the pointer is on it: average and low
+		framerate over the last minute, home and world latency (the game only
+		measures them every 30 seconds), download and upload, and addon CPU from the
+		game's own profiler, with shares worked out the way its addon list does.
+		Shift lists more addons and their memory. Memory is only measured while Shift
+		is held or without the profiler, because reading it walks every addon.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -44,22 +37,20 @@ local GameTooltip = _G.GameTooltip
 
 local Minimap = _G.Minimap
 
--- How often the readout and an open tooltip refresh.
+-- Seconds between refreshes of the readout and an open tooltip.
 local UPDATE_INTERVAL = 1
--- Framerate samples kept, one a second, for the average and the low.
+-- Framerate samples kept, one a second.
 local HISTORY = 60
 -- Addons listed under CPU, and with Shift held.
 local TOP_ADDONS, TOP_ADDONS_SHIFT = 5, 12
--- Memory is read at most this often while Shift is held.
+-- Seconds between memory reads while Shift is held.
 local MEMORY_INTERVAL = 2
 
--- Grading thresholds. Framerate counts UP (higher is better) and latency counts
--- DOWN (lower is better), so each list is walked in its own direction.
+-- Higher is better for framerate and lower for latency, so each list is walked in
+-- its own direction. Past the last step is crimson.
 local FPS_STEPS = { { 60, "jade" }, { 40, "gold" }, { 20, "ember" } }
 local MS_STEPS = { { 75, "jade" }, { 150, "gold" }, { 300, "ember" } }
 
--- Colour for a framerate. Jade at 60 and above, then down through gold and ember
--- to crimson.
 local function FPSColor(value)
 	for _, step in ipairs(FPS_STEPS) do
 		if value >= step[1] then
@@ -69,7 +60,6 @@ local function FPSColor(value)
 	return K.Colors.crimson
 end
 
--- Colour for a latency in milliseconds, the same scale inverted.
 local function MSColor(value)
 	for _, step in ipairs(MS_STEPS) do
 		if value <= step[1] then
@@ -79,7 +69,7 @@ local function MSColor(value)
 	return K.Colors.crimson
 end
 
--- Colour for a share of frame time, as a fraction.
+-- share is a fraction of the frame time.
 local function ShareColor(share)
 	if share < 0.05 then
 		return K.Colors.jade
@@ -95,8 +85,8 @@ local function Hex(color)
 	return K.RGBToHex(color)
 end
 
--- The colour the fps and ms labels wear, per the config. This runs on every
--- refresh, so the class colour is copied once and white is a shared constant.
+-- Runs on every refresh, so the class color is copied once and white is a shared
+-- constant.
 local WHITE = { 1, 1, 1 }
 local classLabel
 local function LabelColor()
@@ -113,8 +103,8 @@ local function LabelColor()
 	return WHITE
 end
 
--- Network stats. The worse latency (the one you feel), both latencies, and the
--- download and upload rates in kilobytes a second.
+-- Returns the worse latency, both latencies, and the download and upload rates in
+-- kilobytes a second.
 local function Net()
 	if not GetNetStats then
 		return 0, 0, 0, 0, 0
@@ -128,9 +118,7 @@ local function CurrentFPS()
 	return floor((GetFramerate() or 0) + 0.5)
 end
 
--- ---------------------------------------------------------------------------
 -- Framerate history
--- ---------------------------------------------------------------------------
 
 local fpsRing, fpsCount, fpsHead = {}, 0, 0
 
@@ -157,9 +145,7 @@ local function FPSHistory()
 	return floor(total / fpsCount + 0.5), low
 end
 
--- ---------------------------------------------------------------------------
 -- Readout
--- ---------------------------------------------------------------------------
 
 local function BuildText()
 	local fps = CurrentFPS()
@@ -169,10 +155,7 @@ local function BuildText()
 	return format("%s%d|r%sfps|r %s%s %s%d|r%sms|r", Hex(FPSColor(fps)), fps, label, label, sep, Hex(MSColor(ms)), ms, label)
 end
 
-
--- ---------------------------------------------------------------------------
 -- Tooltip
--- ---------------------------------------------------------------------------
 
 local function Header(tooltip, text, right)
 	local info = K.Colors.info
@@ -189,7 +172,7 @@ local function Row(tooltip, label, value, color)
 	tooltip:AddDoubleLine(label, value, 1, 1, 1, color[1], color[2], color[3])
 end
 
--- A percentage with the same precision the game's addon list uses.
+-- The same precision the game's addon list uses.
 local function Percent(fraction)
 	local pct = fraction * 100
 	if pct >= 1 then
@@ -202,7 +185,7 @@ local function Percent(fraction)
 	return "0%"
 end
 
--- Addon CPU from the game's profiler. Returns false when there is none.
+-- Returns false when there is no profiler.
 local function AddProfilerLines(tooltip, count)
 	if not (C_AddOnProfiler and C_AddOnProfiler.IsEnabled and C_AddOnProfiler.IsEnabled()) then
 		return false
@@ -233,8 +216,8 @@ local function AddProfilerLines(tooltip, count)
 	for _, entry in ipairs(results) do
 		local name = entry.addOnName or "?"
 		local value = entry.metricValue or 0
-		-- Share against the frame time not spent in other addons, the same way the
-		-- game's addon list works it out.
+		-- Share of the frame time not spent in other addons, as the game's addon
+		-- list works it out.
 		local relative = app - overall + value
 		local share = relative > 0 and value / relative or 0
 		local color = ShareColor(share)
@@ -247,8 +230,8 @@ local function AddProfilerLines(tooltip, count)
 	return true
 end
 
--- Memory per addon, refreshed at most every MEMORY_INTERVAL. The rows and the
--- sort order are reused, so holding Shift does not churn tables.
+-- Refreshed at most every MEMORY_INTERVAL. The rows and the sort order are reused,
+-- so holding Shift does not churn tables.
 local memNames, memValues, memOrder, memCount, memTotal, memReadAt = {}, {}, {}, 0, 0, nil
 
 local function ByMemory(a, b)
@@ -335,7 +318,6 @@ local function FillTooltip(anchor, point)
 
 	local count = shift and TOP_ADDONS_SHIFT or TOP_ADDONS
 	local profiled = AddProfilerLines(GameTooltip, count)
-	-- Memory always shows with Shift, and on its own when there is no profiler.
 	if shift or not profiled then
 		AddMemoryLines(GameTooltip, count)
 	end
@@ -349,8 +331,8 @@ local function FillTooltip(anchor, point)
 	GameTooltip:Show()
 end
 
--- Open the tooltip. It keeps refreshing on the readout's own tick while this
--- anchor still owns it, and redraws at once when Shift is pressed or let go.
+-- The tooltip refreshes on the readout's own tick while this anchor owns it, and at
+-- once when Shift is pressed or let go.
 function Module:PerformanceTooltip(anchor, point)
 	tipOwner, tipPoint = anchor, point
 	FillTooltip(anchor, point)
@@ -363,10 +345,6 @@ local function RefreshTooltip()
 		tipOwner = nil
 	end
 end
-
--- ---------------------------------------------------------------------------
--- Build
--- ---------------------------------------------------------------------------
 
 local function CollectGarbage()
 	if not collectgarbage then
@@ -385,8 +363,7 @@ function Module:CreatePerformance()
 	end
 
 	local perf = CreateFrame("Button", "KKUI_Performance", UIParent)
-	-- Match the map width so the strip lines up with the other readouts around it,
-	-- and keep the height in step with the text size.
+	-- The map's width, so the strip lines up with the other readouts around it.
 	local width = C.Minimap.Size or 200
 	perf:RegisterForClicks("LeftButtonUp")
 
@@ -395,24 +372,19 @@ function Module:CreatePerformance()
 	-- 2 above and below the text as it really draws, like the zone strip.
 	local height = K.DrawnFontSize(text) + 4
 	perf:SetSize(width, height)
-	-- Two pixels under the strip's top edge, the way the coordinates, the clock
-	-- and the zone name sit on theirs, so every readout around the map lines up.
+	-- Two pixels under the strip's top edge, as in the other readouts.
 	text:SetPoint("TOP", perf, "TOP", 0, -2)
 	perf.Text = text
 	self.performance = perf
 
-	-- The shared strip, spanning the whole readout like the zone name, the clock
-	-- and the coordinates do.
 	local shade = K.CreateTextShade(perf, "ARTWORK", 6)
 	shade:SetRegion(perf, 0, 0)
 	shade:SetColor(K.StripColor[1], K.StripColor[2], K.StripColor[3], K.GradientAlpha.strip)
 	shade:Show()
 	perf.Shade = shade
 
-	-- Sits right under the map by default, the coordinates below it, and is
-	-- movable from there like any other piece of the UI.
-	-- Its strip starts 4 below the map, where the coordinates' strip used to.
-	local default = { "TOP", Minimap, "BOTTOM", 0, -4 }
+	-- Movable. Starts 6 below the map, with the coordinates under it.
+	local default = { "TOP", Minimap, "BOTTOM", 0, -6 }
 	K.CreateMover(perf, "Performance", L["Performance"], default, width, height)
 
 	perf:SetScript("OnClick", CollectGarbage)
@@ -424,7 +396,6 @@ function Module:CreatePerformance()
 		GameTooltip_Hide()
 	end)
 
-	-- Shift changes what the tooltip lists, so redraw the moment it changes.
 	perf:RegisterEvent("MODIFIER_STATE_CHANGED")
 	perf:SetScript("OnEvent", function(_, _, key)
 		if tipOwner and (key == "LSHIFT" or key == "RSHIFT") then
@@ -432,9 +403,8 @@ function Module:CreatePerformance()
 		end
 	end)
 
-	-- One tick a second. Record the framerate, redraw the readout only when its
-	-- text changed, and keep an open tooltip live.
-	-- On a looping animation, so nothing runs between ticks.
+	-- On a looping animation, so nothing runs between ticks. The readout is only
+	-- redrawn when its text changed.
 	local shown
 	local function Refresh()
 		RecordFPS(CurrentFPS())
@@ -451,8 +421,8 @@ function Module:CreatePerformance()
 	K.NewTicker(perf, UPDATE_INTERVAL, Refresh)
 end
 
--- Text size, width and on or off from the options. Built the first time it is
--- switched on. The ticker rests while the readout is hidden.
+-- Applies the options. Built the first time it is switched on. The ticker rests
+-- while the readout is hidden.
 function Module:ApplyPerformance()
 	local perf = self.performance
 	if not perf then

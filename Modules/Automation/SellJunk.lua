@@ -2,19 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/Automation/SellJunk.lua
 	Purpose:
-		Sell junk at a merchant: grey (Poor) items, the items the player flagged
-		as junk, and, when asked, soulbound gear the character has outgrown. This
-		lives in Automation so it works even when the KkthnxUI bags are disabled
-		and another bag addon is in use (GitHub #136). The toggles are re-checked
-		on every merchant visit.
+		Sells junk at a merchant: gray (Poor) items, items the player flagged as junk
+		and, when asked, soulbound gear the character has outgrown. It lives in
+		Automation so it works with the KkthnxUI bags disabled (GitHub #136).
 
-		Greys go through Blizzard's own bulk sell when the player presses the Sell
-		button or key and nothing needs protecting. The automatic sell on opening a
-		merchant sells them one at a time instead: the bulk sell does nothing on
-		Forever unless a click or key press started it. Everything else is always
-		sold one item at a time on a short timer. Safe selling
-		stops at the size of the buyback list, so every sale can be bought back.
-		One line in chat sums up each run.
+		Grays go through Blizzard's bulk sell when the player presses the Sell button
+		or key and nothing needs protecting. On Forever the bulk sell does nothing
+		unless a click or key press started it, so the automatic sell goes one item at
+		a time on a short timer. Safe selling stops at the size of the buyback list,
+		so every sale can be bought back.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -44,7 +40,7 @@ local wipe = wipe
 local POOR = Enum.ItemQuality and Enum.ItemQuality.Poor or 0
 local COMMON = Enum.ItemQuality and Enum.ItemQuality.Common or 1
 local RARE = Enum.ItemQuality and Enum.ItemQuality.Rare or 3
--- The top item quality, for the line in chat.
+-- The top item quality.
 local HIGHEST = 8
 local WEAPON = Enum.ItemClass and Enum.ItemClass.Weapon
 local ARMOR = Enum.ItemClass and Enum.ItemClass.Armor
@@ -68,13 +64,12 @@ local reporting = false
 local LOCK_RETRIES = 5
 -- The slot sold last. It still looks full until the server answers.
 local lastSold
--- Set from the merchant events. MerchantFrame:IsShown() can still be false
--- while MERCHANT_SHOW is being handled, which stopped the automatic sell.
+-- Set from the merchant events, since MerchantFrame:IsShown() can still be
+-- false while MERCHANT_SHOW is being handled.
 local merchantOpen = false
 local soldThisVisit = 0
--- What the current run has sold, for the line in chat at the end. value adds up
--- the vendor price of each sale, since the change in gold also takes in a repair
--- the merchant made at the same visit.
+-- What the current run has sold. value adds up the vendor prices, since the
+-- change in gold also takes in a repair at the same visit.
 local report = { items = 0, held = 0, money = 0, value = 0, byQuality = {} }
 
 local function ResetReport()
@@ -141,13 +136,13 @@ local function SpellWantsItem()
 	return bags and bags.SpellWantsItem and bags.SpellWantsItem() or false
 end
 
--- Defined further down, with the rules for what counts as junk.
+-- Defined below, with the rules for what counts as junk.
 local Classify, SellExcluded
 
 local function SellNext(done)
 	local entry = tremove(sellQueue, 1)
-	-- Stop if the merchant closes, combat starts or a spell waits for an item
-	-- target, the rest stay in the bags.
+	-- The rest stays in the bags when the merchant closes, combat starts or a
+	-- spell waits for an item target.
 	if not entry or not merchantOpen or InCombatLockdown() or SpellWantsItem() then
 		wipe(sellQueue)
 		Finish(done)
@@ -159,9 +154,9 @@ local function SellNext(done)
 		Finish(done)
 		return
 	end
-	-- Read the slot again and judge it afresh. The bag may have changed since the
-	-- queue was built, and the player may have saved the item with a star, an
-	-- equipment set, by taking its junk mark off or by excluding the bag.
+	-- The bag may have changed since the queue was built, and the player may have
+	-- saved the item (a star, an equipment set, its junk mark, an excluded bag),
+	-- so the slot is judged afresh.
 	local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
 	local kind = not SellExcluded(entry.bag) and Classify(entry.bag, entry.slot, info, entry.flagged)
 	local same = kind and kind ~= "kept" and info.itemID == entry.itemID
@@ -186,10 +181,10 @@ local function SellNext(done)
 	end
 end
 
--- Soulbound weapons and armor the character has outgrown. Only Common to Rare,
--- never anything in an equipment set or with a look not yet collected, and only
--- when every slot it would go in holds an item and each of those is well above
--- it. An empty slot means the piece may still be wanted, so it is kept.
+-- Soulbound Common to Rare weapons and armor the character has outgrown: every
+-- slot the piece would go in holds something well above it. Gear in an
+-- equipment set, with an uncollected look or with a use effect (rocket boots, a
+-- parachute cloak) is kept.
 local function IsOutgrownGear(bag, slot, info)
 	if not C.Automation.SellOldGear or IsSecret(info.isBound) or not info.isBound then
 		return false
@@ -212,7 +207,7 @@ local function IsOutgrownGear(bag, slot, info)
 	if C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) then
 		return false
 	end
-	if K.IsUncollectedAppearance(info.hyperlink) then
+	if K.IsUncollectedAppearance(info.hyperlink) or C_Item.GetItemSpell(info.hyperlink) then
 		return false
 	end
 	local level = C_Item.GetCurrentItemLevel(ItemLocation:CreateFromBagAndSlot(bag, slot))
@@ -241,19 +236,18 @@ function SellExcluded(bag)
 		return api.GetBackpackSellJunkDisabled and api.GetBackpackSellJunkDisabled() and true or false
 	end
 	local flags = Enum.BagSlotFlags
-	return api.GetBagSlotFlag and flags and flags.ExcludeJunkSell
-		and api.GetBagSlotFlag(bag, flags.ExcludeJunkSell) and true or false
+	return api.GetBagSlotFlag and flags and flags.ExcludeJunkSell and api.GetBagSlotFlag(bag, flags.ExcludeJunkSell) and true or false
 end
 
 local function InEquipmentSet(bag, slot)
 	return C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) and true or false
 end
 
--- What the seller would do with one bag slot: "grey" for a grey it sells,
--- "kept" for a grey it keeps for its star, equipment set or uncollected look, "other" for a
--- flagged item (with includeFlagged) or outgrown gear, nil for anything it
--- leaves. A star wins over a junk flag. The caller has already checked that the
--- bag is not excluded.
+-- What the seller would do with one bag slot: "grey" for a gray it sells,
+-- "kept" for a gray it protects, "other" for a flagged item (with
+-- includeFlagged) or outgrown gear, nil for the rest. A junk flag overrides an
+-- equipment set or an uncollected look, and a star overrides the flag. The
+-- caller checks for an excluded bag.
 function Classify(bag, slot, info, includeFlagged)
 	local itemID = info and info.itemID
 	if not (info and info.hyperlink and not info.hasNoValue and not IsSecret(itemID) and itemID) then
@@ -273,8 +267,8 @@ function Classify(bag, slot, info, includeFlagged)
 	return nil
 end
 
--- Whether a click on Sell would sell this slot, so the bags' Sell button can
--- show the value of exactly what the click sells.
+-- Whether a click on Sell would sell this slot. The bags' Sell button adds up
+-- its value from this.
 function K.IsJunkForSale(bag, slot, info, includeFlagged)
 	if SellExcluded(bag) then
 		return false
@@ -283,16 +277,14 @@ function K.IsJunkForSale(bag, slot, info, includeFlagged)
 	return kind == "grey" or kind == "other"
 end
 
--- The one junk seller, used by the auto sell, the bags' Sell button and the key
--- binding. Grey items go through Blizzard's bulk sell, which takes every one of
--- them, including a starred one, one in an equipment set or a piece whose look
--- the character has not collected, so it is only used when there is no such piece and safe selling is
--- off. Otherwise the greys are sold one by one and those are skipped. A grey the
--- player flagged as junk is sold even so, that is their call. With
--- includeFlagged, flagged items of any quality are sold too. Everything sold one
--- by one shares a single queue and timer, so two callers can never double the
--- sell rate. done runs once the selling has settled. oneByOne skips the bulk
--- sell, for a call no click or key press started.
+-- Used by the auto sell, the bags' Sell button and the key binding.
+-- includeFlagged also sells flagged items of any quality, done runs once the
+-- selling has settled, and oneByOne skips the bulk sell for a call no click or
+-- key press started.
+--
+-- The bulk sell takes every gray, so it is only used when none has to be kept
+-- and safe selling is off. The rest shares one queue and timer, so two callers
+-- cannot double the sell rate.
 function K.SellJunkItems(includeFlagged, done, oneByOne)
 	local safe = C.Automation.SellSafe
 	local greys, others, keptSome = {}, {}, false
@@ -319,13 +311,13 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 		ResetReport()
 	end
 
-	-- Greys first, they are the clearest junk when safe selling has to stop.
+	-- Grays go first, as the clearest junk when safe selling has to stop.
 	local queue = {}
 	if keptSome or safe or oneByOne then
 		for _, entry in ipairs(greys) do
 			queue[#queue + 1] = entry
 		end
-	-- While a run is going its own bulk sale already took the greys, so a second
+	-- While a run is going its own bulk sale already took the grays, so a second
 	-- call would sell nothing and only count them twice.
 	elseif #greys > 0 and not selling and not reporting and merchantOpen and not InCombatLockdown() and not SpellWantsItem() and C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
 		C_MerchantFrame.SellAllJunkItems()
@@ -337,8 +329,8 @@ function K.SellJunkItems(includeFlagged, done, oneByOne)
 		queue[#queue + 1] = entry
 	end
 
-	-- Already selling, so join the running queue rather than drop these. A slot
-	-- already waiting is left out, or safe selling would count it twice.
+	-- Join the running queue. A slot already waiting is left out, or safe selling
+	-- would count it twice.
 	if selling then
 		local waiting = { [lastSold or 0] = true }
 		for _, entry in ipairs(sellQueue) do
@@ -366,13 +358,12 @@ function K.IsSellingJunk()
 	return selling
 end
 
--- Greys only, plus flagged items and outgrown gear when those are switched on.
 -- Runs on its own when a merchant opens, so it never uses the bulk sell.
 function K.SellGreyItems(done)
 	K.SellJunkItems(C.Automation.SellFlagged, done, true)
 end
 
--- The key binding. Sells everything the Sell button would, at an open merchant.
+-- Sells everything the Sell button would, at an open merchant.
 function K.SellJunkKey()
 	if _G.MerchantFrame and _G.MerchantFrame:IsShown() then
 		K.SellJunkItems(true)
@@ -381,12 +372,9 @@ end
 
 _G.BINDING_NAME_KKUI_SELLJUNK = L["Sell Junk"]
 
--- The safe selling count starts over at each merchant visit. Its own listener,
--- since the bags' Sell button uses the cap even with Automation switched off.
--- It also keeps merchantOpen, so the queue stops the moment the merchant closes.
--- Both MERCHANT_SHOW listeners start the visit, in whatever order they run, and
--- only the first one resets the count. A reset from the second one landed after
--- the first sale and let safe selling go one item past the buyback page.
+-- The safe selling count starts over at each merchant visit. Both MERCHANT_SHOW
+-- listeners call this, in whatever order they run, and only the first resets
+-- the count, or a sale made in between would be missed.
 local function StartVisit()
 	if not merchantOpen then
 		merchantOpen = true
@@ -394,8 +382,8 @@ local function StartVisit()
 	end
 end
 
--- Blizzard's own Sell All Junk button takes every grey, so it stays hidden while
--- it would sell one that our own seller keeps.
+-- Blizzard's own Sell All Junk button takes every gray, so it stays hidden
+-- while the bags hold one that is protected here.
 local function HasProtectedGrey()
 	for bag = 0, LAST_BAG do
 		local slots = SellExcluded(bag) and 0 or C_Container.GetContainerNumSlots(bag) or 0
@@ -421,6 +409,8 @@ if _G.MerchantFrame_UpdateMerchantInfo then
 	hooksecurefunc("MerchantFrame_UpdateMerchantInfo", K.UpdateSellAllButton)
 end
 
+-- A listener of its own, since the bags' Sell button needs merchantOpen and the
+-- safe selling count even with Automation switched off.
 local visitWatcher = CreateFrame("Frame")
 visitWatcher:RegisterEvent("MERCHANT_SHOW")
 visitWatcher:RegisterEvent("MERCHANT_CLOSED")

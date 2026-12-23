@@ -59,9 +59,11 @@ env.C_Spell = {
 }
 
 -- Secrets: a table wrapper stands in for a secret value in the fake client.
-local SECRET = setmetatable({}, { __tostring = function()
-	return "<secret>"
-end })
+local SECRET = setmetatable({}, {
+	__tostring = function()
+		return "<secret>"
+	end,
+})
 env.issecretvalue = function(v)
 	return v == SECRET
 end
@@ -92,9 +94,7 @@ sandbox:load("Modules/Misc/DeathLog.lua")
 local DL = sandbox:module("DeathLog")
 check(DL ~= nil, "the DeathLog module exists")
 
--- ---------------------------------------------------------------------------
 -- Formatting
--- ---------------------------------------------------------------------------
 
 check(DL.FormatNumber(5) == "5", "small number as is")
 check(DL.FormatNumber(1234) == "1,234", "thousands grouped")
@@ -111,9 +111,7 @@ check(name == "Fire" and r == 1, "fire school named and coloured")
 check(DL.SchoolInfo(20) == "Frostfire", "a mixed school asks the game")
 check(DL.SchoolInfo(nil) == nil, "no school, nothing")
 
--- ---------------------------------------------------------------------------
 -- BuildRecord
--- ---------------------------------------------------------------------------
 
 local raw = {
 	{ event = "SPELL_DAMAGE", timestamp = 110.0, spellId = 133, spellName = "Fireball", sourceName = "Kobold Geomancer", amount = 260, overkill = 60, school = 4, currentHP = 0 },
@@ -163,9 +161,7 @@ check(secretRec.events[1].source == nil and secretRec.events[1].amount == nil, "
 check(secretRec.maxHealth == nil, "a secret max health is dropped")
 check(DL.FormatAmount(secretRec.events[1]) == "?", "an unknown amount reads ?")
 
--- ---------------------------------------------------------------------------
 -- Ring buffer
--- ---------------------------------------------------------------------------
 
 DL.deaths = {}
 for i = 1, 7 do
@@ -179,9 +175,7 @@ DL.deaths[1].partial = true
 check(DL:Push(DL.BuildRecord({ { event = "SWING_DAMAGE", timestamp = 8, amount = 80 } }, 100, 8), true) == true and DL.deaths[1].time == 8 and #DL.deaths == 5, "a second read replaces a partial record")
 check(DL:Push(nil) == false, "nothing to push")
 
--- ---------------------------------------------------------------------------
 -- Capture flow
--- ---------------------------------------------------------------------------
 
 DL.deaths = {}
 DL:OnEnable()

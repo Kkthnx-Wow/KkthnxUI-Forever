@@ -26,9 +26,7 @@ local tonumber = tonumber
 local abs = math.abs
 local wipe = wipe
 
--- ---------------------------------------------------------------------------
 -- Table helpers
--- ---------------------------------------------------------------------------
 
 local function DeepCopy(src)
 	if type(src) ~= "table" then
@@ -42,11 +40,9 @@ local function DeepCopy(src)
 end
 K.DeepCopy = DeepCopy
 
--- Remove values from db that match defaults, so overrides only keep real diffs.
--- A colour is one value. It is kept whole or dropped whole: stripping it per
--- channel saved {[1] = 1} for a changed red, which would blend with a later
--- default colour. A colour already saved in part is filled from the default
--- here, which is the colour the player sees now.
+-- Removes values that match the defaults. A color is kept whole or dropped
+-- whole, since a single saved channel would blend with a later default. A color
+-- already saved in part is filled from the default.
 local function SameArray(db, defaults)
 	for i = 1, #defaults do
 		if db[i] == nil then
@@ -54,7 +50,7 @@ local function SameArray(db, defaults)
 		end
 	end
 	-- The picker saves an alpha, so a three part default can meet a four part
-	-- colour. Any part the default lacks counts as a change.
+	-- color.
 	for key, value in pairs(db) do
 		if defaults[key] ~= value then
 			return false
@@ -80,15 +76,11 @@ local function StripDefaults(db, defaults)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Per class lists
--- ---------------------------------------------------------------------------
+-- Lists per class
 
--- The nameplate Hidden and Shared Debuffs lists were once one string per profile,
--- so the class that saved it decided the list for every class on the profile.
--- They are kept per class now. An old string goes to the class whose own default
--- IDs it holds the most of, the class that most likely saved it, else to the
--- class loading now.
+-- The nameplate Hidden and Shared Debuffs lists were saved as one string per
+-- profile and are now kept per class. An old string goes to the class whose own
+-- default IDs it holds the most of, else to the class loading now.
 local CLASS_LISTS = { "HiddenDebuffs", "SharedDebuffs" }
 
 local function IDSet(text)
@@ -141,22 +133,18 @@ local function MigrateClassLists(settings)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Profile resolution
--- ---------------------------------------------------------------------------
 
--- Per-character records are keyed by the player GUID. The realm name is still
--- blank when the addon loads on Forever, and the name alone is the first name,
--- so the old "Name - Realm" key came out as "Name - " and every character with
--- the same first name shared one profile and one setup record. The old key is
--- kept for moving those records over and as a fallback when no GUID is known.
+-- On Forever the realm name is still blank when the addon loads and the name is
+-- the first name only, so characters shared the old "Name - Realm" key. It is
+-- kept for moving those records over, and as a fallback when no GUID is known.
 local function LegacyCharKey()
 	return (K.Name or "") .. " - " .. (K.Realm or "")
 end
 K.LegacyCharKey = LegacyCharKey
 
--- The key is settled once, at the first call, so every read and write in a
--- session uses the same one.
+-- Settled at the first call, so every read and write in a session uses the same
+-- key.
 local sessionKey
 local function GetCharKey()
 	if not sessionKey then
@@ -167,9 +155,8 @@ local function GetCharKey()
 end
 K.GetCharKey = GetCharKey
 
--- Moves one character's entry in a per-character table from the old key to the
--- new one. The old entry is removed, so a later character with the same first
--- name starts fresh instead of inheriting it.
+-- The old entry is removed, so a later character with the same first name does
+-- not inherit it.
 function K.MigrateCharEntry(tbl)
 	if type(tbl) ~= "table" then
 		return
@@ -182,9 +169,9 @@ function K.MigrateCharEntry(tbl)
 	tbl[legacy] = nil
 end
 
--- Drops an entry still saved under the old "FirstName - Realm" key and returns
--- the character key. For data that may belong to another character with the
--- same first name, so it is removed rather than moved over.
+-- Drops an entry under the old "FirstName - Realm" key and returns the
+-- character key. For data that may belong to another character with the same
+-- first name, so it is not moved over.
 function K.DropLegacyCharEntry(tbl)
 	local key = GetCharKey()
 	local name = UnitName("player")
@@ -201,8 +188,7 @@ function K:GetActiveProfileName()
 	return activeProfileName
 end
 
--- The profile this character loads next. It differs from the active one between
--- picking a profile and reloading.
+-- Differs from the active profile between picking one and reloading.
 function K:GetPendingProfileName()
 	return KkthnxUIDB.profileKeys[GetCharKey()] or activeProfileName
 end
@@ -215,13 +201,17 @@ function K:ListProfiles()
 	return list
 end
 
--- Switch profiles and rebuild C. Modules should listen for the reload prompt.
-function K:SetProfile(name)
+-- Stores the pick for this character, making the profile if it is missing. C
+-- stays as it is until the reload, which the caller offers.
+function K:SetProfile(name, isQuiet)
 	if not KkthnxUIDB.profiles[name] then
 		KkthnxUIDB.profiles[name] = {}
 	end
 	KkthnxUIDB.profileKeys[GetCharKey()] = name
-	K.Print(L["Profile set to '%s'. Reload the UI to apply."], name)
+	self:KeepSpecProfile(name)
+	if not isQuiet then
+		K.Print(L["Profile set to '%s'. Reload the UI to apply."], name)
+	end
 end
 
 function K:ResetProfile()
@@ -236,7 +226,7 @@ function K:ResetProfile()
 	K.Print(L["Active profile reset. Reload the UI to apply."])
 end
 
--- Create an empty profile (no-op if it already exists).
+-- Returns false when the name is empty or taken.
 function K:CreateProfile(name)
 	if not name or name == "" or KkthnxUIDB.profiles[name] then
 		return false
@@ -245,18 +235,18 @@ function K:CreateProfile(name)
 	return true
 end
 
--- Delete a profile. The active profile cannot be deleted.
+-- The active profile cannot be deleted.
 function K:DeleteProfile(name)
 	if not name or name == activeProfileName or not KkthnxUIDB.profiles[name] then
 		return false
 	end
 	KkthnxUIDB.profiles[name] = nil
+	self:ForgetSpecProfile(name)
 	if KkthnxUIDB.movers then
 		KkthnxUIDB.movers[name] = nil
 	end
-	-- Drop any character keys that pointed at it.
-	-- This character's pick goes back to the profile it is running, so deleting a
-	-- profile chosen for the next reload does not land it on Default.
+	-- This character's pick goes back to the profile it is running, so deleting
+	-- a profile chosen for the next reload does not land it on Default.
 	local me = GetCharKey()
 	for charKey, profileName in pairs(KkthnxUIDB.profileKeys) do
 		if profileName == name then
@@ -266,7 +256,6 @@ function K:DeleteProfile(name)
 	return true
 end
 
--- Copy another profile's data into the active profile.
 function K:CopyProfile(fromName)
 	local source = KkthnxUIDB.profiles[fromName]
 	if not source or fromName == activeProfileName then
@@ -277,7 +266,7 @@ function K:CopyProfile(fromName)
 		K.ActiveProfile[k] = v
 	end
 
-	-- Positions follow the profile they were saved under.
+	-- Positions belong to the profile they were saved under.
 	KkthnxUIDB.movers = KkthnxUIDB.movers or {}
 	local target = KkthnxUIDB.movers[activeProfileName]
 	if not target then
@@ -293,22 +282,20 @@ function K:CopyProfile(fromName)
 	return true
 end
 
--- ---------------------------------------------------------------------------
 -- Export and import
--- ---------------------------------------------------------------------------
--- A profile travels as one pasteable line, a short tag, then the settings and
--- mover positions serialized, deflated and base64 encoded. Import never trusts
--- the text. Every value is checked against the defaults, so an edited or foreign
--- string can only ever set options that exist, to values of the right type.
+
+-- A profile travels as one line: a tag, then the settings and mover positions
+-- serialized, deflated and base64 encoded. Import checks every value against
+-- the defaults, so a string can only set options that exist, to the right type.
 
 local EXPORT_TAG = "KKUI1:"
 local EXPORT_LIMIT = 262144
 
 local ANCHORS = K.ValidAnchors
 
--- Free form tables (favorites, item assignments, custom colours) default to an
--- empty table, so their content has no template to check against. Plain strings,
--- numbers and booleans are kept and anything else is dropped.
+-- Free form tables (favorites, item assignments, custom colors) default to an
+-- empty table, so there is no template to check against. Plain strings, numbers
+-- and booleans are kept, anything else is dropped.
 local function CleanLoose(value, depth)
 	local kind = type(value)
 	if kind == "string" or kind == "boolean" then
@@ -332,7 +319,7 @@ local function CleanLoose(value, depth)
 	end
 end
 
--- Build a table holding only the entries of data that the defaults describe.
+-- Keeps only the entries of data that the defaults describe.
 local function Sanitize(data, defaults)
 	local out = {}
 	if type(data) ~= "table" then
@@ -357,8 +344,8 @@ local function Sanitize(data, defaults)
 	return out
 end
 
--- A NaN or infinite offset from an edited string would put a frame nowhere, with
--- no box left on screen to drag it back.
+-- A NaN or infinite offset from an edited string would put a frame nowhere,
+-- with no box left on screen to drag it back.
 local Finite = K.IsFinite
 
 local function SanitizeMovers(data)
@@ -368,7 +355,8 @@ local function SanitizeMovers(data)
 	end
 	for key, entry in pairs(data) do
 		if type(key) == "string" and type(entry) == "table" then
-			-- Offsets beyond any real screen are dropped, the default comes back.
+			-- Offsets beyond any real screen are dropped and the default comes
+			-- back.
 			if type(entry.point) == "string" and ANCHORS[entry.point] and Finite(entry.x) and Finite(entry.y) and abs(entry.x) < 10000 and abs(entry.y) < 10000 then
 				out[key] = { point = entry.point, x = entry.x, y = entry.y }
 			elseif Finite(entry[1]) and Finite(entry[2]) and abs(entry[1]) < 10000 and abs(entry[2]) < 10000 then
@@ -379,7 +367,7 @@ local function SanitizeMovers(data)
 	return out
 end
 
--- Returns the export line for a profile, or nil and a reason.
+-- Returns the export line, or nil and a reason.
 function K:ExportProfile(name)
 	name = name or activeProfileName
 	local source = KkthnxUIDB.profiles[name]
@@ -404,7 +392,7 @@ function K:ExportProfile(name)
 	if not ok or not serialized then
 		return nil, "The profile could not be serialized."
 	end
-	-- CompressString may return nothing (its API doc says MayReturnNothing).
+	-- CompressString is documented as MayReturnNothing.
 	local compressed = encoding.CompressString(serialized, _G.Enum.CompressionMethod.Deflate)
 	if not compressed then
 		return nil, "The profile could not be compressed."
@@ -412,8 +400,7 @@ function K:ExportProfile(name)
 	return EXPORT_TAG .. encoding.EncodeBase64(compressed)
 end
 
--- Read an export line back into its payload. Returns the payload, or nil and a
--- reason.
+-- Returns the payload, or nil and a reason.
 local function DecodeProfile(text)
 	if type(text) ~= "string" then
 		return nil, "Nothing to import."
@@ -438,8 +425,8 @@ local function DecodeProfile(text)
 	return payload
 end
 
--- Check an export line before asking the player for a name. Returns true, or
--- false and a reason.
+-- For a check before asking the player for a name. Returns true, or false and a
+-- reason.
 function K:CheckProfileString(text)
 	local payload, err = DecodeProfile(text)
 	if not payload then
@@ -452,10 +439,9 @@ function K:ProfileExists(name)
 	return KkthnxUIDB.profiles[name] ~= nil
 end
 
--- Pick Best Reward used to be a plain on and off. An "off" becomes the OFF
--- reward mode so nobody gets a choice made for them they had turned off. Run on
--- every saved profile and on imports, since the old key has no default and so
--- would otherwise sit in an unused profile until it was picked.
+-- Pick Best Reward was a plain on and off in old saves. An "off" becomes the
+-- OFF reward mode. Run on every saved profile and on imports, since the old key
+-- has no default and would stay in an unused profile.
 local function MigrateRewardMode(settings)
 	local quest = type(settings) == "table" and settings.AutoQuest
 	if type(quest) ~= "table" or quest.SelectReward == nil then
@@ -467,9 +453,8 @@ local function MigrateRewardMode(settings)
 	quest.SelectReward = nil
 end
 
--- Class Colored Health was a plain on and off before the health colour modes. An
--- "on" becomes the Class mode. Run on every saved profile and on imports, like
--- the reward mode above.
+-- Class Colored Health was a plain on and off in old saves. An "on" becomes the
+-- Class mode.
 local function MigrateHealthColor(settings)
 	local frames = type(settings) == "table" and settings.Unitframe
 	if type(frames) ~= "table" or frames.ClassHealth == nil then
@@ -481,9 +466,7 @@ local function MigrateHealthColor(settings)
 	frames.ClassHealth = nil
 end
 
--- The Test border style shipped in 1.1.17 and is now called Rounded, in its
--- own folder. A profile that picked it keeps it. Run on every saved profile
--- and on imports, like the two above.
+-- The Test border style of 1.1.17 is now called Rounded.
 local function MigrateBorderStyle(settings)
 	local general = type(settings) == "table" and settings.General
 	if type(general) == "table" and general.BorderStyle == "KkthnxUI_Test" then
@@ -491,9 +474,8 @@ local function MigrateBorderStyle(settings)
 	end
 end
 
--- The "KkthnxUI" bar texture shipped in 1.1.17 and is now "KkthnxUI Blizzard",
--- the same picture at a higher resolution. A profile that picked it keeps the
--- look instead of falling back to the default bar.
+-- The "KkthnxUI" bar texture of 1.1.17 is now "KkthnxUI Blizzard", the same
+-- picture at a higher resolution.
 local function MigrateBarTexture(settings)
 	local frames = type(settings) == "table" and settings.Unitframe
 	if type(frames) == "table" and frames.Texture == "KkthnxUI" then
@@ -514,10 +496,9 @@ local function MigrateArrowColor(settings)
 	plates.TargetArrowClassColor = nil
 end
 
--- An import string can be edited by hand. Sanitize only checks types, so a
--- slider value is held to the range the options window allows (a buttons per
--- row of 0 laid a bar out at NaN), and a custom colour must be an npcID with
--- three numbers, or the colour list and the plates index into a boolean.
+-- Sanitize only checks types. A slider value is held to the range of the
+-- options window (0 buttons per row lays a bar out at NaN), and a custom color
+-- must be an npcID with three numbers.
 local function ClampImport(profile)
 	local schema = K.GUI and K.GUI.schema
 	if type(schema) == "table" then
@@ -526,10 +507,9 @@ local function ClampImport(profile)
 				return
 			end
 			local path = node.path
-			-- A dropdown value the list does not offer goes back to the default.
-			-- Fonts and bar textures are left alone: a name can belong to a media
-			-- addon that loads later or is not installed here, and drawing falls
-			-- back while it is missing.
+			-- A value the list does not offer goes back to the default. Fonts
+			-- and bar textures are left alone: a name can belong to a media
+			-- addon that loads later, and drawing falls back meanwhile.
 			if node.kind == "dropdown" and not node.media and type(path) == "table" and type(node.options) == "table" and #node.options > 0 then
 				local parent = profile
 				for i = 1, #path - 1 do
@@ -558,7 +538,8 @@ local function ClampImport(profile)
 				local key = path[#path]
 				local value = type(parent) == "table" and key ~= nil and parent[key]
 				-- Three or four channels from 0 to 1 and nothing else, or the
-				-- default comes back. A junk entry kept the changed mark on forever.
+				-- default comes back. A junk entry would keep the changed mark
+				-- on for good.
 				if type(value) == "table" then
 					local count = #value
 					local ok = count == 3 or count == 4
@@ -586,8 +567,8 @@ local function ClampImport(profile)
 				local key = path[#path]
 				local value = type(parent) == "table" and key ~= nil and parent[key]
 				if type(value) == "number" then
-					-- NaN fails both bounds tests, so it is dropped and the
-					-- default comes back instead.
+					-- NaN passes neither bounds test below, so it is dropped
+					-- here.
 					if not Finite(value) then
 						parent[key] = nil
 					elseif value < node.min then
@@ -606,8 +587,8 @@ local function ClampImport(profile)
 		Walk(schema, 0)
 	end
 
-	-- Tables with no option of their own for every entry, read without a second look:
-	-- one boolean in them stopped the unit frames or the bag sections from building.
+	-- Tables without an option for every entry. One boolean in them stops the
+	-- unit frames or the bag sections from building.
 	local function Keep(group, key, isGood)
 		local list = type(profile[group]) == "table" and profile[group][key]
 		if type(list) == "table" then
@@ -626,8 +607,7 @@ local function ClampImport(profile)
 		return type(title) == "string"
 	end)
 
-	-- Same channel rule as a colour option above, so a NaN or out of range
-	-- channel never reaches the plate colour calls.
+	-- The channel rule of the color options above.
 	local custom = type(profile.Nameplate) == "table" and profile.Nameplate.CustomColors
 	if type(custom) == "table" then
 		for id, color in pairs(custom) do
@@ -648,8 +628,8 @@ local function ClampImport(profile)
 	end
 end
 
--- Make a new profile from an export line. Returns the profile name, or nil and a
--- reason. The new profile is not activated, so nothing changes until it is used.
+-- Returns the profile name, or nil and a reason. The new profile is not
+-- activated.
 function K:ImportProfile(text, name)
 	if not name or name == "" or KkthnxUIDB.profiles[name] then
 		return nil, "Pick a profile name that is not already used."
@@ -659,7 +639,7 @@ function K:ImportProfile(text, name)
 		return nil, err
 	end
 
-	-- An export from before the lists were per class carries them as one string.
+	-- Exports can carry the old forms of these options.
 	MigrateClassLists(payload.settings)
 	MigrateRewardMode(payload.settings)
 	MigrateHealthColor(payload.settings)
@@ -674,18 +654,16 @@ function K:ImportProfile(text, name)
 	return name
 end
 
--- ---------------------------------------------------------------------------
 -- Removed features
--- ---------------------------------------------------------------------------
 
--- Saved data left by features that were taken out. An option with no default is
--- kept as it is (see Overlay below) and logout only strips values that match a
--- default, so without this the old keys would stay in the saved file for good.
+-- An option with no default is kept as it is (see Overlay below) and logout
+-- only strips values that match a default, so without this the old keys would
+-- stay in the saved file for good.
 local RETIRED_OPTIONS = {
 	GroupTools = { "BoardEnable", "BoardSharedChannels", "BoardMinutes" },
 	Automation = { "DeclinePetDuels" },
-	-- Whispers are already sticky in the stock chat, so the option did nothing.
-	-- MaxLines resized the chat buffer, which broke the battleground chat filter.
+	-- Whispers are sticky in the stock chat. MaxLines resized the chat buffer,
+	-- which broke the battleground chat filter.
 	Chat = { "StickyWhisper", "MaxLines" },
 	QoL = {
 		"HideBossBanner",
@@ -699,12 +677,13 @@ local RETIRED_OPTIONS = {
 		"AutoLogRaidHeroic",
 		"AutoLogRaidFinder",
 		"AutoLogDungeon",
-		-- Double right-click casting was replaced by the Fishing Bar.
+		-- Replaced by the Fishing Bar.
 		"EasyFishing",
 	},
 }
--- Choices taken out of a dropdown. A saved one goes back to the default.
--- Say was refused outside instances, since a level up is no key press.
+-- Choices taken out of a dropdown. A saved one goes back to the default. The
+-- game refuses Say outside instances without a key press, and a level up is
+-- none.
 local RETIRED_VALUES = {
 	{ "QoL", "LevelChannel", "SAY" },
 }
@@ -766,14 +745,15 @@ local function DropRetired(db)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Setup, called by the engine before any module OnInitialize.
--- ---------------------------------------------------------------------------
-
+-- Called by the engine before any module's OnInitialize.
 function K:SetupConfig()
 	KkthnxUIDB = KkthnxUIDB or {}
-	KkthnxUIDB.profileKeys = KkthnxUIDB.profileKeys or {}
-	KkthnxUIDB.profiles = KkthnxUIDB.profiles or {}
+	-- Anything but a table here is a damaged file, and would stop the whole UI.
+	for _, key in ipairs({ "profileKeys", "profiles", "specProfiles" }) do
+		if type(KkthnxUIDB[key]) ~= "table" then
+			KkthnxUIDB[key] = {}
+		end
+	end
 
 	K.MigrateCharEntry(KkthnxUIDB.profileKeys)
 	K.MigrateCharEntry(KkthnxUIDB.installedChars)
@@ -794,13 +774,11 @@ function K:SetupConfig()
 		KkthnxUIDB.profiles[activeProfileName] = profile
 	end
 
-	-- Build the live config. Defaults first, then the stored overrides win.
 	local defaults = K.ConfigDefaults
 	local live = DeepCopy(defaults)
-	-- Overlay stored overrides onto the defaults copy. A stored value whose type
-	-- differs from its default (an old, edited or damaged save) is skipped so the
-	-- default stays, the same rule import uses. Keys with no default, such as
-	-- entries in a free form list, are taken as they are.
+	-- A stored value whose type differs from its default (an old, edited or
+	-- damaged save) is skipped, the same rule import uses. Keys with no
+	-- default, such as entries in a free form list, are taken as they are.
 	local function Overlay(dest, src)
 		for k, v in pairs(src) do
 			local current = dest[k]
@@ -813,8 +791,7 @@ function K:SetupConfig()
 	end
 	Overlay(live, profile)
 
-	-- Copy the built values into the shared C table in place so existing
-	-- references to C stay valid.
+	-- Filled in place, so references to C stay valid.
 	for k in pairs(C) do
 		if k ~= "Media" then
 			C[k] = nil
@@ -824,13 +801,12 @@ function K:SetupConfig()
 		C[k] = v
 	end
 
-	-- Keep the stored profile table as the write target for live edits.
+	-- Live edits are written to the stored table.
 	K.ActiveProfile = profile
 	K.DB = KkthnxUIDB
 end
 
--- Persist a single setting into the active profile right away.
--- path is a list of keys, e.g. K:SetConfig({"ActionBar", "ButtonSize"}, 36)
+-- path is a list of keys, e.g. K:SetConfig({"ActionBar", "ButtonSize"}, 36).
 function K:SetConfig(path, value)
 	local node = K.ActiveProfile
 	for i = 1, #path - 1 do
@@ -842,8 +818,8 @@ function K:SetConfig(path, value)
 	end
 	node[path[#path]] = value
 
-	-- Mirror into the live C table, building missing parents the same way, so a
-	-- path the defaults lack cannot throw.
+	-- Builds missing parents the same way, so a path the defaults lack cannot
+	-- throw.
 	local live = C
 	for i = 1, #path - 1 do
 		local key = path[i]
@@ -855,9 +831,7 @@ function K:SetConfig(path, value)
 	live[path[#path]] = value
 end
 
--- ---------------------------------------------------------------------------
--- Logout. Strip defaults so the saved file stays clean.
--- ---------------------------------------------------------------------------
+-- Logout
 
 local logout = CreateFrame("Frame")
 logout:RegisterEvent("PLAYER_LOGOUT")

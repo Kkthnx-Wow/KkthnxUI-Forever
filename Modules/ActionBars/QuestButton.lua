@@ -3,25 +3,22 @@
 	File: Modules/ActionBars/QuestButton.lua
 	Purpose:
 		One button that holds the usable item of the nearest quest in your zone,
-		so a quest item can be used from a key instead of the tracker or the bags.
-		It has its own key binding (Key Bindings, AddOns, KkthnxUI), its own mover,
-		and the same skin as the extra action button.
+		with its own key binding (Key Bindings, AddOns, KkthnxUI) and its own
+		mover. It reads only what the game's own quest tracker reads on WoW
+		Forever: the quest's special item, whether the quest is on the current
+		map, and the distance to it.
 
-		It only reads what the game's own quest tracker reads on WoW Forever: the
-		quest's special item, whether the quest is on the current map, and the
-		distance to it. There is no list of hand-picked quests or items.
-
-		The button is a secure item button. Its item, and whether it is shown, can
-		only change out of combat, so a change found during a fight waits for the
-		fight to end. A pet battle or a vehicle hides it through a state driver.
+		The button is secure. Its item, and whether it is shown, can only change
+		out of combat, so a change found during a fight waits for the end of it. A
+		pet battle or a vehicle hides it through a state driver.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("QuestItemButton")
 
--- Build makes a secure button and sets its point and visibility, which the
--- client refuses during combat, so a /reload mid fight waits for it to end.
+-- Build makes a secure button, which the client refuses during combat, so a
+-- /reload mid fight waits for it to end.
 Module.enableAfterCombat = true
 
 local _G = _G
@@ -48,16 +45,16 @@ local Kit = LibStub and LibStub("LibActionButtonKit-1.0", true)
 local BUTTON_NAME = "KKUI_QuestItemButton"
 local BINDING = "CLICK " .. BUTTON_NAME .. ":LeftButton"
 
--- Names for the Key Bindings window. Set at load so the entry is labelled even
--- before the module runs. Bindings.xml declares the binding itself.
+-- Set at load, so the entry in the Key Bindings window is labeled even before
+-- the module runs. Bindings.xml declares the binding itself.
 _G.BINDING_HEADER_KKTHNXUI = K.BrandName
 _G["BINDING_NAME_" .. BINDING] = L["Use Nearest Quest Item"]
 
 -- How often the nearest quest is looked for again while walking. The scan only
 -- runs while at least one quest in the log has a usable item.
 local SCAN_INTERVAL = 1
--- Events can arrive in bursts (a quest log update fires several times at once),
--- so they are folded into one scan this long after the first.
+-- A quest log update fires several times at once, so events are folded into one
+-- scan this long after the first.
 local EVENT_DELAY = 0.2
 -- How often the out of range tint is checked while the button shows.
 local RANGE_INTERVAL = 0.2
@@ -68,19 +65,16 @@ local button
 local scanTicker
 local testing = false
 
--- ---------------------------------------------------------------------------
 -- Finding the item
--- ---------------------------------------------------------------------------
 
 local function ItemIDFromLink(link)
 	return tonumber(string_match(link, "item:(%d+)"))
 end
 
--- The usable item of the nearest quest on the current map, and whether any quest
--- in the log has a usable item at all (which keeps the scan running). Uses the
--- same rule as the game's tracker for a finished quest: its item only stays when
--- the quest says so. Only entries that carry an item are looked at closer, since
--- the calls for that are the cheap ones.
+-- Returns the quest log index and link of the nearest usable item on the current
+-- map, and whether any quest in the log has one at all, which keeps the scan
+-- running. As in the game's tracker, a finished quest only keeps its item when
+-- the quest says so.
 local function FindNearest()
 	local bestIndex, bestLink
 	local bestDistance = math_huge
@@ -109,9 +103,7 @@ local function FindNearest()
 	return bestIndex, bestLink, anyItem
 end
 
--- ---------------------------------------------------------------------------
 -- Button state
--- ---------------------------------------------------------------------------
 
 local function UpdateHotKey()
 	local key = GetBindingKey(BINDING)
@@ -152,9 +144,9 @@ local function UpdateCooldown()
 	end
 end
 
--- Tint the icon while the target is out of the item's reach. The quest log index
--- is checked against the item first, since the log can reorder during a fight
--- while the button has to keep the item it was given.
+-- Tints the icon while the target is out of the item's reach. The log can
+-- reorder during a fight while the button has to keep its item, so the index is
+-- checked against the item first.
 local function UpdateRange()
 	local out = false
 	local index = button.questIndex
@@ -172,8 +164,8 @@ local function UpdateRange()
 	end
 end
 
--- Put an item on the button, or clear it. Out of combat only, since the item
--- attribute and the button's visibility are protected.
+-- Out of combat only, since the item attribute and the button's visibility are
+-- protected.
 local function Apply(index, link)
 	button.questIndex = index
 	local itemID = link and ItemIDFromLink(link)
@@ -202,7 +194,6 @@ local function Scan()
 
 	local index, link, anyItem = FindNearest()
 
-	-- Keep walking-distance scans going only while some quest has an item.
 	if anyItem and not scanTicker then
 		scanTicker = C_Timer.NewTicker(SCAN_INTERVAL, Scan)
 	elseif not anyItem and scanTicker then
@@ -227,9 +218,7 @@ local function QueueScan()
 	K.Coalesce("QuestButton.Scan", EVENT_DELAY, Scan)
 end
 
--- ---------------------------------------------------------------------------
 -- Building
--- ---------------------------------------------------------------------------
 
 local function OnEnter(self)
 	if not self.itemLink then
@@ -250,10 +239,8 @@ local function RangeTick()
 	end
 end
 
--- Default spot: off the top-right corner of bar 1, straight above the leave
--- vehicle button, which sits off its bottom-right corner, lined up on its left
--- edge with bar 1's spacing. The action bars enable before this module, so bar
--- 1's mover already exists here.
+-- Off the top right corner of bar 1, straight above the leave vehicle button.
+-- The action bars enable before this module, so bar 1's mover already exists.
 local function DefaultPoint()
 	local bar1 = C.ActionBar.Bar1
 	local bars = K:GetModule("ActionBars", true)
@@ -272,8 +259,8 @@ local BADGE_SCALE = 0.6
 local function Build()
 	local size = BUTTON_SIZE
 
-	-- The holder carries the mover and the state driver that hides the button in
-	-- a pet battle or a vehicle, which works in combat where Show and Hide do not.
+	-- The state driver on the holder hides the button in a pet battle or a
+	-- vehicle, which works in combat where Show and Hide do not.
 	local holder = CreateFrame("Frame", BUTTON_NAME .. "Holder", UIParent, "SecureHandlerStateTemplate")
 	holder:SetSize(size, size)
 	K.CreateMover(holder, "QuestItemButton", L["Quest Item Button"], DefaultPoint(), size, size)
@@ -282,8 +269,8 @@ local function Build()
 	button = CreateFrame("Button", BUTTON_NAME, holder, "SecureActionButtonTemplate")
 	button:SetSize(size, size)
 	button:SetPoint("CENTER", holder, "CENTER", 0, 0)
-	-- The same clicks as an action button: a key follows the "cast on key down"
-	-- setting, a mouse click always acts on the release.
+	-- A key follows the "cast on key down" setting, a mouse click always acts on
+	-- the release.
 	if Kit then
 		Kit:SetupClicks(button, holder)
 	else
@@ -309,9 +296,8 @@ local function Build()
 	hotkey:SetJustifyH("RIGHT")
 	button.HotKey = hotkey
 
-	-- Quest badge in the top-left corner, the one corner the key text (top-right)
-	-- and the count (bottom-right) leave free. On the text layer, so the cooldown
-	-- swipe never covers it.
+	-- Top left is the one corner the key text and the count leave free. On the
+	-- text layer, so the cooldown swipe never covers it.
 	local badge = text:CreateTexture(nil, "OVERLAY")
 	badge:SetAtlas("QuestLog-tab-icon-quest")
 	badge:SetSize(size * BADGE_SCALE, size * BADGE_SCALE)
@@ -329,13 +315,10 @@ local function Build()
 	-- and setting a script afterwards would throw those hooks away.
 	button:SetScript("OnEnter", OnEnter)
 	button:SetScript("OnLeave", OnLeave)
-	-- Range is polled while the button is up, from a plain child frame so the
-	-- secure button carries nothing of ours, and on a ticker so nothing runs
-	-- between polls.
+	-- Polled while the button is up, from a plain child frame so the secure button
+	-- carries nothing of ours.
 	K.NewTicker(CreateFrame("Frame", nil, button), RANGE_INTERVAL, RangeTick)
 
-	-- The extra action button's skin: slot, border, hover glow, cooldown swipe and
-	-- shortened key text.
 	local bars = K:GetModule("ActionBars", true)
 	if bars and bars.StyleAuxButton then
 		bars:StyleAuxButton(button)
@@ -349,8 +332,7 @@ local function Build()
 	end
 end
 
--- The action bar font settings on the key and count text. The action bars
--- call this again when those settings change.
+-- The action bars call this again when the font settings change.
 function Module:ApplyFonts()
 	local bars = K:GetModule("ActionBars", true)
 	if not (button and bars and bars.ApplyHotKeyFont) then
@@ -369,9 +351,7 @@ function Module:ApplyKeyDown()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Events
--- ---------------------------------------------------------------------------
 
 function Module:PLAYER_ENTERING_WORLD()
 	UpdateHotKey()
@@ -389,8 +369,7 @@ function Module:BAG_UPDATE_COOLDOWN()
 	end
 end
 
--- Bags changed: the count may have, and an item may have been used up or picked
--- up, so look again as well.
+-- An item may have been used up or picked up, so look again as well.
 function Module:BAG_UPDATE_DELAYED()
 	if button.itemID and not testing then
 		UpdateCount()
@@ -404,13 +383,11 @@ function Module:PLAYER_TARGET_CHANGED()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Test
--- ---------------------------------------------------------------------------
 
--- /kk questtest. Shows the button with a stand-in icon so it can be placed and
--- its skin checked without a quest. It holds no item, so a click does nothing.
--- Showing it is protected, so the preview waits for combat to end.
+-- /kk questtest shows the button with a stand-in icon, so it can be placed
+-- without a quest. It holds no item, so a click does nothing. Showing it is
+-- protected, so it is refused in combat.
 function Module:ToggleTest()
 	if not button then
 		K.Print(L["The quest item button is turned off."])
@@ -442,9 +419,7 @@ function Module:ToggleTest()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 function Module:OnEnable()
 	local db = C.ActionBar.QuestButton

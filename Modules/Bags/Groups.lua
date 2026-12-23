@@ -33,8 +33,8 @@ local function GroupKey(name)
 	return GROUP_PREFIX .. name
 end
 
--- Groups live as a name -> number map so a leaf write persists each one. The
--- number is no longer the order (SortOrder is), it only marks the group as made.
+-- A name -> value map, so a leaf write persists each group. The value only
+-- marks the group as made, its place is in SortOrder.
 local function GroupsTable()
 	C.Bags.Groups = C.Bags.Groups or {}
 	return C.Bags.Groups
@@ -49,12 +49,10 @@ local function SetOrder(key, value)
 	K:SetConfig({ "Bags", "SortOrder", key }, value)
 end
 
--- ---------------------------------------------------------------------------
 -- Tree
--- ---------------------------------------------------------------------------
 
--- Every real section in its default place, the built-in ones, with the player's
--- own categories dropped in just ahead of the Miscellaneous catch-all.
+-- The built-in sections in their default place, with the player's own
+-- categories right before the Miscellaneous catch-all.
 function Module:SectionList()
 	local custom = C.Bags.CustomCategories
 	local keys = {}
@@ -88,10 +86,10 @@ local function ByOrder(a, b)
 	return a.default < b.default
 end
 
--- The tree as nodes: { kind = "section", key, name, default } at the top or under
--- a group, and { kind = "group", key = "group:Name", name, children } at the top.
--- A group sits at its first member's default place, an empty one just ahead of
--- Miscellaneous so a new group shows up in the middle of things.
+-- Nodes: { kind = "section", key, name, default } at the top or under a group,
+-- and { kind = "group", key = "group:Name", name, children } at the top. A
+-- group defaults to its first member's place, an empty one to right before
+-- Miscellaneous.
 function Module:BuildTree()
 	local list = self:SectionList()
 	local groupMap = CategoryGroupTable()
@@ -212,7 +210,7 @@ function Module:MoveNode(key, delta)
 	end
 end
 
--- Forget every saved position, back to the default order. Groups stay.
+-- Groups stay.
 function Module:ResetSectionOrder()
 	for key in pairs(C.Bags.SortOrder or {}) do
 		SetOrder(key, nil)
@@ -228,14 +226,12 @@ function Module:SetSectionOn(key, on)
 	self:UpdateAll()
 end
 
--- A new category or group goes in just ahead of Miscellaneous.
+-- A new category or group goes in right before Miscellaneous.
 function Module:PlaceNewSection(key)
 	PlaceOnTop(key, "Miscellaneous")
 end
 
--- ---------------------------------------------------------------------------
 -- Groups
--- ---------------------------------------------------------------------------
 
 local function NameTaken(name)
 	if GroupsTable()[name] then
@@ -256,7 +252,7 @@ function Module:CreateGroup(name)
 end
 
 -- Fold a section into a group (it goes last in the group), or take it back out
--- with groupName nil (it lands just below the group it left).
+-- with groupName nil (it lands right below the group it left).
 function Module:AssignCategoryGroup(catKey, groupName)
 	local old = CategoryGroupTable()[catKey]
 	if old == groupName then
@@ -332,9 +328,7 @@ function Module:RenameGroup(old, new)
 	self:UpdateAll()
 end
 
--- ---------------------------------------------------------------------------
 -- Header right-click menu
--- ---------------------------------------------------------------------------
 
 local MOVE_LABELS = {
 	trade = L["Move %d to Trade"],

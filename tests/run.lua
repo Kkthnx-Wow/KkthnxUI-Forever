@@ -3,11 +3,11 @@
 		luajit tests/run.lua            every check and every test
 		luajit tests/run.lua --quick    structure and syntax only
 
-	1. Structure: every file the load XMLs name exists, and every addon .lua
-	   outside Libraries is named by one of them.
-	2. Syntax: each file compiles. LuaJIT accepts goto and ::labels::, the
-	   game's Lua 5.1 does not, so those are flagged on top.
-	3. Tests: each tests/test_*.lua runs in its own fresh sandbox.
+	Structure: every file the load XMLs name exists, and every addon .lua
+	outside Libraries is named by one of them.
+	Syntax: each file compiles. LuaJIT accepts goto and ::labels::, the game's
+	Lua 5.1 does not, so those are flagged on top.
+	Tests: each tests/test_*.lua runs in its own fresh sandbox.
 	Exit code 0 only when everything passed.
 -----------------------------------------------------------------------------]]
 
@@ -36,9 +36,7 @@ local function readFile(path)
 	return text
 end
 
--- ---------------------------------------------------------------------------
--- 1. Structure
--- ---------------------------------------------------------------------------
+-- Structure
 
 local function dirOf(path)
 	return path:match("^(.*)/[^/]*$") or "."
@@ -53,7 +51,7 @@ local function walkXML(path)
 	end
 	text = text:gsub("<!%-%-.-%-%->", "")
 	local base = dirOf(path)
-	for tag, file in text:gmatch("<(%a+)%s+file%s*=%s*\"([^\"]+)\"") do
+	for tag, file in text:gmatch('<(%a+)%s+file%s*=%s*"([^"]+)"') do
 		local full = (base == "." and "" or base .. "/") .. file:gsub("\\", "/")
 		if tag == "Include" then
 			walkXML(full)
@@ -101,9 +99,7 @@ for _, dir in ipairs({ "Core", "Config", "Modules", "Locales" }) do
 end
 print(string.format("  %d files in load order, %d orphans", #loadList, orphans))
 
--- ---------------------------------------------------------------------------
--- 2. Syntax
--- ---------------------------------------------------------------------------
+-- Syntax
 
 -- Blank out comments and strings so a word inside them is not code.
 local function stripCode(src)
@@ -172,9 +168,7 @@ for _, path in ipairs(loadList) do
 end
 print(string.format("  %d files compiled", compiled))
 
--- ---------------------------------------------------------------------------
--- 3. Tests
--- ---------------------------------------------------------------------------
+-- Tests
 
 if not quick then
 	print("== tests ==")

@@ -92,7 +92,7 @@ GUI.Undo()
 check(C.QoL.AlertSize == before + 4 and C.QoL.RareAlertSound == changedSound, "undo brings both changes back")
 GUI.ResetCategory(byName.Alerts)
 
--- Setting what is already set leaves no step, and a cancelled edit leaves none.
+-- Setting what is already set leaves no step, and a canceled edit leaves none.
 while GUI.NextUndo() do
 	GUI.Undo()
 end
@@ -151,9 +151,7 @@ while GUI.NextUndo() do
 	GUI.Undo()
 end
 
--- ---------------------------------------------------------------------------
--- The window, with the whole addon logged in
--- ---------------------------------------------------------------------------
+-- The window
 
 local WoWAPI = getfenv(0).require("wowapi")
 local game = getfenv(0).require("sandbox").new(sandbox.loadList)
@@ -210,11 +208,10 @@ check(pageButtons["Undo"] and pageButtons["Reset Page"], "both page buttons were
 game.ns[1].ToggleConfigGUI()
 check(not GUI.window:IsShown(), "the toggle closes it")
 
--- ---------------------------------------------------------------------------
--- The tooltip of a control in a side panel
--- ---------------------------------------------------------------------------
--- A side panel is a child of the window but stands beside it. Its tooltips were
--- placed beside the window, which put them over the panel's own controls.
+-- Side panel tooltips
+
+-- A side panel is a child of the window but stands beside it, so a tooltip
+-- placed beside the window would cover the panel's own controls.
 
 do
 	local env = game.env

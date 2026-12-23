@@ -3,11 +3,10 @@
 	File: Modules/QoL/Durability.lua
 	Purpose:
 		Pulse a warning in the middle of the screen while the most worn piece of
-		gear is below a chosen percentage, and drop it once gear is repaired.
+		gear is below a chosen percentage.
 
-		Driven by the durability event, which fires when gear actually changes, so
-		nothing polls. The check also runs on login and zone changes to catch a
-		character that arrives already worn.
+		Driven by the durability event, so nothing polls. The check also runs on
+		login and zone changes to catch a character that arrives already worn.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -37,8 +36,7 @@ function Module:SetupDurability()
 	Check()
 end
 
--- For the threshold slider: look again with the new value while the warning
--- is running, rather than waiting for gear to wear or a loading screen.
+-- For the threshold slider.
 function Module:RefreshDurability()
 	if alert and C.QoL.LowDurability then
 		Check()

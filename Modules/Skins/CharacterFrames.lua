@@ -2,23 +2,19 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/CharacterFrames.lua
 	Purpose:
-		Improve the Character and Inspect windows without restyling them. The
-		stock frame, tabs and stat panel stay as Blizzard draws them. We add three
-		things: a class background behind the model, more width for the paper doll,
-		and on Inspect an item level line. The equipment slots get our border from
-		CharacterSlots.lua.
+		Improve the Character and Inspect windows without restyling them: a class
+		background behind the model, more width for the paper doll and an item
+		level line on Inspect. The slots get our border from CharacterSlots.lua.
 
-		Built against the WoW Forever 1.60.1 frame source, which is not the Retail
-		layout. The Character window is a portrait frame holding a LeftPaneHost and
-		a RightPaneHost and sizes itself in UpdateSize. The Inspect window is still
-		a button frame with an Inset and a PlayerModel.
+		Built against the WoW Forever 1.60.1 frame source, not the Retail
+		layout. The Character window holds a LeftPaneHost and a RightPaneHost
+		and sizes itself in UpdateSize. The Inspect window is a button frame
+		with an Inset and a PlayerModel.
 
-		The first character window after login once showed Blizzard's own status
-		bar text failing on a secret value because addon code had run in the panel
-		show chain, so this file writes no field on a Blizzard table. The width that
-		UpdateSize resets is put back by post hooks on UpdateSize and ShowSubFrame,
-		and the inspect tabs by a post hook on InspectSwitchTabs. Post hooks run
-		after Blizzard's own code, so its show chain finishes untouched.
+		This file writes no field on a Blizzard table. Addon code in the panel
+		show chain makes Blizzard's status bar text fail on secret values, so the
+		sizes are set from post hooks on UpdateSize, ShowSubFrame and
+		InspectSwitchTabs.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -39,8 +35,8 @@ local max = math.max
 local strlower = string.lower
 local IsSecret = K.IsSecret
 
--- Extra pixels given to the paper doll tab. The model, its background and both
--- slot columns are anchored to the pane edges, so they follow on their own.
+-- Extra pixels for the paper doll tab. The model, its background and both slot
+-- columns are anchored to the pane edges, so they follow on their own.
 local CHARACTER_EXTRA = 60
 local INSPECT_EXTRA = 60
 
@@ -48,36 +44,44 @@ local INSPECT_EXTRA = 60
 local FRAME_WIDTH = _G.CHARACTER_FRAME_WIDTH or 631
 local FRAME_COLLAPSED_WIDTH = _G.CHARACTER_FRAME_COLLAPSED_WIDTH or 398
 local INSPECT_WIDTH = 338
--- The inspect window is 60 shorter than the character window by template, which
--- pushed its slot columns up under the level line and down beside the weapon row.
--- It takes the character window's height so the same layout fits.
+-- The inspect window is 60 shorter than the character window by template. It
+-- takes the character window's height so the same layout fits.
 local INSPECT_HEIGHT = _G.CHARACTER_FRAME_HEIGHT or 484
 
--- Inspect slot offsets, measured in game from the character window so the two
--- line up, columns 9 in from the window sides and 79 down from the top, weapon
--- row 9 up from the bottom. The columns hang off the inset, which sits 4 in and
--- 60 down, hence the numbers below.
+-- Measured in game from the character window so the two line up: columns 9 in
+-- from the window sides and 79 down from the top, weapon row 9 up from the
+-- bottom. The columns hang off the inset, which sits 4 in and 60 down.
 local INSPECT_SLOT_X = 5
 local INSPECT_SLOT_Y = -20
 local INSPECT_WEAPON_BOTTOM = 10
 -- The character slots are spaced 6 apart, the inspect ones 4 (both read live).
 local INSPECT_SLOT_GAP = -6
 local INSPECT_CHAINED = {
-	"Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist",
-	"Waist", "Legs", "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1",
+	"Neck",
+	"Shoulder",
+	"Back",
+	"Chest",
+	"Shirt",
+	"Tabard",
+	"Wrist",
+	"Waist",
+	"Legs",
+	"Feet",
+	"Finger0",
+	"Finger1",
+	"Trinket0",
+	"Trinket1",
 }
 
 local ILVL_SIZE = 12
--- Inspect data can arrive before every link is in, so the average is read
--- again as items load, at most this many times, with this wait when nothing
--- can be loaded.
+-- Inspect data can arrive before every link is in. The average is read again as
+-- items load, at most this many times, with this wait when nothing can be loaded.
 local INSPECT_LEVEL_DELAY = 0.5
 local INSPECT_LEVEL_TRIES = 5
 
--- Our own class art, square files in Media\Skins with the painting filling the
--- whole file. Tools\class-backgrounds.py fits them to the slot columns, dims
--- and tints them to sit behind the character and writes them, so nothing is
--- dimmed here. A class missing from this list gets the order hall art below.
+-- Our own class art. Tools\class-backgrounds.py fits the paintings to the slot
+-- columns and dims and tints them, so nothing is dimmed here. A class missing
+-- from this list gets the order hall art below.
 local function OwnArt(name)
 	return { file = K.MediaFolder .. "Skins\\Class" .. name, width = 512, height = 512, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
 end
@@ -93,8 +97,8 @@ local OWN_ART = {
 	WARRIOR = OwnArt("Warrior"),
 }
 
--- The order hall talent art, one atlas per class. A class the client has none for
--- gets its dressing room art, which Retail names the same way.
+-- One atlas per class. A class the client has none for gets its dressing room
+-- art, which Retail names the same way.
 local CLASS_ART = "orderhalltalents-background-"
 local CLASS_ART_FALLBACK = "dressingroom-background-"
 
@@ -106,9 +110,8 @@ local function Wide()
 	return C.Skins and C.Skins.CharacterFramesWide
 end
 
--- Dark fades around the art. The top one blends it into the level bar (detail
--- at a painting's top edge looked cut off there), the side ones sit behind the
--- slot columns, the bottom one behind the weapon row.
+-- Dark fades around the art. The top one blends it into the level bar, the side
+-- ones sit behind the slot columns, the bottom one behind the weapon row.
 local EDGE_FADES = {
 	{ "TOP", 40, 0.85 },
 	{ "LEFT", 70, 0.6 },
@@ -129,7 +132,7 @@ local function AddEdgeFades(art, sublevel)
 			fade:SetPoint(side .. "LEFT", art)
 			fade:SetPoint(side .. "RIGHT", art)
 			fade:SetHeight(size)
-			-- A vertical gradient runs from the bottom colour to the top one.
+			-- A vertical gradient runs from the bottom color to the top one.
 			if side == "TOP" then
 				fade:SetGradient("VERTICAL", clear, dark)
 			else
@@ -150,8 +153,8 @@ local function AddEdgeFades(art, sublevel)
 	return fades
 end
 
--- Cut the art to the shape of the area it fills, evenly from two opposite
--- sides, so a taller or wider window never stretches it.
+-- Cut evenly from two opposite sides, so a taller or wider window never
+-- stretches the art.
 local function CropArt(texture, info)
 	local left, right, top, bottom = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
 	local width, height = texture:GetSize()
@@ -173,15 +176,14 @@ local function SetClassArt(texture, class)
 	artInfo[texture] = info
 	if info then
 		-- The sheet file, not SetAtlas. After SetAtlas the game counts texture
-		-- coordinates inside the atlas piece, so the crop was applied twice and
-		-- showed a blown up corner of the painting.
+		-- coordinates inside the atlas piece, so the crop would be applied twice.
 		texture:SetTexture(info.file or info.filename)
 		CropArt(texture, info)
 	end
 end
 Module.SetClassArt = SetClassArt
 
--- The area changes size with the window, so the cut is made again when it does.
+-- The area changes size with the window.
 local function FollowSize(frame, texture)
 	frame:HookScript("OnSizeChanged", function()
 		local info = artInfo[texture]
@@ -191,15 +193,13 @@ local function FollowSize(frame, texture)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Character window
--- ---------------------------------------------------------------------------
 
 local leftBase
 
--- The width the window should have right now. UpdateSize resets it to the stock
--- value whenever the tab or the details pane changes, so this is recomputed
--- from the same two facts Blizzard uses rather than remembered.
+-- UpdateSize resets the width to the stock value whenever the tab or the
+-- details pane changes, so it is worked out from the same two facts Blizzard
+-- uses rather than remembered.
 local function CharacterTargets(frame)
 	local detailsShown = frame.RightPaneHost and frame.RightPaneHost:IsShown()
 	local base = detailsShown and FRAME_WIDTH or FRAME_COLLAPSED_WIDTH
@@ -231,9 +231,8 @@ end
 local SLOT_EDGE = 10
 local WEAPON_BOTTOM = 10
 
--- Move one slot's single anchor, keeping whatever else about it Blizzard chose.
--- Each column hangs off its first slot and the rest are chained, so moving the
--- first one moves the lot. Nil leaves that offset as it is.
+-- Moves one slot's single anchor. The rest of its column is chained to it and
+-- follows. Nil leaves that offset as it is.
 local function NudgeSlot(slot, x, y)
 	if not slot or slot:GetNumPoints() ~= 1 then
 		return
@@ -245,12 +244,9 @@ end
 
 local characterStyled
 
--- The gold frame and glows that play over the model when gear is enchanted are
--- fixed-size art, drawn for the stock model area (the frame art is 387 by 420).
--- Our model area is wider and taller, so the frame sat inside it with a gap all
--- round. Each time the effect shows, the frame is stretched over the model area
--- and the glows and their mask grow by the same amount. Hooked with HookScript,
--- so nothing is written onto Blizzard's frames.
+-- The gold frame and glows that play when gear is enchanted are fixed-size art
+-- for the stock model area (the frame art is 387 by 420). Ours is larger, so
+-- each time the effect shows, the art is stretched to it.
 local ENCHANT_FRAME_W, ENCHANT_FRAME_H = 387, 420
 local ENCHANT_GLOW, ENCHANT_SPARKLES = 650, 585
 local ENCHANT_MASK_W, ENCHANT_MASK_H = 855, 670
@@ -271,8 +267,8 @@ local function FitEnchantAnimation(scene)
 		top.Frame:ClearAllPoints()
 		top.Frame:SetPoint("TOPLEFT", scene, "TOPLEFT", 0, 0)
 		top.Frame:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", 0, 0)
-		-- The glows spin, so they stay square and grow by the larger stretch. The
-		-- mask keeps the frame's shape, so it stretches each way on its own.
+		-- The glows spin, so they stay square and grow by the larger stretch.
+		-- The mask stretches each way on its own.
 		local grow = sx > sy and sx or sy
 		for _, key in ipairs({ "PurpleGlow", "BlueGlow" }) do
 			if fx[key] then
@@ -308,8 +304,8 @@ local function StyleCharacterFrame()
 	NudgeSlot(_G.CharacterHandsSlot, -SLOT_EDGE)
 	NudgeSlot(_G.CharacterMainHandSlot, nil, WEAPON_BOTTOM)
 
-	-- The race background is four pieces, which Blizzard only ever gives a new
-	-- texture, so hiding each one by alpha holds.
+	-- Blizzard only ever gives these four pieces a new texture, so hiding them
+	-- by alpha holds.
 	for _, key in ipairs({ "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight" }) do
 		local piece = scene[key]
 		if piece then
@@ -317,10 +313,9 @@ local function StyleCharacterFrame()
 		end
 	end
 
-	-- The darkening overlay is not hidden by alpha, SetPaperDollBackground sets its
-	-- alpha back to 0.85 every time the paper doll updates, which dimmed our art to
-	-- near black. It is the only region on the scene's border layer, so the whole
-	-- layer is switched off instead.
+	-- SetPaperDollBackground sets the darkening overlay's alpha back to 0.85 on
+	-- every update, so alpha cannot hide it. It is the only region on the
+	-- scene's border layer, so the whole layer is switched off.
 	scene:DisableDrawLayer("BORDER")
 
 	FitEnchantAnimation(scene)
@@ -335,10 +330,8 @@ local function StyleCharacterFrame()
 	end
 
 	if Wide() then
-		-- UpdateSize is the only thing that puts the stock width back (on show, on a
-		-- tab change and on the details toggle), and ShowSubFrame decides which tab
-		-- gets the extra width, so the width is re-applied after either instead of
-		-- being checked every frame.
+		-- Only UpdateSize puts the stock width back, and ShowSubFrame decides
+		-- which tab gets the extra width.
 		local function Reapply()
 			ApplyCharacterWidth(frame)
 		end
@@ -355,16 +348,14 @@ local function StyleCharacterFrame()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Inspect window (Blizzard_InspectUI, load on demand)
--- ---------------------------------------------------------------------------
+-- Inspect window
 
 local inspectStyled
 local inspectArt, inspectFades, inspectLevel, inspectShade, inspectClass
 
 local function ApplyInspectWidth(frame)
-	-- InspectFrame is a plain ButtonFrameTemplate, not protected, so it resizes in
-	-- combat too, the same rule as the character window.
+	-- InspectFrame is a plain ButtonFrameTemplate, not protected, so it resizes
+	-- in combat too.
 	if InCombatLockdown() and frame:IsProtected() then
 		K.DeferCombat("InspectWidth", function()
 			ApplyInspectWidth(frame)
@@ -381,10 +372,8 @@ local function ApplyInspectWidth(frame)
 	end
 end
 
--- Follow the inspected player's class art. The art is only shown on the
--- Character tab, the other tabs keep the stock inset. Both can only change on a
--- tab switch or a new inspect, so it runs from the tab hook, when the window
--- opens and when inspect data arrives, not on a timer.
+-- The art only shows on the Character tab, the other tabs keep the stock inset.
+-- It can only change on a tab switch or a new inspect, so no timer is needed.
 local function RefreshInspectInfo(frame)
 	local paperDoll = _G.InspectPaperDollFrame
 	local shown = paperDoll and paperDoll:IsShown() or false
@@ -405,9 +394,8 @@ local function RefreshInspectInfo(frame)
 	end
 end
 
--- The inspected player's average item level, read when inspect data arrives
--- or their gear changes, never on a timer. Each read bumps the token, so a
--- late retry or item load for an older read is dropped.
+-- Read when inspect data arrives or gear changes. Each read bumps the token, so
+-- a late retry or item load for an older read is dropped.
 local inspectLinks = {}
 local inspectToken = 0
 -- Off unless switched on with /kkdebug ilvl.
@@ -419,7 +407,7 @@ local function ShowInspectLevel(level)
 	else
 		inspectLevel:SetText("")
 	end
-	-- The strip only shows behind a number, never as an empty bar.
+	-- Never as an empty bar.
 	if inspectShade then
 		inspectShade:SetShown(level and level > 0 or false)
 	end
@@ -439,9 +427,9 @@ local function UpdateInspectLevel(frame, tries)
 	local level, reason = K.GetInspectAverage(unit, inspectLinks)
 	stream:Log("window unit=%s try=%d level=%s reason=%s visible=%s", tostring(unit), tries, tostring(level), tostring(reason), tostring(inspectLevel:IsVisible()))
 	if reason == "partial" then
-		-- Links still arriving. Read again once the missing items load, or after
-		-- a short wait when there is nothing to load. Capped, then left blank
-		-- until the next inspect reply or gear change.
+		-- Links are still arriving. Read again once the missing items load, or
+		-- after a short wait. Past the cap it stays blank until the next
+		-- inspect reply or gear change.
 		if tries < INSPECT_LEVEL_TRIES then
 			local function Again()
 				if token == inspectToken then
@@ -515,7 +503,7 @@ local function StyleInspectFrame()
 	end
 	inspectStyled = true
 
-	-- Class art sits over the inset's marble, so the marble is never touched.
+	-- Over the inset's marble, so the marble is never touched.
 	inspectArt = inset:CreateTexture(nil, "BACKGROUND", nil, -4)
 	inspectArt:SetAllPoints()
 	FollowSize(inset, inspectArt)
@@ -534,19 +522,16 @@ local function StyleInspectFrame()
 		_G.InspectGuildFrameBG:SetAlpha(0)
 	end
 
-	-- Our own item level line, between the model and the weapon row.
 	local paperDoll = _G.InspectPaperDollFrame
 	inspectLevel = (paperDoll or frame):CreateFontString(nil, "OVERLAY")
 	K.SetFont(inspectLevel, ILVL_SIZE, K.FontOutlineStyle())
 	inspectLevel:SetJustifyH("CENTER")
-	-- Hung off the middle weapon slot rather than the inset. The weapon row is
-	-- placed from the window's bottom edge, so a line placed from the inset sat
-	-- behind the slots. Off the slot it always lands just above the row.
+	-- Hung off the middle weapon slot. The weapon row is placed from the window's
+	-- bottom edge, so a line placed from the inset would sit behind the slots.
 	local weaponRow = _G.InspectSecondaryHandSlot or _G.InspectMainHandSlot
 	if weaponRow then
-		-- Above the gem and enchant markers too (GearInfo.lua), which sit in a 14
-		-- pixel strip 6 above the weapon row. The line used to sit in that strip,
-		-- and a marker covered its first letters.
+		-- Above the gem and enchant markers too (GearInfo.lua), which sit in a
+		-- 14 pixel strip 6 above the weapon row.
 		inspectLevel:SetPoint("BOTTOM", weaponRow, "TOP", 0, 6 + 14 + 6)
 	else
 		inspectLevel:SetPoint("BOTTOM", inset, "BOTTOM", 0, 32)
@@ -565,8 +550,8 @@ local function StyleInspectFrame()
 		NudgeSlot(_G["Inspect" .. name .. "Slot"], nil, INSPECT_SLOT_GAP)
 	end
 
-	-- The wider layout re-centres the model and the weapon row. Done once, both
-	-- are anchored to the window, so they follow the width from then on.
+	-- The wider layout re-centers the model and the weapon row. Both are
+	-- anchored to the window, so they follow the width from then on.
 	if Wide() then
 		model:ClearAllPoints()
 		model:SetPoint("TOPLEFT", inset, "TOPLEFT", 46, -4)
@@ -574,22 +559,20 @@ local function StyleInspectFrame()
 
 		local main, off, ranged = _G.InspectMainHandSlot, _G.InspectSecondaryHandSlot, _G.InspectRangedSlot
 		if main and off and ranged then
-			-- Three slots 37 wide with a 5 gap, centred as a row on the window.
+			-- Three slots 37 wide with a 6 gap, centered as a row on the window.
 			main:ClearAllPoints()
-			main:SetPoint("BOTTOM", frame, "BOTTOM", -42, INSPECT_WEAPON_BOTTOM)
+			main:SetPoint("BOTTOM", frame, "BOTTOM", -43, INSPECT_WEAPON_BOTTOM)
 			off:ClearAllPoints()
-			off:SetPoint("LEFT", main, "RIGHT", 5, 0)
+			off:SetPoint("LEFT", main, "RIGHT", 6, 0)
 			ranged:ClearAllPoints()
-			ranged:SetPoint("LEFT", off, "RIGHT", 5, 0)
+			ranged:SetPoint("LEFT", off, "RIGHT", 6, 0)
 		end
 	end
 
-	-- The panel manager places windows from their size before showing them, so a
-	-- size applied after the window opens comes too late, with the character window
-	-- already up, inspect opened at the stock width and the two overlapped. Blizzard
-	-- switches to the character tab through InspectSwitchTabs before ShowUIPanel,
-	-- and tab clicks use it too, so the size is applied there. Always, for the
-	-- height. The width only grows when the wide layout is on.
+	-- The panel manager places windows from their size before showing them, so
+	-- a size applied after the window opens comes too late. Blizzard calls
+	-- InspectSwitchTabs before ShowUIPanel and on tab clicks. Runs always, for
+	-- the height. The width only grows when the wide layout is on.
 	if _G.InspectSwitchTabs then
 		hooksecurefunc("InspectSwitchTabs", function()
 			ApplyInspectWidth(frame)
@@ -599,10 +582,6 @@ local function StyleInspectFrame()
 	ApplyInspectWidth(frame)
 	RefreshInspectInfo(frame)
 end
-
--- ---------------------------------------------------------------------------
--- Lifecycle
--- ---------------------------------------------------------------------------
 
 function Module:OnEnable()
 	if not Enabled() then

@@ -1,8 +1,6 @@
--- Chat review fixes (Modules/Chat/Core.lua, Extras.lua):
--- the channel and name rewrite changes the stored line through the frame's
--- own TransformMessages instead of writing into the history entry, coin icons
--- go back to words for Copy Chat and /find, and the friend online line is
--- sent through the locale table like its offline neighbour.
+-- The channel and name rewrite goes through the frame's own TransformMessages
+-- and never writes into a history entry, coin icons go back to words for Copy
+-- Chat and /find, and the friend online line is translated.
 local env = sandbox.env
 
 env.ChatFrameUtil = { AddMessageEventFilter = function() end }
@@ -20,9 +18,7 @@ sandbox:load("Modules/Chat/Core.lua")
 sandbox:load("Modules/Chat/Extras.lua")
 local Chat = K:GetModule("Chat")
 
--- ---------------------------------------------------------------------------
--- The rewrite goes through TransformMessages
--- ---------------------------------------------------------------------------
+-- Rewrite through TransformMessages
 
 -- A chat frame with a history buffer whose entries refuse a field write, so a
 -- direct `entry.message = ...` from addon code fails the test.
@@ -101,9 +97,8 @@ C.Chat.CoinIcons = true
 frame:AddMessage("|TInterface\\Icons\\Spell_Holy_Heal:0|t healed", 1, 1, 1)
 check(frame.transforms == 2, "other icons make no transform")
 
--- ---------------------------------------------------------------------------
--- Coin icons back to words
--- ---------------------------------------------------------------------------
+-- Coin icons to words
+
 check(type(Chat.RestoreCoins) == "function", "coins can be turned back into words")
 local iconLine = Chat.CoinText("Money: 5 Gold, 3 Silver, 20 Copper")
 check(iconLine:find("Coin_Gold", 1, true) ~= nil, "the test line has coin icons")
@@ -111,9 +106,8 @@ local words = Chat.RestoreCoins(iconLine)
 check(words == "Money: 5 Gold 3 Silver 20 Copper", "coin icons read as amounts again (got " .. tostring(words) .. ")")
 check(Chat.RestoreCoins("no money here") == "no money here", "a line without coins is unchanged")
 
--- ---------------------------------------------------------------------------
--- Friend online goes through the locale table
--- ---------------------------------------------------------------------------
+-- Friend online line
+
 local seen = {}
 local proxy = getmetatable(L)
 local oldIndex = proxy.__index

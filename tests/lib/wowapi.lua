@@ -1,34 +1,27 @@
 --[[-----------------------------------------------------------------------------
-	More of the fake game, for tests that boot the whole addon
-	(tests/test_boot_all.lua). WoWAPI.install(sandbox) turns one sandbox into a
-	stricter, fuller client:
+	More of the fake game, for tests that boot the whole addon.
+	WoWAPI.install(sandbox) turns one sandbox into a stricter, fuller client:
 
-	- Globals follow the real client instead of "anything is a hole". A name the
-	  client defines (from Blizzard's own UI code, see below) is a fake or a
-	  hole; any other name is nil, the way it is in game, so a typo in the
-	  addon's code raises the same error it would in game.
-	- Every function the client documents (Blizzard_APIDocumentationGenerated)
-	  returns values of its documented types: numbers where it returns numbers,
-	  false for bools, tables built from the documented structures, nothing for
-	  "may return nothing" and nil for nilable returns. Enum and Constants come
-	  from the same documents.
-	- Widget methods are typed the same way, from the ScriptObject documents.
-	  A method no widget has is nil on the addon's own frames, as in game.
-	- Numeric and string constants of FrameXML (NUM_CHAT_WINDOWS = ...) are
-	  evaluated from the source. Named Blizzard frames from its XML and Lua are
-	  fake frames, made when first used.
+	- A global the client defines is a fake or a hole. Any other name is nil, so
+	  a typo in the addon's code raises the same error it would in game.
+	- Documented functions (Blizzard_APIDocumentationGenerated) return values of
+	  their documented types: nil for nilable returns, nothing for "may return
+	  nothing". Enum and Constants come from the same documents.
+	- Widget methods are typed from the ScriptObject documents. A method no
+	  widget has is nil on the addon's own frames, as in game.
+	- FrameXML constants are evaluated from the source. Named Blizzard frames
+	  are fake frames, made when first used.
 	- A few of Blizzard's pure Lua helpers (Mixin, CreateColor, TableUtil ...)
 	  are loaded from the source itself.
-	- Hand-written fakes below set the state of the world: a level 60 human
-	  warrior, solo, out of combat, full health, in Elwynn Forest.
+	- The world is a level 60 human warrior, solo, out of combat, at full
+	  health, in Elwynn Forest.
 
 	The source is BlizzardInterfaceCode/Interface/AddOns next to the client
 	(override with the KKUI_BLIZZARD_CODE environment variable). Its index is
 	read once per run and shared by every sandbox.
 
-	Not modeled: GlobalStrings (they are not in the exported source). An unknown
-	ALL_CAPS name is a string holding its own name, so string code runs, but a
-	typo in a GlobalString name is not caught.
+	GlobalStrings are not in the exported source. An unknown ALL_CAPS name is a
+	string holding its own name, so a typo in one is not caught.
 -----------------------------------------------------------------------------]]
 
 local Sandbox = require("sandbox")
@@ -79,10 +72,9 @@ WoWAPI.globalStrings = {
 	NAMEPLATE_SPELLCAST_FONT = "GameFontWhiteTiny",
 }
 
--- Blizzard addons KkthnxUI waits on through K.OnAddOnLoaded or by name
--- (grep "Blizzard_" in Core and Modules). The boot test fires their
--- ADDON_LOADED after entering the world, the way they arrive when the player
--- first opens the window. C_AddOns.IsAddOnLoaded says no until then.
+-- Blizzard addons KkthnxUI waits on through K.OnAddOnLoaded or by name (grep
+-- "Blizzard_" in Core and Modules). The boot test fires their ADDON_LOADED
+-- after entering the world, and C_AddOns.IsAddOnLoaded says no until then.
 WoWAPI.loadedBlizzardAddOns = {
 	"Blizzard_ObjectiveTracker",
 	"Blizzard_CombatLog",
@@ -102,8 +94,7 @@ WoWAPI.loadedBlizzardAddOns = {
 local isWindows = package.config:sub(1, 1) == "\\"
 
 local function listFiles(dir, ext)
-	local cmd = isWindows and ('dir /s /b "' .. dir:gsub("/", "\\") .. "\\*." .. ext .. '" 2>nul')
-		or ('find "' .. dir .. '" -name "*.' .. ext .. '" 2>/dev/null')
+	local cmd = isWindows and ('dir /s /b "' .. dir:gsub("/", "\\") .. "\\*." .. ext .. '" 2>nul') or ('find "' .. dir .. '" -name "*.' .. ext .. '" 2>/dev/null')
 	local out, pipe = {}, io.popen(cmd)
 	if pipe then
 		for line in pipe:lines() do
@@ -140,9 +131,7 @@ local function isForeverFile(path)
 	return true
 end
 
--- ---------------------------------------------------------------------------
--- Index of the client (built once per run)
--- ---------------------------------------------------------------------------
+-- Client index
 
 local index
 
@@ -170,18 +159,22 @@ local function buildIndex()
 	-- Some documents name an enum value as a default (Enum.X.Y); any number does.
 	local anyEnum = setmetatable({}, {
 		__index = function()
-			return setmetatable({}, { __index = function()
-				return 0
-			end })
+			return setmetatable({}, {
+				__index = function()
+					return 0
+				end,
+			})
 		end,
 	})
 	for _, path in ipairs(docs) do
 		local chunk = loadfile(path)
 		if chunk then
 			local doc
-			setfenv(chunk, { Enum = anyEnum, Constants = anyEnum, APIDocumentation = { AddDocumentationTable = function(_, t)
-				doc = t
-			end } })
+			setfenv(chunk, { Enum = anyEnum, Constants = anyEnum, APIDocumentation = {
+				AddDocumentationTable = function(_, t)
+					doc = t
+				end,
+			} })
 			if pcall(chunk) and doc then
 				for _, t in ipairs(doc.Tables or {}) do
 					idx.tables[t.Name] = t
@@ -269,7 +262,7 @@ local function buildIndex()
 				for called in line:gmatch("[^%w_%.:\"']([A-Z][%w_]*)%s*%(") do
 					idx.known[called] = true
 				end
-				local ftype, fname = line:match("CreateFrame%(%s*\"(%a+)\"%s*,%s*\"([%a_][%w_]*)\"")
+				local ftype, fname = line:match('CreateFrame%(%s*"(%a+)"%s*,%s*"([%a_][%w_]*)"')
 				if fname then
 					idx.frames[fname] = idx.frames[fname] or ftype
 					idx.known[fname] = true
@@ -281,9 +274,23 @@ local function buildIndex()
 	-- named frame is <frame>Tab; inside a virtual template it is made for every
 	-- frame that inherits the template (ChatFrame1 -> ChatFrame1EditBox).
 	local notWidgets = {
-		Include = true, Script = true, Binding = true, Attribute = true, KeyValue = true, Anchor = true,
-		Layer = true, Layers = true, Frames = true, Scripts = true, Anchors = true, Size = true,
-		Animations = true, Ui = true, ButtonText = true, Offset = true, Color = true,
+		Include = true,
+		Script = true,
+		Binding = true,
+		Attribute = true,
+		KeyValue = true,
+		Anchor = true,
+		Layer = true,
+		Layers = true,
+		Frames = true,
+		Scripts = true,
+		Anchors = true,
+		Size = true,
+		Animations = true,
+		Ui = true,
+		ButtonText = true,
+		Offset = true,
+		Color = true,
 	}
 	local templates = {} -- template name -> { children = { {suffix, tag} }, inherits = "A, B" }
 	local concrete = {} -- { name, inherits }
@@ -295,11 +302,11 @@ local function buildIndex()
 				if close == "/" then
 					stack[#stack] = nil
 				else
-					local name = attrs:match("%f[%w]name%s*=%s*\"([%$%a_][%w_%$]*)\"")
-					local virtual = attrs:find("virtual%s*=%s*\"true\"") ~= nil
-					local inherits = attrs:match("inherits%s*=%s*\"([^\"]*)\"")
+					local name = attrs:match('%f[%w]name%s*=%s*"([%$%a_][%w_%$]*)"')
+					local virtual = attrs:find('virtual%s*=%s*"true"') ~= nil
+					local inherits = attrs:match('inherits%s*=%s*"([^"]*)"')
 					local parent = stack[#stack]
-					local str = attrs:match("text%s*=%s*\"([A-Z][A-Z0-9_]+)\"")
+					local str = attrs:match('text%s*=%s*"([A-Z][A-Z0-9_]+)"')
 					if str then
 						idx.capsUsed[str] = true
 					end
@@ -441,19 +448,40 @@ function WoWAPI.index()
 	return index or nil, WoWAPI.indexError
 end
 
--- ---------------------------------------------------------------------------
 -- Typed defaults
--- ---------------------------------------------------------------------------
 
 local stringTypes = {
-	string = true, cstring = true, WOWGUID = true, UnitToken = true, uiUnit = true, UnitTokenType = true,
-	UnitTokenVariant = true, textureAtlas = true, textureKit = true, ClubId = true, kstringClubMessage = true,
-	SingleColorValue = false, uiFontHeight = false, AnimationDataEnum = false,
+	string = true,
+	cstring = true,
+	WOWGUID = true,
+	UnitToken = true,
+	uiUnit = true,
+	UnitTokenType = true,
+	UnitTokenVariant = true,
+	textureAtlas = true,
+	textureKit = true,
+	ClubId = true,
+	kstringClubMessage = true,
+	SingleColorValue = false,
+	uiFontHeight = false,
+	AnimationDataEnum = false,
 }
 local numberTypes = {
-	number = true, luaIndex = true, fileID = true, BigUInteger = true, BigInteger = true, time_t = true,
-	size = true, uiMapID = true, SingleColorValue = true, uiFontHeight = true, FragmentID = true,
-	BagIndex = true, ClubStreamId = true, normalizedValue = true, uiRect = false,
+	number = true,
+	luaIndex = true,
+	fileID = true,
+	BigUInteger = true,
+	BigInteger = true,
+	time_t = true,
+	size = true,
+	uiMapID = true,
+	SingleColorValue = true,
+	uiFontHeight = true,
+	FragmentID = true,
+	BagIndex = true,
+	ClubStreamId = true,
+	normalizedValue = true,
+	uiRect = false,
 }
 
 local function defaultFor(idx, field, depth, seen)
@@ -534,9 +562,7 @@ local function typedFunction(idx, doc)
 end
 WoWAPI.typedFunction = typedFunction
 
--- ---------------------------------------------------------------------------
 -- Install
--- ---------------------------------------------------------------------------
 
 function WoWAPI.setLoggedIn(sb)
 	sb.loggedIn = true
@@ -717,7 +743,7 @@ function WoWAPI.install(sb, options)
 		end
 	end
 
-	-- Widget methods ------------------------------------------------------
+	-- Widget methods
 
 	local typedMethods = {}
 	for name, doc in pairs(idx.widgetMethods) do
@@ -863,9 +889,7 @@ function WoWAPI.install(sb, options)
 	WoWAPI.installFakes(sb, idx)
 end
 
--- ---------------------------------------------------------------------------
--- Curves (C_CurveUtil, LuaCurveObjectAPI): linear between the points added
--- ---------------------------------------------------------------------------
+-- Linear curves (C_CurveUtil)
 
 function WoWAPI.curves(sb)
 	local env = sb.env
@@ -959,9 +983,7 @@ function WoWAPI.curves(sb)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Widget state: methods whose results the addon computes with
--- ---------------------------------------------------------------------------
+-- Widget state
 
 function WoWAPI.widgetState(sb)
 	local M = {}
@@ -1318,9 +1340,7 @@ function WoWAPI.widgetState(sb)
 	return M
 end
 
--- ---------------------------------------------------------------------------
--- Hand-written fakes: the state of the world
--- ---------------------------------------------------------------------------
+-- State of the world
 
 function WoWAPI.installFakes(sb, idx)
 	local env = sb.env
@@ -1358,16 +1378,31 @@ function WoWAPI.installFakes(sb, idx)
 			return nil
 		end
 		return {
-			elementName = atlas, width = 64, height = 64, rawSize = { x = 64, y = 64 },
-			leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1,
-			tilesHorizontally = false, tilesVertically = false, file = 1, filename = "Interface\\Atlas",
+			elementName = atlas,
+			width = 64,
+			height = 64,
+			rawSize = { x = 64, y = 64 },
+			leftTexCoord = 0,
+			rightTexCoord = 1,
+			topTexCoord = 0,
+			bottomTexCoord = 1,
+			tilesHorizontally = false,
+			tilesVertically = false,
+			file = 1,
+			filename = "Interface\\Atlas",
 		}
 	end
 
 	-- CVars: one store behind GetCVar, C_CVar and SetCVar. Unset ones read "0".
 	local cvars = {
-		uiScale = "1", useUiScale = "0", nameplateMaxDistance = "41", cameraDistanceMaxZoomFactor = "1.9",
-		chatStyle = "im", whisperMode = "inline", Sound_EnableAllSound = "1", autoLootDefault = "0",
+		uiScale = "1",
+		useUiScale = "0",
+		nameplateMaxDistance = "41",
+		cameraDistanceMaxZoomFactor = "1.9",
+		chatStyle = "im",
+		whisperMode = "inline",
+		Sound_EnableAllSound = "1",
+		autoLootDefault = "0",
 	}
 	sb.cvars = cvars
 	local function getCVar(name)
@@ -1504,9 +1539,11 @@ function WoWAPI.installFakes(sb, idx)
 	env.GameRulesUtil.IsPlayerAtEffectiveMaxLevel = function()
 		return true
 	end
-	env.InputUtil = { IsGamepadUIEnabled = function()
-		return false
-	end }
+	env.InputUtil = {
+		IsGamepadUIEnabled = function()
+			return false
+		end,
+	}
 
 	-- Bindings: none are set. GetBindingText shows a key as itself.
 	env.GetBindingKey = function() end

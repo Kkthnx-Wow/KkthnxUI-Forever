@@ -2,26 +2,19 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/DeathLog.lua
 	Purpose:
-		After you die, list what led to it: each hit (and heal, if the game's
-		recap carries one) with its source, ability, amount, school, overkill,
-		your health after it and how long before death it landed. The last five
-		deaths of the session are kept, newest first.
+		After you die, list what led to it: each hit (and heal, if the recap
+		carries one) with its source, ability, amount, school, overkill, your
+		health after it and how long before death it landed.
 
-		Where the data comes from:
-		  C_DeathRecap, the same data as the game's own Death Recap button. The
-		  combat log is restricted for addons on Forever, so it is not used and
-		  nothing is recorded that the recap does not hold. The recap is read
-		  right after PLAYER_DEAD and copied, since the game only keeps the
-		  latest one reachable without an ID. A field that comes back secret is
-		  read again once combat ends, and dropped if it is still secret then.
+		The data is C_DeathRecap, the same as the game's own Death Recap button,
+		since the combat log is restricted for addons on Forever. The recap is
+		read right after PLAYER_DEAD and copied, because only the latest one can
+		be reached without an ID. A field that comes back secret is read again
+		once combat ends, and dropped if it is still secret then.
 
-		How it opens:
-		  /kkdeath, or the small Death Log button shown while you are dead or a
-		  ghost. Nothing goes to chat. The window never opens on its own and
-		  closes when you enter combat alive.
-
-		Session only: recaps are not saved, so a secret value can never reach
-		the saved variables and the log starts empty on each login.
+		Opens with /kkdeath or the Death Log button shown while dead or a ghost,
+		never on its own. Recaps are not saved, so a secret value can never reach
+		the saved variables.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -61,23 +54,22 @@ local ENVIRONMENT_ICONS = {
 local DEFAULT_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local SKULL_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
 
--- Spell school bits, the same bits the recap reports.
+-- Spell school bits, the same bits the recap reports. Their colors are the UI's
+-- own, see K.SchoolColor.
 local SCHOOLS = {
-	[1] = { L["Physical"], 1, 1, 0 },
-	[2] = { L["Holy"], 1, 0.9, 0.5 },
-	[4] = { L["Fire"], 1, 0.5, 0 },
-	[8] = { L["Nature"], 0.3, 1, 0.3 },
-	[16] = { L["Frost"], 0.5, 1, 1 },
-	[32] = { L["Shadow"], 0.5, 0.5, 1 },
-	[64] = { L["Arcane"], 1, 0.5, 1 },
+	[1] = L["Physical"],
+	[2] = L["Holy"],
+	[4] = L["Fire"],
+	[8] = L["Nature"],
+	[16] = L["Frost"],
+	[32] = L["Shadow"],
+	[64] = L["Arcane"],
 }
 
 -- Newest first, at most MAX_DEATHS.
 Module.deaths = {}
 
--- ---------------------------------------------------------------------------
 -- Reading the recap
--- ---------------------------------------------------------------------------
 
 local function IsSecretTable(t)
 	local check = _G.issecrettable
@@ -85,8 +77,8 @@ local function IsSecretTable(t)
 end
 
 -- Group digits so 12345 reads 12,345, or 12.345 and 12 345 where the client
--- writes them so. The game's BreakUpLargeNumbers knows the separator. The comma
--- version below is for when it is missing, as in the headless tests.
+-- writes them so. The comma version below is for the headless tests, where
+-- BreakUpLargeNumbers is missing.
 function Module.FormatNumber(value)
 	local rounded = floor(value + 0.5)
 	local breakUp = _G.BreakUpLargeNumbers
@@ -106,16 +98,17 @@ function Module.SchoolInfo(school)
 	if type(school) ~= "number" then
 		return nil
 	end
+	local color = K.SchoolColor(school)
 	local known = SCHOOLS[school]
 	if known then
-		return known[1], known[2], known[3], known[4]
+		return known, color[1], color[2], color[3]
 	end
 	-- A mixed school (Spellfire, Frostfire): ask the game for its name.
 	local spell = _G.C_Spell
 	if spell and type(spell.GetSchoolString) == "function" then
 		local ok, name = pcall(spell.GetSchoolString, school)
 		if ok and type(name) == "string" and not IsSecret(name) and name ~= "" then
-			return name, 1, 1, 1
+			return name, color[1], color[2], color[3]
 		end
 	end
 	return nil
@@ -297,9 +290,7 @@ function Module:Push(record, replaceLatest)
 	return true
 end
 
--- ---------------------------------------------------------------------------
 -- Formatting
--- ---------------------------------------------------------------------------
 
 function Module.FormatAgo(seconds)
 	if not seconds then
@@ -356,7 +347,7 @@ function Module.FormatHealth(ev)
 	return ""
 end
 
--- "Killed by Hogger (Melee)" or just the ability for environment deaths.
+-- "Killed by Hogger (Melee)", or the ability alone for environment deaths.
 function Module.FormatHeadline(record)
 	local killer = record and record.killer
 	if not killer then
@@ -376,9 +367,7 @@ function Module.FormatWhen(record)
 	return clock
 end
 
--- ---------------------------------------------------------------------------
 -- Capture
--- ---------------------------------------------------------------------------
 
 local function Recap()
 	local recap = _G.C_DeathRecap
@@ -506,13 +495,11 @@ function Module:OnPlayerUnghost()
 	self:HideDeathButton()
 end
 
--- ---------------------------------------------------------------------------
--- Death button, shown while dead or a ghost
--- ---------------------------------------------------------------------------
+-- Death button
 
--- Placed against UIParent, never anchored to the dialog: popup frames are
--- reused, and an anchored button would follow the next popup (an invite, a
--- summons) shown in the same frame. The dialog's position is only read here.
+-- The button is placed against UIParent, not the dialog: popup frames are reused,
+-- and an anchored button would follow the next popup (an invite, a summons) shown
+-- in the same frame.
 
 -- When the death popup closes, move to the spot that does not depend on it.
 -- Other popups reuse the frame, so this only acts while the button is up.
@@ -585,9 +572,7 @@ function Module:HideDeathButton()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Window
--- ---------------------------------------------------------------------------
 
 local function SetColor(fs, color, alpha)
 	fs:SetTextColor(color[1], color[2], color[3], alpha or 1)
@@ -711,7 +696,7 @@ local function FillRow(row, ev)
 	SetColor(row.health, colors.secondary)
 
 	if ev.killingBlow then
-		row.bg:SetColorTexture(colors.negative[1], colors.negative[2], colors.negative[3], 0.18)
+		row.bg:SetColorTexture(colors.negative[1], colors.negative[2], colors.negative[3], 0.10)
 	elseif ev.big then
 		row.bg:SetColorTexture(colors.warning[1], colors.warning[2], colors.warning[3], 0.10)
 	else
@@ -722,7 +707,7 @@ end
 
 function Module:BuildWindow()
 	local frame = CreateFrame("Frame", "KKUI_DeathLog", UIParent)
-	frame:SetSize(460, 420)
+	frame:SetSize(462, 420)
 	frame:SetPoint("CENTER", 0, 60)
 	frame:SetFrameStrata("DIALOG")
 	frame:EnableMouse(true)
@@ -743,7 +728,7 @@ function Module:BuildWindow()
 	title:SetText(L["Death Log"])
 
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -4, -4)
+	close:SetPoint("TOPRIGHT", -6, -6)
 	K.SkinCloseButton(close)
 
 	-- One button per stored death, newest on the left.
@@ -751,7 +736,7 @@ function Module:BuildWindow()
 	for i = 1, MAX_DEATHS do
 		local tab = CreateFrame("Button", nil, frame)
 		tab:SetSize(82, 22)
-		tab:SetPoint("TOPLEFT", 14 + (i - 1) * 87, -36)
+		tab:SetPoint("TOPLEFT", 14 + (i - 1) * 88, -36)
 		tab.Text = tab:CreateFontString(nil, "OVERLAY")
 		K.SetFont(tab.Text, 12, K.FontOutlineStyle())
 		tab.Text:SetPoint("CENTER")
@@ -899,9 +884,7 @@ function Module:Toggle()
 	self:Refresh()
 end
 
--- ---------------------------------------------------------------------------
--- Enable / disable
--- ---------------------------------------------------------------------------
+-- Enable and disable
 
 local function StartLog(self)
 	self:RegisterEvent("PLAYER_DEAD", "OnPlayerDead")

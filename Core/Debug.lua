@@ -2,17 +2,12 @@
 	Addon: KkthnxUI
 	File: Core/Debug.lua
 	Purpose:
-		A recorder any part of the addon can write to, so a bug that only shows up
-		in play can be traced instead of guessed at.
+		A recorder any part of the addon can write to, for tracing a bug that only
+		shows up in play. Work is split into named streams, each one off until it
+		is switched on, so instrumentation can stay in the code.
 
-		Work is split into named streams, each one off until it is switched on.
-		Nothing is hooked, nothing is registered and nothing is allocated for a
-		stream that is off, so leaving instrumentation in the code costs nothing
-		on a normal session.
-
-		Output is recorded, not printed. A zone change or a combat pull produces a
-		burst that chat scroll would eat, so lines go into a ring buffer and come
-		out through the copy window when asked for.
+		Lines go into a ring buffer and come out through the copy window, since a
+		zone change or a combat pull produces a burst that chat would scroll away.
 
 		Usage from a module:
 
@@ -28,7 +23,7 @@
 			/kkdebug <name>           turn one on or off
 			/kkdebug dump [name]      read what was recorded
 			/kkdebug clear [name]
-			/kkdebug watch <frame>    instrument any frame by name, on the fly
+			/kkdebug watch <frame>    instrument any frame by name
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -48,8 +43,8 @@ local tremove = table.remove
 local type = type
 local wipe = wipe
 
--- Lines held per stream. Old lines are dropped rather than new ones, since the
--- end of a burst is usually the interesting part.
+-- Lines held per stream. The oldest are dropped, since the end of a burst is
+-- usually the interesting part.
 local MAX_LINES = 500
 
 -- Every write that can move or resize a frame.
@@ -73,21 +68,18 @@ K.Debug = Debug
 local streams = {}
 local streamMixin = {}
 
--- Tools that are run once rather than recorded over time register a command, so
--- /kkdebug <name> does something instead of toggling a stream.
+-- Tools that are run once register a command, so /kkdebug <name> runs them and
+-- does not toggle a stream.
 local commands = {}
 
 function Debug.Command(name, description, handler)
 	commands[name] = { description = description, run = handler }
 end
 
--- ---------------------------------------------------------------------------
 -- Recording
--- ---------------------------------------------------------------------------
 
--- Several stack frames, not one. A post hook on a widget method starts in C, so
--- the first usable line is well up the stack, and taking only one gave nothing
--- but "[C]: in function 'SetPoint'".
+-- Several stack frames, since a post hook on a widget method starts in C and
+-- the first usable line is well up the stack.
 local function Caller(depth)
 	local stack = debugstack(depth or 4, 12, 0)
 	if not stack then
@@ -110,8 +102,7 @@ local function Caller(depth)
 	return tconcat(kept, "\n      < ")
 end
 
--- Frames print as a table address otherwise, which is unreadable in a log. A
--- named frame resolves, an unnamed one at least says it is a frame.
+-- Frames print as a table address otherwise.
 local function Describe(value)
 	if type(value) == "table" then
 		local ok, name = pcall(function()
@@ -133,8 +124,6 @@ Debug.Describe = Describe
 function streamMixin:Push(text)
 	local lines = self.lines
 	lines[#lines + 1] = format("%.3f  %s", GetTime(), text)
-	-- Oldest line goes when the buffer is full. The end of a burst is usually the
-	-- interesting part, so the front is what gets dropped.
 	if #lines > MAX_LINES then
 		tremove(lines, 1)
 	end
@@ -151,35 +140,24 @@ function streamMixin:Log(fmt, ...)
 	end
 end
 
--- Where a frame actually is, resolved. This is what the player sees, as opposed
--- to what the anchors claim.
---
--- Caution. Reading a rect makes the layout engine resolve the frame, and that
--- resolution may be attributed to this addon. A snapshot of a Blizzard frame can
--- therefore taint the very frame it is measuring. Leave geometry streams off in
--- normal play and use them only while chasing a specific problem.
+-- Where a frame is on screen, as opposed to what its anchors claim.
+-- Reading a rect makes the layout engine resolve the frame, and that can taint
+-- a Blizzard frame. Leave geometry streams off in normal play.
 function streamMixin:Snapshot(frame, tag)
 	if not self.enabled or not frame then
 		return
 	end
 
-	-- Every point, not just the first. A frame with two anchors that disagree
-	-- lands somewhere neither of them names on its own, and printing only point
-	-- one hid exactly that.
+	-- Every point, since a frame with two anchors that disagree lands somewhere
+	-- neither of them names on its own.
 	local count = frame:GetNumPoints()
 	local anchors = {}
 	for i = 1, count do
 		local point, relativeTo, relativePoint, x, y = frame:GetPoint(i)
-		anchors[i] = format(
-			"%s->%s.%s(%.1f,%.1f)",
-			tostring(point),
-			Describe(relativeTo),
-			tostring(relativePoint),
-			x or 0,
-			y or 0
-		)
+		anchors[i] = format("%s->%s.%s(%.1f,%.1f)", tostring(point), Describe(relativeTo), tostring(relativePoint), x or 0, y or 0)
 	end
 
+	-- stylua: ignore
 	self:Push(format(
 		"[%s] %s points=%d [%s] size=%.0fx%.0f left=%.0f bottom=%.0f scale=%.3f shown=%s parent=%s",
 		tostring(tag),
@@ -196,10 +174,8 @@ function streamMixin:Snapshot(frame, tag)
 	))
 end
 
--- Read the geometry one frame later. The layout engine resolves at the end of a
--- frame, so GetLeft straight after a SetPoint hands back the previous rect. Every
--- immediate reading is therefore one step behind, which is worse than useless
--- when the question is where a frame actually ended up.
+-- Reads the geometry one frame later. The layout engine resolves at the end of
+-- a frame, so GetLeft straight after a SetPoint gives the previous rect.
 local settleQueue = {}
 local settleDriver
 
@@ -223,13 +199,10 @@ function streamMixin:SnapshotSettled(frame, tag)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Instrumentation
--- ---------------------------------------------------------------------------
 
--- Hook every geometry write on a frame and record the caller. Hooks go on once
--- and stay, so the enabled check inside each one is what makes a switched off
--- stream free rather than uninstalling anything.
+-- Records the caller of every geometry write on a frame. Hooks go on once and
+-- stay, and the enabled check inside each one makes a stream that is off free.
 function streamMixin:Watch(frame, label, methods)
 	if not frame then
 		return
@@ -252,23 +225,13 @@ function streamMixin:Watch(frame, label, methods)
 				for i = 1, count do
 					args[i] = Describe((select(i, ...)))
 				end
-				self:Push(format(
-					"%s:%s(%s) size=%.0fx%.0f points=%d\n      %s",
-					label,
-					method,
-					tconcat(args, ", "),
-					frame:GetWidth() or 0,
-					frame:GetHeight() or 0,
-					frame:GetNumPoints(),
-					Caller(4)
-				))
+				self:Push(format("%s:%s(%s) size=%.0fx%.0f points=%d\n      %s", label, method, tconcat(args, ", "), frame:GetWidth() or 0, frame:GetHeight() or 0, frame:GetNumPoints(), Caller(4)))
 			end)
 		end
 	end
 end
 
--- Hook a global function by name, so a write that happens somewhere we are not
--- watching still names the path that led to it.
+-- Names the path that led to a write on a frame we are not watching.
 function streamMixin:WatchGlobal(name)
 	if type(_G[name]) ~= "function" then
 		return
@@ -286,7 +249,7 @@ function streamMixin:WatchGlobal(name)
 	end)
 end
 
--- Hook a method on a table or frame, for mixins and Blizzard managers.
+-- For mixins and Blizzard managers.
 function streamMixin:WatchMethod(object, method, label)
 	if not object or type(object[method]) ~= "function" then
 		return
@@ -298,7 +261,7 @@ function streamMixin:WatchMethod(object, method, label)
 	end)
 end
 
--- Record when these events fire, optionally snapshotting a frame each time.
+-- Optionally snapshots a frame each time.
 function streamMixin:Events(events, frame)
 	self.watcher = self.watcher or CreateFrame("Frame")
 	local watcher = self.watcher
@@ -318,13 +281,11 @@ function streamMixin:Events(events, frame)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Streams
--- ---------------------------------------------------------------------------
 
--- Whether a stream was left on, kept outside the profile so a debug session is
--- never carried into an exported profile. Read straight off the saved variable
--- because streams register at file load, before the config is built.
+-- Whether a stream was left on, kept outside the profile so it is never
+-- exported. Read straight off the saved variable, because streams register at
+-- file load, before the config is built.
 local function Remembered(name)
 	local db = _G.KkthnxUIDB
 	return db and db.debugStreams and db.debugStreams[name] and true or false
@@ -347,8 +308,8 @@ function Debug.Register(name, description)
 	stream = setmetatable({
 		name = name,
 		description = description or name,
-		-- Survives a reload on purpose. The bugs worth recording often happen
-		-- during load, and a flag that resets can never see them.
+		-- Survives a reload, since the bugs worth recording often happen during
+		-- load.
 		enabled = Remembered(name),
 		lines = {},
 	}, { __index = streamMixin })
@@ -381,13 +342,7 @@ local function List()
 	K.Print(L["Debug streams:"])
 	for _, name in ipairs(names) do
 		local stream = streams[name]
-		K.PrintRaw(format(
-			"  |cff%s%s|r  %s  " .. K.ColorHex("muted") .. "%s|r",
-			stream.enabled and "4CD97B" or "737A87",
-			name,
-			stream.enabled and L["on"] or L["off"],
-			stream.description
-		))
+		K.PrintRaw(format("  |cff%s%s|r  %s  " .. K.ColorHex("muted") .. "%s|r", stream.enabled and "4CD97B" or "737A87", name, stream.enabled and L["on"] or L["off"], stream.description))
 	end
 
 	if next(commands) then
@@ -435,8 +390,7 @@ local function Clear(name)
 	K.Print(L["Debug log cleared."])
 end
 
--- Instrument any frame by name without writing code for it first, which is what
--- makes this useful the moment something misbehaves.
+-- Instruments any frame by name without writing code for it first.
 local function WatchByName(frameName)
 	local frame = _G[frameName]
 	if type(frame) ~= "table" or type(frame.GetObjectType) ~= "function" or type(frame.GetNumPoints) ~= "function" then
@@ -471,10 +425,9 @@ function Debug.Toggle(name)
 	end
 end
 
--- Saved variables do not exist yet while these files are executing, so the
--- remembered flags are applied once the game hands them over. Hooks gate
--- themselves on the flag. A stream that hooks a lot has a Setup of its own, run
--- at login when it was left on, or the moment it is switched on.
+-- Saved variables do not exist yet while these files run, so the remembered
+-- flags are applied on ADDON_LOADED. A stream that hooks a lot has a Setup of
+-- its own, run at login when it was left on, or the moment it is switched on.
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, _, addon)
@@ -506,9 +459,8 @@ _G.SLASH_KKUI_DEBUG1 = "/kkdebug"
 _G.SLASH_KKUI_DEBUG2 = "/kkd"
 _G.SlashCmdList.KKUI_DEBUG = function(input)
 	input = input or ""
-	-- Split on the first run of whitespace rather than matching the whole line. A
-	-- whole line pattern returns nil for anything with a third word, and the nil
-	-- then blew up in format further down instead of saying anything.
+	-- Split on the first run of whitespace. A pattern for the whole line gives
+	-- nil for anything with a third word.
 	local command = input:match("^%s*(%S+)") or ""
 	local rest = input:match("^%s*%S+%s+(.+)$")
 	local argument = rest and rest:match("^(%S+)") or nil
@@ -529,7 +481,7 @@ _G.SlashCmdList.KKUI_DEBUG = function(input)
 			WatchByName(argument)
 		end
 	elseif commands[command] then
-		-- Handed the raw argument, since frame and global names are case sensitive.
+		-- The raw argument, since frame and global names are case sensitive.
 		commands[command].run(argument)
 	else
 		Debug.Toggle(command)

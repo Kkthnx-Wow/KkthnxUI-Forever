@@ -2,10 +2,9 @@
 	Addon: KkthnxUI
 	File: Modules/Minimap/Buttons.lua
 	Purpose:
-		Gather the stray addon buttons that pile up around the minimap into one
-		bordered grid, opened by a bracket on the map corner. Buttons are matched by shape
-		(a small frame or button parented to the minimap) with a blacklist for the
-		Blizzard pieces we keep in place.
+		Gathers the addon buttons around the minimap into one bordered grid, opened
+		by a bracket on the map corner. Buttons are matched by shape (a small frame
+		or button parented to the minimap), with a list of frames to leave alone.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -23,7 +22,6 @@ local InCombatLockdown = InCombatLockdown
 
 local Minimap = _G.Minimap
 
--- Frames that live near the minimap but are ours to keep, not collect.
 local IGNORE = {
 	MiniMapTracking = true,
 	GameTimeFrame = true,
@@ -40,8 +38,8 @@ local IGNORE = {
 	BattlefieldMinimap = true,
 }
 
--- Map-pin providers that parent icons to the minimap but must never be collected
--- (HandyNotes, GatherMate, TomTom and friends). Matched as a substring.
+-- Map-pin providers (HandyNotes, GatherMate, TomTom and friends) parent icons to
+-- the minimap that must never be collected. Matched as a substring.
 local IGNORE_PATTERNS = {
 	"HandyNotes",
 	"GatherMate",
@@ -51,17 +49,16 @@ local IGNORE_PATTERNS = {
 	"Poi",
 }
 
--- Blizzard icon border / mask textures that should be stripped so a collected
--- button reads as a clean square. Matched by file id or path fragment.
+-- Blizzard's icon border and mask textures, stripped so a collected button reads as
+-- a clean square. Matched by file ID or path fragment.
 local STRIP_TEXTURES = {
 	[136430] = true, -- MiniMap-TrackingBorder
 	[136467] = true, -- old minimap button border
 }
 
--- Crop a texture, coping with the 12.0 masked icons (HUD atlases, addons that
--- round their own button). A masked texture rejects SetTexCoord, so strip any
--- mask textures first and then crop, with a pcall as the final guard for the
--- SetMask file path case, which has no getter to detect.
+-- A masked texture (HUD atlases, addons that round their own button) rejects
+-- SetTexCoord, so its mask textures go first. The pcall covers the SetMask file
+-- path, which has no getter to detect.
 local function SafeSetTexCoord(texture, ...)
 	if not (texture and texture.SetTexCoord) then
 		return
@@ -86,16 +83,17 @@ local function IsPin(name)
 	return false
 end
 
--- A button looks collectible if it is a Button (or a frame Blizzard/addons named
--- like one) sized like an icon and is not one of ours or a map pin.
+-- A Button, or a frame named like one, that is sized like an icon and is not one of
+-- ours or a map pin.
 local function IsCollectible(child)
 	local name = child:GetName()
 	if not name or IGNORE[name] then
 		return false
 	end
-	-- Never collect our own frames (the tab and panel), which would create a
-	-- circular anchor since the panel is anchored to the tab.
-	if strfind(name, "^KKUI") or IsPin(name) then
+	-- Our own tab and panel would make a circular anchor, because the panel is
+	-- anchored to the tab. A LibDBIcon button is never a pin, whatever word the
+	-- addon has in its name.
+	if strfind(name, "^KKUI") or (IsPin(name) and not strfind(name, "^LibDBIcon10_")) then
 		return false
 	end
 	local objType = child:GetObjectType()
@@ -109,9 +107,8 @@ local function IsCollectible(child)
 	return true
 end
 
--- Square and stretch every texture region of `frame` to fill `button`, so an
--- icon fills its slot no matter where or how big it started. Known border and
--- background art is stripped instead of kept.
+-- Icons fill the slot no matter where or how big they started. Known border and
+-- background art is stripped.
 local function SkinRegions(frame, button)
 	for i = 1, frame:GetNumRegions() do
 		local region = select(i, frame:GetRegions())
@@ -121,7 +118,6 @@ local function SkinRegions(frame, button)
 				region:SetTexture(nil)
 				region:Hide()
 			else
-				-- Fill the slot, then crop the icon's own round frame off.
 				region:ClearAllPoints()
 				region:SetAllPoints(button)
 				SafeSetTexCoord(region, 0.08, 0.92, 0.08, 0.92)
@@ -130,8 +126,7 @@ local function SkinRegions(frame, button)
 	end
 end
 
--- Strip Blizzard's circular border/mask art and crop the icon square so the
--- button matches our flat look. Runs once per button.
+-- Runs once per button.
 local function KillButtonTextures(child)
 	if child.__kkuiStripped then
 		return
@@ -140,8 +135,7 @@ local function KillButtonTextures(child)
 
 	SkinRegions(child, child)
 
-	-- Some addons draw their icon on a child frame rather than a direct region,
-	-- so walk one level down too, anchoring those icons to the button as well.
+	-- Some addons draw their icon on a child frame, so look one level down too.
 	for i = 1, child:GetNumChildren() do
 		local sub = select(i, child:GetChildren())
 		if sub and sub.GetNumRegions then
@@ -149,7 +143,7 @@ local function KillButtonTextures(child)
 		end
 	end
 
-	-- Some buttons re-assert a drag script that yanks them back to the map edge.
+	-- Some buttons have a drag script that yanks them back to the map edge.
 	if child.SetScript then
 		if child:HasScript("OnDragStart") then
 			child:SetScript("OnDragStart", nil)
@@ -171,29 +165,22 @@ function Module:CollectButtons()
 
 	local collected = {}
 	local positioning = false
-	-- Buttons their own addon has hidden, such as a minimap icon turned off in
-	-- that addon's settings. They keep no slot and are never shown again by us.
+	-- Buttons their own addon has hidden, such as a minimap icon turned off in that
+	-- addon's settings. They keep no slot and we never show them again.
 	local ownerHidden = setmetatable({}, { __mode = "k" })
 	local shownButtons = {}
-	-- Forward declared. The toggle dot, created below but driven from Layout so it
-	-- can hide itself when there is nothing to collect.
+	-- Created below, but Layout hides it when there is nothing to collect.
 	local tab
 
-	-- The corner the dot lives in decides which way everything grows. The grid
-	-- fills away from the minimap edge, from the top for top corners, the bottom
-	-- for bottom corners, and toward the map for the horizontal side, so the first
-	-- button always sits nearest the dot.
+	-- The grid grows away from the corner the bracket lives in, so the first button
+	-- always sits nearest the bracket.
 	local corner = C.Minimap.ButtonCorner or "BOTTOMLEFT"
 	local anchorV = strfind(corner, "TOP") and "TOP" or "BOTTOM"
 	local anchorH = strfind(corner, "LEFT") and "RIGHT" or "LEFT"
 	local buttonAnchor = anchorV .. anchorH
 
-	-- Collected buttons sit in a tidy grid inside the panel, square-cropped icons,
-	-- a small even gap, and just enough padding to clear the panel border. No
-	-- per-button border, since the panel already frames them and a border on every
-	-- icon reads as busy clutter, so the icons stay clean. Each is drawn at our own
-	-- size rather than whatever the addon authored, so a row reads evenly however
-	-- mixed the sources are.
+	-- No border per button, because the panel already frames them. Each is drawn at
+	-- our own size, not the one its addon gave it.
 	local GAP = 6
 	local PAD = 6
 	local PER_ROW = 8
@@ -207,8 +194,6 @@ function Module:CollectButtons()
 			end
 		end
 		local count = #shownButtons
-		-- No point offering a toggle for an empty bin, hide the bracket (and any open
-		-- panel) until there is at least one button to show.
 		if tab then
 			tab:SetShown(count > 0)
 		end
@@ -222,8 +207,8 @@ function Module:CollectButtons()
 		local rows = ceil(count / perRow)
 		panel:SetSize(perRow * size + (perRow - 1) * GAP + PAD * 2, rows * size + (rows - 1) * GAP + PAD * 2)
 
-		-- A protected button cannot be reparented or moved in combat. Leave those
-		-- where they are and lay the grid out again once combat ends.
+		-- A protected button cannot be reparented or moved in combat. It stays
+		-- where it is and the grid is laid out again once combat ends.
 		local locked = InCombatLockdown()
 		positioning = true
 		for i, button in ipairs(shownButtons) do
@@ -233,14 +218,13 @@ function Module:CollectButtons()
 				K.DeferCombat("MinimapButtons", Layout)
 			else
 				button:SetParent(panel)
-				-- Lift the button above the panel's own background and border textures,
-				-- which live on the panel frame, so a low-level addon button is not drawn
-				-- behind them.
+				-- Above the panel's own background and border textures, which would
+				-- otherwise cover a low-level addon button.
 				button:SetFrameLevel(panel:GetFrameLevel() + 2)
 				button:SetSize(size, size)
 				button:ClearAllPoints()
-				-- Offsets flow from the anchored corner, positive toward the opposite
-				-- edge, negative when the anchor is on the far side.
+				-- Offsets are positive toward the opposite edge, negative when the
+				-- anchor is on the far side.
 				local dx = PAD + col * (size + GAP)
 				local dy = PAD + row * (size + GAP)
 				button:SetPoint(buttonAnchor, panel, buttonAnchor, anchorH == "LEFT" and dx or -dx, anchorV == "BOTTOM" and dy or -dy)
@@ -252,7 +236,7 @@ function Module:CollectButtons()
 	end
 	self.LayoutButtons = Layout
 
-	-- Owner Show/Hide and stray SetPoint calls fold into one layout next frame.
+	-- Owner Show and Hide and stray SetPoint calls fold into one layout next frame.
 	local function LayoutSoon()
 		K.Coalesce("MinimapButtons.Layout", 0, Layout)
 	end
@@ -288,7 +272,7 @@ function Module:CollectButtons()
 					LayoutSoon()
 				end)
 				-- Some library buttons yank themselves back to the minimap edge on
-				-- their own events. Re-assert our layout whenever one is moved.
+				-- their own events.
 				hooksecurefunc(child, "SetPoint", function()
 					if not positioning then
 						LayoutSoon()
@@ -299,10 +283,8 @@ function Module:CollectButtons()
 		Layout()
 	end
 
-	-- A corner bracket sat on the map's own corner. Click it to open or close the
-	-- button grid. A bracket hugging the corner reads as part of the border rather
-	-- than a marker dropped on the map, so it covers none of the map itself and
-	-- stays out of the way of the other minimap buttons.
+	-- A bracket on the map's corner opens and closes the grid. It reads as part of
+	-- the border and covers none of the map itself.
 	tab = CreateFrame("Button", "KKUI_MinimapButtonTab", Minimap)
 	tab:SetSize(16, 16)
 	-- The button starts at the outer corner of the border's cell, so most of it
@@ -313,10 +295,10 @@ function Module:CollectButtons()
 	tab:SetPoint(corner, Minimap, corner, (cell + offset) * outX, (cell + offset) * outY)
 	tab:SetFrameLevel(Minimap:GetFrameLevel() + 6)
 
-	-- The piece belongs to the border style and is cut from the border's own art,
-	-- so it is placed the way the border places that: two cells wide, its outer
-	-- corner on the outer corner of the border's cell. Pixel snapping is left on as
-	-- on the border, or the two lines could land a pixel apart.
+	-- Cut from the border style's own art and placed the way the border places it:
+	-- two cells wide, its outer corner on the outer corner of the border's cell.
+	-- Pixel snapping stays on as on the border, or the two lines could land a pixel
+	-- apart.
 	local icon = tab:CreateTexture(nil, "ARTWORK")
 	icon:SetSize(cell * 2, cell * 2)
 	icon:SetPoint(corner, Minimap, corner, (cell + offset) * outX, (cell + offset) * outY)
@@ -324,8 +306,8 @@ function Module:CollectButtons()
 	local right, bottom = strfind(corner, "RIGHT") and 0.5 or 0, strfind(corner, "BOTTOM") and 0.5 or 0
 	icon:SetTexCoord(right, right + 0.5, bottom, bottom + 0.5)
 
-	-- Full colour while the panel is open, a little darker at rest. Not see-through,
-	-- or the border's line would show in it.
+	-- Darker at rest rather than see-through, or the border's line would show in
+	-- it.
 	local function Light(on)
 		local r, g, b = K.GetCornerColor()
 		local shade = on and 1 or 0.8
@@ -333,11 +315,11 @@ function Module:CollectButtons()
 	end
 	Light(false)
 
-	-- The grid flies out horizontally away from the minimap, left from a left
-	-- corner, right from a right one, aligned to the dot's top or bottom edge.
+	-- The grid opens away from the minimap, left from a left corner and right from
+	-- a right one, aligned to the bracket's top or bottom edge.
 	local flyLeft = strfind(corner, "LEFT")
 	panel:ClearAllPoints()
-	panel:SetPoint(anchorV .. (flyLeft and "RIGHT" or "LEFT"), icon, anchorV .. (flyLeft and "LEFT" or "RIGHT"), flyLeft and -4 or 4, 0)
+	panel:SetPoint(anchorV .. (flyLeft and "RIGHT" or "LEFT"), icon, anchorV .. (flyLeft and "LEFT" or "RIGHT"), flyLeft and -6 or 6, 0)
 
 	local function ClosePanel()
 		panel:Hide()
@@ -349,8 +331,8 @@ function Module:CollectButtons()
 		Light(true)
 	end
 
-	-- Click to toggle. The panel also closes itself once the cursor has been away
-	-- from both the dot and the grid for a moment, so it never lingers over the map.
+	-- Seconds the cursor is away from both the bracket and the grid before the
+	-- panel closes itself.
 	local IDLE_CLOSE = 1.5
 	tab:SetScript("OnClick", function()
 		if panel:IsShown() then
@@ -359,8 +341,7 @@ function Module:CollectButtons()
 			OpenPanel()
 		end
 	end)
-	-- Hover is read ten times a second, which is plenty for a 1.5s idle timer.
-	-- The ticker only runs while the panel is open.
+	-- Seconds between hover checks. The ticker only runs while the panel is open.
 	local HOVER_CHECK = 0.1
 	K.NewTicker(panel, HOVER_CHECK, function()
 		if tab:IsMouseOver() or panel:IsMouseOver() then
@@ -373,8 +354,8 @@ function Module:CollectButtons()
 		end
 	end)
 
-	-- Tooltip on the dot, anchored away from the minimap edge it sits against so it
-	-- never spills off screen from a right-hand corner.
+	-- Anchored away from the minimap edge, so it never spills off screen from a
+	-- right-hand corner.
 	local tipAnchor = strfind(corner, "LEFT") and "ANCHOR_RIGHT" or "ANCHOR_LEFT"
 	tab:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, tipAnchor)
@@ -386,14 +367,13 @@ function Module:CollectButtons()
 		GameTooltip:Hide()
 	end)
 
-	-- Scan now and again shortly after login, since some addons add their button
-	-- late during the load sequence.
+	-- Again shortly after login, because some addons add their button late.
 	Scan()
 	C_Timer.After(5, Scan)
 
-	-- Buttons can also come much later: a load-on-demand addon, or an icon the
-	-- player switches back on in an addon's settings. LibDBIcon says when it makes
-	-- one, and any addon loading gets one more look, folded into one scan.
+	-- Buttons can come much later: a load-on-demand addon, or an icon switched back
+	-- on in an addon's settings. LibDBIcon says when it makes one, and any addon
+	-- loading gets one more look, folded into one scan.
 	local function ScanSoon()
 		K.Coalesce("MinimapButtons.Scan", 1, Scan)
 	end

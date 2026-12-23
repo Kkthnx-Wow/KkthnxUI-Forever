@@ -1,6 +1,6 @@
 # Turn a PNG into a BLP the game reads: DXT1, no alpha, full mip chain.
-# A 256-colour BLP, with or without mipmaps, showed as plain green in game on
-# Forever 1.60.1 (2026-12-13), the same art as DXT1 showed fine.
+# A 256-color BLP, with or without mipmaps, shows as plain green in game on
+# Forever 1.60.1 (2026-12-13). The same art as DXT1 shows fine.
 # Usage: python Tools/png2blp.py input.png Media/Skins/ClassHunter.blp
 import sys, struct
 import numpy as np
@@ -27,7 +27,7 @@ def dxt1(img):
     inset = (hi - lo) / 16
     lo, hi = lo + inset, hi - inset
     c0, c1 = to565(hi), to565(lo)
-    # c0 > c1 selects the four colour mode; swap where needed, equal blocks stay solid.
+    # c0 > c1 selects the four color mode. Swap where needed, equal blocks stay solid.
     swap = c0 < c1
     c0, c1 = np.where(swap, c1, c0), np.where(swap, c0, c1)
     p0, p1 = from565(c0), from565(c1)

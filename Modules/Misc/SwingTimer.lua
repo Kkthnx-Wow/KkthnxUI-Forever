@@ -3,25 +3,18 @@
 	File: Modules/Misc/SwingTimer.lua
 	Purpose:
 		Main hand, off hand and ranged swing bars, each with its own mover and
-		its own settings. Built on the same game API as the Blizzard swing timer
-		(PLAYER_SWING, C_SwingTimer) and the same rules for when a bar applies:
-		a bar only exists while its weapon does, a weapon swap restarts the
-		swing, and an out of range bar dims once its swing has finished.
+		settings. Built on the same game API as the Blizzard swing timer
+		(PLAYER_SWING, C_SwingTimer) and the same rules for when a bar applies.
+		The Blizzard setting is left alone, it is off by default.
 
-		What it adds over the stock bars:
-		  The fill and the countdown are handed to the engine through a duration
-		  object, so nothing runs per frame. The stock bars poll on OnUpdate.
-		  A haste change partway through a swing stretches or shrinks the rest
-		  of it, where the stock bars keep the old length until the next swing.
-		  That needs a readable UnitAttackSpeed, which the game can make secret
-		  in a fight (SecretWhenUnitStatsRestricted), and then the swing keeps
-		  its length. There is no other source: PLAYER_SWING's duration only
-		  comes as a swing starts, and C_SwingTimer has no speed getter.
-		  Visibility has a "while swinging" mode, and "in combat" keeps a swing
-		  that is still running when combat drops.
-		  Per bar colour, fill or drain, and a range dim that can be tuned.
+		The fill and the countdown are handed to the engine through a duration
+		object, so nothing runs per frame. The stock bars poll on OnUpdate.
 
-		The Blizzard swing timer setting is left alone. It is off by default.
+		A haste change partway through a swing stretches or shrinks the rest of
+		it. That needs a readable UnitAttackSpeed, which the game can make secret
+		in a fight (SecretWhenUnitStatsRestricted), and then the swing keeps its
+		length. There is no other source: PLAYER_SWING's duration only comes as a
+		swing starts, and C_SwingTimer has no speed getter.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -55,10 +48,9 @@ local BARS = {
 -- The UI's one spacing step, the same 6px the unit frames and the cast bar use
 -- between pieces. It separates the bars and each bar from its icon.
 local GAP = 6
--- Default mover spots. The bars hang down from the player castbar's default
+-- Default mover spots. The bars hang down from the player cast bar's default
 -- bottom edge (Elements/Castbar.lua), main hand first, one gap apart at whatever
--- heights are set, centred on the screen. Above the castbar sit the unit frames,
--- below the stack the pet and aspect bars.
+-- heights are set.
 local function DefaultSpots()
 	local swing = C.Unitframe.Swing
 	local y = K:GetModule("UnitFrames").CastColumn()
@@ -68,23 +60,20 @@ local function DefaultSpots()
 	end
 end
 
-local bars = {} -- swing type -> bar
+local bars = {} -- by swing type
 local inCombat = false
 local formatter
 
--- /kk swingtest state. While on, every bar shows and swings on a loop at its
--- weapon's speed (or a stand-in speed with no weapon), and real swings are
--- ignored so the two never fight over a bar. The generation number retires the
--- restart callbacks of an earlier test run.
+-- /kk swingtest state. Real swings are ignored while it is on, so the two never
+-- fight over a bar. The generation number retires the restart callbacks of an
+-- earlier test run.
 local testing = false
 local testGeneration = 0
 local TEST_SPEED = { MainHand = 2.6, OffHand = 1.8, Ranged = 3.0 }
 local TEST_PAUSE = 0.6
 local TEST_ICON = 134400 -- the question mark, for a slot with nothing in it
 
--- ---------------------------------------------------------------------------
 -- Weapon state
--- ---------------------------------------------------------------------------
 
 -- The game's attack speed for the bar's swing type, as given. It can be nil or
 -- secret, and the game makes it secret for the whole of a fight.
@@ -109,8 +98,7 @@ local function EquippedSpeed(bar)
 end
 
 -- A secret speed says nothing about whether a weapon is there, so the last
--- readable answer stands. Reading secret as no weapon hid the off hand and
--- ranged bars for every fight.
+-- readable answer stands.
 local function HasWeapon(bar)
 	if bar.swingType == Enum.PlayerSwingType.MainHand then
 		return true
@@ -122,9 +110,7 @@ local function HasWeapon(bar)
 	return bar.armed
 end
 
--- ---------------------------------------------------------------------------
 -- Presentation
--- ---------------------------------------------------------------------------
 
 local function ShouldShow(bar)
 	if testing then
@@ -172,9 +158,7 @@ local function Refresh(bar)
 	ApplyRange(bar)
 end
 
--- ---------------------------------------------------------------------------
 -- Swing lifecycle
--- ---------------------------------------------------------------------------
 
 local function Idle(bar)
 	bar.swinging = false
@@ -189,7 +173,7 @@ local function Idle(bar)
 end
 
 -- Hand the duration to the bar, the countdown text and the one shot that ends
--- the swing. The end timer is cancelled and replaced, so a swing that restarts
+-- the swing. The end timer is canceled and replaced, so a swing that restarts
 -- early is never ended by the old one.
 local function Arm(bar, remaining)
 	bar.status:SetTimerDuration(bar.duration, Enum.StatusBarInterpolation.Immediate, Module.direction)
@@ -240,9 +224,7 @@ local function Rescale(bar)
 	Arm(bar, (1 - done) * speed)
 end
 
--- ---------------------------------------------------------------------------
 -- Range checks
--- ---------------------------------------------------------------------------
 
 -- The game only sends range updates for swing types that asked for them, so a
 -- bar asks only while it can show something.
@@ -268,9 +250,7 @@ local function ReadRange(bar)
 	bar.outOfRange = not IsSecret(inRange) and inRange ~= nil and inRange == false
 end
 
--- ---------------------------------------------------------------------------
 -- Events
--- ---------------------------------------------------------------------------
 
 function Module:PLAYER_SWING(_, swingDuration, swingType)
 	local bar = bars[swingType]
@@ -312,9 +292,9 @@ function Module:PLAYER_IN_COMBAT_CHANGED(_, combat)
 	end
 end
 
--- A swapped weapon starts its swing over at its own speed, the same as the stock
--- bars, and a bar whose weapon is gone is cleared. In a fight the speed is secret, so
--- a running swing is left to finish and the next one brings the new speed.
+-- A swapped weapon starts its swing over at its own speed, as on the stock bars,
+-- and a bar whose weapon is gone is cleared. In a fight the speed is secret, so a
+-- running swing finishes and the next one brings the new speed.
 function Module:WEAPON_SLOT_CHANGED()
 	for _, bar in ipairs(self.list) do
 		UpdateRangeCheck(bar)
@@ -367,9 +347,7 @@ function Module:PLAYER_ENTERING_WORLD()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Test mode
--- ---------------------------------------------------------------------------
 
 -- A test swing ended. Pause, then swing again. Every other pause shows the out
 -- of range dim, so the dim can be checked without a target.
@@ -386,9 +364,8 @@ local function TestNext(bar)
 	end)
 end
 
--- /kk swingtest. Shows all three bars swinging on a loop, with their icons,
--- spark, colours, text and range dim, so a change can be watched without a
--- fight. Run it again to stop. Works with any bar's visibility setting.
+-- /kk swingtest. Shows all three bars swinging on a loop, so a change can be
+-- watched without a fight. Works with any bar's visibility setting.
 function Module:ToggleTest()
 	if not self.list then
 		K.Print(L["Swing bars are turned off."])
@@ -415,17 +392,14 @@ function Module:ToggleTest()
 	K.Print(testing and L["Swing bar test on. Type /kk swingtest again to stop."] or L["Swing bar test off."])
 end
 
--- ---------------------------------------------------------------------------
 -- Building and settings
--- ---------------------------------------------------------------------------
 
 local function Build(info, swingType)
 	local holder = CreateFrame("Frame", "KKUI_Swing" .. info.key, UIParent)
 	holder:SetFrameStrata("LOW")
 
-	-- The bar takes the holder's right side. With the icon on, the holder is wider
-	-- by one icon and one gap, so bar and icon stay centred as one piece the way
-	-- the castbar is. With it off the bar fills the holder. ApplySettings sizes it.
+	-- With the icon on, the holder is wider by one icon and one gap, so bar and
+	-- icon stay centered as one piece. ApplySettings sizes both.
 	local status = CreateFrame("StatusBar", nil, holder)
 	status:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, 0)
 	status:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)

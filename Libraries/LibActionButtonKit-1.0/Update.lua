@@ -1,14 +1,15 @@
 --[[-----------------------------------------------------------------------------
-	LibActionButtonKit-1.0
+	Library: LibActionButtonKit-1.0
 	File: Update.lua
+	Purpose:
+		Everything the buttons draw, one function per concern. Refresh runs
+		them all.
 
-	Everything the buttons draw. One function per concern, each taking a button
-	and reading its slot from the library's own data. Refresh runs them all.
-
-	Secret values (12.x): cooldown and usable results can be secret while the
-	game restricts them. They are never compared or used in arithmetic here.
-	Cooldowns go through duration objects when the client has them, and a secret
-	usable flag is handed to SetVertexColorFromBoolean, which accepts secrets.
+		On 12.x, cooldown and usable results can be secret while the game
+		restricts them, so they are never compared or used in arithmetic here.
+		Cooldowns go through duration objects when the client has them, and a
+		secret usable flag is handed to SetVertexColorFromBoolean, which
+		accepts secrets.
 -----------------------------------------------------------------------------]]
 
 local Kit = LibStub("LibActionButtonKit-1.0")
@@ -46,15 +47,12 @@ local function HasActionAt(slot)
 	return slot and api.HasAction(slot)
 end
 
--- Consumables and stackables show a count and never a macro name.
+-- These show a count and never a macro name.
 local function IsStackAction(slot)
-	return (api.IsConsumableAction and api.IsConsumableAction(slot))
-		or (api.IsStackableAction and api.IsStackableAction(slot))
+	return (api.IsConsumableAction and api.IsConsumableAction(slot)) or (api.IsStackableAction and api.IsStackableAction(slot))
 end
 
--- ---------------------------------------------------------------------------
 -- Icon and visibility
--- ---------------------------------------------------------------------------
 
 -- Empty slots show while dragging, or always with showGrid.
 local dragging = false
@@ -86,12 +84,9 @@ function Update.Icon(button)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Cooldowns
--- ---------------------------------------------------------------------------
 
--- Classic style values, from a function that returns either a table (12.x
--- C_ActionBar) or the four loose values (older globals).
+-- From either a table (12.x C_ActionBar) or four loose values (older globals).
 local function CooldownValues(slot)
 	local start, duration, enabled, modRate = api.GetActionCooldown(slot)
 	if type(start) == "table" then
@@ -146,8 +141,8 @@ local function CooldownFromValues(button, slot)
 end
 
 -- 12.x: a duration object, which may hold secret values. Older clients: plain
--- start and duration. info is the 12.x table, whose isActive is never secret, so
--- without a stun or silence the duration is not asked for.
+-- start and duration. info is the 12.x table, whose isActive is never secret,
+-- so without a stun or silence the duration is not asked for.
 local function LossOfControl(button, slot, info, start, duration)
 	local loc = button.lossOfControlCooldown
 	if info and info.isActive == false then
@@ -183,10 +178,9 @@ function Update.Cooldown(button)
 			info = start
 		end
 	end
-	-- While a stun or silence outlasts the action's own cooldown, the game shows
-	-- only the loss of control swipe in its place. shouldReplaceNormalCooldown is
-	-- never secret, so this test is safe in combat. Loose-value clients have no
-	-- such flag.
+	-- While a stun or silence outlasts the action's own cooldown, the game
+	-- shows only the loss of control swipe. shouldReplaceNormalCooldown is
+	-- never secret, and clients with loose values do not have it.
 	if info and info.shouldReplaceNormalCooldown == true then
 		button.cooldown:Clear()
 		button.chargeCooldown:Clear()
@@ -198,9 +192,7 @@ function Update.Cooldown(button)
 	LossOfControl(button, slot, info, start, duration)
 end
 
--- Countdown numbers on the main cooldown, set the way the game's
--- ActionButton_UpdateCooldownNumberHidden does. The game sets this on every
--- button itself, so the widget's own default is never relied on.
+-- As in the game's ActionButton_UpdateCooldownNumberHidden.
 function Update.CountdownNumbers(button)
 	local _, buttonData = SlotOf(button)
 	local show = buttonData.options.countdownNumbers
@@ -210,9 +202,7 @@ function Update.CountdownNumbers(button)
 	button.cooldown:SetHideCountdownNumbers(not show)
 end
 
--- ---------------------------------------------------------------------------
 -- Text
--- ---------------------------------------------------------------------------
 
 function Update.Count(button)
 	local slot, buttonData = SlotOf(button)
@@ -239,8 +229,8 @@ function Update.Count(button)
 	count:SetText((maxCharges and maxCharges > 1) and charges or "")
 end
 
--- The first count characters of text. Counted in UTF-8 characters, so a name in
--- another alphabet is never cut through the middle of a letter.
+-- Counted in UTF-8 characters, so a name in another alphabet is never cut
+-- through the middle of a letter.
 local function FirstChars(text, count)
 	local stop = 0
 	for _ = 1, count do
@@ -263,10 +253,10 @@ function Update.Text(button)
 		end
 	end
 	-- A long name cut by the font string shows one letter and an ellipsis on a
-	-- small button. Cut to a fixed length instead, and leave a secret value whole.
+	-- small button, so it is cut to a fixed length. A secret value stays whole.
 	local name = button.Name
 	local length = options.macroNameLength
-	-- The secret test comes first, since comparing a secret with "" throws.
+	-- Secret test first, since comparing a secret with "" throws.
 	if not length or issecretvalue(text) or text == "" then
 		name:SetText(text)
 		return
@@ -274,10 +264,9 @@ function Update.Text(button)
 	text = FirstChars(text, length)
 	name:SetText(text)
 
-	-- The length is a most, not a promise. The text can render larger than the
-	-- size the host set (the client scales some fonts with its text size
-	-- setting), so letters are dropped until it fits rather than letting the
-	-- font string end it in an ellipsis. Skipped until the button has a width.
+	-- The text can render larger than the size the host set (the client scales
+	-- some fonts with its text size setting), so letters are dropped until it
+	-- fits. Skipped until the button has a width.
 	local width = name:GetWidth()
 	local measure = name.GetUnboundedStringWidth
 	if not measure or not width or width <= 0 then
@@ -299,7 +288,7 @@ function Update.HotKey(button)
 		hotkey:SetText(GetBindingText(key, true))
 		hotkey:Show()
 	elseif options.rangeTint == "hotkey" then
-		-- No key, so the range dot stands in, shown only when out of range.
+		-- The range dot stands in for a key, shown only when out of range.
 		hotkey:SetText(RANGE_INDICATOR)
 		hotkey:SetShown(buttonData.inRange == false)
 	else
@@ -308,12 +297,10 @@ function Update.HotKey(button)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Tint: usable, power and range
--- ---------------------------------------------------------------------------
+-- Tint
 
--- Color objects by the host's rgb table. Weak keys, because a host may build new
--- option tables on every settings change and the old ones must be free to go.
+-- Color objects by the host's rgb table. Weak keys, because a host may build
+-- new option tables on every settings change.
 local colorCache = setmetatable({}, { __mode = "k" })
 local function AsColor(rgb)
 	local color = colorCache[rgb]
@@ -325,8 +312,8 @@ local function AsColor(rgb)
 end
 local WHITE = CreateColor(1, 1, 1)
 
--- One place decides the icon colour, so range and usable never fight. Out of
--- range wins over everything when rangeTint is "icon".
+-- The one place that decides the icon color, so range and usable never fight.
+-- Out of range wins over everything when rangeTint is "icon".
 function Update.Tint(button)
 	local slot, buttonData = SlotOf(button)
 	local options = buttonData.options
@@ -334,8 +321,8 @@ function Update.Tint(button)
 	local icon = button.icon
 	local hasAction = HasActionAt(slot)
 
-	-- The key is settled before anything returns, so a slot that was emptied or an
-	-- option that changed never leaves it red.
+	-- The key is settled before anything returns, so an emptied slot or a
+	-- changed option never leaves it red.
 	local hotkey = button.HotKey
 	if hasAction and options.rangeTint == "hotkey" and buttonData.inRange == false then
 		local rgb = colors.range
@@ -345,7 +332,7 @@ function Update.Tint(button)
 		hotkey:SetVertexColor(1, 1, 1)
 		buttonData.keyTinted = true
 	elseif buttonData.keyTinted then
-		-- The grey the game gives a key.
+		-- The gray the game gives a key.
 		local color = ACTIONBAR_HOTKEY_FONT_COLOR
 		if color then
 			hotkey:SetVertexColor(color:GetRGB())
@@ -387,10 +374,9 @@ function Update.Tint(button)
 	end
 end
 
--- Level link (party sync) locks actions above the synced level. The game greys
--- the icon and shows a padlock, and asks again on every usable update, since
--- the lock has no event of its own. The library owns the icon's desaturation.
--- A secret answer cannot be tested, so it counts as unlocked.
+-- Level link (party sync) locks actions above the synced level. The lock has no
+-- event of its own, so it is asked again on every usable update, as the game
+-- does. A secret answer cannot be tested, so it counts as unlocked.
 function Update.LevelLink(button)
 	local slot = SlotOf(button)
 	local locked = false
@@ -404,8 +390,8 @@ function Update.LevelLink(button)
 	button.LevelLinkLock:SetShown(locked)
 end
 
--- From ACTION_USABLE_CHANGED (values given) or a full refresh (values nil, so
--- the game is asked).
+-- Values are given from ACTION_USABLE_CHANGED. On a full refresh they are nil
+-- and the game is asked.
 function Update.Usable(button, usable, noMana)
 	local _, buttonData = SlotOf(button)
 	buttonData.usable, buttonData.noMana = usable, noMana
@@ -421,20 +407,16 @@ function Update.Range(button, inRange)
 	end
 	buttonData.inRange = inRange
 	if buttonData.options.rangeTint == "hotkey" then
-		-- The range dot shows or hides with the answer.
 		Update.HotKey(button)
 	end
 	Update.Tint(button)
 end
 
--- ---------------------------------------------------------------------------
 -- State
--- ---------------------------------------------------------------------------
 
--- A pet ability that can autocast is never marked as in use, as on the game's own
--- buttons. A click flips
--- a check button by itself, so the mark is compared with what the button shows
--- and not with the last value set here.
+-- A pet ability that can autocast is never marked as in use, as on the game's
+-- own buttons. A click flips a check button by itself, so the mark is compared
+-- with what the button shows and not with the last value set here.
 function Update.Checked(button)
 	local slot = SlotOf(button)
 	local checked = false
@@ -451,8 +433,7 @@ function Update.Equipped(button)
 	button.Border:SetShown(HasActionAt(slot) and api.IsEquippedAction(slot) and true or false)
 end
 
--- Attack and auto repeat flash. One shared ticker runs only while something is
--- flashing.
+-- One shared ticker, which only runs while something is flashing.
 local flashing = {}
 local flashTicker
 local flashOn = false
@@ -464,11 +445,9 @@ local function FlashTick()
 	end
 end
 
--- Whether auto attack and auto repeat are running, as the last start or stop
--- event said. The action API can still report the old state while those events
--- are dispatched, which left the flash running after a stop. The game's own
--- buttons trust the events the same way. nil means no event yet, so the API is
--- asked instead.
+-- Whether auto attack and auto repeat are running, by the last start or stop
+-- event. The action API can still report the old state while those events are
+-- dispatched. nil means no event yet, so the API is asked.
 Kit.attackOn = nil
 Kit.repeatOn = nil
 
@@ -503,17 +482,14 @@ function Update.Flash(button)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Proc glow
--- ---------------------------------------------------------------------------
 
 local IsSpellOverlayed = C_SpellActivationOverlay.IsSpellOverlayed
 
 local FlyoutHasSpell = (C_Flyout and C_Flyout.FlyoutHasSpell) or _G.FlyoutHasSpell
 
--- The spell an action casts, for matching proc events. For a macro that casts a
--- spell, GetActionInfo already returns that spell's id with subType "spell", the
--- same value the game's own buttons compare against.
+-- For matching proc events. For a macro that casts a spell, GetActionInfo
+-- returns that spell's ID with subType "spell".
 local function SpellOf(slot)
 	local actionType, id, subType = api.GetActionInfo(slot)
 	if actionType == "spell" then
@@ -523,15 +499,15 @@ local function SpellOf(slot)
 	end
 end
 
--- A flyout glows when any spell inside it procs, as the game's own buttons do.
+-- A flyout glows when any spell inside it procs, as on the game's own buttons.
 local function FlyoutProcs(slot, spellID)
 	local actionType, id = api.GetActionInfo(slot)
 	return actionType == "flyout" and FlyoutHasSpell and FlyoutHasSpell(id, spellID) and true or false
 end
 
--- The library does not draw a glow. It tracks the state and fires GlowShown and
--- GlowHidden so the host draws it in its own style. Called with spellID and
--- shown from the proc events, or with nothing on refresh to sync the state.
+-- The library only tracks the state and fires GlowShown and GlowHidden, and the
+-- host draws the glow. Called with spellID and shown from the proc events, or
+-- with nothing on refresh to sync the state.
 function Update.Glow(button, spellID, shown)
 	local slot, buttonData = SlotOf(button)
 	local actionSpell = HasActionAt(slot) and SpellOf(slot)
@@ -551,13 +527,9 @@ function Update.Glow(button, spellID, shown)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Flyout arrow
--- ---------------------------------------------------------------------------
-
 -- Edge, offset and turn for each direction the bar's flyouts open. The turn is
 -- from pointing up, and the art's own baseTurn (set in Button.lua) is added on.
--- The arrow is centred on the edge so it sits half over the border.
+-- The arrow is centered on the edge, so it sits half over the border.
 local ARROW = {
 	UP = { "TOP", 0, 0, 0 },
 	DOWN = { "BOTTOM", 0, 0, math.pi },
@@ -580,28 +552,25 @@ function Update.FlyoutArrow(button)
 	arrow:Show()
 end
 
--- ---------------------------------------------------------------------------
 -- Cast visuals
--- ---------------------------------------------------------------------------
 
--- The library draws no cast visuals either. It works out which buttons hold the
--- spell the player is casting and fires:
+-- The library works out which buttons hold the spell the player is casting, and
+-- the host draws the visuals from these callbacks:
 --   CastStarted(button, kind, duration)  kind is "cast" or "channel". duration
---       is the client's duration object for it, nil on clients without one.
+--       is the client's duration object, nil on clients without one.
 --   CastStopped(button, finished)  finished is true when it completed.
 --   CastInterrupted(button)
 --   ReticleShown(button), ReticleHidden(button)  a ground targeted spell from
 --       this button is waiting for its target.
 -- The duration object goes straight into StatusBar:SetTimerDuration, so a host
--- draws the fill without ever reading a time, which also keeps it safe should
--- cast times turn secret.
+-- never reads a time that could turn secret.
 
 local select = select
 local UnitCastingInfo, UnitChannelInfo = UnitCastingInfo, UnitChannelInfo
 local UnitCastingDuration, UnitChannelDuration = UnitCastingDuration, UnitChannelDuration
 
--- The spell a button casts: its spell, its macro's spell, or its item's spell,
--- the same match the game's own buttons make.
+-- Its spell, its macro's spell, or its item's spell, as the game's own buttons
+-- match it.
 local function CastSpellOf(slot)
 	if not HasActionAt(slot) then
 		return nil
@@ -614,7 +583,7 @@ local function CastSpellOf(slot)
 	end
 end
 
--- A secret value cannot be compared, so a secret on either side is no match.
+-- A secret value cannot be compared, so it is never a match.
 local function Same(a, b)
 	return a ~= nil and b ~= nil and not issecretvalue(a) and not issecretvalue(b) and a == b
 end
@@ -646,8 +615,8 @@ local function EndCast(button, buttonData, finished)
 	end
 end
 
--- From the cast events. what is one of start, channel, succeeded,
--- channelstop, stop, interrupted, reticle, reticleclear.
+-- what is one of start, channel, succeeded, channelstop, stop, interrupted,
+-- reticle, reticleclear.
 function Update.CastEvent(button, what, spellID)
 	local slot, buttonData = SlotOf(button)
 	if not buttonData then
@@ -695,7 +664,7 @@ function Update.CastEvent(button, what, spellID)
 end
 
 -- On refresh, so a button that pages to a spell mid cast picks the visual up
--- and one that pages away drops it, as the game's own buttons do.
+-- and one that pages away drops it.
 function Update.Cast(button)
 	local slot, buttonData = SlotOf(button)
 	local spell = CastSpellOf(slot)
@@ -715,10 +684,6 @@ function Update.Cast(button)
 		EndCast(button, buttonData, false)
 	end
 end
-
--- ---------------------------------------------------------------------------
--- Everything
--- ---------------------------------------------------------------------------
 
 function Update.Refresh(button)
 	if not data[button] then
@@ -741,7 +706,7 @@ function Update.Refresh(button)
 	Kit:Fire("ButtonUpdated", button)
 end
 
--- Redraw every button, for hosts after a settings change.
+-- For hosts after a settings change.
 function Kit:RefreshAll()
 	for button in pairs(data) do
 		Update.Refresh(button)

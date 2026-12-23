@@ -67,12 +67,16 @@ env.GetGuildInfo = function()
 	return "Steel", "Member", 3
 end
 local asked = 0
-env.C_GuildInfo = { GuildRoster = function()
-	asked = asked + 1
-end }
-env.C_ChatInfo = { InChatMessagingLockdown = function()
-	return locked
-end }
+env.C_GuildInfo = {
+	GuildRoster = function()
+		asked = asked + 1
+	end,
+}
+env.C_ChatInfo = {
+	InChatMessagingLockdown = function()
+		return locked
+	end,
+}
 
 -- Friends
 env.BNET_CLIENT_WOW = "WoW"
@@ -96,9 +100,11 @@ local invited, whispered, bnWhispered = {}, {}, {}
 env.C_BattleNet.InviteFriend = function(id)
 	invited[#invited + 1] = id
 end
-env.C_PartyInfo = { InviteUnit = function(name)
-	invited[#invited + 1] = name
-end }
+env.C_PartyInfo = {
+	InviteUnit = function(name)
+		invited[#invited + 1] = name
+	end,
+}
 env.ChatFrameUtil = {
 	SendTell = function(name)
 		whispered[#whispered + 1] = name
@@ -254,9 +260,7 @@ local function Click(line, button)
 	line.onClick(button, line)
 end
 
--- ---------------------------------------------------------------------------
 -- Guild
--- ---------------------------------------------------------------------------
 
 check(asked > 0, "the roster is asked for at login")
 check(Shown("4") == "4", "the number of members online is on the button")
@@ -327,9 +331,7 @@ Hover(guildButton)
 check(not panel:IsShown(), "and without a guild too")
 inGuild = true
 
--- ---------------------------------------------------------------------------
 -- Friends
--- ---------------------------------------------------------------------------
 
 local retail = { isOnline = true, clientProgram = "WoW", wowProjectID = 1, characterName = "Retail", richPresence = "Retail: Dornogal" }
 local forever = { isOnline = true, clientProgram = "WoW", wowProjectID = 18, characterName = "Bob Both", classFilename = "MAGE", characterLevel = 10, areaName = "Durotar", factionName = "Horde", playerGuid = "Player-1-B", gameAccountID = 77 }
@@ -371,9 +373,7 @@ Hover(socialButton)
 check(not panel:IsShown(), "a group announcement keeps its own tooltip")
 socialButton.displayedToast = false
 
--- ---------------------------------------------------------------------------
 -- Gold
--- ---------------------------------------------------------------------------
 
 local tracker = K.DB.goldTracker
 local function Book(change)
@@ -517,3 +517,35 @@ sandbox:load("Modules/Misc/GoldLedger.lua")
 Ledger:OnEnable()
 sandbox:fire("PLAYER_ENTERING_WORLD", true, false)
 check(tracker.session.earned == 0, "a login starts a new one")
+
+-- A heading is taller than a row, the rows after it move down with it, and a
+-- longer list keeps the panel's size while it scrolls.
+Panel.Close()
+Panel.Open(guildButton, {
+	width = 200,
+	maxRows = 4,
+	Build = function(_, into)
+		into:Section("First")
+		into:Pair("a", "1")
+		into:Section("Second")
+		into:Pair("b", "2")
+		into:Pair("c", "3")
+		into:Pair("d", "4")
+	end,
+})
+local function Tops()
+	local tops = {}
+	for _, f in ipairs(sandbox.frames) do
+		if rawget(f, "line") and f:IsShown() then
+			local _, _, _, _, y = f:GetPoint(1)
+			tops[#tops + 1] = -y
+		end
+	end
+	table.sort(tops)
+	return tops
+end
+local tops, tall = Tops(), panel:GetHeight()
+check(#tops == 4 and tops[2] - tops[1] == 26 and tops[3] - tops[2] == 18, "a heading has room for its line")
+check(panel:GetWidth() == 226, "the scroll bar has room beside the text")
+panel:GetScript("OnMouseWheel")(panel, -1)
+check(Tops()[1] == tops[1] and panel:GetHeight() == tall, "scrolling keeps the panel's size")

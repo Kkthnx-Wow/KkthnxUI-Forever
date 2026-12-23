@@ -3,9 +3,9 @@
 
 The piece is cut out of the style's own Border.tga: the corner cell with a piece
 of the two edges that meet there, so it lies exactly on the line of the border.
-The line is brightened and left without colour, Core/Border.lua has the colour
-of each style. The soft shadow around the line is left out, the border under it
-already draws that.
+The line is brightened and left without color, since Core/Border.lua has the
+color of each style. The soft shadow around the line is left out, since the
+border under it already draws that.
 
 Each file holds the four corners, two by two, in 64 px quarters. A quarter is
 two border cells wide, so it draws at twice the border's size.

@@ -2,9 +2,9 @@
 	Addon: KkthnxUI
 	File: Core/Palette.lua
 	Purpose:
-		The one palette every colour the UI draws comes from, and helpers to
-		write text in it. Loaded right after Core/API.lua so every later file,
-		including ones that build coloured strings while they load, can use it.
+		The palette every color the UI draws comes from, and helpers to write
+		text in it. Loaded right after Core/API.lua, so later files can build
+		colored strings while they load.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -15,12 +15,11 @@ local type = type
 local pairs = pairs
 local setmetatable = setmetatable
 
--- ---------------------------------------------------------------------------
 -- Palette ("Steel")
--- ---------------------------------------------------------------------------
--- Every colour the UI draws itself comes from these fourteen. Game data keeps
--- its own colours (class, item quality, reaction, level difficulty), everything
--- else picks a token by what it means, not by how it looks:
+
+-- Game data keeps its own colors (class, item quality, reaction, level
+-- difficulty). Everything else picks a token by what it means, not by how it
+-- looks:
 --
 --   surfaces  bg        the backdrop behind everything
 --             panel     a panel or tooltip body
@@ -29,16 +28,15 @@ local setmetatable = setmetatable
 --   text      text      body text
 --             secondary softer body text
 --             muted     labels, hints, descriptions
---             disabled  greyed out or unavailable
---   meaning   accent    the theme colour: headings, focus, selection
+--             disabled  grayed out or unavailable
+--   meaning   accent    the theme color: headings, focus, selection
 --             highlight a value worth reading first (item level, gold)
 --             positive  good, done, friendly, on
 --             warning   caution, changed, needs attention
 --             negative  danger, error, hostile, off
 --             info      clickable hints and information
 --
--- The older names below the tokens point at the same tables, so a retune here
--- reaches every call site.
+-- The older names below the tokens point at the same tables.
 local P = {
 	bg = { 0.059, 0.075, 0.094 }, -- #0F1318
 	panel = { 0.090, 0.114, 0.149 }, -- #171D26
@@ -67,8 +65,8 @@ P.jade = P.positive
 P.ember = P.warning
 P.offWhite = P.text
 
--- "|cffRRGGBB" for a token (or any colour table), for text built with markup.
--- Built once per colour and kept, since tooltips ask for these on every show.
+-- "|cffRRGGBB" for a token or any color table. Kept per color, since tooltips
+-- ask for these on every show.
 local hexCache = setmetatable({}, { __mode = "k" })
 function K.ColorHex(color)
 	if type(color) == "string" then
@@ -82,29 +80,23 @@ function K.ColorHex(color)
 	return hex
 end
 
--- Wrap text in a token's colour.
 function K.ColorText(color, text)
 	return K.ColorHex(color) .. text .. "|r"
 end
 
 -- The addon's full name, as the .toc and the About page write it. Plain for
--- text that takes its own colour (a button, a key binding header), coloured
--- (KkthnxUI in the accent, Forever in gold) everywhere else.
+-- text with a color of its own (a button, a key binding header), colored
+-- everywhere else.
 K.BrandName = "KkthnxUI Forever"
 function K.BrandText()
 	return K.ColorText("accent", "KkthnxUI") .. " " .. K.ColorText("forever", "Forever")
 end
 
--- ---------------------------------------------------------------------------
--- Class colours
--- ---------------------------------------------------------------------------
+-- Class colors
 
--- The class colours are the client's own, read from RAID_CLASS_COLORS, so a class
--- reads the exact shade players know from the default UI. Mage in particular must
--- stay cyan, a darker blue reads as Shaman and as the mana bar. The table below is
--- Blizzard's published values, used only if the client table is missing a class.
--- Every class colour in the UI comes from here, so a name reads the same shade in
--- chat, tooltips, the friends list and on the frames.
+-- The client's own colors, so a class has the shade players know. Mage must
+-- stay cyan: a darker blue reads as Shaman and as the mana bar. The table below
+-- holds Blizzard's published values, for a class RAID_CLASS_COLORS is missing.
 local CLASS_FALLBACK = {
 	DRUID = { 1.000, 0.486, 0.039 },
 	HUNTER = { 0.667, 0.827, 0.447 },
@@ -126,16 +118,14 @@ do
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Game state colours
--- ---------------------------------------------------------------------------
--- Colours that mean the same thing as one in the default UI keep Blizzard's hue,
--- with pure primaries softened so they do not glare on the dark bars. The same
--- treatment as the power and reaction colours in the config defaults.
+-- Game state colors
 
--- Cast bars, as Blizzard paints them. Gold while casting, green while channelling,
--- grey when it cannot be interrupted, red when it fails or is interrupted. Shared
--- by the unit frame and nameplate castbars and the mirror timers.
+-- Colors that mean the same as one in the default UI keep Blizzard's hue, with
+-- pure primaries softened so they do not glare on the dark bars. The power and
+-- reaction colors in the config defaults do the same.
+
+-- As Blizzard paints them: gold while casting, green while channeling, gray
+-- when it cannot be interrupted, red when it fails or is interrupted.
 K.CastColors = {
 	cast = { 0.85, 0.65, 0.13 },
 	channel = { 0.25, 0.72, 0.30 },
@@ -143,9 +133,9 @@ K.CastColors = {
 	fail = { 0.84, 0.27, 0.22 },
 }
 
--- Combo points, one colour per point, climbing from the hostile red to the
--- friendly green of the reaction palette so a full bar reads as ready. Points past
--- the fifth take the last colour.
+-- One color per point, from the hostile red to the friendly green of the
+-- reaction palette, so a full bar reads as ready. Points past the fifth take
+-- the last color.
 K.ComboColors = {
 	{ 0.84, 0.27, 0.22 },
 	{ 0.86, 0.45, 0.12 },
@@ -154,8 +144,7 @@ K.ComboColors = {
 	{ 0.25, 0.72, 0.30 },
 }
 
--- Shaman totem elements, shared by the nameplate totem badges and the totem row
--- above the player frame.
+-- For the nameplate totem badges and the totem row above the player frame.
 K.TotemColors = {
 	fire = { 0.95, 0.4, 0.18 },
 	earth = { 0.72, 0.52, 0.28 },
@@ -163,10 +152,9 @@ K.TotemColors = {
 	air = { 0.62, 0.86, 0.95 },
 }
 
--- Spell schools as bit masks, for scrolling combat text. Physical is the text
--- colour; the rest sit with the Steel palette and stay readable over a dark
--- game world. Holy is a pale cream so it does not read as the gold crit
--- (highlight), and Fire a red flame so it does not read as low health (warning).
+-- Spell schools as bit masks, for scrolling combat text. Holy is a pale cream
+-- so it does not read as the gold crit (highlight), and Fire a red flame so it
+-- does not read as low health (warning).
 K.SchoolColors = {
 	[1] = P.text, -- Physical
 	[2] = { 1.000, 0.941, 0.702 }, -- #FFF0B3 Holy
@@ -177,8 +165,8 @@ K.SchoolColors = {
 	[64] = { 0.929, 0.447, 0.800 }, -- #ED72CC Arcane
 }
 
--- The colour for a school mask: an exact match, else the lowest set school
--- that is not Physical, else Physical. A secret or missing mask is Physical.
+-- An exact match, else the lowest set school that is not Physical, else
+-- Physical. A secret or missing mask is Physical.
 function K.SchoolColor(mask)
 	local colors = K.SchoolColors
 	if type(mask) ~= "number" or K.IsSecret(mask) then
@@ -212,14 +200,13 @@ function K.ClassColorHex(class)
 	return c and K.ColorHex(c) or "|cffffffff"
 end
 
--- An inline class picture for text built with markup, from the game's class
--- icon sheet cut with Blizzard's own CLASS_ICON_TCOORDS. size 0 sizes it to the
--- line's text. A class with no entry there falls back to the round group finder
--- icon, and an unknown one gives nil. Cached per class and size.
+-- An inline class picture for text, cut with Blizzard's CLASS_ICON_TCOORDS.
+-- size 0 sizes it to the line's text. A class with no entry there gets the
+-- round group finder icon, and an unknown one gives nil.
 local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 -- Each picture has a frame painted around it, about 5 of its 64 pixels, which
--- turns into a muddy edge at text size. Cut a little past it, since a small icon
--- is drawn from a blurred copy that carries the frame further in.
+-- turns muddy at text size. Cut a little past it, since a small icon is drawn
+-- from a blurred copy that carries the frame further in.
 local CLASS_ICON_CROP = 7
 local classIconCache = {}
 
@@ -247,8 +234,8 @@ function K.ClassIconMarkup(class, size)
 	return markup or nil
 end
 
--- The same picture on a texture, for rows where it has a place of its own.
--- Returns false when there is none for the class.
+-- The same picture on a texture. Returns false when there is none for the
+-- class.
 function K.SetClassIcon(texture, class)
 	if type(class) ~= "string" or K.IsSecret(class) then
 		return false
@@ -268,13 +255,12 @@ function K.SetClassIcon(texture, class)
 	return false
 end
 
--- Wrap text in a class colour.
 function K.ClassColorText(class, text)
 	return K.ClassColorHex(class) .. text .. "|r"
 end
 
--- The class file name for a localised class name ("Warlock" -> "WARLOCK"), as the
--- friends list and the who list hand them over. A class file passes through.
+-- The class file name for a localized class name ("Warlock" -> "WARLOCK"), as
+-- the friends list and the who list give it. A class file passes through.
 local classFileByName
 function K.ClassFileFromName(name)
 	if K.IsSecret(name) or not name then
@@ -295,8 +281,6 @@ function K.ClassFileFromName(name)
 	return classFileByName[name]
 end
 
--- The player's own class colour, used as an accent by chat, the GCD bar, the
--- cursor trail and others.
 do
 	local r, g, b = K.ClassColorRGB(K.Class)
 	K.ClassColor = { r = r, g = g, b = b }

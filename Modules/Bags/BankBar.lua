@@ -2,18 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/BankBar.lua
 	Purpose:
-		The bank window's bag slot bar. One button per bank bag slot, and a buy
-		button for the next slot. It hangs below the bank frame the same way the
-		carried bag strip hangs below the bags.
+		The bank window's bag slot bar, one button per bank bag slot and a buy button
+		for the next one.
 
-		On WoW Forever the bank's "tabs" are the base bank plus bag slots. Tab 1 is
-		the base bank and has no slot. Slots 2 and up are bought one at a time and
-		then hold a bag, which sits in the Characterbanktab container at the slot's
-		own index. A bought slot takes a click or a drop to put a bag in or take it
-		out, a slot not bought yet shows a lock.
+		On WoW Forever tab 1 is the base bank and has no slot. Slots 2 and up are
+		bought one at a time and then hold a bag, which sits in the Characterbanktab
+		container at the slot's own index. A slot not bought yet shows a lock.
 
 		The buy button inherits Blizzard's purchase button template, so the purchase
-		runs through its confirm popup and never from our code.
+		runs through its confirm popup and never from addon code.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -41,14 +38,10 @@ local BAG_HOLDER = Enum.BagIndex.Characterbanktab
 local FIRST_BAG_SLOT = 2
 
 local LOCK_ATLAS = "bankslot-icon-lock" -- Blizzard's own, from its bank bag slots
-local EMPTY_BAG_ICON = 133633 -- inv_misc_bag_08, dimmed, for a bought slot with no bag
+local EMPTY_BAG_ICON = 133633 -- dimmed, for a bought slot with no bag
 
--- ---------------------------------------------------------------------------
--- Buy button
--- ---------------------------------------------------------------------------
-
--- Inheriting Blizzard's template hands the buy to its own code, its OnClick opens
--- the confirm popup, whose accept does the purchase. overrideBankType is all we set.
+-- The template's OnClick opens the confirm popup, whose accept does the
+-- purchase. overrideBankType is the only thing set here.
 local function MakeBuyButton(parent)
 	local button = CreateFrame("Button", nil, parent, "BankPanelPurchaseButtonScriptTemplate")
 	button:SetAttribute("overrideBankType", CHARACTER)
@@ -82,9 +75,7 @@ local function MakeBuyButton(parent)
 	return button
 end
 
--- ---------------------------------------------------------------------------
 -- Bag slot buttons
--- ---------------------------------------------------------------------------
 
 local function SlotOnEnter(self)
 	K.SetBorderColor(self.KKUI_Border, 1, 1, 1, 1)
@@ -170,9 +161,7 @@ local function UpdateSlot(button, slot, bought)
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Build and refresh
--- ---------------------------------------------------------------------------
+-- The bar
 
 function Module:CreateBankBar(f)
 	if not f or f.BankBar then
@@ -193,8 +182,8 @@ function Module:CreateBankBar(f)
 	return bar
 end
 
--- Lay out every bag slot the bank can have, bought ones first by nature of the
--- order they are sold in, then the buy button while a slot can still be bought.
+-- Every bag slot the bank can have, in the order they are sold, then the buy
+-- button while a slot can still be bought.
 function Module:UpdateBankBar(f)
 	local bar = f and f.BankBar
 	if not bar then

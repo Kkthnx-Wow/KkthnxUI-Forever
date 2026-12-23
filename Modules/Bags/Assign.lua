@@ -2,10 +2,10 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Assign.lua
 	Purpose:
-		Let the player pin an item to a category of their choosing, and make their
-		own categories to pin into. Middle-click an item to open the assign menu.
-		Assignments and custom categories both persist in the profile, and an
-		assignment overrides the automatic sorting for that item.
+		Lets the player pin an item to a category of their choosing, and make
+		categories of their own. Middle-click an item to open the assign menu.
+		Assignments and custom categories persist in the profile, and an assignment
+		overrides the automatic sorting for that item.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -17,6 +17,12 @@ end
 
 local ipairs = ipairs
 local pairs = pairs
+local tonumber = tonumber
+local type = type
+local gmatch = string.gmatch
+local tconcat = table.concat
+local tsort = table.sort
+local GameTooltip_SetTitle = GameTooltip_SetTitle
 local strtrim = strtrim
 local MenuUtil = MenuUtil
 local IsSecret = K.IsSecret
@@ -63,12 +69,47 @@ function Module:UnassignItem(itemID)
 	self:UpdateAll()
 end
 
--- Flag or unflag an item as junk. Flagged items sort into Junk, fade like grey
--- trash, and sell with the rest at a merchant.
+-- Flagged items sort into Junk, fade like gray trash, and sell with the rest at
+-- a merchant.
 function Module:ToggleJunk(itemID)
 	local flagged = C.Bags.JunkList and C.Bags.JunkList[itemID]
 	K:SetConfig({ "Bags", "JunkList", itemID }, not flagged or nil)
 	self:UpdateAll()
+end
+
+-- The flagged items as the options' list editor reads and writes them: item IDs
+-- in number order.
+function K.GetJunkText()
+	local ids = {}
+	for itemID in pairs(C.Bags.JunkList or {}) do
+		if type(itemID) == "number" then
+			ids[#ids + 1] = itemID
+		end
+	end
+	tsort(ids)
+	return tconcat(ids, ", ")
+end
+
+function K.SetJunkText(text)
+	local junk = C.Bags.JunkList or {}
+	local wanted, drop = {}, {}
+	for id in gmatch(text or "", "%d+") do
+		wanted[tonumber(id)] = true
+	end
+	for itemID in pairs(junk) do
+		if not wanted[itemID] then
+			drop[#drop + 1] = itemID
+		end
+	end
+	for _, itemID in ipairs(drop) do
+		K:SetConfig({ "Bags", "JunkList", itemID }, nil)
+	end
+	for itemID in pairs(wanted) do
+		if not junk[itemID] then
+			K:SetConfig({ "Bags", "JunkList", itemID }, true)
+		end
+	end
+	Module:UpdateAll()
 end
 
 -- Send every item filed under a category back to automatic sorting.
@@ -83,7 +124,7 @@ function Module:ClearCategoryItems(catKey)
 	self:UpdateAll()
 end
 
--- Middle-click assign menu, driven off whatever item is under the button.
+-- Opened by a middle-click on an item.
 function Module:ShowAssignMenu(button)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) or K.MenuBlocked() then
 		return
@@ -135,8 +176,13 @@ function Module:ShowAssignMenu(button)
 		end
 		root:CreateDivider()
 		local flagged = C.Bags.JunkList and C.Bags.JunkList[itemID]
-		root:CreateButton(flagged and L["Unmark Junk"] or L["Mark as Junk"], function()
+		local mark = root:CreateButton(flagged and L["Unmark Junk"] or L["Mark as Junk"], function()
 			Module:ToggleJunk(itemID)
 		end)
+		if mark and mark.SetTooltip then
+			mark:SetTooltip(function(tooltip)
+				GameTooltip_SetTitle(tooltip, L["Junk marks count for every character on this profile."])
+			end)
+		end
 	end)
 end

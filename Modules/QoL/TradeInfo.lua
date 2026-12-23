@@ -2,12 +2,11 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/TradeInfo.lua
 	Purpose:
-		Say who you are trading with, under their name on the trade window. A
-		friend, a Battle.net friend, a guild member, or someone you do not know,
-		so a trade from a stranger pretending to be someone stands out.
+		Say who you are trading with, under their name on the trade window: a
+		friend, a Battle.net friend, a guild member, or someone you do not know.
 
 		Checks go by the other player's GUID. When the client hands that over as
-		a secret value nothing is shown, rather than a guess.
+		a secret value, nothing is shown.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -26,7 +25,7 @@ local UNIT = "NPC"
 
 local label
 
--- Returns the text and its colour for a GUID, or nil when nothing can be said.
+-- Returns the text and its color, or nil when nothing can be said.
 local function Describe(guid)
 	if IsSecret(guid) or not guid then
 		return
@@ -56,7 +55,7 @@ local function Update()
 	end
 end
 
--- Live feature. The label is built once and kept; StopTradeInfo blanks it.
+-- The label is built once and kept. StopTradeInfo blanks it.
 function Module:SetupTradeInfo()
 	if not TradeFrame or not TradeFrameRecipientNameText then
 		return
@@ -78,8 +77,8 @@ function Module:StopTradeInfo()
 end
 
 function Module:BuildTradeInfo()
-	-- Our own frame, high enough to sit over the window's title art the way the
-	-- name it labels does. Nothing is written onto the trade window itself.
+	-- Our own frame, high enough to sit over the window's title art. Nothing is
+	-- written onto the trade window itself.
 	local holder = CreateFrame("Frame", nil, TradeFrame)
 	holder:SetAllPoints(TradeFrameRecipientNameText)
 	holder:SetFrameStrata("HIGH")

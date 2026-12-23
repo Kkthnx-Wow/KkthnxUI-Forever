@@ -1,9 +1,6 @@
--- Border corners on frames smaller than the corners reach (Core/Border.lua).
--- A style pulls its corners offset units inside the frame. On a frame shorter
--- than twice that (the 6 unit slider track under the Rounded style, offset 5)
--- the top and bottom corners crossed and the side edges turned inside out. On
--- such a frame the corners now go out until they meet, and come back when the
--- frame grows.
+-- Border corners on frames smaller than the corners reach (Core/Border.lua). On
+-- a side shorter than twice the style's offset, such as the 6 unit slider track
+-- under Rounded (offset 5), the corners go out until they meet.
 
 local env = sandbox.env
 sandbox:loadCore()
@@ -66,7 +63,7 @@ x = Corner(K.CreateBorder(unsized))
 check(x == -base, "a frame with no size yet keeps the style's offset")
 
 -- The side edges tile down the frame's height, the top and bottom across its
--- width. A tall narrow frame tiled its sides by the width and stretched them.
+-- width.
 local tall = Frame(20, 300)
 local tb = K.CreateBorder(tall)
 local coords = {}

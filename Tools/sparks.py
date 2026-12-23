@@ -49,7 +49,7 @@ def main():
 		alpha = core + (1 - core) * alpha * GLOW
 		art[..., :3] += (255 - art[..., :3]) * GLOW_WHITE
 		alpha *= fade(cut_w, cut_w * 0.45)[None, :] * fade(CUT_H, CUT_H * 0.06)[:, None]
-		# Resized with the colour weighted by alpha, or the hidden grey bleeds in.
+		# Resized with the color weighted by alpha, or the hidden gray bleeds in.
 		planes = [art[..., i] / 255 * alpha for i in range(3)] + [alpha]
 		r, g, b, a = (np.asarray(Image.fromarray(p).resize(size, Image.Resampling.BOX)) for p in planes)
 		safe = np.maximum(a, 1e-4)

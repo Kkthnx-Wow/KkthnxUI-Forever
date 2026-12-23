@@ -1,7 +1,6 @@
--- Fixes from the Core review: the invisible font is no longer a font choice,
--- shared validation and colour helpers, the tank read asks about restrictions
--- once, the gamepad wait goes through K.DeferCombat, and a highlight host
--- watches its own size instead of growing a watcher frame.
+-- The invisible font, shared validation and color helpers, the tank read that
+-- asks about restrictions once, the gamepad wait through K.DeferCombat, and
+-- highlight hosts that watch their own size.
 
 local env = sandbox.env
 sandbox:loadCore()
@@ -131,7 +130,7 @@ check(ok, "the host's size script runs")
 check(type(K.Debug.Describe) == "function", "the debug Describe helper is shared")
 check(K.Debug.Describe(nil) == "nil", "Describe prints plain values")
 
--- SetupUIScale has no init path left and still scales UIParent.
+-- SetupUIScale scales UIParent.
 local scaled
 env.UIParent.SetScale = function(_, value)
 	scaled = value

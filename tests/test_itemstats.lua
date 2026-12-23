@@ -97,7 +97,7 @@ eq("Equip: Increased Fist Weapons +1.", "Equip: +1 Fist Weapons Skill") -- Blood
 eq("Equip: Increases Feral Combat +1.", "Equip: +1 Feral Combat Skill")
 eq("Equip: Increased Two-handed Swords +3.", "Equip: +3 Two-handed Swords Skill")
 
--- A colour code around the line survives
+-- Color codes around the line survive.
 eq("|cff1eff00Equip: Improves your chance to hit by 1%.|r", "|cff1eff00Equip: +1% Hit|r")
 
 -- Lines that must stay untouched

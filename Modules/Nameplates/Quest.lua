@@ -35,8 +35,8 @@ local IsSecret = K.IsSecret
 -- Defined in Core.lua.
 local PlateIs = Module.PlateIs
 
--- Format an incomplete objective's text per the config, the completed count
--- ("3/7", "40%") or what remains ("4", "60%").
+-- The completed count of an incomplete objective ("3/7", "40%"), or what remains
+-- ("4", "60%"), as the option asks.
 local function FormatProgress(text)
 	local remaining = C.Nameplate.QuestProgressFormat == "Remaining"
 	local current, goal = strmatch(text, "(%d+)/(%d+)")
@@ -54,13 +54,11 @@ local function FormatProgress(text)
 	return nil
 end
 
--- Quest objective marker. Outside instances we read
--- the structured unit tooltip and return the first INCOMPLETE objective. Inside
--- instances the tooltip is unreliable, so we fall back to the cheap relation
--- check and show the icon with no text. Returns (progress, fromParty, text),
--- progress is a string ("" means icon only) or nil for no quest, fromParty flags
--- an objective that belongs to a group member, and text is the objective line
--- itself when it could be read. Secret fields are checked first.
+-- Returns progress, fromParty and text for the unit's first incomplete
+-- objective. progress is "" for an icon alone and nil for no quest, fromParty
+-- marks a group member's objective, and text is the objective line when it could
+-- be read. The tooltip is unreliable in instances, so there only the quest
+-- relation is asked and the icon has no text.
 local function ReadQuestTooltip(unit)
 	if not C.Nameplate.ShowQuestIcon then
 		return nil
@@ -93,7 +91,7 @@ local function ReadQuestTooltip(unit)
 	for _, line in ipairs(data.lines) do
 		local t = line.type
 		if t == LT.QuestPlayer then
-			-- A "<name>'s quest" divider, everything after belongs to that player.
+			-- A "<name>'s quest" divider. Everything after it belongs to that player.
 			if not IsSecret(line.leftText) then
 				-- A Forever name can carry a surname, which UnitName gives as its
 				-- second value, so match the first name alone or with it.
@@ -130,25 +128,24 @@ end
 -- knows your own quests, so a unit it marks is never shown as a party quest.
 local Questie = K.Questie
 
--- The marker art, the plain quest mark and the cursor icons alike, sits low in
--- its square, so centred on the bar it hung below it (about 1.5 screen pixels
--- in game at the default scale). The marker is lifted, and its count is moved
--- back down by part of that so the text stays level with the bar.
+-- The quest mark and the helper's icons sit low in their square, about 1.5
+-- screen pixels below the bar's middle at the default scale. The marker is
+-- lifted, and its count is moved back down by part of that to stay level with
+-- the bar.
 local QUEST_RAISE = 2
 local QUEST_COUNT_Y = -1
 
--- Objective type icons. The quest log gives each objective a type, and the
--- tooltip gives the unit's objective as text, so the two are matched on the
--- text with its count taken out: the log writes "0/3 Scarlet Zealot slain", the
--- tooltip can put the count after a colon. Types with no icon of their own
--- (log, event and the rest) keep the plain marker. The art is the game's own
--- interaction cursors, so a kill reads the same as the sword over an enemy.
+-- Objective type icons, the game's own interaction cursors. The quest log gives
+-- each objective a type and the tooltip gives the unit's objective as text, so
+-- the two are matched on the text without its count. The log writes "0/3 Scarlet
+-- Zealot slain", the tooltip can put the count after a colon. Types with no icon
+-- here (log, event and the rest) keep the plain marker.
 local TYPE_ATLAS = {
 	monster = "Crosshair_Attack_48",
 	item = "Crosshair_lootall_48",
 	object = "Crosshair_interact_48",
-	-- Not a log type. A "Speak with" objective is logged as monster, so a monster
-	-- objective on a unit you cannot attack is shown as talk instead of the sword.
+	-- Not a log type. A "Speak with" objective is logged as monster, so one on a
+	-- unit you cannot attack is shown as talk.
 	talk = "Crosshair_Speak_48",
 }
 -- Every atlas above, so the marker can tell ours from the helper's textures.
@@ -156,10 +153,8 @@ local TYPE_ART = {}
 for _, atlas in next, TYPE_ATLAS do
 	TYPE_ART[atlas] = true
 end
--- These cursors fill their square with no padding and sit centred in it, unlike
--- the quest mark. At the marker's size they towered over the bar, and the lift
--- meant for the quest mark pushed them above its middle. They get the bar's
--- height plus a little, centred.
+-- These cursors fill their square and sit centered in it, unlike the quest mark.
+-- They get the bar's height plus this pad, and no lift.
 local TYPE_ART_PAD = 2
 local TYPE_ART_GAP = 3
 
@@ -168,9 +163,8 @@ local TYPE_ART_GAP = 3
 -- room for descenders, so the art is lifted to the letters.
 local TYPE_ART_NAME_RAISE = 1
 
--- The marker follows the bar's end, or the name on a name-only plate, lifted
--- by whatever its current art needs. The count after it is placed per art, see
--- below.
+-- The marker follows the bar's end, or the name on a name-only plate, lifted by
+-- whatever its current art needs.
 local function AnchorQuest(self)
 	local quest = self.QuestIcon
 	if not quest then
@@ -183,8 +177,8 @@ local function AnchorQuest(self)
 		local size = (named and db.NameSize or db.Height) + TYPE_ART_PAD
 		quest:SetSize(size, size)
 		raise = named and TYPE_ART_NAME_RAISE or 0
-		-- No padding in the cursor art, so its handle touched the bar's border. A
-		-- name has no border, and the gap there split the icon from the name.
+		-- The cursor art has no padding and would touch the bar's border. A name has
+		-- no border and needs no gap.
 		gap = named and 0 or TYPE_ART_GAP
 	end
 	quest:ClearAllPoints()
@@ -197,9 +191,8 @@ local function AnchorQuest(self)
 	if count then
 		count:ClearAllPoints()
 		-- The quest mark sits low in its square, so its count is placed from the
-		-- bar. The cursor art is centred in its square, so the count is centred on
-		-- the art itself, nudged down because a font string's middle sits below
-		-- its digits. Held at bar height, it rode above the cursor's middle.
+		-- bar. The cursor art is centered, so the count is centered on it, nudged
+		-- down because a font string's middle sits below its digits.
 		local y = quest.__typeArt and QUEST_COUNT_Y or (QUEST_RAISE + QUEST_COUNT_Y - raise)
 		count:SetPoint("LEFT", quest, "RIGHT", quest.__texture and 1 or -4, y)
 	end
@@ -282,12 +275,10 @@ local function QuestProgress(unit)
 	return progress, fromParty, icon
 end
 
--- QuestProgress builds the unit's tooltip, and UpdateQuest runs from the health
--- element, which means on every health event of every plate. The answer only moves
--- when quest progress does, so it is kept per GUID and re-read when the epoch
--- changes. The epoch is bumped by the quest events, which also covers a unit that
--- was off screen while its objective was completed elsewhere. Units whose GUID is
--- secret are never cached.
+-- UpdateQuest runs on every health event of every plate, and QuestProgress
+-- builds the unit's tooltip. The answer is kept per GUID until a quest event
+-- bumps the epoch, which also covers a unit that was off screen. Units whose
+-- GUID is secret are never cached.
 local questCache = {}
 local questCacheSize = 0
 local questEpoch = 0
@@ -299,10 +290,9 @@ local function BumpQuestEpoch()
 	objectiveTypesStale = true
 end
 
--- Quest events come in bursts, and rebuilding each plate's unit tooltip on every
--- one of them is wasted work. One shared watcher waits a moment for the burst to
--- settle, then drops the cached answers and refreshes the plates once. Dropping
--- them on each event would have every health update in between read a tooltip.
+-- Quest events come in bursts. One shared watcher waits for the burst to settle,
+-- then drops the cached answers and refreshes the plates once. Dropping them on
+-- each event would have every health update in between read a tooltip.
 local questWatcher
 local RefreshQuestPlates
 local QUEST_REFRESH_DELAY = 0.3
@@ -326,10 +316,11 @@ local function EnsureQuestWatcher()
 	questWatcher:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
 	-- The instance check inside QuestProgress changes with the zone.
 	questWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-	questWatcher:SetScript("OnEvent", function(_, event)
+	questWatcher:SetScript("OnEvent", function(_, event, unit)
 		if event == "PLAYER_ENTERING_WORLD" then
 			BumpQuestEpoch()
-		else
+		elseif event == "QUEST_LOG_UPDATE" or unit == "player" or C.Nameplate.QuestShowParty then
+			-- Without party marks another player's progress changes no plate.
 			QueueQuestRefresh()
 		end
 	end)
@@ -442,7 +433,7 @@ local function UpdateQuest(self)
 	end
 	icon.__shown, icon.__party, icon.__text = true, fromParty, text
 
-	-- Grey a party member's quest, full colour for your own. The count follows
+	-- Gray a party member's quest, full color for your own. The count follows
 	-- the icon so the pair always reads as one marker.
 	local textColor = fromParty and K.Colors.muted or K.Colors.highlight
 	if fromParty then

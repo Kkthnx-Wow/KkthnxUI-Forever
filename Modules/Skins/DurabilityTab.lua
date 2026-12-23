@@ -2,22 +2,18 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/DurabilityTab.lua
 	Purpose:
-		A tab under the character window with the durability of the most worn piece
-		you have on, the same number the character button, the AFK screen and the low
-		durability warning use. Pointing at it lists every damaged piece, worst
-		first, with the repair cost, and lights up their slots. It is centred under
-		the stats pane, or at the window's bottom right while that pane is folded away.
+		A tab under the character window with the durability of your most worn
+		piece. Pointing at it lists every damaged piece with its repair cost and
+		lights up their slots.
 
-		The tab is drawn with the art of the game's own window tabs, so it looks
-		like one. It does not use Blizzard's tab template, which adds each tab to a
-		list on its parent and would write to the character window.
+		It uses the art of the game's window tabs but not Blizzard's tab
+		template, which adds each tab to a list on its parent and would write to
+		the character window. A row in the stats list is no option either. The
+		game builds that list in one pass over a shared table, so a row of ours
+		would taint the reading of every stat, and those can be secret.
 
-		It is not a row in the stats list. The game builds that list in one pass over
-		a shared table, so a row of ours in there would taint the reading of every
-		stat, and those can be secret.
-
-		It hangs from the paper doll page, so it is only there on that tab of the
-		window, and it listens to events only while it can be seen.
+		It hangs from the paper doll page and listens to events only while it
+		can be seen.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -44,7 +40,7 @@ local TAB_OVERLAP = 2
 -- In from the window's corner while the stats pane is folded away.
 local TAB_RIGHT = -18
 local TEXT_PADDING = 14
-local TEXT_GAP = 8
+local TEXT_GAP = 6
 local TEXT_Y = 2
 
 -- The gear that wears, by inventory slot id.
@@ -70,9 +66,7 @@ local function Percent(share)
 	return format("%d%%", floor(share * 100 + 1e-9))
 end
 
--- ---------------------------------------------------------------------------
 -- What is damaged
--- ---------------------------------------------------------------------------
 
 local function WorstFirst(a, b)
 	if a.share ~= b.share then
@@ -93,8 +87,8 @@ local function DamagedItems()
 	return list
 end
 
--- What a vendor asks for one piece. The game puts it in the item's tooltip data
--- and shows it only in repair mode.
+-- The game puts the repair cost in the item's tooltip data and shows it only in
+-- repair mode.
 local function RepairCost(slot)
 	local info = _G.C_TooltipInfo
 	local data = info and info.GetInventoryItem and info.GetInventoryItem("player", slot)
@@ -102,9 +96,7 @@ local function RepairCost(slot)
 	return IsReadable(cost) and cost or 0
 end
 
--- ---------------------------------------------------------------------------
 -- Slots
--- ---------------------------------------------------------------------------
 
 local function HideGlows()
 	for _, glow in pairs(glows) do
@@ -131,9 +123,7 @@ local function ShowGlow(item)
 	glow:Show()
 end
 
--- ---------------------------------------------------------------------------
 -- Tooltip
--- ---------------------------------------------------------------------------
 
 local function ItemLabel(slot)
 	local link = GetInventoryItemLink("player", slot)
@@ -185,9 +175,7 @@ local function HideTooltip()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Tab
--- ---------------------------------------------------------------------------
 
 -- The stats pane keeps its place while hidden, so the tab has to be moved off it.
 local function Place()
@@ -201,7 +189,7 @@ local function Place()
 	end
 end
 
--- Nothing on that can wear means no tab.
+-- Hidden when nothing you have on can wear.
 local function Update()
 	local lowest = K.LowestDurability()
 	tab:SetShown(lowest ~= nil)
@@ -281,9 +269,7 @@ local function Create()
 	return true
 end
 
--- ---------------------------------------------------------------------------
 -- Lifecycle
--- ---------------------------------------------------------------------------
 
 function Module:Refresh()
 	local on = C.Skins.DurabilityTab

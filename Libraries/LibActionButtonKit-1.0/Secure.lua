@@ -1,33 +1,31 @@
 --[[-----------------------------------------------------------------------------
-	LibActionButtonKit-1.0
+	Library: LibActionButtonKit-1.0
 	File: Secure.lua
+	Purpose:
+		Everything that decides what a click or a drag does.
 
-	Everything that decides what a click or a drag does: paging and drag and drop.
+		Paging follows Blizzard's CalculateAction
+		(Blizzard_FrameXML/SecureTemplates.lua): a button's slot is ID +
+		(actionpage - 1) * 12, with actionpage read from its parent because of
+		useparent-actionpage. The bar's state snippet sets actionpage in
+		restricted code, which works in combat. Addon code never computes the
+		slot a click uses.
 
-	Paging follows Blizzard's own model (Blizzard_FrameXML/SecureTemplates.lua,
-	CalculateAction). A button with an ID resolves its slot as
-	ID + (actionpage - 1) * 12, and reads actionpage from its parent because the
-	button carries useparent-actionpage. So the bar only has to set actionpage,
-	and its state snippet does that in restricted code, which is allowed in
-	combat. Addon code never computes the slot a click uses.
+		Drag snippets run in restricted code too (Wrapped_Drag in
+		Blizzard_RestrictedAddOnEnvironment/SecureHandlers.lua). One that
+		returns "action", slot makes the game call PickupAction on that slot,
+		which also places what the cursor holds. Restricted code cannot read
+		CVars, so the action bar lock is copied onto each button as
+		"kit-locked", out of combat.
 
-	Drag and drop runs in restricted code too, through SecureHandlerWrapScript
-	(Blizzard_RestrictedAddOnEnvironment/SecureHandlers.lua, Wrapped_Drag). A
-	drag snippet that returns "action", slot makes the game call PickupAction on
-	that slot itself, which also places whatever the cursor holds. That works in
-	combat, the same as the stock bars.
-
-	Restricted code cannot read CVars, so the action bar lock is copied onto
-	each button as the attribute "kit-locked", out of combat.
-
-	Key presses and mouse clicks: the secure template's own OnClick cannot tell
-	them apart, so with "cast on key press" on, the mouse press that starts a
-	drag would cast. Hosts bind keys with the virtual mouse button "Keybind"
-	(SetOverrideBindingClick(owner, false, key, buttonName, "Keybind")). A
-	snippet wrapped on OnClick then sets useOnKeyDown for that one press: the
-	key down setting for "Keybind", always release for the mouse. A drag never
-	sends the release to the button, so it never casts. This is how Blizzard's
-	own buttons behave (isSecureMousePress in SecureActionButton_OnClick).
+		The secure template's OnClick cannot tell keys from the mouse, so with
+		"cast on key press" on, the press that starts a drag would cast. Hosts
+		bind keys with the virtual mouse button "Keybind"
+		(SetOverrideBindingClick(owner, false, key, buttonName, "Keybind")),
+		and a snippet sets useOnKeyDown per press: the key down setting for
+		"Keybind", always release for the mouse. A drag never sends the
+		release to the button. Blizzard's own buttons behave the same
+		(isSecureMousePress in SecureActionButton_OnClick).
 -----------------------------------------------------------------------------]]
 
 local Kit = LibStub("LibActionButtonKit-1.0")
@@ -42,19 +40,17 @@ local UnregisterStateDriver = UnregisterStateDriver
 local SecureCmdOptionParse = SecureCmdOptionParse
 local SecureHandlerWrapScript = SecureHandlerWrapScript
 local SecureHandlerSetFrameRef = SecureHandlerSetFrameRef
--- The native call. The global of the same name is only a Lua wrapper around it.
+-- The global of the same name is only a Lua wrapper around this one.
 local GetCVarBool = C_CVar.GetCVarBool
 
 local Secure = {}
 Kit.Secure = Secure
 
--- ---------------------------------------------------------------------------
--- Snippets (restricted code)
--- ---------------------------------------------------------------------------
+-- Restricted code
 
 -- On every page change. newstate is what the driver conditions picked, a page
--- number as text. A page change swaps the actions under the buttons, so an open
--- flyout no longer matches what it was opened from and closes.
+-- number as text. The actions under the buttons change, so an open flyout
+-- closes.
 local PAGE_SNIPPET = [[
 	local page = tonumber(newstate)
 	if page and page > 0 then
@@ -66,8 +62,7 @@ local PAGE_SNIPPET = [[
 	end
 ]]
 
--- The slot under a button, the same formula CalculateAction uses. %d is the
--- number of slots on a page, filled in once below.
+-- The formula CalculateAction uses. %d is the number of slots on a page.
 local SLOT_SNIPPET = [[
 	local page = tonumber(self:GetParent():GetAttribute("actionpage"))
 	local slot = page and (self:GetID() + (page - 1) * %d)
@@ -104,18 +99,18 @@ local CLICK_SNIPPET = [[
 			keyDown = self:GetAttribute("kit-cvarkeydown")
 		end
 		self:SetAttribute("useOnKeyDown", keyDown and true or false)
+		-- From here on it is a left click, or a macro with [btn:1] would do nothing
+		-- on a key press.
+		return "LeftButton"
 	else
 		self:SetAttribute("useOnKeyDown", false)
 	end
 ]]
 
--- ---------------------------------------------------------------------------
 -- Bars
--- ---------------------------------------------------------------------------
 
--- Redraw a bar's buttons when its page changes. The hook only reads: the
--- attribute was already set by restricted code. Called once per bar from
--- CreateButton, out of combat.
+-- The hook only reads: restricted code has already set the attribute. Called
+-- once per bar from CreateButton, out of combat.
 function Secure.WatchBar(bar)
 	SecureHandlerSetFrameRef(bar, "kit-flyout", Kit.Flyout.frame)
 	bar:HookScript("OnAttributeChanged", function(self, name)
@@ -125,19 +120,19 @@ function Secure.WatchBar(bar)
 	end)
 end
 
--- Page a bar from macro conditions, for example "[bonusbar:1] 7; [bar:2] 2; 1".
--- Every result must be a page number. Out of combat only, queued otherwise.
+-- Pages a bar from macro conditions, for example "[bonusbar:1] 7; [bar:2] 2;
+-- 1". Every result must be a page number. Queued while in combat.
 function Kit:SetPaging(bar, conditions)
 	Kit:RunOutOfCombat(bar, function()
 		bar:SetAttribute("_onstate-page", PAGE_SNIPPET)
 		RegisterStateDriver(bar, "page", conditions)
-		-- The driver only writes on a change, so set the page it would pick now.
+		-- The driver only writes on a change, so set the page it would pick
+		-- now.
 		local page = tonumber((SecureCmdOptionParse(conditions)))
 		bar:SetAttribute("actionpage", page or 1)
 	end)
 end
 
--- Fix a bar to one page of the action table.
 function Kit:SetFixedPage(bar, page)
 	Kit:RunOutOfCombat(bar, function()
 		UnregisterStateDriver(bar, "page")
@@ -145,11 +140,9 @@ function Kit:SetFixedPage(bar, page)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Buttons
--- ---------------------------------------------------------------------------
 
--- Game settings the snippets need, by the attribute they are copied into.
+-- By the attribute each setting is copied into.
 local SETTINGS = {
 	["kit-locked"] = "lockActionBars",
 	["kit-cvarkeydown"] = "ActionButtonUseKeyDown",
@@ -164,10 +157,9 @@ end
 -- A host's own secure buttons that take their clicks the same way.
 local hostButtons = {}
 
--- Give a secure button that is not one of the library's the same clicks: a key
--- bound with the "Keybind" mouse button follows the key down setting, a mouse
--- click always acts on the release. header must be a protected frame. Out of
--- combat only.
+-- Gives a secure button of the host the same clicks: a key bound with the
+-- "Keybind" mouse button follows the key down setting, a mouse click acts on
+-- the release. header must be a protected frame. Out of combat only.
 function Kit:SetupClicks(button, header)
 	if hostButtons[button] then
 		return
@@ -178,8 +170,7 @@ function Kit:SetupClicks(button, header)
 	CopySettings(button)
 end
 
--- Wrap the click and drag scripts with the bar as the secure header. Called once
--- per button, from CreateButton, which is already out of combat.
+-- Called once per button from CreateButton, out of combat.
 function Secure.SetupButton(button)
 	local bar = Kit.data[button].bar
 	SecureHandlerWrapScript(button, "OnClick", bar, CLICK_SNIPPET)
@@ -190,16 +181,15 @@ end
 
 -- Whether a key press fires the action on the press (true), the release
 -- (false), or as the game setting says (nil). Mouse clicks always fire on the
--- release. Out of combat, queued otherwise.
+-- release. Queued while in combat.
 function Kit:SetKeyDown(button, value)
 	Kit:RunOutOfCombat(button, function()
 		button:SetAttribute("kit-keydown", value)
 	end)
 end
 
--- Keep the copied settings in step. A change made in combat lands once combat
--- ends. CVAR_UPDATE names the setting by CVar on newer clients and by its old
--- text key on some older ones.
+-- The setting's name in CVAR_UPDATE: the CVar on newer clients, an old text key
+-- on some older ones. A change made in combat lands once combat ends.
 local WATCHED = {
 	lockActionBars = true,
 	LOCK_ACTIONBAR_TEXT = true,

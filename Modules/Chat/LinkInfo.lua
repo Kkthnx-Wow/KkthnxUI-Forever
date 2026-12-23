@@ -2,11 +2,10 @@
 	Addon: KkthnxUI
 	File: Modules/Chat/LinkInfo.lua
 	Purpose:
-		Two small additions to item links in chat. Loot messages get the item icon
-		in front of the link, and weapon or armor links in any public channel show
-		their item level inside the brackets. Both are message filters, so they only
-		change what is displayed. Items the client has not cached yet are left
-		alone rather than waited on, and secret messages are never touched.
+		Adds the item icon in front of links in loot messages, and the item level
+		inside the brackets of weapon and armor links. Both are message filters
+		and change only the shown text. Items that are not cached yet are left
+		alone.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -20,8 +19,7 @@ local gsub = string.gsub
 local IsSecret = K.IsSecret
 local select = select
 
--- Either colour form, the hex one or the named |cnIQ4: quality token newer
--- clients write into links.
+-- Either color form: hex, or the named |cnIQ4: quality token.
 local ITEM_LINK = "(|c[^|]+|Hitem:.-|h|r)"
 local LEVEL_EVENTS = {
 	"CHAT_MSG_LOOT",
@@ -53,10 +51,9 @@ local function WithIcon(link)
 	return format("|T%s:12:12:0:0:64:64:5:59:5:59|t%s", icon, link)
 end
 
--- Blizzard runs a filter once for each window showing the line, one straight
--- after the other. Each filter keeps its last line, so the second window on
--- reuses the rewrite instead of looking every link up again. The line ID is the
--- 11th payload value, the 10th after the text (see CHAT_MSG_SAY).
+-- Blizzard runs a filter for each window showing the line, one straight after the
+-- other, so each filter keeps its last line for the next window. The line ID is
+-- the 10th value after the text (see CHAT_MSG_SAY).
 local iconLine, iconIn, iconOut
 local levelLine, levelIn, levelOut
 
@@ -98,8 +95,8 @@ local function ItemLevelFilter(_, _, msg, ...)
 	if not C.Chat.LinkItemLevel or type(msg) ~= "string" or IsSecret(msg) then
 		return false
 	end
-	-- Rewrite only the text inside the brackets, the link data stays untouched so
-	-- hover tooltips and clicks behave as before.
+	-- Only the text inside the brackets changes, so tooltips and clicks still
+	-- work.
 	local lineID = select(10, ...)
 	if IsSecret(lineID) then
 		lineID = nil

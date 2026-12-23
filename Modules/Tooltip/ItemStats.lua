@@ -2,19 +2,15 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/ItemStats.lua
 	Purpose:
-		Shorten the long green "Equip:" sentences on item tooltips into compact
-		stat text: "Equip: Improves your chance to get a critical strike by 1%."
-		becomes "Equip: +1% Crit". The line keeps its colour and its "Equip:"
-		prefix, which separates these bonuses from the white base stats above
-		them and matches the "Use:" lines below. A line that matches no known
-		sentence is left exactly as the game wrote it.
+		Shortens the green "Equip:" sentences on item tooltips: "Equip: Improves
+		your chance to get a critical strike by 1%." becomes "Equip: +1% Crit". A
+		line that matches no known sentence stays as the game wrote it.
 
-		English clients only: the sentences are the game's own item and spell
-		text, with no global string to build a pattern from, so other locales
-		are skipped rather than half translated.
+		English clients only: the sentences are item and spell text, with no
+		global string to build a pattern from.
 
-		Module.ShortEquipText is a pure function (line text in, short text or
-		nil out) so the headless tests can feed it real tooltip lines.
+		Module.ShortEquipText is a pure function, so the headless tests can feed
+		it real tooltip lines.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -32,10 +28,9 @@ local ipairs = ipairs
 local type = type
 local IsSecret = K.IsSecret
 
--- Forever's tooltips write the same bonus with different capitals depending
--- on the item ("Dodge an attack" / "dodge an attack", "Mana" / "mana"), so
--- every literal letter in a pattern matches either case. Escapes (%d, %.)
--- and [sets] are copied untouched.
+-- Forever writes the same bonus with different capitals depending on the item
+-- ("Dodge an attack", "dodge an attack"), so every literal letter matches either
+-- case. Escapes (%d, %.) and [sets] are copied as they are.
 local function CaseFree(pattern)
 	local out, i, n = {}, 1, #pattern
 	while i <= n do
@@ -58,7 +53,7 @@ local function CaseFree(pattern)
 	return table.concat(out)
 end
 
--- "1.0" reads as "1"; "0.5" and "1.8" stay as written.
+-- "1.0" reads as "1". "0.5" and "1.8" stay as written.
 local function Num(n)
 	return (gsub(n, "%.0+$", ""))
 end
@@ -78,12 +73,13 @@ end
 local N = "(%d+)"
 local P = "(%d+%.?%d*)%%"
 
--- { pattern for the words after "Equip:" (without the final full stop), short form }.
--- Order matters where one sentence is a longer form of another.
--- Wording source: Forever tooltip lines captured in game and thott.bot item
+-- The wording comes from Forever tooltips captured in game and thott.bot item
 -- text (see tests/test_itemstats.lua). Parry, spell hit, ranged and creature
--- attack power, healing-only and feral attack power follow the Classic
--- sentence of the same family; they are not yet confirmed on a Forever item.
+-- attack power, healing-only and feral attack power follow the Classic sentences
+-- and are not confirmed on a Forever item yet.
+
+-- { pattern, short form }. The pattern covers the words after "Equip:" without the
+-- final full stop. Order matters where one sentence is a longer form of another.
 local RULES = {
 	-- Critical strike
 	{ "improves your chance to get a critical strike with spells by " .. P, Pct("Spell Crit") },
@@ -104,7 +100,7 @@ local RULES = {
 	{ "increases the block value of your shield by " .. N, Flat("Block Value") },
 	{ "increased defense %+" .. N, Flat("Defense") },
 
-	-- Expertise-like: fewer of your attacks dodged or parried
+	-- Fewer of your attacks dodged or parried
 	{
 		"reduces chance to be dodged or parried by " .. P,
 		function(n)
@@ -118,7 +114,7 @@ local RULES = {
 		end,
 	},
 
-	-- Attack power. Feral and creature forms before the plain one.
+	-- Attack power, feral and creature forms before the plain one
 	{ "%+" .. N .. " attack power in cat, bear, and dire bear forms only", Flat("Feral Attack Power") },
 	{ "increases attack power by " .. N .. " in cat, bear, dire bear, and moonkin forms only", Flat("Feral Attack Power") },
 	{
@@ -186,8 +182,8 @@ local RULES = {
 	{ "your spells pierce " .. N .. " magical resistances?", Flat("Spell Penetration") },
 	{ "decreases the magical resistances of your spell targets by " .. N, Flat("Spell Penetration") },
 
-	-- Skills. Defense is matched above; anything else named here is a weapon
-	-- or combat skill ("Increased Fist Weapons +1.", "Increases Feral Combat +1.").
+	-- Skills. Defense is matched above. Anything else named here is a weapon or
+	-- combat skill ("Increased Fist Weapons +1.", "Increases Feral Combat +1.").
 	{
 		"increases feral combat %+" .. N,
 		function(n)
@@ -211,8 +207,8 @@ local function EquipPrefix()
 	return type(p) == "string" and p or "Equip:"
 end
 
--- The short form of a whole tooltip line, or nil when the line is not an
--- "Equip:" bonus we know. A colour code around the line is kept.
+-- Returns nil when the line is no "Equip:" bonus we know. A color code around the
+-- line is kept.
 function Module.ShortEquipText(text)
 	if type(text) ~= "string" or IsSecret(text) then
 		return nil
@@ -250,7 +246,7 @@ local function ShortenLines(tt)
 			break
 		end
 		local text = line:GetText()
-		-- Cheap plain-text check first; most lines never reach the patterns.
+		-- A cheap plain search first, since most lines never need the patterns.
 		if not IsSecret(text) and text and strfind(text, "Equip:", 1, true) then
 			local short = Module.ShortEquipText(text)
 			if short then
@@ -276,7 +272,7 @@ function Module:SetupItemStats()
 		end
 	end
 
-	-- Registered once; the setting is read on every tooltip so it toggles live.
+	-- Registered once. The setting is read on every tooltip, so it toggles live.
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt)
 		if C.Tooltip.ShortStats and watched[tt] and not tt:IsForbidden() then
 			ShortenLines(tt)

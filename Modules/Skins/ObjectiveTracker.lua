@@ -2,27 +2,22 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/ObjectiveTracker.lua
 	Purpose:
-		Strip the Blizzard quest / objective tracker down to text so it reads as
-		part of this UI: no header bars, our font, our chevron for collapse, our
-		border on quest item buttons, and quest progress and timer bars in one
-		calm colour (class colour, or our accent).
+		Strip the objective tracker down to text: no header bars, our font, our
+		chevron for collapse, our border on quest item buttons, and progress and
+		timer bars in one color. Blizzard_ObjectiveTracker is load on demand, so
+		styling can wait for its ADDON_LOADED.
 
-		The tracker lives in the load-on-demand Blizzard_ObjectiveTracker, so we
-		style on enable if it is already loaded, otherwise wait for its ADDON_LOADED.
-
-		Taint rules this file keeps, from the Blizzard source and earlier bugs:
+		Taint rules this file keeps:
 		- Never hook or call into the container's update. ObjectiveTrackerContainer
-		  :Update runs every module in one pass, and taint picked up there broke the
+		  :Update runs every module in one pass, and taint picked up there breaks the
 		  scenario module's Maw buff read until a reload.
 		- Never touch ScenarioObjectiveTracker or UIWidgetObjectiveTracker. Both
 		  draw through the shared UI widget pool that tooltips also use.
-		- Never write a field Blizzard reads. Header art is hidden with Hide() and
-		  SetAlpha on textures, which are widget calls, not Lua writes. Our own
-		  regions are created as children and tracked in weak tables here.
+		- Never write a field Blizzard reads. Art is hidden with Hide() and SetAlpha,
+		  and our own regions are tracked in weak tables here.
 		- No SetCollapsed hooks. Collapse state is read after a click, through a
-		  script hook on the button, and our chevron is the only thing changed.
-		- Work asked for from inside a Blizzard hook is deferred to the next frame,
-		  after Blizzard's own pass is over.
+		  script hook on the button.
+		- Work asked for from inside a Blizzard hook waits for the next frame.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -38,7 +33,7 @@ local C_Timer_After = C_Timer.After
 local CHEVRON = K.MediaFolder .. "Textures\\DropdownArrow.tga"
 local CHEVRON_SIZE = 16
 
--- Fallback tint when the class-colour option is off.
+-- Used when the class color option is off.
 local ACCENT = K.Colors.accent
 
 local function GetBarColor()
@@ -55,16 +50,14 @@ local function ReskinBar(bar)
 	end
 end
 
--- Our chevron per minimise button, and the item buttons already styled. Weak, so
--- a pooled frame Blizzard drops is not kept alive by us.
+-- Our chevron per minimize button, and the item buttons already styled. Weak,
+-- so a pooled frame Blizzard drops is not kept alive by us.
 local chevrons = setmetatable({}, { __mode = "k" })
 -- How to read the collapsed state behind each of those buttons.
 local collapsedOf = setmetatable({}, { __mode = "k" })
 local styledItems = setmetatable({}, { __mode = "k" })
 
--- ---------------------------------------------------------------------------
 -- Deferred work
--- ---------------------------------------------------------------------------
 
 -- Hooks only record what they were handed. One timer applies it after the pass.
 local pendingBars = {}
@@ -87,13 +80,8 @@ local function QueueFlush()
 	K.Coalesce("ObjectiveTracker.Flush", 0, Flush)
 end
 
--- ---------------------------------------------------------------------------
--- Fonts
--- ---------------------------------------------------------------------------
-
 -- Every header, quest title and objective line inherits one of these two global
--- font objects, so restyling them reaches all of it without touching a single
--- FontString. The size is the player's tracker text size setting, kept as is.
+-- font objects. The size is the player's tracker text size setting, kept as is.
 local function ApplyFonts()
 	local font = K.GetFont(C.General and C.General.Font)
 	local outline = K.FontOutlineStyle()
@@ -105,9 +93,7 @@ local function ApplyFonts()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Headers
--- ---------------------------------------------------------------------------
 
 local function PaintChevron(arrow, hover)
 	if hover then
@@ -120,8 +106,7 @@ local function PaintChevron(arrow, hover)
 	arrow.__customColor = hover or nil
 end
 
--- Point the chevron down while open and right while collapsed, the same arrow the
--- options dropdowns use.
+-- Down while open and right while collapsed, like the options dropdowns.
 local function UpdateChevron(button, collapsed)
 	local arrow = chevrons[button]
 	if arrow then
@@ -146,10 +131,9 @@ local function HideRegion(region)
 	end
 end
 
--- Hide the header bar art and put our chevron on the minimise button. Hide() keeps
--- the module header's add animation from fading its bar back in, since an alpha
--- animation does not show a hidden texture. isCollapsedFn reads the owner's state
--- after a click. Nothing here writes to the header or the button.
+-- Hide() keeps the module header's add animation from fading its bar back in,
+-- since an alpha animation does not show a hidden texture. isCollapsedFn reads
+-- the owner's state after a click.
 local function SkinHeader(header, isCollapsedFn)
 	if not header then
 		return
@@ -181,8 +165,8 @@ local function SkinHeader(header, isCollapsedFn)
 	button:HookScript("OnLeave", function()
 		PaintChevron(arrow, false)
 	end)
-	-- Blizzard's OnClick toggles the state first, so it is settled by the time this
-	-- runs. Deferred anyway, to stay out of the update the toggle starts.
+	-- Blizzard's OnClick has toggled the state by now. Deferred to stay out of
+	-- the update the toggle starts.
 	button:HookScript("OnClick", function(self)
 		C_Timer_After(0, function()
 			UpdateChevron(self, isCollapsedFn())
@@ -190,12 +174,10 @@ local function SkinHeader(header, isCollapsedFn)
 	end)
 end
 
--- ---------------------------------------------------------------------------
 -- Quest item buttons
--- ---------------------------------------------------------------------------
 
--- Plain Buttons (not secure templates) from a frame pool, given our slot border in
--- place of the round quest item frame. Styled once per pooled frame.
+-- Plain buttons from a frame pool, not secure templates. Styled once per pooled
+-- frame.
 function StyleItemButton(button)
 	if not button or styledItems[button] then
 		return
@@ -233,12 +215,10 @@ local function OnItemButtonSetUp(button)
 	QueueFlush()
 end
 
--- ---------------------------------------------------------------------------
 -- Bars
--- ---------------------------------------------------------------------------
 
--- Blizzard hands back the bar it just built or reused, so we re-read it from the
--- tracker's pools (a secure hook does not get the return value) and tint it.
+-- A secure hook does not get the return value, so the bar is read from the
+-- tracker's pools.
 local function HandleProgressBar(tracker, key)
 	local pb = tracker.usedProgressBars and tracker.usedProgressBars[key]
 	if pb and pb.Bar then
@@ -255,9 +235,7 @@ local function HandleTimerBar(tracker, key)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Setup
--- ---------------------------------------------------------------------------
 
 function Module:Style()
 	if self.styled then
@@ -270,22 +248,20 @@ function Module:Style()
 	self.styled = true
 
 	ApplyFonts()
-	-- The tracker's text size setting points both font objects back at Blizzard's
-	-- own font family, so put ours back after it. A post-hook on the manager, not
-	-- on any frame, and it only calls SetFont on the two font objects.
+	-- The tracker's text size setting points both font objects back at
+	-- Blizzard's own font family, so put ours back after it.
 	local manager = _G.ObjectiveTrackerManager
 	if manager and manager.SetTextSize then
 		hooksecurefunc(manager, "SetTextSize", ApplyFonts)
 	end
 
-	-- The container header. Its bar is hidden like the rest. Only its regions are
-	-- touched, never the container or its update.
+	-- Only the header's regions are touched, never the container or its update.
 	SkinHeader(container.Header, function()
 		return container.isCollapsed and true or false
 	end)
 
-	-- The sub-trackers. ScenarioObjectiveTracker and UIWidgetObjectiveTracker stay
-	-- out, see the taint rules at the top.
+	-- ScenarioObjectiveTracker and UIWidgetObjectiveTracker stay out, see the
+	-- taint rules at the top.
 	local trackers = {
 		_G.CampaignQuestObjectiveTracker,
 		_G.QuestObjectiveTracker,
@@ -305,7 +281,7 @@ function Module:Style()
 				return contents and not contents:IsShown() or false
 			end)
 
-			-- Colour any bars already built, then react to future ones.
+			-- Color any bars already built, then react to future ones.
 			if tracker.usedProgressBars then
 				for _, pb in pairs(tracker.usedProgressBars) do
 					ReskinBar(pb and pb.Bar)
@@ -316,7 +292,7 @@ function Module:Style()
 					ReskinBar(tb and tb.Bar)
 				end
 			end
-			-- The game opens a collapsed tracker itself, for a quest popup for one.
+			-- The game opens a collapsed tracker itself, as for a quest popup.
 			if tracker.ForceExpand then
 				hooksecurefunc(tracker, "ForceExpand", QueueChevrons)
 			end
@@ -329,10 +305,9 @@ function Module:Style()
 		end
 	end
 
-	-- Item buttons come from a pool and are set up through this mixin method. A hook
-	-- on the mixin reaches every button the pool builds from now on.
-	-- Buttons built before this ran already hold the unhooked method, so they are
-	-- found once by that method and hooked one by one.
+	-- A hook on the mixin reaches every button the pool builds from now on.
+	-- Buttons built before this already hold the unhooked method, so they are
+	-- found by it and hooked one by one.
 	local itemMixin = _G.QuestObjectiveItemButtonMixin
 	if itemMixin and itemMixin.SetUp then
 		local setUp = itemMixin.SetUp

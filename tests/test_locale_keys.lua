@@ -1,7 +1,6 @@
--- Every text the addon asks for as L["..."] needs a translation in all six
--- locale files, and a translation must take the same format codes in the same
--- order as the English text, or string.format errors in that language only.
--- The sandbox stubs io out; the runner's own globals are the thread's.
+-- Every text asked for as L["..."] needs a translation in all six locale files
+-- with the same format codes in the same order, or string.format errors in that
+-- language. The sandbox has no io, so it comes from the thread's globals.
 local realIO = getfenv(0).io
 local function read(path)
 	local f = realIO.open(path, "rb")
@@ -15,14 +14,14 @@ end
 
 -- Reads the quoted string that starts at pos and returns it and the place after it.
 local function Quoted(text, pos)
-	local i = pos + 1
+	local quote, i = text:sub(pos, pos), pos + 1
 	while true do
 		local c = text:sub(i, i)
 		if c == "" or c == "\n" then
 			return nil
 		elseif c == "\\" then
 			i = i + 2
-		elseif c == '"' then
+		elseif c == quote then
 			return text:sub(pos + 1, i - 1), i + 1
 		else
 			i = i + 1
@@ -71,7 +70,7 @@ for _, locale in ipairs({ "deDE", "frFR", "koKR", "ruRU", "zhCN", "zhTW" }) do
 	local have, entries, wrong = {}, 0, {}
 	for at in text:gmatch('\n%s*%[()"') do
 		local key, after = Quoted(text, at)
-		local valueAt = key and text:match('^%]%s*=%s*()"', after)
+		local valueAt = key and text:match("^%]%s*=%s*()[\"']", after)
 		local value = valueAt and Quoted(text, valueAt)
 		if value then
 			have[key] = true

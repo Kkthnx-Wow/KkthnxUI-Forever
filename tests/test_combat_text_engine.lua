@@ -1,7 +1,6 @@
--- Combat text engine (CombatText/Engine.lua): the three areas share one pooled
--- set of text lines and one OnUpdate. Pins the per-area cap, expiry and the
--- idle driver, the crit pow and longer life, the motion styles, a clean stop
--- and live re-fonting.
+-- Combat text engine (CombatText/Engine.lua): three areas share one pool of
+-- text lines and one OnUpdate. Covers the line cap per area, expiry, crits, the
+-- motion styles, stopping and live fonts.
 
 local env = sandbox.env
 env.GetCVar = function()
@@ -64,7 +63,7 @@ local function msg(n, crit)
 	return { fmt = "%s", value = n, color = K.Colors.text, crit = crit }
 end
 
--- spawn shows driver
+-- Spawning shows the driver.
 Module:Spawn("Incoming", msg(1))
 check(#Areas.Incoming.active == 1, "spawn adds one live line")
 check(Module.driver.__shown == true, "spawn shows the driver")
@@ -74,7 +73,7 @@ check(Areas.Incoming.active[1].msg.value == 1, "holder keeps its msg")
 Module:Spawn("Alerts", { text = "Ready", color = K.Colors.accent })
 check(Areas.Alerts.active[1].text:GetText() == "Ready", "plain text goes through SetText")
 
--- expiry recycles and idles
+-- Expiry recycles lines and idles the driver.
 tick(3)
 check(#Areas.Incoming.active == 0 and #Areas.Alerts.active == 0, "everything expired after 3 s")
 check(Module.driver.__shown == false, "driver hidden once idle")
@@ -202,7 +201,7 @@ check(Areas.Outgoing.active[1] == used, "the line is used again")
 check(used.size == 18 and used.content:GetScale() == 1 and not used.icon:IsShown() and not used.cut, "without the old size, punch, icon or fade")
 tick(3)
 
--- crit lives longer and pows
+-- A crit lives longer and pows.
 C.CombatText.IncomingStyle = "STRAIGHT"
 Module:RefreshAreas()
 Module:Spawn("Incoming", msg(1, true))
@@ -219,7 +218,7 @@ check(crit:GetAlpha() < 1, "crit is fading in its last third")
 tick(1)
 check(#Areas.Incoming.active == 0, "crit gone after its life")
 
--- styles move
+-- Each style moves its line.
 for _, style in ipairs({ "ARC", "STRAIGHT" }) do
 	C.CombatText.IncomingStyle = style
 	Module:RefreshAreas()
@@ -271,12 +270,12 @@ local qx, qy = point(older)
 check(qx == px and qy == py, "pushed line then stays put")
 tick(3)
 
--- refont live
+-- Fonts change live.
 for i = 1, 5 do
 	Module:Spawn("Incoming", msg(i, i == 3))
 	Module:Spawn("Outgoing", { fmt = "%s", value = i, color = K.Colors.text, icon = 135274 })
 end
--- A line with an icon is centred as a whole: the text moves right by half the
+-- A line with an icon is centered as a whole: the text moves right by half the
 -- icon and its gap.
 local function textX(holder)
 	local _, _, _, x = holder.text:GetPoint(1)
@@ -311,7 +310,7 @@ tick(0.1)
 tick(3)
 check(#sandbox.errors == 0, "secret value passes through the engine")
 
--- stop clears
+-- Stopping clears the lines.
 C.CombatText.Enable = false
 Module:Apply()
 check(#Areas.Incoming.active == 0 and #Areas.Outgoing.active == 0 and #Areas.Alerts.active == 0, "stop empties every area")

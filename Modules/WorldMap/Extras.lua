@@ -4,17 +4,14 @@
 	Purpose:
 		Fade while moving: the world map and the zone map (Shift+M) fade to a
 		chosen opacity while you move and come back when you stop or point at
-		them. The game has its own map fade, but it is fixed at half opacity and
-		only covers the world map, so it is switched off while this one is on and
-		put back when this one is turned off.
+		them. The game's own fade is fixed at half opacity and only covers the
+		world map, so it is switched off while this one is on.
 
-		Zone map: our border, panel and close button on the small zone map, and a
-		scale. Its own opacity setting, from right-clicking its tab, still works.
+		Zone map: our border, panel and close button on the small zone map, and
+		a scale. Its own opacity setting still works.
 
-		Only frame setters are used on Blizzard's maps (SetAlpha, SetScale), never
-		their methods, so nothing here runs Blizzard's map code under our taint.
-		The fade timer lives on a holder parented to each map, so it stops the
-		moment that map hides.
+		Only SetAlpha and SetScale are used on Blizzard's maps, never their
+		methods, so nothing here runs Blizzard's map code under our taint.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -34,9 +31,7 @@ local FADE_CVAR = "mapFade"
 local FADE_SPEED = 3
 local CHECK_GAP = 0.05
 
--- ---------------------------------------------------------------------------
 -- Fade while moving
--- ---------------------------------------------------------------------------
 
 local function Approach(current, target, step)
 	if current < target then
@@ -48,9 +43,8 @@ end
 local function AttachFade(map)
 	local holder = CreateFrame("Frame", nil, map)
 	local elapsedTotal = 0
-	-- The alpha last set, kept rather than read back: GetAlpha returns a rounded
-	-- value, so a faded target like 0.4 never compared equal and the map was set
-	-- again on every check while moving.
+	-- Kept rather than read back. GetAlpha returns a rounded value, so a faded
+	-- target like 0.4 never compares equal.
 	local applied = 1
 	holder:SetScript("OnUpdate", function(_, elapsed)
 		elapsedTotal = elapsedTotal + elapsed
@@ -75,8 +69,8 @@ local function AttachFade(map)
 end
 
 -- The game's own fade would pull the world map to half opacity at the same
--- time, so it is switched off while ours runs. Its value is kept once, account
--- wide like the setting, and given back when ours is turned off.
+-- time. Its value is kept once, account wide like the setting, and given back
+-- when ours is turned off.
 local function TakeOverGameFade(useOurs)
 	local db = _G.KkthnxUIDB
 	if type(db) ~= "table" then
@@ -96,9 +90,7 @@ local function TakeOverGameFade(useOurs)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Zone map
--- ---------------------------------------------------------------------------
 
 local function SkinZoneMap()
 	local map = _G.BattlefieldMapFrame
@@ -109,15 +101,15 @@ local function SkinZoneMap()
 	if C.WorldMap.ZoneMapSkin then
 		local border = map.BorderFrame
 		if border then
-			-- The art, not the frame. The frame carries the opacity setting and
-			-- the close button, so it stays.
+			-- The art, not the frame, which carries the opacity setting and the
+			-- close button.
 			for _, key in ipairs({ "TopLeft", "TopRight", "BottomLeft", "BottomRight", "Top", "Bottom", "Left", "Right" }) do
 				local texture = border[key]
 				if texture then
 					texture:SetAlpha(0)
 				end
 			end
-			-- Ours sits on the border frame so the map's opacity setting fades it too.
+			-- On the border frame, so the map's opacity setting fades it too.
 			local panel = CreateFrame("Frame", nil, border)
 			panel:SetPoint("TOPLEFT", map.ScrollContainer or map, "TOPLEFT", -1, 1)
 			panel:SetPoint("BOTTOMRIGHT", map.ScrollContainer or map, "BOTTOMRIGHT", 1, -1)
@@ -141,9 +133,7 @@ local function SkinZoneMap()
 	end
 end
 
--- ---------------------------------------------------------------------------
-
--- With the map tweaks off as a whole, only the game's own fade is given back.
+-- With the map tweaks off, only the game's own fade is given back.
 function Module:SetupMapExtras(enabled)
 	TakeOverGameFade(enabled and C.WorldMap.FadeWhileMoving)
 	if not enabled then
@@ -152,11 +142,10 @@ function Module:SetupMapExtras(enabled)
 	if C.WorldMap.FadeWhileMoving and _G.WorldMapFrame then
 		local map = _G.WorldMapFrame
 		AttachFade(map)
-		-- The world map signs itself up with the game's movement fader on every
-		-- show. With mapFade off that fader still pulls the alpha back to full each
-		-- frame, so it would fight ours. Taking the map off its list right after
-		-- the show stops that, the same call the map makes itself when it hides.
-		-- The fader is plain FrameXML and the map is not a protected frame.
+		-- The world map signs itself up with the game's movement fader on every show.
+		-- With mapFade off that fader still pulls the alpha back to full each frame,
+		-- so the map is taken off its list, the same call the map makes when it
+		-- hides. The fader is plain FrameXML and the map is not a protected frame.
 		local fader = _G.PlayerMovementFrameFader
 		if fader and fader.RemoveFrame then
 			map:HookScript("OnShow", function(self)

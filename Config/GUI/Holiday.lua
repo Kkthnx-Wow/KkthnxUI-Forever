@@ -2,13 +2,10 @@
 	Addon: KkthnxUI
 	File: Config/GUI/Holiday.lua
 	Purpose:
-		December decorations for the options window: a string of lights along
-		the top edge that twinkle, a snowman sitting on the window on his snow
-		ledge, and snow falling behind the settings. The snow piles up on the
-		panels, swirls away from the cursor and blows in gusts, and a click on
-		the snowman brings a blizzard. Shown every December, gone from January
-		1st. The art comes from Tools/holiday-art.py and, for the
-		flakes, Tools/snow-art.py.
+		December decorations for the options window: a string of lights, a snowman,
+		and falling snow that piles up on the panels. A click on the snowman brings a
+		blizzard. The art comes from Tools/holiday-art.py and, for the flakes,
+		Tools/snow-art.py.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -25,101 +22,112 @@ local pairs = pairs
 
 local MEDIA = "Interface\\AddOns\\KkthnxUI\\Media\\Holiday\\"
 
--- The light strings are 1024 x 64 px strips drawn at their own size: the
--- main wire repeats across the window, and each bulb is drawn on its own
--- from the bulb strips so one that would cover the title or a button can be
--- left out. The wire's middle is row 12; raised 13, it lies on the window's
--- top border and the bulbs hang inside, under it. It stops just inside the
--- corners, its last few units fading out, so no wire pokes past the border.
+-- The light strings are 1024 x 64 px strips drawn at their own size. The wire
+-- repeats, and each bulb is drawn on its own so one that would cover the title or a
+-- button can be left out. The wire's middle is row 12, so raised 13 it lies on the
+-- window's top border and the bulbs hang inside.
 local STRIP = 1024
 local LIGHTS_HEIGHT = 64
 local LIGHTS_RAISE = 13
 local LIGHTS_INSET = 2
 local WIRE_FADE = 6
 
--- Left and right column of each bulb's piece of the strip (the cut falls
--- where its loop rises back to the wire) and the middle of its glass. From
--- Tools/holiday-art.py.
+-- Left and right column of each bulb's piece of the strip, cut where its loop rises
+-- back to the wire, and the middle of its glass. From Tools/holiday-art.py.
 local BULBS = {
-	{ 0, 54, 25 }, { 54, 75, 66 }, { 75, 127, 105 }, { 127, 158, 145 },
-	{ 158, 215, 185 }, { 215, 256, 230 }, { 256, 293, 280 }, { 293, 352, 321 },
-	{ 352, 382, 361 }, { 382, 413, 400 }, { 413, 449, 440 }, { 449, 515, 485 },
-	{ 515, 565, 536 }, { 565, 609, 577 }, { 609, 638, 616 }, { 638, 669, 656 },
-	{ 669, 726, 696 }, { 726, 767, 741 }, { 767, 822, 792 }, { 822, 864, 832 },
-	{ 864, 893, 872 }, { 893, 925, 911 }, { 925, 960, 951 }, { 960, 1024, 996 },
+	{ 0, 54, 25 },
+	{ 54, 75, 66 },
+	{ 75, 127, 105 },
+	{ 127, 158, 145 },
+	{ 158, 215, 185 },
+	{ 215, 256, 230 },
+	{ 256, 293, 280 },
+	{ 293, 352, 321 },
+	{ 352, 382, 361 },
+	{ 382, 413, 400 },
+	{ 413, 449, 440 },
+	{ 449, 515, 485 },
+	{ 515, 565, 536 },
+	{ 565, 609, 577 },
+	{ 609, 638, 616 },
+	{ 638, 669, 656 },
+	{ 669, 726, 696 },
+	{ 726, 767, 741 },
+	{ 767, 822, 792 },
+	{ 822, 864, 832 },
+	{ 864, 893, 872 },
+	{ 893, 925, 911 },
+	{ 925, 960, 951 },
+	{ 960, 1024, 996 },
 }
--- A bulb is left out when its glass, this far either side of its middle plus
--- the gap, would meet a frame the lights must keep clear of.
+-- A bulb is left out when its glass, this far either side of its middle plus the
+-- gap, would meet a frame the lights must keep clear of.
 local GLASS_HALF = 8
 local CLEAR_GAP = 6
 
--- The snowman art is 256 x 128 with the figure on the bottom edge. At 210
--- wide its icicles hang the bottom 5 units, so the ledge sits on the edge.
+-- The art is 256 x 128 with the figure on the bottom edge. At 210 wide its icicles
+-- hang the bottom 5 units, so the ledge sits on the window's edge.
 local SNOWMAN_WIDTH = 210
 local SNOWMAN_HEIGHT = SNOWMAN_WIDTH * 128 / 256
 local SNOWMAN_LEFT = 40
 local SNOWMAN_DROP = 5
--- How far the art reaches above the window, for the clamp to screen.
+-- How far the art reaches above the window, for the clamp to the screen.
 local DECOR_TOP = SNOWMAN_HEIGHT * 102 / 128 - SNOWMAN_DROP
 
--- Every third bulb shares a speed and the three speeds differ, so the
--- strand twinkles rather than flashing all at once.
+-- Three speeds dealt out in turn, so the strand twinkles rather than flashing
+-- all at once.
 local TWINKLE = {
 	{ duration = 1.3, delay = 0 },
 	{ duration = 1.7, delay = 0.4 },
 	{ duration = 2.1, delay = 0.9 },
 }
--- Never quite off: a lit bulb fades down to a soft glow, not to the dim glass.
+-- A lit bulb fades down to a soft glow, not to the dim glass.
 local DIM_ALPHA = 0.3
 
--- The game menu's snow scene: 384 x 192 of art in the top-left corner of a
--- 512 x 256 file. The underside of its snow ledge is 21.2 px up from the
--- bottom, with icicles below. SCENE_OVERHANG past each side of the menu, the
--- snow ends with the border and the icicles hang over the corners.
+-- The game menu's scene is 384 x 192 of art in the top left corner of a 512 x 256
+-- file. Its snow ledge ends 21.2 px up from the bottom, with icicles below.
+-- SCENE_OVERHANG past each side of the menu, the snow ends with the border.
 local SCENE_WIDTH, SCENE_HEIGHT, SCENE_UNDERSIDE = 384, 192, 21.2
 local SCENE_OVERHANG = 5
 local SCENE_SINK = 1
--- The menu's title sits 8 under its top edge, tight under the snow; with the
--- scene on (all December) it sits this much lower, still clear of the divider.
+-- The menu's title sits 8 under its top edge. This much lower, it is clear of both
+-- the snow and the divider.
 local TITLE_DROP = 4
 
--- Falling snow, three depths of it. The far flakes are small, faint and slow,
--- the near ones are crystals that turn as they fall. share is how much of the
--- snow each depth gets; sizes and speeds (units a second) are picked between
--- the two numbers.
+-- Three depths of snow, from small, faint and slow flakes to crystals that turn as
+-- they fall. share is how much of the snow a depth gets. Sizes and speeds (units a
+-- second) are picked between the two numbers.
 local SNOW_DEPTHS = {
 	{ share = 0.5, size = { 3, 5 }, speed = { 14, 22 }, alpha = 0.35, sway = 5, wind = 5, art = { "Snow1" } },
 	{ share = 0.32, size = { 6, 8 }, speed = { 24, 34 }, alpha = 0.5, sway = 9, wind = 10, art = { "Snow1" } },
 	{ share = 0.18, size = { 12, 17 }, speed = { 36, 48 }, alpha = 0.5, sway = 14, wind = 16, art = { "Snow2", "Snow3" }, spin = 0.5 },
 }
--- One flake per this many square units, up to a limit for a very large window.
+-- One flake per this many square units.
 local SNOW_AREA = 6000
 local SNOW_MAX = 150
--- The snow stops at the bottom of the panels, clear of the footer, and melts
--- away over the last stretch.
+-- The snow melts away over this last stretch above the bottom of the panels.
 local SNOW_MELT = 60
--- Seconds for it to come in when the window opens.
+-- Seconds for the snow to come in when the window opens.
 local SNOW_FADE = 1
--- Flakes this close to the cursor are pushed away from it, at up to this speed.
+-- Flakes this close to the cursor are pushed away at up to this speed.
 local CURSOR_REACH = 70
 local CURSOR_PUSH = 150
--- A gust comes after a wait picked between the two numbers, lasts this long and
--- blows the near flakes sideways this many times harder than the usual wind.
+-- Seconds between gusts, picked between the two numbers, how long one lasts, and
+-- how many times harder than the usual wind it blows.
 local GUST_WAIT = { 18, 40 }
 local GUST_TIME = 4
 local GUST_FORCE = 9
--- A click on the snowman: this many flakes for each usual one, in a gust of its
--- own, and the piles grow faster while it lasts.
+-- A click on the snowman brings this many flakes for each usual one, in a gust of
+-- its own, and the piles grow faster while it lasts.
 local BLIZZARD_TIME = 9
 local BLIZZARD_FLAKES = 3
 local BLIZZARD_FORCE = 14
 local BLIZZARD_GROW = 8
--- Where the snowman himself is in his art, as parts of its width and height.
+-- Where the figure is in the art, as parts of its width and height.
 local SNOWMAN_BODY = { left = 0.39, right = 0.61, top = 0.2, bottom = 0.87 }
--- Snow piled on the panels: its full height, the seconds of open window it
--- takes to get there, and how far outside the panel its base is. That is where
--- the bright line of the border ends, on every border style, so the snow rests
--- on the line and reaches both corners.
+-- Snow piled on the panels: its full height, the seconds of open window it takes to
+-- get there, and how far outside the panel its base is. That is where the bright
+-- line of the border ends, on every border style.
 local PILE_HEIGHT = 8
 local PILE_TIME = 90
 local PILE_OUT = 1.25
@@ -128,7 +136,6 @@ local PILE_END = 32
 -- A long frame, such as a loading hitch, moves the snow no further than this.
 local SNOW_STEP = 0.1
 
--- December only: on from the 1st, gone on January 1st.
 function GUI.IsHolidaySeason()
 	local now = date("*t")
 	return now and now.month == 12 or false
@@ -164,8 +171,6 @@ local function BuildLights(window, level, avoid)
 	lights:SetHeight(LIGHTS_HEIGHT)
 	lights:SetFrameLevel(level)
 
-	-- The wire in three parts: a middle that repeats, and two short ends that
-	-- fade out towards the corners.
 	local wire = lights:CreateTexture(nil, "ARTWORK", nil, 0)
 	wire:SetPoint("TOPLEFT", WIRE_FADE, 0)
 	wire:SetPoint("BOTTOMRIGHT", -WIRE_FADE, 0)
@@ -185,7 +190,7 @@ local function BuildLights(window, level, avoid)
 		ends[side] = tip
 	end
 
-	-- One dim and one lit texture per bulb, made as the width needs them.
+	-- Made as the width needs them.
 	local bulbs = {}
 	local function Bulb(n)
 		local bulb = bulbs[n]
@@ -240,11 +245,10 @@ local function BuildLights(window, level, avoid)
 				local right = math.min(start + piece[2], width)
 				n = n + 1
 				local bulb = Bulb(n)
-				-- A bulb whose glass would be cut by the end of the strand, or
-				-- would sit on the faded wire end, is left out with the rest.
+				-- Glass cut by the end of the strand or on the faded wire end
+				-- counts too.
 				local middle = start + piece[3]
-				local show = middle - GLASS_HALF > WIRE_FADE and middle + GLASS_HALF < width - WIRE_FADE
-					and not Blocked(middle, spans)
+				local show = middle - GLASS_HALF > WIRE_FADE and middle + GLASS_HALF < width - WIRE_FADE and not Blocked(middle, spans)
 				local u0, u1 = piece[1] / STRIP, (piece[1] + right - left) / STRIP
 				for _, tex in pairs(bulb) do
 					tex:ClearAllPoints()
@@ -290,9 +294,9 @@ local function Between(range)
 	return range[1] + (range[2] - range[1]) * math.random()
 end
 
--- The snow lying along the top of a panel: a middle that repeats and two ends
--- that slope down. The art is as high halfway along as at its ends, so a whole
--- number of halves, stretched to fit, meets both end pieces.
+-- A middle that repeats and two ends that slope down. The art is as high halfway
+-- along as at its ends, so a whole number of halves, stretched to fit, meets both
+-- end pieces.
 local function BuildPile(panel)
 	local middle = panel:CreateTexture(nil, "OVERLAY", nil, 7)
 	middle:SetTexture(MEDIA .. "SnowPile", "REPEAT", "CLAMP")
@@ -311,7 +315,7 @@ local function BuildPile(panel)
 
 	local pile = { left, middle, right }
 	for _, texture in ipairs(pile) do
-		-- It rises a fraction of a pixel at a time.
+		-- The pile rises a fraction of a pixel at a time.
 		K.DisablePixelSnap(texture)
 	end
 	function pile:Fit()
@@ -328,9 +332,9 @@ local function BuildPile(panel)
 	return pile
 end
 
--- The snow falls in front of each panel's dark fill and behind all that is on
--- the panel. The fill is a texture of the panel itself, so it moves to a frame
--- of its own below the snow and the panel goes up above it.
+-- The snow falls in front of each panel's dark fill and behind everything on the
+-- panel. The fill is a texture of the panel itself, so it moves to a frame of its
+-- own below the snow, and the panel goes up above it.
 local function BuildSnow(window, panels)
 	local base = window:GetFrameLevel()
 	local piles = {}
@@ -359,8 +363,7 @@ local function BuildSnow(window, panels)
 
 	local flakes = {}
 	local count, width, height, clock = 0, 0, 0, 0
-	-- settled runs from 0 to 1 and outlives a closed window, so the snow is still
-	-- there when it opens again.
+	-- Runs from 0 to 1 and outlives a closed window.
 	local settled = 0
 	local gust = { wait = Between(GUST_WAIT), at = 0, time = GUST_TIME, force = 0, side = 1 }
 	local blizzard = 0
@@ -391,8 +394,8 @@ local function BuildSnow(window, panels)
 		flake.texture:SetSize(flake.size, flake.size)
 	end
 
-	-- Have at least this many flakes. New ones start anywhere in the window when
-	-- spread, or else above it, up to half its height, so they come in over time.
+	-- Makes flakes up to total. New ones start anywhere in the window when spread,
+	-- or else above it, up to half its height, so they come in over time.
 	local function Make(total, spread)
 		while #flakes < total do
 			local depth = NextDepth()
@@ -419,7 +422,7 @@ local function BuildSnow(window, panels)
 			return
 		end
 		count = math.min(SNOW_MAX, math.floor(width * height / SNOW_AREA))
-		-- Spread over the whole height, so it is snowing already.
+		-- Over the whole height, so it is snowing already.
 		Make(count, true)
 		for i = count + 1, #flakes do
 			flakes[i].idle = true
@@ -430,7 +433,7 @@ local function BuildSnow(window, panels)
 		end
 	end
 
-	-- How hard a gust blows now, and to which side.
+	-- How hard a gust blows now, signed by its side.
 	local function Blow(elapsed)
 		if gust.at <= 0 then
 			gust.wait = gust.wait - elapsed
@@ -445,7 +448,7 @@ local function BuildSnow(window, panels)
 		return math.sin(gust.at / gust.time * math.pi) * gust.force * gust.side
 	end
 
-	-- The cursor in the snow's own units, or nil when it is nowhere near.
+	-- In the snow's own units, or nil when the cursor is nowhere near.
 	local function Cursor()
 		local scale, left, top = snow:GetEffectiveScale(), snow:GetLeft(), snow:GetTop()
 		if not (scale and scale > 0 and left and top) then
@@ -488,7 +491,6 @@ local function BuildSnow(window, panels)
 			Drop(flake)
 			size = flake.size
 		end
-		-- Out on one side, back in on the other, with room for the sway.
 		local room = size + depth.sway
 		local x = flake.x + wind * depth.wind * elapsed
 		if x < -room then
@@ -551,7 +553,7 @@ end
 
 local snowWindow, snowPanels, snow
 
--- The switch on the General page. Nothing is built until snow is wanted.
+-- Nothing is built until snow is wanted.
 function GUI.UpdateHolidaySnow()
 	if not snowWindow then
 		return
@@ -571,8 +573,8 @@ function GUI.StartBlizzard()
 	end
 end
 
--- Called once the window's panels exist. above are the frames outside the
--- panels that the snow must pass behind.
+-- Called once the window's panels exist. The snow passes behind the frames in
+-- above, which are outside the panels.
 function GUI.AddHolidaySnow(window, panels, above)
 	if not GUI.IsHolidaySeason() then
 		return
@@ -585,8 +587,8 @@ function GUI.AddHolidaySnow(window, panels, above)
 	GUI.UpdateHolidaySnow()
 end
 
--- Called once as the game menu is skinned. The menu's width follows its
--- buttons, so the scene is sized again whenever the menu is.
+-- Called once as the game menu is skinned. The menu's width follows its buttons, so
+-- the scene is sized again whenever the menu is.
 function GUI.AddGameMenuDecor(menu)
 	if not GUI.IsHolidaySeason() or menu.KKUI_HolidayScene then
 		return
@@ -619,10 +621,9 @@ function GUI.AddGameMenuDecor(menu)
 	end
 end
 
--- Called once as the window is built, with the frames the bulbs must keep
--- clear of (the title, the info and close buttons). The lights sit over the
--- title banner's wash, and the snowman in front of the lights and the
--- window's border, his icicles hanging over the edge.
+-- Called once as the window is built. avoid holds the frames the bulbs keep clear
+-- of. The lights sit over the title banner's wash, the snowman in front of the
+-- lights and the window's border.
 function GUI.AddHolidayDecor(window, avoid)
 	if not GUI.IsHolidaySeason() then
 		return

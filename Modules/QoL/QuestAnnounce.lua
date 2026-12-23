@@ -2,20 +2,16 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/QuestAnnounce.lua
 	Purpose:
-		Tell the group when you accept or finish a quest, with a clickable quest
-		link, so a party working through the same story stays in step. Nothing is
-		said while solo, and world quests are left out.
-		Objective progress can be told too: each finished objective, every step,
-		or a few milestones sized to how many the objective needs.
+		Tell the group when you accept or finish a quest, with a clickable quest link.
+		Objective progress can be told too: each finished objective, every step, or a
+		few milestones. Nothing is said while solo, and world quests are left out.
 
-		Accepting is told from the accept event. Finishing is told when a quest in
-		the log turns complete, found by checking the log when it changes and
-		remembering which quests have already been announced. Anything seen while
-		the log is still loading after login only records, so quests that were
-		already done are not repeated.
+		Finishing is found by checking the log when it changes. Anything seen
+		while the log is still loading after login only records, so quests that
+		were already done are not repeated.
 
-		Messages go out through a short queue, one per SAY_GAP seconds. Chat is a
-		server packet, and a burst of them gets a client disconnected.
+		Messages go out through a queue, one per SAY_GAP seconds, since a burst
+		of chat gets a client disconnected.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -37,12 +33,13 @@ local SendChatMessage = C_ChatInfo.SendChatMessage
 
 local done = {} -- quest id -> true once announced as complete
 
--- The quest log fills in over several updates after login, so completion states
+-- The quest log fills in over several updates after login. Completion states
 -- seen inside this window are recorded but never announced.
 local SETTLE_TIME = 15
 local startTime = 0
 
--- Seconds between messages, and how many may wait. Past the cap, newest are dropped.
+-- Seconds between messages, and how many may wait. Past the cap, the newest are
+-- dropped.
 local SAY_GAP = 1.5
 local MAX_QUEUED = 4
 local outbox, draining = {}, false
@@ -65,7 +62,7 @@ local function Drain()
 end
 
 -- Progress lines are capped so a big pull cannot flood chat. Accepted and
--- Completed lines are the ones that matter, so they always get a place.
+-- Completed lines always get a place.
 local function Say(text, progressLine)
 	if not Channel() or (progressLine and #outbox >= MAX_QUEUED) then
 		return
@@ -103,9 +100,8 @@ local function PluralForm(n, forms)
 end
 
 -- Some locales put a plural escape in objective text (frFR kill objectives read
--- "2/5 |4personnage tue:personnages tues;"). The chat frame resolves it when it
--- draws, but the server refuses it in a sent message, so it is resolved here
--- against the last number before it.
+-- "2/5 |4personnage tue:personnages tues;"). The server refuses it in a sent
+-- message, so it is resolved here against the last number before it.
 local function ResolvePlurals(text)
 	if not text:find("|4", 1, true) then
 		return text
@@ -124,14 +120,14 @@ local function OnAccepted(_, _, questID)
 	Say(format(L["Accepted: %s"], Title(questID)))
 end
 
--- quest id -> { [objective index] = count fulfilled }, what was last seen.
+-- Quest ID -> { [objective index] = count fulfilled }, what was last seen.
 local progress = {}
--- quest id -> { [objective index] = highest count seen }, so losing items and
+-- Quest ID -> { [objective index] = highest count seen }, so losing items and
 -- getting them back does not repeat a milestone.
 local peaks = {}
 
--- The last milestone reached at count out of need. Up to 2 needed, every step;
--- up to 5, halfway; up to 12, thirds; past that, quarters. Points round up.
+-- The last milestone reached at count out of need. Up to 2 needed, every step.
+-- Up to 5, halfway. Up to 12, thirds. Past that, quarters. Points round up.
 local function Milestone(count, need)
 	if count >= need then
 		return need
@@ -154,10 +150,9 @@ local function ReachedMilestone(objective, peak, count)
 	return Milestone(count, need) > Milestone(peak, need)
 end
 
--- Objective steps since the last look: "DONE" tells a newly finished objective,
--- "EVERY" each step, "MILESTONE" a step that reaches a new milestone. A quest
--- that finished in this look gets only its Completed line, and the first look
--- at a quest only records where it stands.
+-- "DONE" tells a newly finished objective, "EVERY" each step, "MILESTONE" a
+-- step that reaches a new milestone. A quest that finished in this look gets
+-- only its Completed line, and the first look at a quest only records.
 local function CheckObjectives(questID, settled)
 	local mode = C.QoL.QuestProgress
 	local objectives = C_QuestLog.GetQuestObjectives(questID)
@@ -192,6 +187,11 @@ end
 local function Scan()
 	local settled = GetTime() - startTime > SETTLE_TIME
 	local wantProgress = C.QoL.QuestProgress and C.QoL.QuestProgress ~= "OFF"
+	if not wantProgress then
+		-- Turned on again later, steps made in between are not told.
+		wipe(progress)
+		wipe(peaks)
+	end
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		local questID = info and not info.isHeader and info.questID
@@ -208,14 +208,14 @@ local function Scan()
 	end
 end
 
--- The log event comes in bursts, so one look a moment after it settles is enough.
+-- The log event comes in bursts, so look once after it settles.
 local function OnLogChanged()
 	K.Coalesce("QuestAnnounce.Scan", 0.5, Scan)
 end
 
 function Module:SetupQuestAnnounce()
 	-- After a reload in a fight this runs only once the fight is over, so the
-	-- window is counted from here, and the log as it stands is read at once.
+	-- window is counted from here.
 	startTime = GetTime()
 	OnLogChanged()
 	self:RegisterEvent("QUEST_ACCEPTED", OnAccepted)
@@ -227,8 +227,8 @@ function Module:SetupQuestAnnounce()
 	end)
 end
 
--- What was seen is dropped too, so switching it on again only records the log
--- first and does not announce what was finished in between.
+-- Dropped too, so switching it on again does not announce what was finished in
+-- between.
 function Module:StopQuestAnnounce()
 	K.CancelCoalesce("QuestAnnounce.Scan")
 	wipe(outbox)

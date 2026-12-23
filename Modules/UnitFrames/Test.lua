@@ -2,13 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Test.lua
 	Purpose:
-		Config mode. Instead of drawing throwaway mock frames, this forces the real
-		frames to show with the player's own data, which is the sturdiest way to
-		preview them. Individual frames (player, target, boss, and the rest) are pointed at
-		the player and their unit watch is forced on. Group headers (party and raid)
-		get a negative starting index so the secure header spawns its full set of
-		phantom frames while solo, and each child is forced on the same way. Toggling
-		off restores every frame, and nothing here runs in combat.
+		Config mode. It forces the real frames to show with the player's own data.
+		Single frames are pointed at the player with their unit watch forced on. Group
+		headers get a negative starting index, so the secure header spawns its full
+		set of phantom frames while solo, and each child is forced the same way.
+
+		Leaving it restores every frame. Nothing here runs in combat.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -30,22 +29,18 @@ local RegisterStateDriver = RegisterStateDriver
 local RegisterUnitWatch = RegisterUnitWatch
 local UnregisterUnitWatch = UnregisterUnitWatch
 
--- The standalone frames, by module key. Boss and arena frames live in numbered
--- lists and are handled alongside these.
+-- By module key. Boss and arena frames live in numbered lists.
 local INDIVIDUAL = { "Player", "Target", "TargetOfTarget", "Pet", "Focus", "FocusTarget" }
 
--- Header show gates cleared during config mode so the header renders phantom frames
--- while solo, then restored on the way out.
+-- Header attributes cleared in config mode so the header lays out phantom
+-- frames while solo, and restored on the way out.
 local GATES = { "showRaid", "showParty", "showSolo" }
 
--- ---------------------------------------------------------------------------
 -- Stand-in content
--- ---------------------------------------------------------------------------
--- The aura rows are drawn by Blizzard and castbars only exist while something is
--- casting, so a forced frame would show neither. These put fake ones where the
--- real ones go, built from the same sizes and anchors, so spacing, wrapping and
--- overlap can be judged without a group, a pull or a caster. Everything here is
--- cosmetic. It is torn down on exit and never touches a real aura or cast.
+
+-- Blizzard draws the aura rows, and castbars only exist during a cast, so a
+-- forced frame would show neither. These are fakes at the same sizes and
+-- anchors, which never touch a real aura or cast.
 
 local FAKE_ICONS = {
 	"Interface\\Icons\\Spell_Holy_PowerWordShield",
@@ -67,16 +62,13 @@ local function NewFakeAura(host, size, harmful, i, shadow)
 	button:SetSize(size, size)
 	local c = FAKE_DISPEL[(i - 1) % #FAKE_DISPEL + 1]
 	if shadow then
-		-- Nameplate icons wear the soft shadow, tinted by dispel school the way the
-		-- real ones are. The undispellable stand-in keeps the plain black shadow,
-		-- as a real debuff with no school does.
+		-- Nameplate icons wear the soft shadow, tinted by dispel school. A debuff
+		-- with no school keeps the plain black one.
 		K.CreateShadow(button, 3)
 		if harmful and i % #FAKE_DISPEL ~= 0 then
 			K.SetShadowColor(button, c[1], c[2], c[3], 1)
 		end
 	else
-		-- The addon's own border, with a debuff tinting its segments by dispel
-		-- school the way the real ones do.
 		K.CreateBorder(button)
 		local border = button.KKUI_Border
 		if harmful and border then
@@ -93,7 +85,6 @@ local function NewFakeAura(host, size, harmful, i, shadow)
 	icon:SetPoint("BOTTOMRIGHT", -1, 1)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	icon:SetTexture(FAKE_ICONS[(i - 1) % #FAKE_ICONS + 1])
-	-- The same text the live icons get, so a small raid icon previews true.
 	local count = K.AuraIconText(button, size)
 	count:SetPoint("BOTTOMRIGHT", 2, -1)
 	count:SetText(i % 3 == 0 and (i % 5 + 2) or "")
@@ -104,8 +95,8 @@ local function NewFakeAura(host, size, harmful, i, shadow)
 	return button
 end
 
--- Lay stand-in icons out the way the flow layout does, from the anchor corner,
--- along the horizontal growth, wrapping to the vertical growth after perRow.
+-- As the flow layout does: from the anchor corner along the horizontal growth,
+-- wrapping to the vertical growth after perRow.
 local function PreviewContainer(container)
 	local opts = container.__kkuiOpts
 	if not opts then
@@ -134,7 +125,7 @@ local function PreviewContainer(container)
 	local stepX = (size + spacing) * (opts.growthH == "Left" and -1 or 1)
 	local stepY = (size + spacing) * (opts.growthV == "Up" and 1 or -1)
 	local anchor = opts.anchorPoint or "TOPLEFT"
-	-- A centred row is anchored by its middle. Like the live container, a short
+	-- A centered row is anchored by its middle. Like the live container, a short
 	-- wrapped line starts at the left edge of the full line above it.
 	local lineLength = math_min(count, perRow)
 	local parent = container:GetParent()
@@ -152,7 +143,7 @@ local function PreviewContainer(container)
 		end
 		local column, line = (i - 1) % perRow, math_floor((i - 1) / perRow)
 		fake:ClearAllPoints()
-		if opts.centred then
+		if opts.centered then
 			fake:SetPoint("BOTTOM", container, "BOTTOM", (column - (lineLength - 1) / 2) * (size + spacing), line * stepY)
 		else
 			fake:SetPoint(anchor, container, anchor, column * stepX, line * stepY)
@@ -180,8 +171,8 @@ local function ClearContainer(container)
 	end
 end
 
--- Gives the castbar its oUF OnUpdate back. That OnUpdate hides a bar with no cast
--- in progress, so it is held off while the stand-in is shown.
+-- oUF's OnUpdate hides a bar with no cast in progress, so it is held off while
+-- the stand-in is shown.
 local function ReleaseCast(cast)
 	cast.__kkuiFake = nil
 	if cast.__kkuiHeldUpdate then
@@ -190,8 +181,8 @@ local function ReleaseCast(cast)
 	end
 end
 
--- A half finished cast, held still. Hidden again on exit, and a real cast starting
--- takes over through oUF as usual.
+-- A half finished cast, held still. A real cast starting takes over through
+-- oUF.
 local function PreviewCast(cast, spell)
 	if not cast then
 		return
@@ -228,9 +219,8 @@ local function ClearCast(cast)
 	end
 end
 
--- Health bar and value at a spread of fill levels, so the missing health, percent
--- and current looks all have something to show. Group frames only, since the
--- others already read well off the player's own numbers.
+-- Percent. A spread of fill levels, so the missing health, percent and current
+-- looks all have something to show. Group frames only.
 local FAKE_LEVELS = { 100, 73, 45, 18, 88, 60, 32, 96 }
 local FAKE_MAX = 58300
 
@@ -253,8 +243,8 @@ local function SampleHealthText(mode, pct)
 	return pct >= 100 and AbbreviateNumbers(cur) or (AbbreviateNumbers(cur) .. " - " .. pct .. "%")
 end
 
--- The health value for a frame's sample health, kept on the frame so a new text
--- format can be shown without rolling a new member.
+-- The sample health is kept on the frame, so a new text format can be shown
+-- without rolling a new member.
 local function PreviewHealthText(frame)
 	local health, sample = frame.Health, frame.__kkuiSample
 	local text = health and health.__kkuiText
@@ -264,12 +254,12 @@ local function PreviewHealthText(frame)
 	end
 end
 
--- A sample health bar in the colour the chosen Health Color mode would give a
--- unit of this colour at this health. Default leaves the live colour alone.
+-- As the chosen Health Color mode would color a unit of this color at this
+-- health.
 local function PaintSampleHealth(health, color, pct)
 	local mode = C.Unitframe.HealthColor
 	if mode == "Dark" then
-		-- Neutral in this mode, the class colour shows on the power bar.
+		-- Neutral in this mode, the class color shows on the power bar.
 		Module.FinishHealthColor(health)
 		return
 	elseif mode == "Gradient" then
@@ -284,30 +274,44 @@ local function PaintSampleHealth(health, color, pct)
 	end
 end
 
--- Made up members for the group frames, a random class, name, role, health and
--- the odd leader, marker, dead, offline or dispellable member, different every
--- time test mode is switched on. Frames are all pointed at the player, so this
--- paints over the pieces that would otherwise read the same everywhere. Names go
--- through the live trimming rules, so Name Length can be judged on long ones.
+-- Random members for the group frames, which all point at the player and would
+-- read the same. Names go through the live trimming rules, so Name Length can
+-- be judged on long ones.
 local FAKE_CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local FAKE_NAMES = {
-	"Al", "Bob", "Thrall", "Mograine", "Xanthippe", "Arthanasius", "Lightbringer", "Zul'jin",
-	"Wolfenstein", "Eowyn", "Grimtotem", "Sylvanas", "Jaina", "Tyrande", "Bartholomew", "Kaz",
-	"Nightshade", "Ironforge", "Highmountain", "Pyromancer",
+	"Al",
+	"Bob",
+	"Thrall",
+	"Mograine",
+	"Xanthippe",
+	"Arthanasius",
+	"Lightbringer",
+	"Zul'jin",
+	"Wolfenstein",
+	"Eowyn",
+	"Grimtotem",
+	"Sylvanas",
+	"Jaina",
+	"Tyrande",
+	"Bartholomew",
+	"Kaz",
+	"Nightshade",
+	"Ironforge",
+	"Highmountain",
+	"Pyromancer",
 }
--- Which role a class tends to fill, so the icon and the class agree most of the time.
+-- The role a class tends to fill, so the icon and the class mostly agree.
 local FAKE_ROLES = { WARRIOR = "TANK", PALADIN = "HEALER", PRIEST = "HEALER", DRUID = "HEALER", SHAMAN = "HEALER" }
 local FAKE_DISPEL_COLORS = { { 0.2, 0.6, 1 }, { 0.6, 0, 1 }, { 0, 0.6, 0 }, { 0.6, 0.4, 0 } }
--- Mana for casters, rage for warriors, energy for rogues, focus for hunters.
--- Hunters use mana on Forever, focus is only on their pet.
+-- Every other class has mana. Hunters use mana on Forever too, focus is only on
+-- their pet.
 local FAKE_POWER = { WARRIOR = "RAGE", ROGUE = "ENERGY" }
 
 local function Pick(list)
 	return list[math_random(#list)]
 end
 
--- The made up name at the length set now, coloured by class only when the bar is
--- not already carrying it.
+-- Colored by class only when the bar is not already carrying it.
 local function PreviewName(frame)
 	local name, color = frame.__kkuiSampleName, frame.__kkuiSampleColor
 	if not (name and frame.Name) then
@@ -354,7 +358,6 @@ local function PreviewMember(frame)
 		pct = 0
 	end
 
-	-- Health fill in the colour the chosen health colour mode would give it.
 	health:SetMinMaxValues(0, 100)
 	health:SetValue(pct)
 	PaintSampleHealth(health, color, pct)
@@ -364,11 +367,9 @@ local function PreviewMember(frame)
 	frame.__kkuiSampleName, frame.__kkuiSampleColor = name, color
 	PreviewName(frame)
 
-	-- A power bar in the colour and fill that class would show.
 	local power = frame.Power
 	if power and power:IsShown() then
-		-- Our power palette, the one the live frames draw with.
-		-- The Dark health mode moves the class colour to the power bar.
+		-- The Dark health mode moves the class color to the power bar.
 		local powers = frame.colors and frame.colors.power
 		local pcolor = powers and powers[FAKE_POWER[class] or "MANA"]
 		if C.Unitframe.HealthColor == "Dark" then
@@ -385,8 +386,7 @@ local function PreviewMember(frame)
 		end
 	end
 
-	-- Role, with the tank and healer icons shown and damage left blank like the
-	-- real thing.
+	-- Damage dealers get no icon, as on the live frames.
 	local role = FAKE_ROLES[class] or "DAMAGER"
 	if fakeIndex == 1 then
 		role = "TANK"
@@ -418,7 +418,7 @@ local function PreviewMember(frame)
 		end
 	end
 
-	-- Class on the border, and a dispellable debuff colour on a quarter of them.
+	-- Class on the border, and a dispellable debuff color on a quarter of them.
 	frame.__unitColor = color or frame.__unitColor
 	if frame.DispelHighlight and math_random(100) <= 25 then
 		local c = Pick(FAKE_DISPEL_COLORS)
@@ -427,42 +427,75 @@ local function PreviewMember(frame)
 	Module.RefreshHealthBorder(frame)
 end
 
--- One dot in each corner, so the spots the watch uses can be checked for overlap
--- with the role, leader and marker icons.
-local WATCH_CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
-
+-- The dots, so their places can be checked for overlap with the role, leader
+-- and marker icons.
 local function PreviewWatch(frame, on)
+	-- Your own buffs would light the dots the game draws, over the samples.
+	if frame.KKUI_AuraWatch then
+		frame.KKUI_AuraWatch:SetAlpha(on and 0 or 1)
+	end
 	local watch = frame.AuraWatch
 	if not watch or not watch.corners or not Module.GetWatchCorner then
 		return
 	end
-	for _, corner in ipairs(WATCH_CORNERS) do
-		local button = Module.GetWatchCorner(watch, corner)
-		if on then
+	watch.isPreview = on
+	-- Your list, in its colors. A later entry covers one in the same place.
+	local colors = {}
+	for _, entry in ipairs(on and K.GetAuraWatch() or {}) do
+		colors[entry.corner] = entry.color
+	end
+	for _, corner in ipairs(K.AURA_WATCH_PLACES) do
+		local color = colors[corner]
+		local button = (color or watch.corners[corner]) and Module.GetWatchCorner(watch, corner)
+		if color then
 			button.Icon:Hide()
 			button.Cooldown:Hide()
-			button.Dot:SetVertexColor(0.3, 1, 0.3)
+			button.Dot:SetVertexColor(color[1], color[2], color[3])
 			button.Dot:Show()
 			button.Count:SetText("")
 			button:Show()
-		else
+		elseif button then
 			button:Hide()
 		end
 	end
 end
+Module.PreviewWatch = PreviewWatch
 
--- Boss frames. A random boss, mostly long names, since those are what clip. The
--- bar is the hostile red, the level reads as a skull-level "??", and the cast is
--- an ability name rather than a placeholder.
+-- Mostly long names, since those are what clip. The level reads as "??".
 local FAKE_BOSSES = {
-	"Ragnaros", "Onyxia", "Nefarian", "Kel'Thuzad", "Illidan Stormrage", "Archimonde", "Kil'jaeden",
-	"Lady Vashj", "Gruul the Dragonkiller", "Magtheridon", "Hakkar the Soulflayer", "C'Thun",
-	"Prince Malchezaar", "High Astromancer Solarian", "Lord Marrowgar", "Mandokir", "Edwin VanCleef",
-	"Chromaggus", "Vaelastrasz the Corrupt", "Patchwerk",
+	"Ragnaros",
+	"Onyxia",
+	"Nefarian",
+	"Kel'Thuzad",
+	"Illidan Stormrage",
+	"Archimonde",
+	"Kil'jaeden",
+	"Lady Vashj",
+	"Gruul the Dragonkiller",
+	"Magtheridon",
+	"Hakkar the Soulflayer",
+	"C'Thun",
+	"Prince Malchezaar",
+	"High Astromancer Solarian",
+	"Lord Marrowgar",
+	"Mandokir",
+	"Edwin VanCleef",
+	"Chromaggus",
+	"Vaelastrasz the Corrupt",
+	"Patchwerk",
 }
 local FAKE_BOSS_SPELLS = {
-	"Shadow Bolt Volley", "Rain of Fire", "Cleave", "Frost Nova", "Mass Fear", "Flame Breath",
-	"Chain Lightning", "Soul Rend", "Corrupted Blood", "Arcane Explosion", "Summon Adds",
+	"Shadow Bolt Volley",
+	"Rain of Fire",
+	"Cleave",
+	"Frost Nova",
+	"Mass Fear",
+	"Flame Breath",
+	"Chain Lightning",
+	"Soul Rend",
+	"Corrupted Blood",
+	"Arcane Explosion",
+	"Summon Adds",
 }
 
 local function PreviewBoss(frame)
@@ -492,7 +525,6 @@ local function PreviewBoss(frame)
 		power:SetMinMaxValues(0, 100)
 		power:SetValue(math_random(20, 100))
 	end
-	-- A different ability on each bar.
 	PreviewCast(frame.Castbar, Pick(FAKE_BOSS_SPELLS))
 end
 
@@ -506,7 +538,7 @@ local function PreviewFrame(frame)
 	if frame.KKUI_CrowdControl then
 		PreviewContainer(frame.KKUI_CrowdControl)
 	end
-	-- Boss frames pick their own cast text below.
+	-- PreviewBoss gives those an ability name.
 	if frame.style ~= "KkthnxUI_Boss" then
 		PreviewCast(frame.Castbar)
 	end
@@ -544,8 +576,8 @@ function Module.RefreshPreview(frame)
 		PreviewCast(cast, cast.Text and cast.Text:GetText())
 	end
 	PreviewHealthText(frame)
-	-- The power text reads the player on every sample. Only the text is redrawn, the
-	-- bar under it keeps its made up fill.
+	-- The power text reads the player on every sample. Only the text is redrawn,
+	-- the bar under it keeps its made up fill.
 	local power = frame.Power
 	if power and power.__kkuiText and power.PostUpdate and frame.unit then
 		power:PostUpdate(frame.unit, UnitPower(frame.unit))
@@ -556,12 +588,9 @@ end
 Module.PreviewFrame = PreviewFrame
 Module.ClearPreview = ClearPreview
 
--- ---------------------------------------------------------------------------
--- Force a single frame
--- ---------------------------------------------------------------------------
+-- Forcing a frame
 
--- Point a frame at the player, keep it shown through a forced unit watch, and
--- refresh its elements so it fills with live data.
+-- The forced unit watch keeps the frame shown.
 local function ForceFrame(frame)
 	if not frame or frame.__kkuiForced then
 		return
@@ -600,13 +629,10 @@ local function UnforceFrame(frame)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Group headers
--- ---------------------------------------------------------------------------
 
--- The secure header stores its children as child1..childN attributes, which is the
--- reliable way to walk them (GetChildren would also catch non-frames and miss any
--- that spawn on the same frame).
+-- Walks the child1..childN attributes. GetChildren would also catch frames that
+-- are not unit buttons and miss any that spawn on the same frame.
 local function ForEachChild(header, func)
 	local i = 1
 	local child = header:GetAttribute("child" .. i)
@@ -630,12 +656,12 @@ local function ForceHeader(header)
 
 	RegisterStateDriver(header, "visibility", "show")
 	header:Show()
-	-- Negative index -> the header lays out its full phantom set.
+	-- A negative index makes the header lay out its full phantom set.
 	header:SetAttribute("startingIndex", header.__testStart or -4)
 	ForEachChild(header, ForceFrame)
-	-- The secure header can finish spawning its children on the next frame, so sweep
-	-- once more then. ForceFrame is idempotent, so already-forced children are left
-	-- alone, and the guard means a sweep after exit does nothing.
+	-- The secure header can finish spawning its children on the next frame, so
+	-- sweep once more then. Children already forced are left alone, and the guard
+	-- means a sweep after exit does nothing.
 	C_Timer.After(0, function()
 		-- ForceFrame touches secure header children, which is blocked in combat, so a
 		-- pull that starts in this frame skips the sweep.
@@ -661,9 +687,8 @@ local function UnforceHeader(header, visibility)
 	RegisterStateDriver(header, "visibility", visibility)
 end
 
--- The group headers the preview forces on: the party and its pets and targets,
--- the raid, or the big raid set (the raid when that set is off) with its tanks
--- and pets.
+-- The party with its pets and targets, the raid, or the big raid set (the raid
+-- when that set is off) with its tanks and pets.
 local function PreviewedHeaders(self)
 	local group = self.testGroup
 	local list = {}
@@ -682,9 +707,7 @@ local function PreviewedHeaders(self)
 	return list
 end
 
--- ---------------------------------------------------------------------------
--- Enter / exit
--- ---------------------------------------------------------------------------
+-- Enter and exit
 
 function Module:EnterConfigMode()
 	if InCombatLockdown() then
@@ -700,7 +723,7 @@ function Module:EnterConfigMode()
 		end
 	end
 	-- One group kind at a time. Party and raid share a corner of the screen and
-	-- never show together in play, so previewing both at once stacked them.
+	-- never show together in play.
 	for _, header in ipairs(PreviewedHeaders(self)) do
 		ForceHeader(header)
 	end
@@ -722,8 +745,6 @@ function Module:ExitConfigMode()
 		end
 	end
 	for _, header in ipairs(PreviewedHeaders(self)) do
-		-- Each header keeps the driver it was spawned with, so it goes back to
-		-- the same show rule.
 		UnforceHeader(header, header.__visibility)
 	end
 	if self.UpdateRaidGroupLabels then

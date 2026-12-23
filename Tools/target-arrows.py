@@ -1,19 +1,18 @@
 """Build Media/Textures/TargetArrows.tga, the arrows beside the targeted nameplate.
 
-Tools/art/target-arrows.png holds one shape per 160 pixel square, white on
-black, pointing right. The sheet is 512 x 512: three rows of shapes, then three
-of their shadows, one row for each size in SIZES. All of it is plain white, the
-game colours it.
+Tools/art/target-arrows.png holds one shape per 160 pixel square, white on black
+or on nothing, pointing right. The sheet is 512 x 512: three rows of shapes, then
+three of their shadows, one row for each size in SIZES. All of it is plain white,
+and the game colors it.
 
 The shapes differ only in their edges. The game makes no mipmaps, so a hard edge
 shrunk to 20 pixels turns to steps. Each row is softened by one game pixel at its
 size, which is what a smooth edge needs.
 
 The shadow follows the arrow's outline and is gone within 3 game pixels (FADE),
-just enough to lift the gold off bright ground. The target's plate glows gold, so
-a black line or a wide shadow makes the arrow look heavier than the plate. It
-keeps its width whatever the arrow's size, so a single shadow would come out too
-wide on a big arrow.
+enough to lift the gold off bright ground. A black line or a wide shadow makes the
+arrow look heavier than the target's plate. It keeps its width whatever the
+arrow's size, so each size has a shadow of its own.
 Modules/Nameplates/TargetArrows.lua reads the cells in the order of STYLES.
 
     python Tools/target-arrows.py
@@ -79,7 +78,11 @@ def shadow_mask(shape, size):
 
 
 def main():
-	source = Image.open(SOURCE).convert("L")
+	# On black, whether the sheet has a black background or a clear one.
+	painted = Image.open(SOURCE).convert("RGBA")
+	source = Image.new("RGBA", painted.size, (0, 0, 0, 255))
+	source.alpha_composite(painted)
+	source = source.convert("L")
 	alpha = Image.new("L", (512, 512), 0)
 	for i, name in enumerate(STYLES):
 		shape = shape_mask(source.crop((i * SQUARE, 0, (i + 1) * SQUARE, SQUARE)))

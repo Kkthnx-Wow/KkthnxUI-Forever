@@ -1,7 +1,6 @@
--- QoL fixes: old quests stay quiet after a reload in a fight, a declined invite
--- closes the role window too, a log we started ends with the option, loot counts
--- the slots the same corpse already fills, and the sparkle setting waits for
--- combat to end.
+-- Old quests stay quiet after a reload in a fight, a declined invite closes the
+-- role window too, a log we started ends with the option, loot counts slots the
+-- same corpse fills, and the sparkle setting waits out combat.
 local env = sandbox.env
 local now, combat = 1000, false
 env.GetTime = function()
@@ -65,9 +64,8 @@ end
 sandbox:load("Modules/QoL/Core.lua")
 local QoL = sandbox:module("QoL")
 
--- ---------------------------------------------------------------------------
--- QuestAnnounce: the module starts minutes after the file was loaded
--- ---------------------------------------------------------------------------
+-- QuestAnnounce, started late
+
 sandbox:load("Modules/QoL/QuestAnnounce.lua")
 now = now + 600
 QoL:SetupQuestAnnounce()
@@ -79,9 +77,8 @@ sandbox:fire("QUEST_LOG_UPDATE")
 sandbox:runTimers()
 check(#said == 1 and said[1]:find("Quest12", 1, true), "a quest finished now is")
 
--- ---------------------------------------------------------------------------
 -- BlockInvites
--- ---------------------------------------------------------------------------
+
 local declined, hidden, refused = 0, {}, {}
 local waiting = {}
 env.DeclineGroup = function()
@@ -155,9 +152,8 @@ sandbox:fire("QUEST_DETAIL")
 check(sharedDeclined == 1, "a stranger's is declined")
 C.QoL.BlockSharedQuests = false
 
--- ---------------------------------------------------------------------------
 -- AutoLog
--- ---------------------------------------------------------------------------
+
 local logging, instance, refuse = false, "raid", false
 -- A refused call answers nil and changes nothing, also when it only asks.
 env.LoggingCombat = function(on)
@@ -215,9 +211,8 @@ for _ = 1, 4 do
 end
 check(logging, "also one started after turning ours off")
 
--- ---------------------------------------------------------------------------
 -- FastLoot
--- ---------------------------------------------------------------------------
+
 local loot, free, taken, herbFree = {}, 1, {}, 0
 local stacks = {} -- the cloth stacks in the backpack
 env.Enum = { LootSlotType = { Item = 1 }, BagIndex = { ReagentBag = 5 } }
@@ -306,9 +301,8 @@ free, herbFree = 0, 1
 Open({ { link = "sword", count = 1 } })
 check(#taken == 0, "a sword never counts on the herb bag")
 
--- ---------------------------------------------------------------------------
 -- LootSparkle
--- ---------------------------------------------------------------------------
+
 local cvar = "0"
 env.GetCVar = function()
 	return cvar

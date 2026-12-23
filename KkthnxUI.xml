@@ -12,12 +12,15 @@
 	<Script file="Config\Defaults.lua" />
 	<Script file="Core\Config.lua" />
 	<Script file="Core\Media.lua" />
+	<Script file="Core\ForeverQuests.lua" />
 	<Script file="Core\Border.lua" />
 	<Script file="Core\ItemLevel.lua" />
+	<Script file="Core\SpellRanks.lua" />
 	<Script file="Core\AuraContainer.lua" />
 	<Script file="Core\Skins.lua" />
 	<Script file="Core\HoverWatch.lua" />
 	<Script file="Core\Dialog.lua" />
+	<Script file="Core\SpecProfiles.lua" />
 	<Script file="Core\Debug.lua" />
 	<Script file="Core\TaintScan.lua" />
 	<Script file="Core\TrackerWatch.lua" />

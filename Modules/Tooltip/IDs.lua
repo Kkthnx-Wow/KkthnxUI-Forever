@@ -2,10 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/IDs.lua
 	Purpose:
-		Append the spell, item, toy, currency, mount, aura and NPC id to the bottom
-		of a tooltip. Uses the TooltipDataProcessor post calls, auras included.
-		Ids that arrive as secret values in Midnight are skipped rather than
-		shown.
+		Adds the spell, item, toy, currency, mount, aura and NPC ID at the bottom
+		of a tooltip. Secret IDs are skipped.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -17,11 +15,9 @@ local IsSecret = K.IsSecret
 
 local ID_COLOR = { K.Colors.info[1], K.Colors.info[2], K.Colors.info[3] }
 
--- Append "<label>: <id>" as one line. AddDoubleLine puts the id on the right, coloured.
--- A post call must not Show the tooltip: Blizzard shows it right after the post
--- calls, and showing it from here runs its OnShow under our taint first.
--- The post calls cannot be removed once added, so they are always added and the
--- option is read on every tooltip. That way it applies at once, with no reload.
+-- A post call must not Show the tooltip: Blizzard shows it right after, and a
+-- Show from here runs its OnShow under our taint. Post calls cannot be removed,
+-- so they are always added and read the option each time.
 local function AddID(tt, label, id)
 	if not C.Tooltip.ShowIDs or IsSecret(id) or not id then
 		return
@@ -77,9 +73,8 @@ function Module:SetupIDs()
 		end)
 	end
 
-	-- NPC id, the sixth field of a creature or vehicle GUID. Any other kind
-	-- (players, pets, objects) is skipped, and a secret GUID cannot be split so it
-	-- is skipped too.
+	-- The NPC ID is the sixth field of a creature or vehicle GUID. A secret GUID
+	-- cannot be split.
 	if DT.Unit then
 		TooltipDataProcessor.AddTooltipPostCall(DT.Unit, function(tt, data)
 			data = Module.ReadableData(data)
@@ -97,7 +92,7 @@ function Module:SetupIDs()
 		end)
 	end
 
-	-- Aura spell id, for every aura setter (see Module.ReadTooltipAura).
+	-- Covers every aura setter (see Module.ReadTooltipAura).
 	if DT.UnitAura then
 		TooltipDataProcessor.AddTooltipPostCall(DT.UnitAura, function(tt, data)
 			if not tt:IsForbidden() and C.Tooltip.ShowIDs then

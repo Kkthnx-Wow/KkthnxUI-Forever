@@ -2,8 +2,8 @@
 	Addon: KkthnxUI
 	File: Modules/Bags/Gold.lua
 	Purpose:
-		Track gold on every character on the account and show the running total in a
-		tooltip on the bag and bank money text.
+		Tracks gold on every character on the account and shows the total in a tooltip
+		on the bag and bank money text.
 -----------------------------------------------------------------------------]]
 
 local K, _, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -27,8 +27,8 @@ local CreateFrame = CreateFrame
 local CreateAtlasMarkup = CreateAtlasMarkup
 local GetAtlasInfo = C_Texture.GetAtlasInfo
 
--- Account wide store, kept on the saved variable so every character sees the same
--- ledger. { chars = { [key] = { gold, class, faction, updated } } }
+-- Account wide, as { chars = { [key] = entry } }. An entry holds name, gold,
+-- class, faction and updated.
 local function DB()
 	local root = _G.KkthnxUIDB
 	if not root then
@@ -44,7 +44,6 @@ local function DisplayName(key, data)
 	return data.name or key:match("^(.-) %- ") or key
 end
 
--- Record this character's gold.
 function Module:CaptureGold()
 	local db = DB()
 	if not db then
@@ -52,12 +51,9 @@ function Module:CaptureGold()
 	end
 
 	local _, class = UnitClass("player")
-	-- Entries were once keyed "FirstName - Realm". Forever first names are not
-	-- unique, so two characters sharing one overwrote each other's gold. They are
-	-- keyed by the character key now and carry their full name for the tooltip.
-	-- The old entry may hold another character's gold under the same first name,
-	-- so it is dropped rather than moved. That character is written again under its
-	-- own key at its next login.
+	-- An entry under the old "FirstName - Realm" key is dropped, not moved.
+	-- Forever first names are not unique, so its gold may belong to another
+	-- character.
 	local key = K.DropLegacyCharEntry(db.chars)
 	db.chars[key] = {
 		name = K.PlayerFullName(),
@@ -68,12 +64,10 @@ function Module:CaptureGold()
 	}
 end
 
--- ---------------------------------------------------------------------------
 -- Tooltip
--- ---------------------------------------------------------------------------
 
--- The green dot the friends list uses, in front of the character you are on.
--- The atlas is checked once, with the friends list's own file as the fallback.
+-- The green dot the friends list uses, for the character you are on, with the
+-- friends list's own file as the fallback.
 local onlineMark
 local function OnlineMark()
 	if not onlineMark then
@@ -113,10 +107,7 @@ local function ShowGoldTooltip(anchor, point)
 	local list, total = Module:GoldList()
 	for _, entry in ipairs(list) do
 		local name = K.ClassColorText(entry.class, entry.name)
-		GameTooltip:AddDoubleLine(
-			entry.online and (OnlineMark() .. name) or name,
-			CoinString(entry.gold), 1, 1, 1, 1, 1, 1
-		)
+		GameTooltip:AddDoubleLine(entry.online and (OnlineMark() .. name) or name, CoinString(entry.gold), 1, 1, 1, 1, 1, 1)
 	end
 
 	GameTooltip:AddLine(" ")
@@ -124,8 +115,7 @@ local function ShowGoldTooltip(anchor, point)
 	GameTooltip:Show()
 end
 
--- Put an invisible mouse catcher over a window's money line so it can carry the
--- tooltip.
+-- An invisible mouse catcher over a window's money line carries the tooltip.
 function Module:AttachGoldTooltip(f)
 	if not f or not f.Money or f.MoneyHover then
 		return
@@ -141,4 +131,3 @@ function Module:AttachGoldTooltip(f)
 	end)
 	f.MoneyHover = hover
 end
-

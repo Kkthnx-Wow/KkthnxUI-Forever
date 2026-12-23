@@ -1,9 +1,6 @@
--- Loot roll results: reading the group's picks, rolls and the winner from the
--- loot chat lines and the Loot History, and the per-roll bookkeeping.
---
--- The chat strings below are the English client's LOOT_ROLL_* globals in their
--- modern (Loot History link) form. The Forever UI export holds no GlobalStrings
--- file, so they are set here; the module reads the live ones in game.
+-- Loot roll results read from the loot chat lines and the Loot History, and the
+-- per-roll bookkeeping. The Forever UI export holds no GlobalStrings file, so
+-- the English LOOT_ROLL_* strings are set here in their Loot History link form.
 
 -- Values the fake client treats as secret. Set before the core loads, since
 -- K.IsSecret is taken from issecretvalue then.
@@ -53,9 +50,7 @@ local function parse(msg)
 	return M.ParseLootLine(msg, "Tester")
 end
 
--- ---------------------------------------------------------------------------
 -- Format compiler
--- ---------------------------------------------------------------------------
 
 local pattern, slots, literal = M.CompileFormat("Need Roll - %d for %s by %s")
 check(pattern == "^Need Roll %- (%d+) for (.-) by (.-)$", "a plain format becomes an anchored pattern with magic characters escaped")
@@ -71,9 +66,7 @@ check(M.CompileFormat("100%% sure %s") == "^100%% sure (.-)$", "a literal percen
 check(M.CompileFormat(nil) == nil and M.CompileFormat("") == nil, "no format, no pattern")
 check(M.CompileFormat("|Hbroken %s") == nil, "an unclosed hyperlink in a format is refused")
 
--- ---------------------------------------------------------------------------
 -- Chat lines
--- ---------------------------------------------------------------------------
 
 local line = parse(HL .. "Aldric has selected Need for: " .. THUNDERFURY)
 check(line and line.kind == "pick" and line.choice == "need" and line.name == "Aldric" and line.link == THUNDERFURY, "someone's Need pick")
@@ -125,16 +118,14 @@ line = parse("Fenrick würfelt 42 (Gier) für " .. ROBE)
 check(line and line.kind == "roll" and line.roll == 42 and line.name == "Fenrick" and line.link == ROBE and line.choice == "greed", "a reordered format reads each value by its meaning")
 env.LOOT_ROLL_ROLLED_GREED = S.LOOT_ROLL_ROLLED_GREED
 
--- A string the client lacks is simply not read.
+-- A string the client lacks is not read.
 env.LOOT_ROLL_DISENCHANT = nil
 M.BuildMatchers()
 check(parse("Brenna has selected Disenchant for: " .. ROBE) == nil, "a missing global string drops only its own lines")
 env.LOOT_ROLL_DISENCHANT = S.LOOT_ROLL_DISENCHANT
 M.BuildMatchers()
 
--- ---------------------------------------------------------------------------
 -- Tally
--- ---------------------------------------------------------------------------
 
 local tally = M.NewTally()
 for _, msg in ipairs({
@@ -173,9 +164,7 @@ local passed = M.NewTally()
 M.ApplyLine(passed, parse(HL .. "Everyone passed on: " .. ROBE))
 check(M.TallyResult(passed) == "allpassed", "everyone passed is a result")
 
--- ---------------------------------------------------------------------------
 -- Loot History
--- ---------------------------------------------------------------------------
 
 local hist = M.NewTally()
 M.ApplyLine(hist, parse("Brenna has selected Disenchant for: " .. ROBE))
@@ -210,9 +199,7 @@ local allPassedHist = M.NewTally()
 M.ApplyHistory(allPassedHist, { rollInfos = {}, allPassed = true }, "Tester")
 check(M.TallyResult(allPassedHist) == "allpassed", "the history's all passed")
 
--- ---------------------------------------------------------------------------
--- Which row a line or a drop belongs to
--- ---------------------------------------------------------------------------
+-- Matching rows
 
 check(M.SameItem(THUNDERFURY, THUNDERFURY_OTHER), "links that differ in extra fields are the same item")
 check(not M.SameItem(THUNDERFURY, ROBE) and not M.SameItem(nil, ROBE), "different items are not")

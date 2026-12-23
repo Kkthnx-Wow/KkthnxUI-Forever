@@ -37,7 +37,7 @@ env.C_FriendList = {
 }
 env.C_BattleNet = {
 	GetAccountInfoByGUID = function(guid)
-		return guid == BNET_GUID and {} or nil
+		return guid == BNET_GUID and { isFriend = true } or nil
 	end,
 }
 env.IsGuildMember = function(guid)
@@ -59,18 +59,16 @@ C.Chat.Enable = true
 C.Chat.GoldSpamFilter = true
 C.Chat.BlockedWords = ""
 
--- ---------------------------------------------------------------------------
 -- Registration
--- ---------------------------------------------------------------------------
+
 for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_WHISPER" }) do
 	check(registered[event] == Chat.AdMessageFilter, "ad filter registered for " .. event)
 end
 check(registered.CHAT_MSG_GUILD == nil, "guild chat is not filtered")
 check(registered.CHAT_MSG_PARTY == nil, "party chat is not filtered")
 
--- ---------------------------------------------------------------------------
 -- Spam that must be caught
--- ---------------------------------------------------------------------------
+
 local spam = {
 	"WWW.G4MERSHOP.COM - Cheapest WoW Gold, fast delivery, 10% off with code KK",
 	"Cheap gold! visit mmogoldz.com for instant delivery",
@@ -93,9 +91,8 @@ for _, line in ipairs(spam) do
 	check(Chat.IsAd(line), "ad caught: " .. line .. " (score " .. Chat.ScoreAd(line) .. ")")
 end
 
--- ---------------------------------------------------------------------------
--- Normal chat that must be shown
--- ---------------------------------------------------------------------------
+-- Normal chat
+
 local ham = {
 	"WTS [Arcanite Bar] 5g each, cheap, pst",
 	"WTS |cff1eff00|Hitem:12360::::::::60:::::|h[Arcanite Bar]|h|r 5g, pst",
@@ -127,12 +124,12 @@ for _, line in ipairs(ham) do
 end
 check(Chat.ScoreAd(nil) == 0, "nil message scores 0")
 
--- ---------------------------------------------------------------------------
 -- Blocked words
--- ---------------------------------------------------------------------------
+
 local words = Chat.ParseBlockedWords(" boost ,  carry run, ass,[Hand of Ragnaros], Élise , , ")
 check(#words == 5, "five entries parsed, blanks dropped")
 check(Chat.HasBlockedWord("Selling BOOST through SM", words), "blocked word matches ignoring case")
+check(Chat.HasBlockedWord("КУПЛЮ золото", Chat.ParseBlockedWords("Куплю")), "in Cyrillic too")
 check(Chat.HasBlockedWord("cheap carry   run today", words), "phrase matches across extra spaces")
 check(not Chat.HasBlockedWord("this class is fun", words), "a blocked word inside a longer word is not hit")
 check(not Chat.HasBlockedWord("boosting is fine", words), "only whole words match")
@@ -172,9 +169,8 @@ for _, line in ipairs({ "WTS boost SM cath, 3g a run", "LF someone leveling in W
 	check(not Chat.HasBlockedWord(line, starter), "the starter list leaves: " .. line)
 end
 
--- ---------------------------------------------------------------------------
 -- Senders never judged
--- ---------------------------------------------------------------------------
+
 check(Chat.IsExemptSender("Elise Dupont", "", PLAYER_GUID), "you are exempt")
 check(Chat.IsExemptSender("Elise Dupont", "", nil), "you are exempt by full name without a GUID")
 check(Chat.IsExemptSender("Some One", "", FRIEND_GUID), "a friend is exempt")
@@ -187,9 +183,9 @@ check(not Chat.IsExemptSender("Gold Seller", "", STRANGER_GUID), "a stranger is 
 check(not Chat.IsExemptSender("Gold Seller", "", { secret = true }), "a secret GUID gives no exemption")
 check(not Chat.IsExemptSender("Elise Martin", "", STRANGER_GUID), "same first name, other surname is a stranger")
 
--- ---------------------------------------------------------------------------
--- The filter as Blizzard calls it: (frame, event, msg, author, ..., flags 6th, lineID 11th, guid 12th)
--- ---------------------------------------------------------------------------
+-- The filter as Blizzard calls it: (frame, event, msg, author, ...). Counted
+-- from msg, flags are the 6th argument, lineID the 11th and guid the 12th.
+
 local AD = "Cheapest gold! visit mmogoldz.com for instant delivery"
 local lineID = 100
 local function Run(event, msg, author, flags, guid)
@@ -213,7 +209,8 @@ local first = Chat.AdMessageFilter(nil, "CHAT_MSG_CHANNEL", AD, "Gold Seller", "
 local second = Chat.AdMessageFilter(nil, "CHAT_MSG_CHANNEL", AD, "Gold Seller", "", "", "", "", 0, 0, "", 0, 9001, STRANGER_GUID)
 check(first == true and second == true, "two windows get the same verdict")
 
--- Line ID 0 (or none) is never cached: an ad then a clean line both on ID 0 get their own verdicts.
+-- A line ID of 0, or none, is never cached, so two lines on ID 0 get their own
+-- verdicts.
 check(Chat.AdMessageFilter(nil, "CHAT_MSG_CHANNEL", AD, "Gold Seller", "", "", "", "", 0, 0, "", 0, 0, STRANGER_GUID) == true, "ad on line ID 0 is hidden")
 check(Chat.AdMessageFilter(nil, "CHAT_MSG_CHANNEL", "WTS [Arcanite Bar] 5g", "Trader Joe", "", "", "", "", 0, 0, "", 0, 0, STRANGER_GUID) == false, "clean line on line ID 0 is not given the cached ad verdict")
 check(Chat.AdMessageFilter(nil, "CHAT_MSG_CHANNEL", "WTS [Arcanite Bar] 5g", "Trader Joe", "", "", "", "", 0, 0, "", 0, nil, STRANGER_GUID) == false, "line without an ID is judged on its own")
@@ -234,9 +231,8 @@ C.Chat.Enable = false
 check(Run("CHAT_MSG_CHANNEL", AD, "Gold Seller", "", STRANGER_GUID) == false, "nothing hidden with the chat module off")
 C.Chat.Enable = true
 
--- ---------------------------------------------------------------------------
--- Repeated lines: a line ID of 0 is no line ID
--- ---------------------------------------------------------------------------
+-- Repeated lines
+
 env.GetTime = function()
 	return 1000
 end

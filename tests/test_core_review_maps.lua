@@ -1,7 +1,6 @@
--- Fixes from the world map, skins and cooldown reviews: one player position
--- helper with a secret guard, one continent test, the smaller map leaves the
--- canvas scale to Blizzard, and the cooldown numbers option applies live but
--- waits out combat.
+-- One player position helper with a secret guard, one continent test, the
+-- smaller map that leaves the canvas scale to Blizzard, and the cooldown
+-- numbers option that applies live but waits out combat.
 
 local env = sandbox.env
 -- Set before the core loads, since it keeps its own copy of the check.
@@ -124,8 +123,8 @@ for _, cat in ipairs(K.GUI.schema) do
 end
 check(control and control.apply and not control.reload, "Enable Cooldown Text applies without a reload")
 
--- Deleting the profile picked for the next reload leaves nothing pending, which
--- is what the profiles page now reads to clear its reload footer.
+-- Deleting the profile picked for the next reload leaves nothing pending. The
+-- profiles page reads that to clear its reload footer.
 K:CreateProfile("Spare")
 K:SetProfile("Spare")
 check(K:GetPendingProfileName() == "Spare", "picking a profile makes it pending")

@@ -2,22 +2,17 @@
 	Addon: KkthnxUI
 	File: Modules/Misc/PlayerNotes.lua
 	Purpose:
-		A private note on any player, kept for every character on the account.
+		A private note on any player, kept for every character on the account. Set
+		from a player's right-click menu or with /kk note, and shown on the
+		tooltip and as a tag in the group finder. An empty note removes it.
 
-		Setting one. Right-click a player on a unit frame, a name in chat, or the
-		friends or guild list, then Set Note. /kk note does the same for your
-		target, /kk note Name Surname for anyone. Saving an empty note removes it.
+		Forever has no realms. A player is "Firstname Surname", and chat links
+		hand the same name over as "Firstname-Surname". Both are stored under one
+		key. Group finder results carry only a name, so names, not GUIDs, are the
+		key everywhere.
 
-		Seeing one. A Note line on the player's tooltip, and a Note tag on a
-		group finder row whose leader has one.
-
-		Names. Forever has no realms. A player is "Firstname Surname", and chat
-		links hand the same name over as "Firstname-Surname". Both are stored
-		under one key. Group finder results carry only a name, so names, not
-		GUIDs, are the key everywhere.
-
-		Saved in KkthnxUIDB.playerNotes as { [key] = { name, text, time } }.
-		Notes are kept while the option is off, they just are not shown.
+		Saved in KkthnxUIDB.playerNotes as { [key] = { name, text, time } }. Notes
+		are kept while the option is off.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -65,9 +60,7 @@ local MENU_TYPES = {
 	"RECENT_ALLY_OFFLINE",
 }
 
--- ---------------------------------------------------------------------------
 -- Names
--- ---------------------------------------------------------------------------
 
 local function Readable(value)
 	return type(value) == "string" and not IsSecret(value) and value ~= ""
@@ -77,7 +70,7 @@ end
 -- or "Ann-Lee" for "Lee". A plain substring test would take "Leeroy" as
 -- carrying "Lee" and drop the surname.
 local function EndsWithSurname(name, surname)
-	name, surname = lower(name), lower(surname)
+	name, surname = K.Lower(name), K.Lower(surname)
 	local cut = #name - #surname
 	if cut < 1 or sub(name, cut + 1) ~= surname then
 		return false
@@ -121,9 +114,7 @@ local function UnitPlayerName(unit)
 	return name
 end
 
--- ---------------------------------------------------------------------------
 -- Storage
--- ---------------------------------------------------------------------------
 
 local function Store(create)
 	local db = _G.KkthnxUIDB
@@ -173,12 +164,10 @@ function Module.Set(name, text)
 	return true
 end
 
--- ---------------------------------------------------------------------------
 -- Showing
--- ---------------------------------------------------------------------------
 
 -- An edit box hands a typed | back as ||. Fold those first, then double every
--- bar, so the note shows as typed and never reads as a colour or link code.
+-- bar, so the note shows as typed and never reads as a color or link code.
 function Module.Safe(text)
 	text = gsub(text, "||", "|")
 	return (gsub(text, "|", "||"))
@@ -210,9 +199,7 @@ local function OnUnitTooltip(tt)
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Editing
--- ---------------------------------------------------------------------------
 
 function Module.Edit(name, surname)
 	name = Module.NameOf(name, surname)
@@ -239,8 +226,8 @@ local function MenuName(contextData)
 end
 
 local function OnUnitMenu(_, root, contextData)
-	-- The unit menu is Blizzard's and still opens in combat, just without the
-	-- note entry, see K.MenuBlocked.
+	-- The unit menu is Blizzard's and still opens in combat, without the note
+	-- entry, see K.MenuBlocked.
 	if not C.GroupTools.PlayerNotes or K.MenuBlocked(true) then
 		return
 	end
@@ -267,10 +254,6 @@ function Module:Command(rest)
 	end
 	Module.Edit(name)
 end
-
--- ---------------------------------------------------------------------------
--- Setup
--- ---------------------------------------------------------------------------
 
 function Module:OnEnable()
 	if self.installed or not C.GroupTools.PlayerNotes then

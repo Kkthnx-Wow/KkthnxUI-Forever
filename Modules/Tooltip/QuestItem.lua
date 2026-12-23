@@ -2,14 +2,12 @@
 	Addon: KkthnxUI
 	File: Modules/Tooltip/QuestItem.lua
 	Purpose:
-		Name the quest a bag item starts and say where you stand with it: not
-		started, in your quest log, ready to turn in, or already done. The game
-		only says "This Item Begins a Quest", which leaves you guessing whether
-		the item is still worth keeping.
+		Names the quest a bag item starts and your status with it: not started, in
+		your log, ready to turn in or done.
 
-		Only bag items are read, since the quest link comes from the bag slot.
-		A quest the client has not loaded yet shows its status without a name
-		and is asked for, so the next hover has the name.
+		Only bag items are read, since the quest link comes from the bag slot. A
+		quest the client has not loaded shows its status without a name and is
+		requested for the next hover.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -18,8 +16,7 @@ local Module = K:GetModule("Tooltip")
 
 local format = string.format
 
--- Quests already asked for, so a tooltip that refreshes several times a second
--- asks once. A quest ID is small and the set only grows with quest items seen.
+-- Quests already asked for, since a tooltip refreshes several times a second.
 local requested = {}
 
 local C_Container = C_Container

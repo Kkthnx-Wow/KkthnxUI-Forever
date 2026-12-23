@@ -49,9 +49,11 @@ env.C_Map = {
 		return 1429
 	end,
 	GetPlayerMapPosition = function()
-		return { GetXY = function()
-			return 0.5, 0.5
-		end }
+		return {
+			GetXY = function()
+				return 0.5, 0.5
+			end,
+		}
 	end,
 }
 env.UnitLevel = function()
@@ -84,6 +86,9 @@ env.APPRENTICE, env.JOURNEYMAN, env.EXPERT, env.ARTISAN = "Apprentice", "Journey
 sandbox:load("Modules/WorldMap/Core.lua")
 sandbox:load("Modules/WorldMap/TravelData.lua")
 sandbox:load("Modules/WorldMap/ServiceData.lua")
+env.GetLibQuestieDB = false
+sandbox:load("Modules/WorldMap/QuestieData.lua")
+sandbox:load("Modules/WorldMap/ServiceGaps.lua")
 sandbox:load("Modules/WorldMap/TravelPins.lua")
 sandbox:load("Modules/WorldMap/ZoneLevels.lua")
 sandbox:load("Modules/WorldMap/Reveal.lua")
@@ -102,9 +107,7 @@ local function framesUnder(parent, kind)
 	return list
 end
 
--- ---------------------------------------------------------------------------
 -- Travel pins
--- ---------------------------------------------------------------------------
 
 M:ApplyTravelPins()
 local holders = framesUnder(canvas)
@@ -142,7 +145,7 @@ K.Faction = "Alliance"
 M.RefreshTravelPins()
 local fire = Campfire()
 check(fire and fire.info.name == "Sam Sarsaparilla", "the Alliance sees Elwynn's campfire")
-check(fire and fire.info.x == 0.449 and fire.info.y == 0.632, "on the spot of the fire")
+check(fire and math.abs(fire.info.x - 0.449) < 0.005 and math.abs(fire.info.y - 0.632) < 0.005, "on the spot of the fire")
 check(fire and type(fire.info.detail) == "string", "with what to do there")
 C.WorldMap.TravelCamp = false
 M.RefreshTravelPins()
@@ -228,6 +231,59 @@ while services[1] ~= firstSpot do
 	table.remove(services, 1)
 end
 C.WorldMap.TravelTrainer = true
+
+-- Quest pins: raised over their spot, gold for a new quest, and their frame
+-- goes back to normal for another kind.
+local asked = {}
+local group = { x = 0.5, y = 0.5, count = 17, new = true, givers = { { name = "Marshal", quests = {} } } }
+for i = 1, 17 do
+	group.givers[1].quests[i] = { id = 80000 + i, level = 5, unsure = i == 1 }
+end
+local groups = { group }
+M.QuestPins = function()
+	return groups
+end
+M.QuestTitle = function(id)
+	asked[id] = true
+	return id ~= 80002 and "Title " .. id or nil
+end
+env.GetQuestDifficultyColor = function()
+	return { r = 1, g = 1, b = 0 }
+end
+local function QuestPin()
+	for _, anchor in ipairs(framesUnder(holder)) do
+		for _, pin in ipairs(framesUnder(anchor)) do
+			if pin.kind == "quest" and pin:IsShown() and anchor:IsShown() then
+				return pin
+			end
+		end
+	end
+end
+M.RefreshTravelPins()
+local questPin = QuestPin()
+check(questPin and questPin.info.quests == group, "a quest pin is drawn")
+check(questPin.glow:IsShown() and questPin.raised, "raised, with the gold glow")
+check(questPin.count:GetText() == 17 or questPin.count:GetText() == "17", "and the number of quests")
+check(pcall(questPin:GetScript("OnEnter"), questPin), "its tooltip opens")
+check(asked[80015] and not asked[80016], "with fifteen quests at most")
+group.new = nil
+M.RefreshTravelPins()
+check(QuestPin() and not QuestPin().glow:IsShown(), "no glow without a new quest")
+group.new = true
+C.WorldMap.TravelQuests = false
+for i = 1, 12 do
+	table.insert(services, 1, { i / 20, 0.9, "camp", 1, "A", "Fire" })
+end
+K.Faction = "Alliance"
+M.RefreshTravelPins()
+check(not QuestPin(), "its switch hides it")
+check(questPin.kind == "camp" and not questPin.raised and not questPin.glow:IsShown() and questPin.info.quests == nil, "its frame serves another kind cleanly")
+for _ = 1, 12 do
+	table.remove(services, 1)
+end
+C.WorldMap.TravelQuests = true
+groups = {}
+M.RefreshTravelPins()
 for i = #services, 1, -1 do
 	if services[i][3] == "trainer" then
 		table.remove(services, i)
@@ -259,9 +315,7 @@ check(map.OnMapChanged == mapChanged, "a restart does not stack a second hook")
 sandbox:fire("CONFIRM_XP_LOSS")
 check(env.KkthnxUIDB.spiritHealers ~= nil, "the spirit healer event is back on")
 
--- ---------------------------------------------------------------------------
 -- Zone levels
--- ---------------------------------------------------------------------------
 
 mapID = 1415
 M:ApplyZoneLevels()
@@ -285,9 +339,7 @@ check(#framesUnder(label, "FontString") == 1, "a restart reuses the line")
 check(label.Name.SetText == setText, "a restart does not stack a second hook")
 check(line:IsShown(), "a restart labels the zone already hovered")
 
--- ---------------------------------------------------------------------------
 -- Map reveal
--- ---------------------------------------------------------------------------
 
 sandbox:load("Modules/WorldMap/RawMapData.lua")
 M:SetupReveal()

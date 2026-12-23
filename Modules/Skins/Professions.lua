@@ -2,17 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/Skins/Professions.lua
 	Purpose:
-		Restyle the profession rank bars ("Skinning 94/150") with the UI's bar
-		texture, a dark trough and our border, in a colour per profession. The
-		bars live in the profession book page of the professions window, and one
-		sits on the crafting page.
+		Restyle the profession rank bars ("Skinning 94/150") on the profession
+		book page and the crafting page, in a color per profession.
 
 		Blizzard draws these bars as an animated art strip clipped by a mask, not
-		as a StatusBar, and picks the strip from the profession. That art is
-		hidden, and a StatusBar of ours sits over it. Blizzard's rank text stays
-		in place on top, with its own colour, so the red trial cap note still
-		shows. Only textures and the bar's own child frames are touched: the
-		spell buttons and the Unlearn button are left alone.
+		as a StatusBar. That art is hidden, and a StatusBar of ours sits over it.
+		Blizzard's rank text stays on top with its own color, so the red trial cap
+		note still shows. The spell buttons and the Unlearn button are left alone.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -28,13 +24,12 @@ local hooksecurefunc = hooksecurefunc
 local CreateFrame = CreateFrame
 
 local BAR_HEIGHT = 14
--- The trough takes a dark shade of the bar's colour, the same values as the
--- unit frame bars, so an almost empty bar still reads as its profession.
+-- A dark shade of the bar's color, the same values as the unit frame bars, so
+-- an almost empty bar still reads as its profession.
 local BACKDROP_TINT = 0.22
 local BACKDROP_ALPHA = 0.9
 
--- Enum.Profession values. The client's enum is used when it is there, the
--- numbers are its documented values for a client or a test without it.
+-- The numbers are the documented values, for a client or a test without the enum.
 local Profession = (_G.Enum and _G.Enum.Profession) or {}
 local function P(name, fallback)
 	local value = Profession[name]
@@ -44,12 +39,11 @@ local function P(name, fallback)
 	return value
 end
 
--- Blizzard has no colour per profession, only a fill art strip per profession
--- (Skillbar_Fill_Flipbook_<Profession>). Each colour here follows the hue of
--- that strip, measured from the profession's ProfessionsFX sheet, lifted to
--- the brightness and saturation of the rest of the palette so it reads on our
--- dark trough. Skinning is the exception: its sheet is leather brown, but the
--- game shows its bar teal, and brown would match Leatherworking.
+-- Blizzard only has a fill art strip per profession
+-- (Skillbar_Fill_Flipbook_<Profession>). Each color follows the hue of that
+-- strip, measured from its ProfessionsFX sheet and lifted to the brightness of
+-- our palette. The Skinning sheet is leather brown, but the game shows its bar
+-- teal, and brown would match Leatherworking.
 local COLORS = {
 	[P("FirstAid", 0)] = { 0.84, 0.30, 0.30 }, -- bandage red, no art sheet
 	[P("Blacksmithing", 1)] = { 0.89, 0.45, 0.18 }, -- forge orange
@@ -68,8 +62,7 @@ local COLORS = {
 	[P("Archaeology", 14)] = { 0.78, 0.67, 0.48 }, -- sand
 }
 
--- When the profession info has no profession enum, its skill line still says
--- which one it is. These are the base skill lines.
+-- The base skill lines, for profession info without a profession enum.
 local SKILL_LINES = {
 	[129] = P("FirstAid", 0),
 	[164] = P("Blacksmithing", 1),
@@ -88,14 +81,13 @@ local SKILL_LINES = {
 	[794] = P("Archaeology", 14),
 }
 
--- A profession we have no colour for takes the theme accent.
+-- For a profession without a color.
 local FALLBACK = K.Colors.accent
 
 Module.Colors = COLORS
 
--- The colour for a ProfessionInfo table: by its profession enum, else by its
--- skill line or the parent's, else the fallback. Never by name, which is
--- localized.
+-- By the profession enum, else by the skill line or the parent's, else the
+-- fallback. Never by name, which is localized.
 function Module.ColorFor(info)
 	if not info then
 		return FALLBACK
@@ -109,7 +101,7 @@ end
 
 local fills = {}
 
--- Our bar over Blizzard's, below the rank text.
+-- Our bar goes over Blizzard's, below the rank text.
 local function Style(bar)
 	if fills[bar] then
 		return fills[bar]
@@ -141,8 +133,7 @@ local function Style(bar)
 		end
 	end
 
-	-- Blizzard's plate, frame and art fill. None of them is given an alpha by
-	-- Blizzard's code, so this holds.
+	-- Blizzard's code never sets an alpha on these, so this holds.
 	for _, key in ipairs({ "Background", "Border", "Fill" }) do
 		local region = bar[key]
 		if region and region.SetAlpha then
@@ -165,8 +156,8 @@ local function Paint(fill, color)
 	end
 end
 
--- Runs after every Blizzard Update. The flare is shown again by Blizzard each
--- time the profession changes, so it is hidden here every time.
+-- Runs after every Blizzard Update, which shows the flare again each time the
+-- profession changes.
 local function AfterUpdate(bar, info)
 	local fill = Style(bar)
 	if bar.Flare then
@@ -208,8 +199,8 @@ local function HookBook(book)
 	end
 end
 
--- The professions window: its book page (the one Forever shows) and the rank
--- bar on the crafting and order pages.
+-- The book page is the one Forever shows. The rank bar is on the crafting and
+-- order pages.
 local function SetupProfessions()
 	local frame = _G.ProfessionsFrame
 	if not frame then

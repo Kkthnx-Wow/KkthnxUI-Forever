@@ -3,19 +3,15 @@
 	File: Modules/Bags/BagBar.lua
 	Purpose:
 		A compact, movable bag bar. The backpack, bag slots, and reagent bag are
-		reparented onto our own bar, sized to a row, given a slot background and our
-		border, and their icons squared off (the stock round CircleMask is hidden).
-		Blizzard re-applies its own skin on UpdateTextures and re-lays the BagsBar,
-		so both are hooked to keep our look.
+		reparented onto it, laid out in a row and squared off. Blizzard re-applies its
+		own skin on UpdateTextures and re-lays the BagsBar, so both are hooked.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
 
 local Module = K:NewModule("BagBar")
--- The bag buttons cannot be reparented in combat. A reload mid fight ran Skin
--- there, the pcall swallowed the SetParent error after the button was already
--- marked as ours, and the bar came up with every slot in its stock art. Setup
--- waits for combat to end instead.
+-- The bag buttons cannot be reparented in combat, so after a reload in a fight
+-- Setup waits for its end.
 Module.enableAfterCombat = true
 
 local _G = _G
@@ -38,13 +34,12 @@ local BUTTONS = {
 }
 local KEYRING = "KeyRingButton"
 local KEYRING_SHARE = 33 / 45 -- the stock keyring slot against a stock bag slot
--- What the game uses for the keyring when it has not set one yet (it does so on
--- the first bag update), so the slot never shows empty.
+-- The game first sets its keyring art on a bag update. Until then the slot
+-- would show empty.
 local KEYRING_ATLAS = "UI-HUD-ActionBar-Keyring-Small"
 
--- Stand-in bag icon for the backpack (and any empty slot), so it never reads as a
--- blank square. The client hands empty slots this default texture id.
-local BACKPACK_ICON = 133633 -- INV_Misc_Bag_07
+-- The backpack's icon, and the texture id the client hands to empty slots.
+local BACKPACK_ICON = 133633
 local DEFAULT_TEX = 1721259
 
 local bar
@@ -53,9 +48,9 @@ local function IconOf(btn, name)
 	return (GetItemButtonIconTexture and GetItemButtonIconTexture(btn)) or _G[name .. "IconTexture"] or btn.icon or btn.Icon
 end
 
--- Square off and fit the icon. Bag swaps and Blizzard's UpdateTextures reset this,
--- so it is re-applied from those hooks. The icon sits one pixel down and right
--- while the button is held, which is the only pressed look the flat slot needs.
+-- Bag swaps and Blizzard's UpdateTextures reset the icon, so this runs again
+-- from those hooks. The icon sits one pixel down and right while the button is
+-- held.
 local function CropIcon(btn, name)
 	local icon = IconOf(btn, name)
 	if not icon then
@@ -65,8 +60,8 @@ local function CropIcon(btn, name)
 	icon:ClearAllPoints()
 	icon:SetPoint("TOPLEFT", btn, "TOPLEFT", 1 + push, -1 - push)
 	icon:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1 + push, 1 - push)
-	-- The keyring icon is an atlas the game swaps as keys come and go. Replacing it
-	-- or setting texture coordinates would break the atlas, so only the fit is ours.
+	-- The keyring icon is an atlas the game swaps as keys come and go. Replacing
+	-- it or setting texture coordinates would break it.
 	if name == KEYRING then
 		if not (icon:GetAtlas() or icon:GetTexture()) then
 			icon:SetAtlas(KEYRING_ATLAS)
@@ -88,15 +83,14 @@ local function CropIcon(btn, name)
 	icon:Show()
 end
 
--- Re-hide the art Blizzard restores on UpdateTextures (the round mask especially).
+-- Blizzard restores this art on UpdateTextures.
 local function StripStock(btn)
 	local nt = btn.GetNormalTexture and btn:GetNormalTexture()
 	if nt then
 		nt:SetAlpha(0)
 	end
-	-- The stock highlight is the round frame ring, so the border set's hover,
-	-- pressed and checked looks replace it. Re-applied with the rest, since
-	-- UpdateTextures puts the stock art back.
+	-- The border set's hover, pressed and checked looks replace the stock round
+	-- ring.
 	K.StyleButtonStates(btn, 1)
 	-- Retail buttons mask the icon with CircleMask, Forever's with SquareMask.
 	if btn.CircleMask then
@@ -113,11 +107,9 @@ local function StripStock(btn)
 	end
 end
 
--- Free general slots in the backpack and the four bags, drawn on the backpack
--- button. The count is ours because the game's own one is hidden whenever its free
--- bag slots setting is off, which left the button bare. It is the game's own
--- number, such as quivers, ammo pouches and other special bags (bag family not 0) and the
--- reagent bag are left out, since an ordinary item cannot go in them.
+-- Free general slots in the backpack and the four bags. Quivers, ammo pouches
+-- and other special bags (bag family not 0) and the reagent bag are left out,
+-- since an ordinary item cannot go in them.
 local function CountFreeGeneral()
 	if C_Container.CalculateTotalNumberOfFreeBagSlots then
 		return C_Container.CalculateTotalNumberOfFreeBagSlots() or 0
@@ -147,10 +139,9 @@ local function UpdateFree()
 	end
 end
 
--- A quiver or ammo pouch counts only what it holds, and the game writes "*" past
--- 999. The ammo you have equipped is the type you shoot, so its count across
--- every bag goes on the quiver instead. Bag families 1 and 2 are arrows and
--- bullets.
+-- A quiver counts only what it holds, and the game writes "*" past 999, so the
+-- count of the equipped ammo across every bag goes on it instead. Bag families
+-- 1 and 2 are arrows and bullets.
 local AMMO_FAMILIES = 3
 local AMMO_SLOT = _G.INVSLOT_AMMO or 0
 
@@ -179,7 +170,7 @@ local function UpdateAmmo()
 				K.FitCountText(text, btn:GetWidth() - 4)
 				text:SetShown(isAmmoBag and true or false)
 			end
-			-- The game's own held count would sit under ours.
+			-- The game's own held count would sit under this one.
 			if btn.Count then
 				btn.Count:SetAlpha(isAmmoBag and 0 or 1)
 			end
@@ -211,8 +202,7 @@ local function Layout()
 	local list, count = {}, 0
 	for _, name in ipairs(BUTTONS) do
 		local btn = _G[name]
-		-- The keyring only exists in some clients and the game hides it when it has
-		-- none, so a hidden button leaves no gap.
+		-- The game hides the keyring when it has none, so it leaves no gap.
 		if btn and btn.__kkuiBag and (name ~= KEYRING or btn:IsShown()) then
 			count = count + 1
 			list[count] = btn
@@ -224,14 +214,13 @@ local function Layout()
 	local pos = 0
 	for i = 1, count do
 		local btn = list[reverse and (count - i + 1) or i]
-		-- Re-assert the parent. Blizzard's BagsBar layout reparents the buttons
-		-- back to itself, which is what made them snap away.
+		-- Blizzard's BagsBar layout reparents the buttons back to itself.
 		if btn:GetParent() ~= bar then
 			btn:SetParent(bar)
 		end
 		btn:ClearAllPoints()
-		-- The keyring is a narrow slot in the stock bar (33 wide against 45), so it
-		-- takes that share of the bag size along the bar's direction.
+		-- The keyring is a narrow slot in the stock bar, so it takes that share of
+		-- the bag size along the bar's direction.
 		local step = size
 		if btn == keyring then
 			step = K.Round(size * KEYRING_SHARE)
@@ -272,17 +261,14 @@ local function RelayoutNow()
 	end
 end
 
--- Coalesces bursts (every item pickup fires OnExpandChanged) into one re-layout
--- that runs after Blizzard's own Layout has finished.
+-- Every item pickup fires OnExpandChanged, so a burst becomes one layout that
+-- runs after Blizzard's own has finished.
 local function QueueRelayout()
 	K.Coalesce("BagBar.Relayout", 0, RelayoutNow)
 end
 
--- The backpack free-slot count, made the first time it is wanted. Ours replaces
--- the game's, which is silent when its setting is off, so the stock one is faded
--- out to avoid doubling. The game draws its count in FreeSlots and shows it by
--- the displayFreeBagSlots CVar, so alpha keeps it out of the way without
--- fighting that.
+-- The game's own count goes away with the displayFreeBagSlots CVar, so this one
+-- replaces it. Alpha hides the stock one without fighting that setting.
 local function ApplyFreeSlots()
 	local pack = _G.MainMenuBarBackpackButton
 	if not pack then
@@ -318,8 +304,7 @@ local function ApplyNow()
 	ReapplyIcons()
 end
 
--- Called by the options after a change. A slider calls this on every step, so
--- a burst is applied once a frame.
+-- A slider calls this on every step, so a burst is applied once a frame.
 function Module:ApplySettings()
 	if bar then
 		K.Coalesce("BagBar.Settings", 0, ApplyNow)
@@ -350,7 +335,7 @@ local function Skin(btn, name)
 		CropIcon(self, self:GetName())
 	end)
 
-	-- Blizzard restores its skin (round mask, normal texture) here, re-apply ours.
+	-- Blizzard restores its skin here (round mask, normal texture).
 	if btn.UpdateTextures and not btn.__kkuiHook then
 		btn.__kkuiHook = true
 		hooksecurefunc(btn, "UpdateTextures", function(self)
@@ -371,16 +356,12 @@ function Module:Setup()
 	bar = CreateFrame("Frame", "KKUI_BagBar", UIParent)
 	bar:SetSize(200, C.BagBar.ButtonSize)
 
-	-- Take the Blizzard container out of play. BagsBar:Layout cannot be stopped
-	-- without editing Blizzard's shared EventRegistry (taint), so it is left to run
-	-- and our layout is put back after it instead. Two paths reach it:
-	--   1. Direct calls (self:Layout()), caught by the hook below.
-	--   2. The EventRegistry callback "MainMenuBarManager.OnExpandChanged", which
-	--      fires on every cursor pickup. Blizzard stored the original Layout
-	--      function there, so the hook never sees it. We register our own callback
-	--      under our own owner (the supported addon path, run through
-	--      securecallfunction) and re-lay one tick later, because the order of
-	--      callbacks within one event is not guaranteed.
+	-- BagsBar:Layout cannot be stopped without tainting Blizzard's shared
+	-- EventRegistry, so it runs and this layout is put back after it. The hook
+	-- catches direct calls. The callback "MainMenuBarManager.OnExpandChanged",
+	-- fired on every cursor pickup, holds the original function past any hook, so
+	-- it gets a callback here too. Their order within one event is not guaranteed,
+	-- so that one waits a tick.
 	local bagsBar = _G.BagsBar
 	if bagsBar then
 		bagsBar:UnregisterAllEvents()
@@ -402,8 +383,8 @@ function Module:Setup()
 
 	for _, name in ipairs(BUTTONS) do
 		local btn = _G[name]
-		-- Skip the keyring when the option is off or the game has hidden it, so it
-		-- stays on the hidden Blizzard bar.
+		-- Left on the hidden Blizzard bar when the option is off or the game has
+		-- hidden it.
 		if btn and (name ~= KEYRING or (C.BagBar.ShowKeyring and btn:IsShown())) then
 			pcall(Skin, btn, name)
 		end
@@ -412,10 +393,9 @@ function Module:Setup()
 	ApplyFreeSlots()
 
 	Layout()
-	-- Sit 6px above the micro menu, right-aligned. Falls back to the corner if the
-	-- micro menu is off.
+	-- 6px above the micro menu, right-aligned, or in the corner when that is off.
 	local micro = _G.KKUI_MicroMenu
-	local point = micro and { "BOTTOMRIGHT", micro, "TOPRIGHT", 0, 6 } or { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -4, 34 }
+	local point = micro and { "BOTTOMRIGHT", micro, "TOPRIGHT", 0, 6 } or { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -6, 40 }
 	K.CreateMover(bar, "BagBar", L["Bag Bar"], point, bar:GetWidth(), bar:GetHeight())
 
 	self:RegisterEvent("BAG_UPDATE_DELAYED", ReapplyIcons)
@@ -428,9 +408,8 @@ end
 
 function Module:OnEnable()
 	if not C.BagBar.Enable then
-		-- With ours off, the stock bag bar is parked on the hidden parent when the
-		-- player asked for that, and left as the game made it otherwise. Its events
-		-- and layout are left alone either way.
+		-- With this bar off, the stock one is only moved to the hidden parent when
+		-- the player asked for that. Its events and layout are left alone.
 		local stock = C.BagBar.HideStock and _G.BagsBar
 		if stock then
 			local hidden = K.HiddenParent

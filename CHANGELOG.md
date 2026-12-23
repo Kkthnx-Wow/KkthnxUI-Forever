@@ -1,3 +1,109 @@
+# KkthnxUI 1.1.25
+
+## New
+
+### Quest tracker
+
+- KkthnxUI now has its own quest tracker. It groups the quests you track by zone, with the zone you are in first. Click a zone to fold it, and it shows how many of its quests are ready to turn in. Current Zone Only leaves out every other zone. A long list scrolls with the mouse wheel.
+- An icon in front of each quest shows whether it is ready, failed or timed, what kind of quest it is, or what to do next.
+- Background and Border puts the gradient and border of the UI's windows around it. Off by default.
+- Finished quests say where to turn them in. Point at a quest to read what it asks for.
+- Counts are colored by progress, an objective that makes progress flashes, and timed quests count down.
+- A quest's usable item has a button beside it. While one is shown in combat, counts keep up, and new quests, scrolling and folding wait for the end of the fight.
+- Click a quest to open it, Shift-click to stop tracking it, right-click for its menu. Click its icon to point the game's arrow at it, and again to clear the arrow.
+- A quest's tooltip shows the experience and money it gives, how far away it is, and the progress of your group.
+- Right-click the "Quests" header to sort and filter the list, fold or open all zones, track every quest of the zone you are in, or stop tracking finished ones.
+- Three more options, off by default: Ready Quests First, Fold Other Zones and Show Distance.
+- In dungeons and raids, and in battlegrounds, the tracker can fold or hide itself.
+- Off by default. Turn it on under Quest Tracker. It stays off while Questie's own tracker or the Gamepad UI is on.
+
+### Buffs
+
+- Aura Watch Spells, under Aura Watch on the Unitframes page, sets which buffs light a dot on party and raid frames. Each has its own place and color, and counts from you or from anyone. Changes show at once, and each class keeps its own list.
+- Hidden Buffs, on the Auras page, keeps buffs off the display by the minimap.
+- Both lists, and Buffs to Cancel, have a button to pick from the buffs you have. In the first two, one rank stands for all of them.
+
+- Each unit frame's page has a choice of which auras it shows. Target and focus have separate ones for friends and enemies, such as only your own debuffs on enemies or only the buffs you can cast on friends. The player, boss and arena frames have shorter lists. Pet, party and raid frames can differ from Group Dispel Debuffs Only, after a reload.
+
+### Nameplate health text
+
+- The health text can be a percent, a number or both, and can stay on at full health.
+
+### Reputation and profiles
+
+- Follow Reputation Gains, for the experience bar, watches the faction you just gained reputation with. Off by default.
+- The Profiles page can give each talent group its own profile. A change of talents then offers the reload it needs.
+
+### Gold star on new quests
+
+- Quests that original Classic did not have get a gold star in front of their title, in the quest tracker, an NPC's quest list and the quest text. On by default, turn it off with Star New Quests under Quest Extras.
+- Some of them are in today's Classic Era too, which got them after original Classic.
+
+### Quests on the map
+
+- The world map shows the quests you can pick up, just above whoever gives them. Quests original Classic did not have glow gold. Givers close together share a pin with a number, and pointing at it lists their quests. Click one to set a waypoint.
+- Quests for another side, race, class or profession, above your level or later in a chain are left out. Where the data is not sure, the tooltip says a quest may need an earlier one first.
+- New Quests Only and Low-Level Quests are under Travel Pins and in the map's filter menu, both off by default.
+- About half of the open quests are known so far. With QuestieDB installed the map shows more. While Questie shows available quests itself, these pins stay away.
+- Trainers, innkeepers, campfires and spirit healers now use the same open data as the quests. It lacks a spot for about 270 trainers, most of them Alliance, 13 innkeepers and over half of the graveyards. With QuestieDB installed nearly all of them show anyway. Without it, most are added for all your characters when you talk to a trainer or innkeeper, or when a spirit healer brings you back to life.
+- Quest and service data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and shortened for this addon.
+
+## Changed
+
+- Dividers in the options, bags, Game Menu, info panel, AFK screen and chat tabs are thicker, with round ends.
+- The arrows, locks, gears and other small icons are redrawn, thicker and rounder.
+- The target arrows on nameplates are redrawn with rounder ends, in all seven styles.
+- Gaps between windows, buttons and labels are the same size across the UI. Bars, unit frames and the minimap you never moved sit a little further from the edge of the screen.
+- Move UI names the anchor points, the action bars, the minimap and the target of target in your language, and its panel has more room.
+- The AFK screen also closes for a loot roll, a role check, a shared quest and a guild invite.
+- After `/kk chat` you are asked to reload, which finishes setting up the new chat tabs.
+- The dots of Aura Watch are drawn by the game, which is meant to keep them lit during a fight. Weakened Soul is the exception and can still go out. Paladins get a dot for Oath of Light.
+- Only My Debuffs on unit frames cuts down enemies only. You and friendly targets show every debuff.
+- Nameplate health text is a percent in fights too, and blank at full health.
+- Caster and Melee Colors leave neutral mobs yellow.
+- Shared Debuffs on nameplates also cover Scorpid Sting, Insect Swarm and Vindication.
+- With several upgrades among the rewards, or two that sell for the same, Auto Quest leaves the choice to you. The same goes for a weapon your class can still learn to use.
+- `/pull` posts every tenth second and the last five, and stops when the fight starts early.
+- Escape closes an open list first, then the side panel of the options, then the window.
+- Buttons on the channel bar are translated, and Wsp, Inst and Roll say what they do when you point at them.
+- The page for custom nameplate colors shows names and has an Add Target button.
+- Items Marked as Junk lists your junk marks in the options, where you can add and remove them.
+- The battleground window that asks you to enter wears the UI's look.
+- Outside a fight, Shift-click a quest item in the tracker to link it in an open chat box.
+
+## Fixed
+
+- With Quest Levels at NPCs on, a long quest title in an NPC's list could run into the quest below it.
+- Translations name options and buttons the way the options window does, in all six languages.
+- A hunter's aspect bar hides while you control another creature, so it no longer lies over the possess buttons.
+- The quest count on the map's quest log sits in the middle of its box.
+- Going away while a group invite was on your screen turned the invite down. The AFK screen now waits until you have answered. The same goes for an open trade and the countdown of `/quit`.
+- A stranger's guild invite was not declined while the AFK screen was up.
+- With Max Buttons below 12, the key of a hidden slot could still cast what was in it, and so could the keys of a bar you turned off. They do nothing now.
+- Learning two ranks of a spell at once could overwrite a low rank you keep on your bars.
+- Target, focus, party and nameplate cast bars are green for channels, as your own is.
+- After turning the nameplates off, enemy plates stayed hidden if Enemy Plates in Combat Only had been on.
+- The reagent and keyring windows come back after you hide the interface.
+- Only real Battle.net friends count as friends for automatic invites and blocked invites.
+- Quest Announce no longer sends old progress when you turn Objective Progress back on.
+- A player's class no longer goes missing from tooltips when the game hides who it is.
+- "10 Goldthorn" in chat no longer gets a coin.
+- Sell Outgrown Gear keeps gear with a use effect.
+- A macro with `[btn:1]` also works from its key.
+- A new spell rank is put on your bars even when its text loads late.
+- The stance bar hides while you control another creature.
+- A faded pet bar shows while you drag a pet spell.
+- Mobs no longer show a pet's owner as their title.
+- A warlock who sacrificed a demon is not asked to summon one, unless Demonic Pact is known. Hunters with Trueshot Aura are reminded of it, and more elixirs and foods count.
+- A long winner's name on a loot roll no longer covers the item's name, and the buttons stay big enough on a low bar.
+- Minimap buttons made with LibDBIcon are collected too when the addon has a word like Pin in its name.
+- Colors picked in the setup window can be undone in the options.
+- Bag search, Blocked Words, chat keywords, names in chat and `/find` ignore case for letters such as И, É, Ä and Œ too. A search for "меч" now finds "Меч".
+- A friend's second invite is accepted automatically again after they withdrew the first.
+- The combo points on a nameplate appear when your target turns hostile, as in a duel, and go when it ends.
+- Meeting a pack of enemies for the first time should stutter less. Their buff and debuff rows are built one per frame, debuffs first.
+- Languages you do not play in are no longer built at login.
+
 # KkthnxUI 1.1.24
 
 Restart the game after this update. A `/reload` does not load the new files.

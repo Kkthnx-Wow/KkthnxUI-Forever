@@ -2,14 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/HideErrors.lua
 	Purpose:
-		Quiet the red error text in the middle of the screen ("Not enough rage",
-		"Ability is not ready yet") and keep the few that matter: full bags, a full
-		quest log, being dead, and the group kick messages.
+		Quiet the red error text in the middle of the screen ("Not enough rage")
+		and keep the few that matter: full bags, a full quest log, being dead,
+		and the group kick messages.
 
-		The error frame is not modified. It is told to stop listening for error
-		messages, and this file listens in its place and hands the allowed ones
-		back through AddMessage. Turning the option off gives the event back to
-		the error frame at once, no reload needed.
+		The error frame stops listening for error messages, and this file
+		listens in its place and hands the allowed ones back. Turning the option
+		off gives the event back to the frame.
 -----------------------------------------------------------------------------]]
 
 local K = KkthnxUI[1]
@@ -20,7 +19,7 @@ local IsSecret = K.IsSecret
 local UIErrorsFrame = UIErrorsFrame
 local find = string.find
 
--- Messages that stay. Built when the feature starts so the globals are read once.
+-- Messages that stay. Built when the feature starts.
 local keep = {}
 
 -- Listed by name, since a missing string would end an ipairs walk early and
@@ -50,9 +49,9 @@ local function BuildKeepList()
 	end
 end
 
--- The "not eligible to kick" line is a format string, so it is matched as a
--- pattern. Built once by K.FormatToPattern, which gives nil for a translation
--- that reorders its arguments; that line is then simply not kept.
+-- The "not eligible to kick" line is a format string, matched as a pattern.
+-- K.FormatToPattern gives nil for a translation that reorders its arguments,
+-- and then that line is not kept.
 local notEligible
 -- True while this module holds UI_ERROR_MESSAGE in place of the game's frame.
 local tookErrors = false
@@ -83,8 +82,8 @@ function Module:SetupHideErrors()
 	BuildKeepList()
 	notEligible = K.FormatToPattern(_G.ERR_PARTY_LFG_BOOT_NOT_ELIGIBLE_S)
 
-	-- Remember whether the game's frame had the event, since a console setting can
-	-- have turned it off on purpose, and only hand back what was taken.
+	-- A console setting can have turned the event off on purpose, so only hand
+	-- back what was taken.
 	if UIErrorsFrame:IsEventRegistered("UI_ERROR_MESSAGE") then
 		tookErrors = true
 		UIErrorsFrame:UnregisterEvent("UI_ERROR_MESSAGE")
@@ -92,7 +91,6 @@ function Module:SetupHideErrors()
 	self:RegisterEvent("UI_ERROR_MESSAGE", OnError)
 end
 
--- Turned off live, hand the errors back to the game's own frame.
 function Module:StopHideErrors()
 	if tookErrors then
 		tookErrors = false

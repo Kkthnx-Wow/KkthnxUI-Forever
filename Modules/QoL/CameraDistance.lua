@@ -3,8 +3,8 @@
 	File: Modules/QoL/CameraDistance.lua
 	Purpose:
 		Let the camera pull back as far as the game's own Max Camera Distance
-		slider goes. That slider writes cameraDistanceMaxZoomFactor, and on this
-		client Blizzard's settings cap it at 2.0, so that is the value used.
+		slider goes. That slider writes cameraDistanceMaxZoomFactor, which
+		Blizzard's settings cap at 2.0 on this client.
 
 		The value the game had before is kept, account wide like the setting
 		itself, and put back when the option is turned off. A higher value set
@@ -48,14 +48,14 @@ local function Restore()
 		return
 	end
 	db.cameraDistanceRestore = nil
-	-- Only undo our own write. A value changed since then is the player's.
+	-- A value changed since our own write is the player's.
 	if Current() == MAX_FACTOR then
 		pcall(SetCVar, CVAR, restore)
 	end
 end
 
--- Runs at enable and whenever the option is toggled in the config.
--- Combat is left alone, the queued run reads the toggle as it is by then.
+-- Runs at enable and whenever the option is toggled. The run queued in combat
+-- reads the toggle as it is by then.
 function Module:UpdateCameraDistance()
 	if InCombatLockdown() then
 		K.DeferCombat("CameraDistance", function()

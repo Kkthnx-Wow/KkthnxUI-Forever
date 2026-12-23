@@ -3,15 +3,16 @@
 	File: Modules/Misc/AlertFrames.lua
 	Purpose:
 		Collect Blizzard's alert popups (achievements, loot rolls, world quest
-		rewards, and the rest) onto one movable anchor near the top of the screen,
-		and make the group-loot roll bars stack in the same column with a
+		rewards and the rest) on one movable anchor near the top of the screen,
+		and stack the group loot roll frames in the same column with a
 		configurable gap.
 
-		Everything runs through hooksecurefunc, so no secure path is tainted. The
-		anchor is a standard KkthnxUI mover, so it drags and resets like every
-		other frame. Stacking sorts by the order alerts appeared, so a new popup
-		always lands at the end of the column instead of jumping the queue.
+		Blizzard's functions are only followed with hooksecurefunc. The loot
+		container is flagged to stay out of the managed bottom layout, so moving
+		and sizing it here never runs that layout as addon code.
 
+		Stacking follows the order alerts appeared, so a new popup always lands at
+		the end of the column.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -55,13 +56,8 @@ local function GetStackYOffset()
 	return spacing
 end
 
--- ---------------------------------------------------------------------------
 -- Stack ordering
---   Enumerate the active alerts of a pool, drop hidden ones (a frame can still
---   read active while its anchors are cleared mid-release), and order them by
---   appearance. Frame objects and GetTop() are never compared, tables cannot
---   use <, and cleared anchors make GetTop() nil or secret during release.
--- ---------------------------------------------------------------------------
+
 local scratchAlerts = {}
 local scratchSeen = {}
 local scratchOrder = {}
@@ -75,6 +71,8 @@ local function ByShowOrder(a, b)
 	return (scratchOrder[a] or 0) < (scratchOrder[b] or 0)
 end
 
+-- A frame can still read active while its anchors are cleared mid-release, so
+-- hidden ones are dropped. GetTop() is nil or secret then and never compared.
 local function QueuedAlertsInStackOrder(pool)
 	wipe(scratchAlerts)
 	wipe(scratchSeen)
@@ -92,18 +90,16 @@ local function QueuedAlertsInStackOrder(pool)
 	return scratchAlerts
 end
 
--- ---------------------------------------------------------------------------
 -- Anchor chain
--- ---------------------------------------------------------------------------
+
 local function SetAlertPoint(self, relativeAlert)
 	self:ClearAllPoints()
 	self:SetPoint(POSITION, relativeAlert, ANCHOR_POINT, 0, GetStackYOffset())
 end
 
--- Anchor pooled alerts by BOTTOM only. Blizzard's AdjustAnchors sets a BOTTOM
--- point in its own pool order without clearing ours, so a TOP point of ours
--- could tie two alerts together ("Cannot anchor to a region dependent on it").
--- Stacking down, the alert's own height moves its bottom below the one above.
+-- Pooled alerts anchor by BOTTOM only. Blizzard's AdjustAnchors sets a BOTTOM
+-- point without clearing ours, so a TOP point could tie two alerts together
+-- ("Cannot anchor to a region dependent on it").
 local function SetPooledAlertPoint(alert, relativeAlert)
 	alert:ClearAllPoints()
 	local spacing = GetStackYOffset()
@@ -190,10 +186,9 @@ end
 
 local OnGroupLootUpdate
 
--- The roll column is placed with our own function, not Blizzard's
--- GroupLootContainer_Update. That one also lays out the bottom managed container,
--- which holds the extra action button, and doing that from our hook in combat
--- would run Blizzard's layout as addon code.
+-- Our own function places the roll column. Blizzard's GroupLootContainer_Update
+-- also lays out the bottom managed container, which holds the extra action
+-- button, and from our hook that would run as addon code in combat.
 local function OnUpdateAnchors(alertContainer)
 	if not IsActive() then
 		return
@@ -211,9 +206,8 @@ function OnGroupLootUpdate(self)
 	if not IsActive() then
 		return
 	end
-	-- Each roll frame owns reservedSize of the column, as in Blizzard's own stack,
-	-- plus the user's gap. The gap used to be a multiplier on reservedSize, which
-	-- at the default 0 put frames 60 apart and overlapped the 76 tall art.
+	-- Each roll frame owns reservedSize of the column, as in Blizzard's own
+	-- stack, plus the user's gap.
 	local dir = POSITION == "TOP" and -1 or 1
 	local gap = C.AlertFrames.StackSpacing or 0
 	local lastIdx
@@ -246,9 +240,6 @@ local function RefreshLayout()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Hook installation
--- ---------------------------------------------------------------------------
 local function InstallHooks()
 	if hooksInstalled then
 		return
@@ -261,7 +252,6 @@ local function InstallHooks()
 	hooksecurefunc(AlertFrame, "UpdateAnchors", OnUpdateAnchors)
 	hooksecurefunc("GroupLootContainer_Update", OnGroupLootUpdate)
 
-	-- Stamp appearance order so the stack keeps the sequence alerts arrived in.
 	if _G.AlertFrame_ShowNewAlert then
 		hooksecurefunc("AlertFrame_ShowNewAlert", function(frame)
 			showSequence = showSequence + 1
@@ -270,9 +260,8 @@ local function InstallHooks()
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Lifecycle
--- ---------------------------------------------------------------------------
+
 -- Re-run when the stack-spacing slider changes so it applies live.
 function Module:Refresh()
 	RefreshLayout()

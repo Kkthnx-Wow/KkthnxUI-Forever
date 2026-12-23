@@ -2,16 +2,13 @@
 	Addon: KkthnxUI
 	File: Modules/QoL/TrainAll.lua
 	Purpose:
-		A Train All button beside Train on class and profession trainers. It
-		learns everything the trainer lists as available that you can afford,
-		one at a time, waiting for the trainer to update between each so a new
-		rank that opens up is picked up too.
+		A Train All button beside Train on class and profession trainers. It learns
+		everything available that you can afford, one at a time, waiting for the
+		trainer to update between each so a rank that opens up is picked up too.
 
-		Left alone: pet trainers (they spend training points, not gold), the step
-		that raises a profession to its next tier, and anything that would learn
-		a new profession, since those use up a profession slot and the game asks
-		about them first. Hovering the button lists what it will learn and the
-		total cost.
+		Left alone are pet trainers (they spend training points, not gold), the
+		step that raises a profession to its next tier, and anything that would
+		learn a new profession, since the game asks about those first.
 -----------------------------------------------------------------------------]]
 
 local K, L = KkthnxUI[1], KkthnxUI[3]
@@ -35,8 +32,7 @@ local CoinString = K.CoinString
 
 -- A pause between purchases so the trainer list has updated before the next.
 local STEP_DELAY = 0.15
--- Never more than this many in one press, as a guard against a list that
--- never empties.
+-- Most purchases in one press, a guard against a list that never empties.
 local MAX_PER_PRESS = 60
 -- A purchase the trainer never answers ends the run instead of leaving the
 -- button stuck.
@@ -55,8 +51,8 @@ local function IsPetTrainer()
 	return C_Trainer and C_Trainer.GetTrainerType and Enum.TrainerType and C_Trainer.GetTrainerType() == Enum.TrainerType.Pet
 end
 
--- Walks the available services in list order and calls fn(index, name, cost)
--- for each one this button would learn, while the gold lasts.
+-- Calls fn(index, name, cost) in list order for each service this button would
+-- learn, while the gold lasts.
 local function EachTrainable(fn)
 	if IsPetTrainer() then
 		return
@@ -88,8 +84,7 @@ local function UpdateButton()
 	EachTrainable(function()
 		count = count + 1
 	end)
-	-- A fixed 120 wide button ran over the money box at the bottom left, so it
-	-- fills the gap between that box and Train. Measured here because the
+	-- Fills the gap between the money box and Train. Measured here because the
 	-- window has a layout by the time the trainer list updates.
 	local train, money = _G.ClassTrainerTrainButton, _G.ClassTrainerFrameMoneyBg
 	local left, right = money and money:GetRight(), train and train:GetLeft()
@@ -112,8 +107,7 @@ local function Step()
 	if not training then
 		return
 	end
-	-- A step follows the trainer's answer to the one before it, and only then has
-	-- that one been learned.
+	-- The trainer has answered, so the purchase before this step has been learned.
 	if pending then
 		learned, spent, pending = learned + 1, spent + pending, nil
 	end
@@ -144,7 +138,7 @@ end
 
 local function OnTrainerUpdate()
 	if training then
-		-- One update can arrive as several events. Only one step follows them.
+		-- One update can arrive as several events.
 		if stepQueued then
 			return
 		end
@@ -222,7 +216,7 @@ function Module:SetupTrainAll()
 		UpdateButton()
 	end)
 	self:RegisterEvent("TRAINER_UPDATE", OnTrainerUpdate)
-	-- Money changes all session long; the count only matters with a trainer open.
+	-- Money changes all session long, but the count only matters with a trainer open.
 	self:RegisterEvent("PLAYER_MONEY", function()
 		if button and button:IsVisible() then
 			UpdateButton()

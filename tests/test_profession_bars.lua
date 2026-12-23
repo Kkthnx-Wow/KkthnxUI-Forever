@@ -1,6 +1,6 @@
 -- The profession rank bar skin (Skins/Professions.lua). Blizzard's bar is an
 -- art strip under a mask, so the skin hides that art and lays a StatusBar of
--- ours over it, in the configured texture and a colour per profession.
+-- ours over it, in the configured texture and a color per profession.
 
 local env = sandbox.env
 env.Enum = {
@@ -86,7 +86,7 @@ Module:OnEnable()
 check(type(loaded.Blizzard_Professions) == "function", "waits for the professions window to load")
 loaded.Blizzard_Professions()
 
--- Colour lookup.
+-- Color lookup.
 local skinning = Module.ColorFor({ profession = 11 })
 check(skinning == Module.Colors[11], "Skinning is found by its profession enum")
 check(Module.ColorFor({ professionID = 165 }) == Module.Colors[2], "Leatherworking is found by its skill line when the enum is missing")
@@ -95,7 +95,7 @@ check(Module.ColorFor({ professionID = 99999 }) == K.Colors.accent, "an unknown 
 check(Module.ColorFor(nil) == K.Colors.accent, "missing info takes the accent colour")
 check(Module.ColorFor({ profession = 11, professionName = "Leatherworking" }) == skinning, "the name is never used")
 
--- Every profession on the list has its own colour.
+-- Every profession on the list has its own color.
 local seen, count = {}, 0
 for id, color in pairs(Module.Colors) do
 	count = count + 1
@@ -106,7 +106,7 @@ end
 check(count == 15, "every Enum.Profession value has a colour")
 
 -- The hook: after Blizzard's update, our bar shows the configured texture,
--- the profession's colour and the skill ratio, and Blizzard's art is hidden.
+-- the profession's color and the skill ratio, and Blizzard's art is hidden.
 local slot = content.PrimaryProfession1.StatusBar
 slot:Update({ profession = 11, professionID = 393, professionName = "Skinning", skillLevel = 94, maxSkillLevel = 150, skillModifier = 0 })
 check(slot.updates == 1, "Blizzard's update still runs")

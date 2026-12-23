@@ -3,17 +3,13 @@
 	File: Modules/Misc/GCDBar.lua
 	Purpose:
 		A bar tracking the global cooldown, with the icon of the spell that
-		started it.
+		started it. Off by default.
 
-		The fill is handed to the engine. C_Spell.GetSpellCooldownDuration returns
-		a duration object, and StatusBar:SetTimerDuration renders it in C from
-		there, so the bar animates at full framerate with no Lua running per frame
-		and nothing to poll. A cooldown the game makes secret is not shown, since
-		whether it is running cannot be read.
-
-		It hides between cooldowns. The duration object reports how long is left,
-		so the hide is scheduled once at that exact moment rather than polled for.
-		Off by default.
+		StatusBar:SetTimerDuration draws the duration object from
+		C_Spell.GetSpellCooldownDuration in C, so no Lua runs per frame, and the
+		hide is scheduled once for the moment the cooldown ends. A cooldown the
+		game makes secret is not shown, since whether it is running cannot be
+		read.
 -----------------------------------------------------------------------------]]
 
 local K, C, L = KkthnxUI[1], KkthnxUI[2], KkthnxUI[3]
@@ -27,8 +23,8 @@ local C_Timer = C_Timer
 local GetTime = GetTime
 local max = math.max
 
--- The hidden spell the client hangs the global cooldown on. On WoW Forever it is
--- 1283885, the Retail id 61304 does not exist there so nothing ever reported a GCD.
+-- The hidden spell the client hangs the global cooldown on. The Retail id 61304
+-- does not exist on WoW Forever.
 local GCD_SPELL = 1283885
 
 local bar, icon
@@ -49,21 +45,18 @@ local function HideBar()
 	bar:Hide()
 end
 
--- refreshOnly means "update a bar that is already up, but do not open one".
--- Cooldown chatter fires constantly and knows nothing about which spell caused
--- it, so letting it open the bar flashes an empty icon box.
+-- refreshOnly updates a bar that is already up but does not open one. A cooldown
+-- update does not say which spell caused it, so opening on one would flash an
+-- empty icon box.
 local function Arm(refreshOnly)
-	-- Checked before anything is read, since cooldown updates fire constantly and
-	-- almost none of them concern a bar that is not even up.
+	-- Checked before anything is read, since cooldown updates fire constantly.
 	if refreshOnly and not bar:IsShown() then
 		return
 	end
 
-	-- Always take a fresh object. A stored handle goes stale when a cooldown is
-	-- reset, and re-arming it plays the original countdown out again instead of
-	-- the new one.
-	-- HasSecretValues is never secret, IsActive can be, so it is asked first. A
-	-- secret global cooldown leaves the bar down rather than guessing its end.
+	-- Always a fresh object. A stored one goes stale when a cooldown is reset and
+	-- plays the original countdown again. HasSecretValues is never secret but
+	-- IsActive can be, so it is asked first.
 	local duration = C_Spell.GetSpellCooldownDuration(GCD_SPELL)
 	if not duration or duration:HasSecretValues() or not duration:IsActive() then
 		return
@@ -84,10 +77,8 @@ local function Arm(refreshOnly)
 		shownStart = start
 	end
 
-	-- Hide at the moment the cooldown ends. The duration object knows how long is
-	-- left, so this is one shot at a known time rather than something polled for.
-	-- Cancelling the old handle is what keeps a finished cooldown from hiding the
-	-- one that replaced it, and it costs no closure per cast.
+	-- One shot at the moment the cooldown ends. The old timer is canceled, so a
+	-- finished cooldown cannot hide the one that replaced it.
 	if hideTimer then
 		hideTimer:Cancel()
 	end
@@ -105,7 +96,6 @@ local function ApplyLook()
 	local db = C.Misc
 	local width, height, iconSize = db.GCDBarWidth, db.GCDBarHeight, db.GCDBarIconSize
 	bar:SetSize(width, height)
-	-- Drain reads better than fill for a cooldown, but both are one enum apart.
 	bar.direction = db.GCDBarDrain and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime
 	if db.GCDBarClassColor then
 		bar:SetStatusBarColor(K.ClassColor.r, K.ClassColor.g, K.ClassColor.b)
@@ -150,9 +140,8 @@ local function ShowSpell(unit, spellID)
 		return false
 	end
 	if icon and spellID then
-		-- GetSpellTexture returns nothing when the spell is unknown, and passing
-		-- that straight through would blank the icon instead of leaving the last
-		-- one up.
+		-- GetSpellTexture returns nothing for an unknown spell. The last icon
+		-- then stays up instead of going blank.
 		local texture = C_Spell.GetSpellTexture(spellID)
 		if texture then
 			icon:SetTexture(texture)
@@ -198,7 +187,7 @@ function Module:UNIT_SPELLCAST_START(_, unit, _, spellID)
 end
 
 -- Keeps an open bar in step with a cooldown that changed under it, and closes it
--- when the cooldown is gone early, as after a cancelled cast.
+-- when the cooldown is gone early, as after a canceled cast.
 function Module:SPELL_UPDATE_COOLDOWN()
 	Arm(GetTime() > openUntil)
 	if bar:IsShown() then

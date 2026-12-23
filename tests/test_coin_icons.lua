@@ -1,7 +1,6 @@
--- Coin icons across the UI: K.CoinString (Core/Media.lua) formats money with
--- our coin art, our modules use it instead of Blizzard's formatters, and the
--- money frame skin (Modules/Skins/MoneyFrames.lua) swaps the coin textures on
--- Blizzard's money buttons.
+-- Coin icons: K.CoinString (Core/Media.lua) formats money with our coin art,
+-- our modules use it in place of Blizzard's formatters, and
+-- Modules/Skins/MoneyFrames.lua swaps the coins on Blizzard's money buttons.
 local env = sandbox.env
 
 -- Blizzard's formatter, as a marker: what comes back from it is easy to spot.
@@ -29,9 +28,8 @@ local GOLD = "|T" .. MEDIA .. "Coin_Gold.tga:0|t"
 local SILVER = "|T" .. MEDIA .. "Coin_Silver.tga:0|t"
 local COPPER = "|T" .. MEDIA .. "Coin_Copper.tga:0|t"
 
--- ---------------------------------------------------------------------------
 -- K.CoinString
--- ---------------------------------------------------------------------------
+
 check(type(K.CoinString) == "function", "K.CoinString exists")
 C.Chat.CoinIcons = true
 check(K.CoinString(123456) == "12" .. GOLD .. " 34" .. SILVER .. " 56" .. COPPER, "every coin: " .. tostring(K.CoinString(123456)))
@@ -49,9 +47,8 @@ C.Chat.CoinIcons = false
 check(K.CoinString(123456) == "blizzard:123456", "icons off returns Blizzard's own string")
 C.Chat.CoinIcons = true
 
--- ---------------------------------------------------------------------------
--- No module formats money itself any more
--- ---------------------------------------------------------------------------
+-- Money formatting in modules
+
 -- The sandbox has no io, so the real one comes from the thread's globals.
 local io = getfenv(0).io
 local function read(path)
@@ -72,9 +69,8 @@ for _, path in ipairs(sandbox.loadList) do
 	end
 end
 
--- ---------------------------------------------------------------------------
 -- Blizzard's money frames
--- ---------------------------------------------------------------------------
+
 local function NewTexture()
 	local t = { atlas = "coin-gold" }
 	function t:SetTexture(path)
@@ -122,31 +118,49 @@ local function NewWindow(atlas, children)
 	local region = NewTexture()
 	region.atlas = atlas
 	local w = { region = region }
-	function w:IsForbidden() return self.forbidden end
-	function w:GetRegions() return region end
-	function w:GetChildren() return unpack(children or {}) end
+	function w:IsForbidden()
+		return self.forbidden
+	end
+	function w:GetRegions()
+		return region
+	end
+	function w:GetChildren()
+		return unpack(children or {})
+	end
 	return w
 end
 local goldBox, other = NewWindow("coin-gold"), NewWindow("some-border")
 env.TradeFrame = NewWindow("coin-copper", { goldBox, other })
 env.CoinPickupCopperIcon = NewTexture()
 env.CoinPickupCopperIcon.atlas = "coin-silver"
-env.MoneyDenominationDisplayMixin = { UpdateDisplayType = function(self)
-	self.Icon.atlas, self.Icon.w, self.Icon.h = "coin-silver", 12, 14
-end }
+env.MoneyDenominationDisplayMixin = {
+	UpdateDisplayType = function(self)
+		self.Icon.atlas, self.Icon.w, self.Icon.h = "coin-silver", 12, 14
+	end,
+}
 env.C_AddOns = env.C_AddOns or {}
 env.C_AddOns.IsAddOnLoaded = function()
 	return false, false
 end
 -- A tooltip that keeps its lines the way the game does.
 local tip = { lines = {} }
-function tip:IsForbidden() return false end
-function tip:GetName() return "FakeTip" end
-function tip:NumLines() return #self.lines end
+function tip:IsForbidden()
+	return false
+end
+function tip:GetName()
+	return "FakeTip"
+end
+function tip:NumLines()
+	return #self.lines
+end
 env.GameTooltip_AddColoredLine = function(tooltip, text)
 	local line = { text = text }
-	function line:GetText() return self.text end
-	function line:SetText(t) self.text = t end
+	function line:GetText()
+		return self.text
+	end
+	function line:SetText(t)
+		self.text = t
+	end
 	tooltip.lines[#tooltip.lines + 1] = line
 	env["FakeTipTextLeft" .. #tooltip.lines] = line
 end
@@ -171,7 +185,7 @@ env.MerchantMoneyFrame = NewMoneyFrame()
 env.MoneyFrame_Update("MerchantMoneyFrame", 500)
 check(env.MerchantMoneyFrame.SilverButton.normal.path == MEDIA .. "Coin_Silver.tga", "a frame passed by name is restyled")
 
--- Colourblind mode has no coin textures: Blizzard cleared them for text and
+-- Colorblind mode has no coin textures: Blizzard cleared them for text and
 -- marked the frame.
 local plain = NewMoneyFrame()
 plain.colorblind = true
@@ -189,9 +203,8 @@ C.Chat.CoinIcons = true
 env.MoneyFrame_Update({}, 1)
 check(#sandbox.errors == 0, "no errors from the money frame hook")
 
--- ---------------------------------------------------------------------------
--- The places this client draws money without a money frame
--- ---------------------------------------------------------------------------
+-- Money without money frames
+
 local function Atlas(coin)
 	return "|A:coin-" .. coin .. ":14:14:2:0|a"
 end

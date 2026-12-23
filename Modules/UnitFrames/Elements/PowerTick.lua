@@ -2,36 +2,23 @@
 	Addon: KkthnxUI
 	File: Modules/UnitFrames/Elements/PowerTick.lua
 	Purpose:
-		Two sparks on the player's power bar.
+		Two sparks on the player's power bar. /kkdebug powertick records what they
+		decide.
 
-		The five second rule. Casting a spell that costs mana stops spirit regen
-		for five seconds. A gold spark sweeps the mana bar over that time with the
-		seconds left beside it. Only the player's own paid casts start it, so a
-		free cast, a wand or an enemy's mana burn does not. In cat and bear form it
-		runs on the druid's mana strip instead.
+		Five second rule: a cast that costs mana stops spirit regen for five seconds.
+		A gold spark sweeps the mana bar (the mana strip in cat and bear form) with
+		the seconds left. Only the player's own paid casts start it.
 
-		The regen tick. Where mana and energy come in a lump every two seconds, a
-		white spark sweeps the bar and lands on the moment the next one is due.
+		Regen tick: where mana and energy come in a lump every two seconds, a white
+		spark lands as the next one is due. Forever refills smoothly, about every
+		tenth of a second, and no API tells the two apart. A run of quick
+		UNIT_POWER_FREQUENT updates means smooth and turns the spark off for that
+		power until a reload. UNIT_POWER_UPDATE is throttled, and a throttled event
+		looks like a tick.
 
-		Forever refills both smoothly, about every tenth of a second, so it has no
-		tick to mark. Nothing in the API says which kind of regen a client has, so
-		it is read from UNIT_POWER_FREQUENT: a run of quick updates means smooth,
-		and the tick spark is off for that power until the next reload. It only
-		shows after power has gone up three times on the two second beat.
-		UNIT_POWER_UPDATE is no use here. The client throttles it, and a
-		throttled event looks like a tick.
-
-		Once locked on, a gain off the beat (a potion, a proc, a totem) is
-		ignored, and three in a row move the beat to the last of them. Between
-		ticks the spark keeps time on its own, which carries it through the five
-		second rule and a full energy bar. Both sparks hide on a full mana bar,
-		where regen has nothing to do.
-
-		Current power is secret on Forever, so no gain can be told from a spend
-		by its value. An update next to one of the player's casts counts as the
-		spend.
-
-		Record what it decides with /kkdebug powertick.
+		The spark shows after three rises on the beat. Then a gain off the beat is
+		ignored, and three in a row move it. Current power is secret on Forever, so an
+		update next to one of the player's casts counts as the spend.
 -----------------------------------------------------------------------------]]
 
 local K, C = KkthnxUI[1], KkthnxUI[2]
@@ -56,12 +43,12 @@ local GetSpellPowerCost = C_Spell.GetSpellPowerCost
 
 local IsSecret = K.IsSecret
 
--- The beat of the game's regen. Ticks that land this close to a multiple of it
--- count, and the spark's travel time is one beat.
+-- Seconds. Ticks that land within TOLERANCE of a multiple of the interval
+-- count, and the spark's travel time is one interval.
 local TICK_INTERVAL = 2
 local TOLERANCE = 0.4
--- Past this long without a tick the beat is no longer trusted, so the next rise
--- starts a fresh anchor instead of being judged against a stale one.
+-- Past this long without a tick the next rise starts a fresh anchor and is not
+-- judged against a stale one.
 local STALE_AFTER = 60
 -- Smooth regen updates about every 0.1s. This many updates in a row, each this
 -- close to the one before, is more than casts and procs can add up to.
@@ -73,15 +60,14 @@ local MAX_MISSES = 3
 -- Until the bar has been laid out it has no height to fit the spark to.
 local DEFAULT_HEIGHT = 16
 
--- How long spending mana stops spirit regen.
+-- Seconds without spirit regen after spending mana.
 local FIVE_SECOND_RULE = 5
 
--- With secret power every update is a candidate tick, held this long, and dropped
--- if one of the player's casts lands within it either side. The spend and the
--- cast event can arrive in either order.
+-- With secret power every update is held this long as a candidate tick, and
+-- dropped if one of the player's casts lands within it on either side. The
+-- spend and the cast event can arrive in either order.
 local SPEND_WINDOW = 0.25
 
--- Only these two have a tick worth showing.
 local TICKING = { MANA = true, ENERGY = true }
 
 local stream = K.Debug and K.Debug.Register("powertick", "What the player power sparks made of regen and casts")
@@ -92,10 +78,9 @@ local function Log(fmt, ...)
 	end
 end
 
--- The tick spark rides a looping animation that carries it the width of the bar
--- once per beat, so the client moves it and no Lua runs while it sweeps. The five
--- second rule spark keeps an OnUpdate, since it only runs for five seconds after a
--- spend and has a countdown to write as well.
+-- A looping animation moves the tick spark, so no Lua runs while it sweeps. The
+-- five second rule spark keeps an OnUpdate, since it is short and has a
+-- countdown to write.
 local UpdateShown
 
 -- True while regen of the power on the main bar is paused.
@@ -103,8 +88,8 @@ local function RuleActive(tick, now)
 	return tick.ruleEnd and tick.token == "MANA" and now < tick.ruleEnd
 end
 
--- Where the countdown goes: the main bar when that is mana, else the strip that
--- shows a druid's mana in cat and bear form. Nil when there is nothing to show.
+-- The main bar when that is mana, else the strip that shows a druid's mana in
+-- cat and bear form. Nil when there is nothing to show.
 local function ActiveRule(tick, now)
 	if not tick.ruleEnd or now >= tick.ruleEnd then
 		return nil
@@ -116,7 +101,7 @@ local function ActiveRule(tick, now)
 end
 
 -- Alpha 0 on a full bar, 1 below it. The game runs the curve, so it works on
--- secret power. Built once.
+-- secret power.
 local fullHideCurve
 local function FullHideCurve()
 	if fullHideCurve == nil then
@@ -141,7 +126,7 @@ local function ManaAlpha()
 	return 1
 end
 
--- Mana only. At full energy the beat still matters, to time an opener.
+-- At full energy the beat still matters, to time an opener.
 local function UpdateTickAlpha(tick)
 	if tick.token == "MANA" then
 		tick.spark:SetAlpha(ManaAlpha())
@@ -156,8 +141,8 @@ local function UpdateRuleAlpha(rule)
 	rule.text:SetAlpha(alpha)
 end
 
--- Start the sweep at the point in the beat the last tick puts it, so a restart
--- (a re-sync, the rule ending, a resize) lands where the spark should be.
+-- Starts at the point in the beat the last tick puts it, so a restart (a
+-- re-sync, the rule ending, a resize) lands where the spark should be.
 local function StartSweep(tick)
 	local width = tick.bar:GetWidth()
 	if not tick.lastTick or width <= 0 then
@@ -176,8 +161,7 @@ local function OnUpdate(driver)
 	if rule then
 		local left = tick.ruleEnd - now
 		rule.spark:SetPoint("CENTER", rule.bar, "LEFT", (1 - left / FIVE_SECOND_RULE) * rule.bar:GetWidth(), 0)
-		-- The text shows tenths, so it only needs writing when they change,
-		-- not on every frame.
+		-- The text shows tenths, so it is only written when they change.
 		local tenths = floor(left * 10)
 		if tenths ~= tick.ruleTenths then
 			tick.ruleTenths = tenths
@@ -198,8 +182,7 @@ function UpdateShown(tick)
 	show = show and true or false
 	tick.spark:SetShown(show)
 	if show then
-		-- Every call here follows a change worth re-syncing to, an accepted tick
-		-- above all, so the sweep is restarted rather than left running.
+		-- Every call follows a change worth re-syncing to, so the sweep is restarted.
 		UpdateTickAlpha(tick)
 		StartSweep(tick)
 	else
@@ -217,8 +200,7 @@ function UpdateShown(tick)
 	tick.driver:SetScript("OnUpdate", rule and OnUpdate or nil)
 end
 
--- True when casting the spell costs mana right now. Costs tied to a form or aura the
--- player does not have right now are skipped.
+-- Costs tied to a form or aura the player does not have right now are skipped.
 local function CostsMana(spellID)
 	local costs = spellID and GetSpellPowerCost and GetSpellPowerCost(spellID)
 	if not costs then
@@ -235,9 +217,9 @@ local function CostsMana(spellID)
 	return false
 end
 
--- A free cast (Clearcasting) can only be told while the buff is up, and it may be
--- gone by the time the cast succeeds. So the cost is read as the cast is sent and
--- again as it starts, and a cast that was free at either point was free.
+-- A free cast (Clearcasting) can only be told while the buff is up, which may
+-- be gone when the cast succeeds. So the cost is read as the cast is sent and
+-- again as it starts, and one that was free at either point was free.
 local MAX_PENDING_CASTS = 10
 local function NoteCost(tick, castGUID, spellID)
 	if IsSecret(castGUID) or IsSecret(spellID) or not castGUID then
@@ -270,8 +252,8 @@ local function WasPaid(tick, castGUID, spellID)
 	return paid
 end
 
--- Power updates come ten times a second on Forever, so they are only heard while
--- there may still be a beat to find in them.
+-- Power updates come ten times a second on Forever, so they are only heard
+-- while there may still be a beat to find in them.
 local function UpdateListening(tick)
 	if tick.showTick and tick.enabled and not tick.smooth[tick.token] then
 		tick.driver:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
@@ -280,8 +262,8 @@ local function UpdateListening(tick)
 	end
 end
 
--- Reads the current power type. The beat survives a change, since a druid's forms
--- share one regen timer, and the miss rule puts it right if not.
+-- The beat survives a change, since a druid's forms share one regen timer, and
+-- the miss rule puts it right if not.
 local function RefreshPowerType(tick)
 	local powerType, token = UnitPowerType("player")
 	tick.powerType = powerType
@@ -299,8 +281,8 @@ local function RefreshPowerType(tick)
 	UpdateShown(tick)
 end
 
--- True once this power is known to refill smoothly. Every update counts, spends
--- too, since no one casts ten times in a row this fast.
+-- Every update counts, spends too, since no one casts ten times in a row this
+-- fast.
 local function CheckSmooth(tick, now)
 	local gap = tick.lastUpdate and now - tick.lastUpdate
 	tick.lastUpdate = now
@@ -321,8 +303,8 @@ local function CheckSmooth(tick, now)
 	return true
 end
 
--- Looks for a beat: a rise now, one a beat ago and one two beats ago. Gains that
--- fall in between do not get in the way.
+-- Looks for a rise now, one a beat ago and one two beats ago. Gains in between
+-- do not get in the way.
 local function FindBeat(tick, now)
 	local rises = tick.rises
 	local one, two
@@ -378,8 +360,8 @@ local function OnRise(tick, now)
 	UpdateShown(tick)
 end
 
--- Settles a held power update once the spend window has passed. Anything the
--- player cast or channelled near it was the cost going out, not a tick.
+-- Runs once the spend window has passed. Anything the player cast or channeled
+-- near the update was the cost going out, not a tick.
 local function SettlePending(tick)
 	local at = tick.pendingAt
 	tick.pendingAt = nil
@@ -408,8 +390,8 @@ local function OnEvent(driver, event, unit, token, spellID, sentSpellID)
 		if event == "UNIT_SPELLCAST_CHANNEL_START" then
 			tick.channeling = true
 		end
-		-- A channel fires both events. Only the success carries a cast GUID to
-		-- match with the cost noted earlier.
+		-- A channel fires both events. Only the success carries a cast GUID to match
+		-- with the cost noted earlier.
 		if event == "UNIT_SPELLCAST_SUCCEEDED" and WasPaid(tick, token, spellID) then
 			tick.ruleEnd = GetTime() + FIVE_SECOND_RULE
 			Log("mana spent, five second rule until %.1f", tick.ruleEnd)
@@ -447,7 +429,7 @@ local function OnEvent(driver, event, unit, token, spellID, sentSpellID)
 		RefreshPowerType(tick)
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		-- A new zone or a reload restarts the game's regen timer, so the old beat is
-		-- no use. The spark waits until it has seen the new one.
+		-- no use.
 		tick.lastTick = nil
 		tick.ruleEnd = nil
 		tick.channeling = false
@@ -458,8 +440,7 @@ local function OnEvent(driver, event, unit, token, spellID, sentSpellID)
 	end
 end
 
--- The gold spark and its seconds on one bar. They belong to the bar, so they hide
--- with it.
+-- The spark and its seconds belong to the bar, so they hide with it.
 local function CreateRule(tick, bar, inside)
 	local gold = K.Colors.gold or K.Colors.accent
 	local spark = bar:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -482,9 +463,8 @@ local function CreateRule(tick, bar, inside)
 	return rule
 end
 
--- Player only. Hangs the spark on the power bar, so it is gone with the bar when
--- the power bar is switched off. Build.AdditionalPower has to run first, so the
--- druid's mana strip is there to take the countdown.
+-- Build.AdditionalPower has to run first, so the druid's mana strip is there to
+-- take the countdown.
 function Build.PowerTick(self)
 	local bar = self.Power
 	local db = C.Unitframe.Player
@@ -498,14 +478,12 @@ function Build.PowerTick(self)
 	K.SetSpark(spark, bar:GetHeight() > 0 and bar:GetHeight() or DEFAULT_HEIGHT, true)
 	-- White, so it is not taken for the gold countdown.
 	K.TintSpark(spark, 1, 1, 1, 0.8)
-	-- One anchor only, at the start of the bar. The sweep below moves the spark
-	-- from there, and the height follows the bar instead of coming from extra
-	-- anchors, which would fight the animation.
+	-- One anchor only. The sweep moves the spark from there, and extra anchors for
+	-- the height would fight the animation.
 	spark:SetPoint("CENTER", bar, "LEFT", 0, 0)
 	spark:Hide()
 
-	-- One beat across the full bar, repeating. The offset is the bar's width,
-	-- set when the sweep starts.
+	-- One beat across the full bar. The offset is set when the sweep starts.
 	local sweep = spark:CreateAnimationGroup()
 	sweep:SetLooping("REPEAT")
 	local move = sweep:CreateAnimation("Translation")
@@ -520,8 +498,8 @@ function Build.PowerTick(self)
 		if height and height > 0 then
 			K.SetSpark(spark, height, true)
 		end
-		-- A new width needs a new offset, so a running sweep starts again at
-		-- the same point in the beat.
+		-- A new width needs a new offset, so a running sweep starts again at the same
+		-- point in the beat.
 		if spark:IsShown() then
 			StartSweep(tick)
 		end
@@ -537,8 +515,7 @@ function Build.PowerTick(self)
 		tick.rule.text:SetPoint("LEFT", bar, "LEFT", 3, 0)
 
 		-- The strip is too thin for the seconds, so they sit on top of it, at the
-		-- right end because the combat icon is on the left. The spark stands out of
-		-- the strip a little to be seen.
+		-- right end because the combat icon is on the left.
 		local strip = self.AdditionalPower
 		if strip then
 			tick.stripRule = CreateRule(tick, strip, false)
